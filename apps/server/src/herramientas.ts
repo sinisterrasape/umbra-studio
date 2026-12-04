@@ -1,4 +1,6 @@
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { ejecutar } from './util.js';
 import { CLAUDE_BIN, PROYECTOS_DIR } from './config.js';
 
@@ -29,12 +31,16 @@ async function gpu(): Promise<Herramienta> {
   return { id: 'gpu', nombre: 'GPU NVIDIA', ok: r.codigo === 0, detalle: r.codigo === 0 ? primeraLinea(r.salida) : 'No detectada (los renders irán más lentos)', obligatoria: false };
 }
 
-async function whisper(): Promise<Herramienta> {
-  const r = await ejecutar('python', ['-c', 'import faster_whisper;print(faster_whisper.__version__)'], { timeoutMs: 30000 });
-  return {
-    id: 'whisper', nombre: 'Whisper (faster-whisper)', ok: r.codigo === 0, obligatoria: false,
-    detalle: r.codigo === 0 ? `faster-whisper ${primeraLinea(r.salida)}` : 'No instalado: solo se transcriben vídeos con subtítulos (pip install faster-whisper)',
-  };
+async function modulo(id: string, nombre: string, mod: string, falta: string, obligatoria = true): Promise<Herramienta> {
+  const r = await ejecutar('python', ['-c', `import importlib.metadata as m, ${mod}; print(m.version('${id}'))`], { timeoutMs: 30000 });
+  return { id, nombre, ok: r.codigo === 0, obligatoria, detalle: r.codigo === 0 ? `${id} ${primeraLinea(r.salida)}` : falta };
+}
+
+/** Voz rusa de Piper que usa localize.py (PIPER_VOICES o ~/tools/piper-voices). */
+function vozRusa(): Herramienta {
+  const dir = process.env.PIPER_VOICES ?? path.join(os.homedir(), 'tools', 'piper-voices');
+  const ok = ['ru_RU-dmitri-medium.onnx', 'ru_RU-dmitri-medium.onnx.json'].every((f) => fs.existsSync(path.join(dir, f)));
+  return { id: 'piper-ru', nombre: 'Voz rusa de Piper', ok, obligatoria: false, detalle: ok ? `ru_RU-dmitri-medium en ${dir}` : `Falta en ${dir} (respaldo del doblaje ruso, ver guia-localizacion.md)` };
 }
 
 async function tiktok(): Promise<Herramienta> {
@@ -64,7 +70,10 @@ export async function comprobarHerramientas(): Promise<Herramienta[]> {
     version('ytdlp', 'yt-dlp', 'yt-dlp', ['--version']),
     version('python', 'Python', 'python', ['--version']),
     gpu(),
-    whisper(),
+    modulo('edge-tts', 'edge-tts (voz del narrador y doblajes)', 'edge_tts', 'No instalado: python -m pip install edge-tts'),
+    modulo('numpy', 'numpy (localización)', 'numpy', 'No instalado: python -m pip install numpy'),
+    modulo('piper-tts', 'Piper (respaldo de voz)', 'piper', 'No instalado: solo hace falta si edge-tts falla en algún idioma (pip install piper-tts)', false),
+    Promise.resolve(vozRusa()),
     tiktok(),
     Promise.resolve(espacio()),
   ]);

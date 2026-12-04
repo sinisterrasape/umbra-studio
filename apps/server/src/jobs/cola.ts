@@ -24,6 +24,9 @@ export interface ResultadoTrabajo { id: number; ok: boolean; codigo: number; res
 
 interface Pendiente { id: number; p: PeticionTrabajo; resolve: (r: ResultadoTrabajo) => void }
 
+/** Python en la consola de Windows usa cp1252: el workflow pide UTF-8 para imprimir otras escrituras. */
+export const ENTORNO = { ...process.env, PYTHONIOENCODING: 'utf-8' };
+
 const enCola: Pendiente[] = [];
 const enMarcha = new Map<number, ChildProcess>();
 const ocupados: Record<Recurso, number> = { gpu: 0, cpu: 0 };
@@ -75,8 +78,8 @@ async function correr({ id, p, resolve }: Pendiente) {
     let hijo: ChildProcess;
     try {
       hijo = Array.isArray(p.comando)
-        ? spawn(p.comando[0], p.comando.slice(1), { cwd: p.cwd, windowsHide: true })
-        : spawn(p.comando, { cwd: p.cwd, shell: true, windowsHide: true });
+        ? spawn(p.comando[0], p.comando.slice(1), { cwd: p.cwd, windowsHide: true, env: ENTORNO })
+        : spawn(p.comando, { cwd: p.cwd, shell: true, windowsHide: true, env: ENTORNO });
     } catch (e) {
       salida.write(String(e));
       cola += String(e);

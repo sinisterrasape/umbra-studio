@@ -27,6 +27,12 @@ export interface Estilo {
   miniatura?: string;
   skill: string;
   plantilla?: string;
+  /**
+   * Comando que crea la carpeta de trabajo, tal como lo hace la skill (p. ej. su nuevo_video.py).
+   * Lista [programa, ...argumentos] con {skill}, {trabajo} y {entrada}. Si falta, se copia «plantilla».
+   */
+  crear?: string[];
+  /** Comandos que se ejecutan en la carpeta de trabajo ya creada (p. ej. npm ci). */
   preparar?: string[];
   fases: Record<string, FaseEstilo>;
   herramientas_permitidas?: string[];
@@ -46,6 +52,7 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
   if (!e.nombre) err.push('falta «nombre»');
   if (!e.skill || !existe(e.skill)) err.push(`no existe la carpeta de la skill «${e.skill}»`);
   if (e.plantilla && !existe(e.plantilla)) err.push(`no existe la plantilla «${e.plantilla}»`);
+  if (e.crear && (!Array.isArray(e.crear) || !e.crear.some((a) => a.includes('{trabajo}')))) err.push('«crear» debe ser una lista y contener {trabajo}');
   if (!e.fases || !Object.keys(e.fases).length) err.push('«fases» está vacío');
   for (const [n, f] of Object.entries(e.fases ?? {})) {
     if (n === 'entrada') err.push('«entrada» es una fase común de la plataforma: no la declares');

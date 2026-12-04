@@ -1,8 +1,10 @@
 # Fase · Análisis del vídeo de referencia (100 vs 100)
 
 Equivale al «Paso 0 bis» de la skill (remake) y a la «Pausa A» (encuesta) de la sesión S1 de `PROTOCOLO.md`.
-El proyecto ya está creado: tu carpeta de trabajo es una copia de `template/` con `npm ci` hecho (no ejecutes
-`nuevo_video.py`). El vídeo de referencia ya está descargado y preparado en la carpeta de entrada.
+La plataforma ya hizo el paso 3 de S1: creó tu carpeta de trabajo con `nuevo_video.py` de la skill (plantilla,
+`npm ci` y comprobación de herramientas); no lo repitas. También hizo el paso 1 del «Paso 0 bis»: el vídeo de
+referencia, `original.info.json` y los subtítulos del idioma original (`<idioma>-orig`) ya están en la carpeta
+de entrada, con la transcripción en `transcripcion.txt`.
 
 1. Lee `PROTOCOLO.md` de la skill solo por rangos: `grep -n "^## " PROTOCOLO.md` y lee «Reglas de contexto» y
    «S1». En `SKILL.md`, lee con `grep -n` y rangos «Paso 0 bis», «Paso 0 · Encuesta inicial» y «Principios

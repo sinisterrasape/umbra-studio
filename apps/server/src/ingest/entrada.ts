@@ -55,16 +55,21 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
     if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}${pistaDescarga(o.origen, r.resumen)}`);
     video = buscar(o.carpeta, /^original\.(mp4|mkv|webm|mov)$/) ?? '';
     if (!video) throw new Error('yt-dlp terminó pero no aparece el vídeo descargado');
+    let info: any = {};
     try {
-      const info = JSON.parse(fs.readFileSync(path.join(o.carpeta, 'original.info.json'), 'utf8'));
+      info = JSON.parse(fs.readFileSync(path.join(o.carpeta, 'original.info.json'), 'utf8'));
       titulo = info.title;
       descripcion = info.description ?? '';
       autor = info.uploader ?? info.channel ?? '';
     } catch { /* sin info.json */ }
-    // Subtítulos aparte: si fallan (429, no existen) la descarga sigue siendo válida.
-    aviso('Buscando subtítulos…');
-    await paso(o, 'subtitulos', ['yt-dlp', '--no-playlist', '--skip-download', '--write-subs', '--write-auto-subs',
-      '--sub-langs', 'es,es-orig,en,en-orig', '--sub-format', 'vtt', '-o', 'subs.%(ext)s', o.origen]);
+    // Subtítulos como en el workflow de la skill: UN solo idioma por petición, el original (`<idioma>-orig`);
+    // pedir varios da HTTP 429. Si fallan, la descarga sigue siendo válida.
+    for (const idioma of idiomasSubtitulos(info)) {
+      aviso(`Descargando subtítulos (${idioma})…`);
+      await paso(o, `subtitulos-${idioma}`, ['yt-dlp', '--no-playlist', '--skip-download', '--write-subs', '--write-auto-subs',
+        '--sub-langs', idioma, '--sub-format', 'vtt', '-o', 'subs.%(ext)s', o.origen]);
+      if (fs.readdirSync(o.carpeta).some((f) => f.endsWith('.vtt'))) break;
+    }
   } else {
     const ruta = o.origen.trim().replace(/^"|"$/g, '');
     if (!fs.existsSync(ruta)) throw new Error(`No existe el archivo: ${ruta}`);
@@ -136,13 +141,26 @@ function buscar(dir: string, re: RegExp) {
   return fs.readdirSync(dir).find((f) => re.test(f));
 }
 
+/**
+ * Idiomas a pedir, de uno en uno y en orden: primero los automáticos del idioma original (`<idioma>-orig`),
+ * después los subtítulos manuales de ese idioma. Se deducen de original.info.json.
+ */
+export function idiomasSubtitulos(info: any): string[] {
+  const auto = Object.keys(info?.automatic_captions ?? {});
+  const manual = Object.keys(info?.subtitles ?? {}).filter((k) => k !== 'live_chat');
+  const base = String(info?.language ?? '').split('-')[0];
+  const lista = [
+    ...auto.filter((k) => k.endsWith('-orig')),
+    ...(base ? [`${base}-orig`] : []),
+    ...(base ? manual.filter((k) => k.split('-')[0] === base) : []),
+    ...manual.slice(0, 1),
+  ];
+  return [...new Set(lista)].slice(0, 3);
+}
+
 function preferirSub(dir: string) {
   const subs = fs.readdirSync(dir).filter((f) => f.endsWith('.vtt'));
-  for (const pref of ['.es.vtt', '.es-orig.vtt', '.en-orig.vtt', '.en.vtt']) {
-    const f = subs.find((s) => s.endsWith(pref));
-    if (f) return f;
-  }
-  return subs[0];
+  return subs.find((s) => s.includes('-orig.')) ?? subs[0];
 }
 
 /** Convierte WebVTT (incluidos los subtítulos automáticos de YouTube, que repiten líneas) en texto con marcas de tiempo. */

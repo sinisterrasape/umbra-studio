@@ -79,7 +79,9 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   };
   const r = rutas(p);
   for (const d of [r.entrada, r.logs]) fs.mkdirSync(d, { recursive: true });
-  if (e.plantilla) {
+  if (e.crear) {
+    // La crea el comando de la skill en la fase de entrada (la carpeta no debe existir).
+  } else if (e.plantilla) {
     fs.cpSync(path.join(e.dir, e.plantilla), r.trabajo, {
       recursive: true, filter: (src) => !/[\\/](node_modules|out|\.git)([\\/]|$)/.test(path.relative(path.join(e.dir, e.plantilla!), src)),
     });
@@ -237,6 +239,15 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
   const aviso = (texto: string) => emitir(p.id, 'entrada', 'progreso', { texto });
   // Las dependencias del proyecto (npm ci…) se instalan a la vez que se descarga y analiza el vídeo.
   const preparar = (async () => {
+    if (e.crear && !fs.existsSync(path.join(r.trabajo, 'package.json')) && !fs.existsSync(path.join(r.trabajo, 'ESTADO.md'))) {
+      const vars: Record<string, string> = { skill: path.join(e.dir, e.skill), trabajo: r.trabajo, entrada: r.entrada };
+      const comando = e.crear.map((a) => a.replace(/{(skill|trabajo|entrada)}/g, (_, k) => vars[k]));
+      if (fs.existsSync(r.trabajo) && !fs.readdirSync(r.trabajo).length) fs.rmdirSync(r.trabajo);
+      aviso(`Creando el proyecto con la skill: ${path.basename(comando[1] ?? comando[0])}`);
+      const t = await encolar({ nombre: 'crear', comando, cwd: path.dirname(r.trabajo), recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });
+      emitir(p.id, 'entrada', 'trabajo', { nombre: comando.join(' '), estado: t.ok ? 'ok' : 'error', resumen: t.resumen, log: t.log });
+      if (!t.ok) throw new Error(`Falló la creación del proyecto con la skill:\n${t.resumen}`);
+    }
     for (const comando of e.preparar ?? []) {
       aviso(`Preparando el proyecto: ${comando}`);
       const t = await encolar({ nombre: comando, comando, cwd: r.trabajo, recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });

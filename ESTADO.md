@@ -13,6 +13,8 @@
 - `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git
   ni `localization/cache`).
 - Las fases se lanzan con `--setting-sources user` para que este CLAUDE.md no entre en ellas.
+- Fiel al workflow de la skill: el proyecto lo crea su `nuevo_video.py` (campo `crear` de estilo.json); subtítulos
+  de yt-dlp de UN idioma por petición (`<idioma>-orig`, según info.json); PYTHONIOENCODING=utf-8 en todo.
 
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
@@ -22,7 +24,7 @@
 ## Pendiente / avisos
 - `claude auth status` → `loggedIn: false` (OAuth caducado, 2026-12-04): el usuario debe hacer `claude` → `/login`.
   Sin eso no se ha probado `claude -p` real (el lanzador sí detecta el fallo como «sin sesión»).
-- TikTok: yt-dlp necesita `python -m pip install curl_cffi` (no instalado; Ajustes lo avisa).
-- Whisper (`faster-whisper`) no instalado: solo se transcriben vídeos con subtítulos.
-- No probados con el estilo real: `npm ci` de la plantilla, `npm run preparar` y renders (llegan en la prueba E2E).
+- TikTok: `curl_cffi` instalado (2026-12-04); descarga OK (algunos posts concretos están bloqueados por región).
+- Whisper no forma parte del workflow (usa subtítulos de yt-dlp). Solo se usaría como respaldo si estuviera instalado.
+- Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).
 - Después del MVP: instalador, segundo estilo, Tauri.

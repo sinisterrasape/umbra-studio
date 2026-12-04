@@ -70,7 +70,7 @@ export function lanzarClaude(o: OpcionesClaude): { proceso: ChildProcess; result
   const [cmd, cmdArgs] = CLAUDE_FAKE ? [process.execPath, [CLAUDE_FAKE, ...args]] : [CLAUDE_BIN, args];
   const log = o.logFile ? fs.createWriteStream(o.logFile, { flags: 'a' }) : null;
   log?.write(`\n### ${new Date().toISOString()} claude ${args.join(' ')}\n`);
-  const proceso = spawn(cmd, cmdArgs, { cwd: o.cwd, windowsHide: true, env: { ...process.env } });
+  const proceso = spawn(cmd, cmdArgs, { cwd: o.cwd, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
   const res: ResultadoClaude = { ok: false, texto: '', limite: false, sinSesion: false, cancelado: false };
   let resto = '';
   let stderr = '';
