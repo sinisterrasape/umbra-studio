@@ -1,0 +1,28 @@
+import path from 'node:path';
+import Database from 'better-sqlite3';
+import { DATOS_DIR } from './config.js';
+
+export const db = new Database(path.join(DATOS_DIR, 'plataforma.db'));
+db.pragma('journal_mode = WAL');
+db.exec(`
+CREATE TABLE IF NOT EXISTS proyectos (
+  id TEXT PRIMARY KEY, titulo TEXT NOT NULL, estilo TEXT NOT NULL,
+  origen TEXT NOT NULL, tipo_origen TEXT NOT NULL, carpeta TEXT NOT NULL,
+  fase_actual TEXT, estado TEXT NOT NULL DEFAULT 'nuevo', creado TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS fases (
+  proyecto_id TEXT NOT NULL, nombre TEXT NOT NULL, orden INTEGER NOT NULL,
+  estado TEXT NOT NULL DEFAULT 'pendiente', sesion_id TEXT, mensaje TEXT, rondas INTEGER NOT NULL DEFAULT 0,
+  actualizado TEXT, PRIMARY KEY (proyecto_id, nombre)
+);
+CREATE TABLE IF NOT EXISTS eventos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, proyecto_id TEXT NOT NULL, fase TEXT, tipo TEXT NOT NULL,
+  datos TEXT NOT NULL, ts TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS eventos_proyecto ON eventos (proyecto_id, id);
+CREATE TABLE IF NOT EXISTS trabajos (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, proyecto_id TEXT, fase TEXT, nombre TEXT NOT NULL,
+  comando TEXT NOT NULL, cwd TEXT NOT NULL, recurso TEXT NOT NULL, estado TEXT NOT NULL,
+  codigo INTEGER, log TEXT, resumen TEXT, creado TEXT NOT NULL, inicio TEXT, fin TEXT
+);
+`);
