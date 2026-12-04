@@ -1,0 +1,202 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { marked } from 'marked';
+import { api, postJson } from '../api';
+import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase } from '../tipos';
+
+const archivo = (id: string, ruta: string, descargar = false) =>
+  `/api/proyectos/${encodeURIComponent(id)}/archivo?ruta=${encodeURIComponent(ruta)}${descargar ? '&descargar=1' : ''}`;
+
+export function PaginaProyecto({ id }: { id: string }) {
+  const [d, setD] = useState<DetalleProyecto | null>(null);
+  const [eventos, setEventos] = useState<Evento[]>([]);
+  const [error, setError] = useState('');
+  const [vista, setVista] = useState<string | null>(null);
+  const temporizador = useRef<number>(0);
+
+  const cargar = useCallback(() => api<DetalleProyecto>(`/api/proyectos/${id}`).then((x) => { setD(x); setError(''); }, (e) => setError(String(e))), [id]);
+  const recargarPronto = useCallback(() => {
+    clearTimeout(temporizador.current);
+    temporizador.current = window.setTimeout(cargar, 250);
+  }, [cargar]);
+
+  useEffect(() => {
+    let ultimo = 0;
+    api<DetalleProyecto>(`/api/proyectos/${id}`).then((x) => {
+      setD(x);
+      setEventos(x.eventos);
+      ultimo = x.eventos.at(-1)?.id ?? 0;
+    }, (e) => setError(String(e)));
+    const es = new EventSource(`/api/proyectos/${id}/eventos`);
+    es.addEventListener('evento', (m) => {
+      const ev: Evento = JSON.parse((m as MessageEvent).data);
+      if (ev.id <= ultimo) return;
+      ultimo = ev.id;
+      setEventos((xs) => [...xs, ev].slice(-800));
+      if (['fase', 'trabajo', 'terminado', 'resultado', 'documento'].includes(ev.tipo)) recargarPronto();
+    });
+    return () => es.close();
+  }, [id, recargarPronto]);
+
+  if (error && !d) return <p className="error">{error}</p>;
+  if (!d) return <p>Cargando…</p>;
+  const actual = d.fases.find((f) => f.nombre === d.proyecto.fase_actual) ?? d.fases[0];
+  const seleccionada = d.fases.find((f) => f.nombre === vista) ?? actual;
+  const ultima = d.fases.at(-1)!;
+
+  return (
+    <section>
+      <p><a href="#/">← Inicio</a></p>
+      <h1>{d.proyecto.titulo}</h1>
+      <p className="suave">
+        {d.estiloNombre} · {d.proyecto.tipo_origen === 'link' ? <a href={d.proyecto.origen} target="_blank" rel="noreferrer">{d.proyecto.origen}</a> : <code>{d.proyecto.origen || 'esperando archivo…'}</code>}
+        {' · '}<code title="Carpeta del proyecto">{d.proyecto.carpeta}</code>
+      </p>
+
+      <ol className="linea">
+        {d.fases.map((f) => (
+          <li key={f.nombre} className={`paso e-${f.estado} ${f.nombre === seleccionada.nombre ? 'sel' : ''}`} onClick={() => setVista(f.nombre)}>
+            <span className="icono">{ICONO[f.estado]}</span>
+            <span>{f.titulo}</span>
+            <small>{TEXTO_ESTADO[f.estado]}{f.rondas > 1 ? ` · ${f.rondas} rondas` : ''}</small>
+          </li>
+        ))}
+      </ol>
+
+      {d.proyecto.estado === 'terminado' && (
+        <div className="panel ok">
+          <h2>✔ Entrega lista</h2>
+          {ultima.entregables.filter((e) => e.existe).map((e) => (
+            <p key={e.ruta}><a className="boton" href={archivo(id, e.ruta, true)}>⬇ Descargar {e.ruta.split('/').pop()}</a></p>
+          ))}
+        </div>
+      )}
+
+      <div className="columnas">
+        <div>
+          <PanelFase d={d} f={seleccionada} esActual={seleccionada.nombre === actual.nombre} recargar={cargar} />
+        </div>
+        <Chat eventos={eventos} trabajando={d.trabajando} />
+      </div>
+    </section>
+  );
+}
+
+function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; esActual: boolean; recargar: () => void }) {
+  const id = d.proyecto.id;
+  const [texto, setTexto] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const accion = async (ruta: string, cuerpo?: unknown) => {
+    setOcupado(true);
+    setError('');
+    try {
+      await postJson(`/api/proyectos/${id}/${ruta}`, cuerpo ?? {});
+      if (ruta === 'cambios') setTexto('');
+      recargar();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    setOcupado(false);
+  };
+  const problema = ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado);
+  const puedeCambios = esActual && f.nombre !== 'entrada' && (f.estado === 'esperando' || problema);
+  // Mientras la fase trabaja, los vídeos pueden estar a medio escribir: se muestran al terminar.
+  const videos = f.estado === 'en_curso' ? [] : f.entregables.filter((e) => e.existe && /\.(mp4|webm|mov)$/i.test(e.ruta));
+  const otros = f.estado === 'en_curso' ? [] : f.entregables.filter((e) => e.existe && !/\.(mp4|webm|mov|md)$/i.test(e.ruta));
+
+  return (
+    <div className="panel">
+      <h2>{ICONO[f.estado]} {f.titulo} <small className="suave">{TEXTO_ESTADO[f.estado]}{f.modelo ? ` · ${f.modelo}` : ''}</small></h2>
+      {f.mensaje && <p className={problema ? 'error' : 'suave'}>{f.mensaje}</p>}
+      {f.estado === 'limite' && <p className="aviso">Nada se pierde: cuando se libere el límite de tu suscripción, pulsa «Reintentar» y Claude continuará en la misma conversación.</p>}
+
+      {f.nombre === 'entrada' && f.estado === 'hecha' && (
+        <>
+          <img className="hoja" src={archivo(id, 'entrada/hoja_fotogramas.jpg')} alt="Fotogramas del vídeo de referencia" />
+          <Documento id={id} ruta="entrada/RESUMEN.md" />
+        </>
+      )}
+      {f.documento && f.estado !== 'pendiente' && <Documento id={id} ruta={f.documento} clave={`${f.rondas}-${f.estado}`} />}
+      {videos.length > 0 && (
+        <div className="videos">
+          {videos.map((v) => (
+            <figure key={v.ruta}>
+              <video controls preload="metadata" src={`${archivo(id, v.ruta)}&v=${encodeURIComponent(f.actualizado ?? '')}`} />
+              <figcaption>{v.ruta}</figcaption>
+            </figure>
+          ))}
+        </div>
+      )}
+      {otros.map((e) => <p key={e.ruta}><a href={archivo(id, e.ruta, true)}>⬇ {e.ruta}</a></p>)}
+
+      {esActual && (
+        <div className="acciones">
+          {f.estado === 'esperando' && <button disabled={ocupado} onClick={() => accion('aprobar')}>✔ Aprobar y seguir</button>}
+          {problema && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar</button>}
+          {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}
+          {puedeCambios && (
+            <div className="cambios">
+              <textarea rows={4} value={texto} placeholder={f.estado === 'esperando' ? 'Responde a las preguntas o describe los cambios que quieres…' : 'Indica a Claude cómo corregirlo (recibe también el error)…'} onChange={(e) => setTexto(e.target.value)} />
+              <button className="secundario" disabled={ocupado || !texto.trim()} onClick={() => accion('cambios', { texto })}>✎ Pedir cambios</button>
+            </div>
+          )}
+          {error && <p className="error">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Documento({ id, ruta, clave }: { id: string; ruta: string; clave?: string }) {
+  const [html, setHtml] = useState<string | null>(null);
+  useEffect(() => {
+    fetch(archivo(id, ruta)).then(async (r) => setHtml(r.ok ? await marked.parse(await r.text()) : null));
+  }, [id, ruta, clave]);
+  if (html === null) return null;
+  return (
+    <details className="documento" open>
+      <summary>📄 {ruta} <a href={archivo(id, ruta, true)} onClick={(e) => e.stopPropagation()}>descargar</a></summary>
+      <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
+    </details>
+  );
+}
+
+function Chat({ eventos, trabajando }: { eventos: Evento[]; trabajando: boolean }) {
+  const caja = useRef<HTMLDivElement>(null);
+  const [verHerramientas, setVerHerramientas] = useState(true);
+  useEffect(() => {
+    const c = caja.current;
+    if (c && c.scrollHeight - c.scrollTop - c.clientHeight < 200) c.scrollTop = c.scrollHeight;
+  }, [eventos]);
+  // El progreso de un mismo comando se queda solo con la última línea.
+  const visibles = eventos.filter((e, i) => !(e.tipo === 'progreso' && eventos[i + 1]?.tipo === 'progreso' && eventos[i + 1].datos.comando === e.datos.comando && e.datos.comando));
+  return (
+    <aside className="chat">
+      <div className="chat-cab">
+        <b>Progreso</b> {trabajando && <span className="pulso">● trabajando</span>}
+        <label className="suave"><input type="checkbox" checked={verHerramientas} onChange={(e) => setVerHerramientas(e.target.checked)} /> herramientas</label>
+      </div>
+      <div className="chat-cuerpo" ref={caja}>
+        {visibles.map((e) => <Linea key={e.id} e={e} verHerramientas={verHerramientas} />)}
+      </div>
+    </aside>
+  );
+}
+
+function Linea({ e, verHerramientas }: { e: Evento; verHerramientas: boolean }) {
+  const hora = new Date(e.ts).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
+  const x = e.datos;
+  switch (e.tipo) {
+    case 'claude':
+      if (x.tipo === 'texto') return <div className="msg claude"><div className="md" dangerouslySetInnerHTML={{ __html: marked.parse(x.texto as string) as string }} /></div>;
+      if (x.tipo === 'herramienta') return verHerramientas ? <div className="msg herr">🔧 {x.nombre} <code>{x.detalle}</code></div> : null;
+      if (x.tipo === 'inicio') return <div className="msg sis">{hora} · Claude ({x.modelo}) empieza</div>;
+      return <div className="msg sis">{x.texto}</div>;
+    case 'usuario': return <div className="msg usuario">{x.texto}</div>;
+    case 'fase': return <div className="msg sis">{hora} · {e.fase}: {TEXTO_ESTADO[x.estado] ?? x.estado}</div>;
+    case 'progreso': return <div className="msg prog">{x.comando ? <code>{x.comando}</code> : null} {x.texto}</div>;
+    case 'trabajo': return <div className={`msg trab t-${x.estado}`}>{x.estado === 'cola' ? '⏱' : x.estado === 'ok' ? '✔' : '✖'} <code>{x.nombre}</code>{x.estado === 'error' && x.resumen ? <pre>{x.resumen}</pre> : null}</div>;
+    case 'resultado': return <div className={`msg sis ${x.ok ? '' : 'error'}`}>{hora} · Claude terminó{x.duracionMs ? ` en ${Math.round(x.duracionMs / 1000)} s` : ''}{x.turnos ? `, ${x.turnos} turnos` : ''}{x.ok ? '' : `: ${x.texto}`}</div>;
+    case 'terminado': return <div className="msg ok">🎉 {x.texto}</div>;
+    case 'aviso': return <div className="msg sis">{x.texto}</div>;
+    default: return null;
+  }
+}

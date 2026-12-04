@@ -26,6 +26,7 @@ function servirArchivo(ruta: string, rango: string | undefined, descargar = fals
   if (m) {
     const ini = m[1] ? Number(m[1]) : tam - Number(m[2]);
     const fin = m[1] && m[2] ? Math.min(Number(m[2]), tam - 1) : tam - 1;
+    if (!(ini >= 0 && ini <= fin)) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${tam}` } });
     const flujo = fs.createReadStream(ruta, { start: ini, end: fin });
     return new Response(flujo as unknown as BodyInit, { status: 206, headers: { ...cabeceras, 'content-range': `bytes ${ini}-${fin}/${tam}`, 'content-length': String(fin - ini + 1) } });
   }

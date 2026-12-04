@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Ajustes } from './paginas/Ajustes';
+import { Inicio } from './paginas/Inicio';
+import { Nuevo } from './paginas/Nuevo';
+import { PaginaProyecto } from './paginas/Proyecto';
 
 function useRuta() {
   const [ruta, setRuta] = useState(location.hash.slice(1) || '/');
@@ -13,8 +16,12 @@ function useRuta() {
 
 export function App() {
   const ruta = useRuta();
-  let pagina = <p>Página no encontrada.</p>;
-  if (ruta === '/' || ruta === '/ajustes') pagina = <Ajustes />;
+  const [, seccion, param] = ruta.split('/');
+  let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
+  if (!seccion) pagina = <Inicio />;
+  else if (seccion === 'ajustes') pagina = <Ajustes />;
+  else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
+  else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
   return (
     <>
       <header className="barra">

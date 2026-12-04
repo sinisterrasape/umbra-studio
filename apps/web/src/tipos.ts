@@ -1,0 +1,27 @@
+export interface EstiloResumen {
+  id: string; nombre: string; descripcion: string; miniatura?: string; errores: string[];
+  fases: { id: string; titulo: string; modelo: string; pausa: boolean }[];
+}
+export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
+export interface Fase {
+  nombre: string; titulo: string; orden: number; estado: EstadoFase; sesion_id: string | null; mensaje: string | null;
+  rondas: number; etapa: string | null; actualizado: string | null; documento: string | null; pausa: boolean; modelo: string | null;
+  entregables: { ruta: string; existe: boolean }[];
+}
+export interface Proyecto {
+  id: string; titulo: string; estilo: string; origen: string; tipo_origen: string; carpeta: string;
+  fase_actual: string | null; estado: string; creado: string;
+}
+export interface Evento { id: number; fase: string | null; tipo: string; datos: Record<string, any>; ts: string }
+export interface DetalleProyecto {
+  proyecto: Proyecto; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
+  trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
+}
+
+export const ICONO: Record<EstadoFase, string> = {
+  pendiente: '○', en_curso: '◐', esperando: '⏸', hecha: '✔', error: '✖', limite: '⏳', sin_sesion: '🔑', interrumpida: '⚠',
+};
+export const TEXTO_ESTADO: Record<string, string> = {
+  pendiente: 'pendiente', en_curso: 'trabajando', esperando: 'espera tu aprobación', hecha: 'hecha', error: 'error',
+  limite: 'límite de uso', sin_sesion: 'sin sesión de Claude', interrumpida: 'interrumpida', terminado: 'terminado', nuevo: 'nuevo',
+};

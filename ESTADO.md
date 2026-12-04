@@ -1,9 +1,28 @@
 # ESTADO del MVP
 
-**Paso actual:** 2 · lanzador de `claude -p`
-**Hecho:** 1 · monorepo (`apps/server`, `apps/web`), `npm start`, `iniciar.cmd`, pantalla Ajustes con herramientas detectadas.
+**Paso actual:** 7 · falta la prueba de punta a punta con un vídeo real de 100 vs 100 (pedir el link al usuario).
+**Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
 
-## Notas
-- `claude auth status` devolvió `loggedIn: false` (OAuth caducado, 2026-12-04): el usuario debe hacer `/login`.
-- faster-whisper no está instalado: la transcripción usa subtítulos de yt-dlp; Whisper es opcional.
-- npm 11 exige aprobar scripts de instalación (`allowScripts` en package.json: better-sqlite3, esbuild).
+## Qué hay
+- `apps/server/src`: `claude/lanzador.ts` (claude -p, stream-json, --resume, límite y sin sesión), `jobs/cola.ts`
+  (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (yt-dlp/archivo, ffprobe, audio, 24 fotogramas
+  + hoja, subtítulos o Whisper), `estilos/cargador.ts`, `proyectos/motor.ts` (fases, pausas, aprobar/cambios,
+  comandos locales, verificar, entregables), `api/app.ts` (REST + SSE + vídeo con Range).
+- `apps/web/src`: Inicio (galería + proyectos), Nuevo (link, ruta o arrastrar archivo), Proyecto (línea de fases,
+  documento, vídeos, Aprobar / Pedir cambios / Reintentar / Cancelar, chat en vivo), Ajustes.
+- `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git
+  ni `localization/cache`).
+- Las fases se lanzan con `--setting-sources user` para que este CLAUDE.md no entre en ellas.
+
+## Pruebas (`apps/server/test`, con `npx tsx`)
+- `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
+  `estilos.test.ts`, `motor.test.ts` (flujo completo por API). `servidor-demo.ts`: demo en :4318 sin gastar uso.
+- Verificado: YouTube, Instagram (post público), Facebook y archivo local descargan; flujo completo en el navegador.
+
+## Pendiente / avisos
+- `claude auth status` → `loggedIn: false` (OAuth caducado, 2026-12-04): el usuario debe hacer `claude` → `/login`.
+  Sin eso no se ha probado `claude -p` real (el lanzador sí detecta el fallo como «sin sesión»).
+- TikTok: yt-dlp necesita `python -m pip install curl_cffi` (no instalado; Ajustes lo avisa).
+- Whisper (`faster-whisper`) no instalado: solo se transcriben vídeos con subtítulos.
+- No probados con el estilo real: `npm ci` de la plantilla, `npm run preparar` y renders (llegan en la prueba E2E).
+- Después del MVP: instalador, segundo estilo, Tauri.
