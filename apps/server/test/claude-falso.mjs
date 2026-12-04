@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 let prompt = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => (prompt += d));
-process.stdin.on('end', () => {
+process.stdin.on('end', async () => {
   const args = process.argv.slice(2);
   const i = args.indexOf('--resume');
   const sesion = i >= 0 ? args[i + 1] : randomUUID();
@@ -19,6 +19,10 @@ process.stdin.on('end', () => {
     out({ type: 'result', subtype: 'success', is_error: true, session_id: sesion, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' });
     process.exit(1);
   }
+  (await import('node:fs')).writeFileSync('analisis.md', `# Documento falso
+
+${prompt.slice(0, 200)}
+`);
   out({ type: 'assistant', message: { content: [{ type: 'text', text: `Recibido (${prompt.length} caracteres).` }, { type: 'tool_use', name: 'Write', input: { file_path: 'falso.md' } }] } });
   out({ type: 'result', subtype: 'success', is_error: false, session_id: sesion, result: `hecho: ${prompt.slice(0, 40)}`, total_cost_usd: 0, num_turns: 1, duration_ms: 5 });
 });

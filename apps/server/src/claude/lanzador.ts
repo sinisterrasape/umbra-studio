@@ -45,7 +45,9 @@ const RE_SESION = /failed to authenticate|oauth|not logged in|please run \/login
 
 export function argumentosClaude(o: Omit<OpcionesClaude, 'prompt' | 'cwd'>): string[] {
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--model', o.modelo, '--effort', o.esfuerzo,
-    '--permission-mode', 'acceptEdits'];
+    '--permission-mode', 'acceptEdits',
+    // Solo los ajustes del usuario: así el CLAUDE.md de la plataforma (carpeta padre de proyectos/) no entra en las fases.
+    '--setting-sources', 'user'];
   if (o.herramientas?.length) a.push('--allowedTools', ...o.herramientas);
   if (o.carpetasExtra?.length) a.push('--add-dir', ...o.carpetasExtra);
   if (o.resume) a.push('--resume', o.resume);

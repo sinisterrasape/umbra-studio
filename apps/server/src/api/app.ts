@@ -1,18 +1,112 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { streamSSE } from 'hono/streaming';
 import { comprobarHerramientas } from '../herramientas.js';
 import { PROYECTOS_DIR, WEB_DIST } from '../config.js';
+import { cargarEstilos, estilo } from '../estilos/cargador.js';
+import { bus, eventosDe, type Evento } from '../eventos.js';
+import { estadoCola } from '../jobs/cola.js';
+import { db } from '../db.js';
+import * as motor from '../proyectos/motor.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json',
+  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8',
+  '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.jsonl': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.zip': 'application/zip', '.srt': 'text/plain; charset=utf-8',
 };
+
+/** Sirve un archivo con soporte de Range (para que el reproductor de vídeo pueda saltar). */
+function servirArchivo(ruta: string, rango: string | undefined, descargar = false): Response {
+  const tam = fs.statSync(ruta).size;
+  const cabeceras: Record<string, string> = { 'content-type': MIME[path.extname(ruta).toLowerCase()] ?? 'application/octet-stream', 'accept-ranges': 'bytes' };
+  if (descargar) cabeceras['content-disposition'] = `attachment; filename="${encodeURIComponent(path.basename(ruta))}"`;
+  const m = rango?.match(/bytes=(\d*)-(\d*)/);
+  if (m) {
+    const ini = m[1] ? Number(m[1]) : tam - Number(m[2]);
+    const fin = m[1] && m[2] ? Math.min(Number(m[2]), tam - 1) : tam - 1;
+    const flujo = fs.createReadStream(ruta, { start: ini, end: fin });
+    return new Response(flujo as unknown as BodyInit, { status: 206, headers: { ...cabeceras, 'content-range': `bytes ${ini}-${fin}/${tam}`, 'content-length': String(fin - ini + 1) } });
+  }
+  return new Response(fs.createReadStream(ruta) as unknown as BodyInit, { headers: { ...cabeceras, 'content-length': String(tam) } });
+}
+
+const error = (e: unknown) => ({ error: e instanceof Error ? e.message : String(e) });
+
+function detalleProyecto(id: string) {
+  const p = motor.proyecto(id);
+  if (!p) return null;
+  const e = estilo(p.estilo);
+  const fases = motor.fases(id).map((f) => {
+    const cfg = e?.fases[f.nombre];
+    const entregables = (cfg?.entregables ?? []).map((r) => ({ ruta: r, existe: !!motor.rutaSegura(p, r) }));
+    return { ...f, titulo: f.nombre === 'entrada' ? 'Entrada' : cfg?.titulo ?? f.nombre, documento: cfg?.documento ?? null, pausa: f.nombre !== 'entrada' && cfg?.pausa !== false, modelo: cfg?.modelo ?? null, entregables };
+  });
+  const trabajos = db.prepare('SELECT id, fase, nombre, recurso, estado, codigo, creado, inicio, fin FROM trabajos WHERE proyecto_id = ? ORDER BY id DESC LIMIT 50').all(id);
+  return { proyecto: p, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id) };
+}
 
 export function crearApp() {
   const app = new Hono();
 
-  app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR }));
+  app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
+
+  app.get('/api/estilos', (c) => c.json(cargarEstilos().map(({ dir, ...e }) => ({ ...e, fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) }))));
+  app.get('/api/estilos/:id/miniatura', (c) => {
+    const e = estilo(c.req.param('id'));
+    const f = e?.miniatura && path.join(e.dir, e.miniatura);
+    return f && fs.existsSync(f) ? servirArchivo(f, undefined) : c.notFound();
+  });
+
+  app.get('/api/proyectos', (c) => c.json(motor.proyectos().map((p) => ({ ...p, fases: motor.fases(p.id).map((f) => ({ nombre: f.nombre, estado: f.estado })) }))));
+  app.post('/api/proyectos', async (c) => {
+    try {
+      const b = await c.req.json<{ estilo: string; titulo?: string; origen?: string; subida?: boolean }>();
+      return c.json(motor.crearProyecto(b));
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/proyectos/:id/archivo', async (c) => {
+    try {
+      if (!c.req.raw.body) throw new Error('Falta el archivo');
+      await motor.recibirSubida(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? 'video.mp4'), c.req.raw.body);
+      return c.json({ ok: true });
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/proyectos/:id', (c) => {
+    const d = detalleProyecto(c.req.param('id'));
+    return d ? c.json(d) : c.json({ error: 'No existe el proyecto' }, 404);
+  });
+  for (const [ruta, accion] of [['aprobar', motor.aprobar], ['reintentar', motor.reintentar], ['cancelar', motor.cancelar]] as const) {
+    app.post(`/api/proyectos/:id/${ruta}`, (c) => {
+      try { accion(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+    });
+  }
+  app.post('/api/proyectos/:id/cambios', async (c) => {
+    try { motor.pedirCambios(c.req.param('id'), (await c.req.json<{ texto: string }>()).texto ?? ''); return c.json({ ok: true }); }
+    catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/proyectos/:id/archivo', (c) => {
+    const p = motor.proyecto(c.req.param('id'));
+    const ruta = p && motor.rutaSegura(p, c.req.query('ruta') ?? '');
+    return ruta ? servirArchivo(ruta, c.req.header('range'), c.req.query('descargar') === '1') : c.json({ error: 'No existe el archivo' }, 404);
+  });
+  app.get('/api/proyectos/:id/eventos', (c) => {
+    const id = c.req.param('id');
+    return streamSSE(c, async (s) => {
+      const cola: Evento[] = [];
+      let despertar: (() => void) | null = null;
+      const oir = (ev: Evento) => { cola.push(ev); despertar?.(); };
+      bus.on(`p:${id}`, oir);
+      s.onAbort(() => { bus.off(`p:${id}`, oir); despertar?.(); });
+      while (!s.aborted) {
+        while (cola.length) await s.writeSSE({ data: JSON.stringify(cola.shift()), event: 'evento' });
+        await Promise.race([new Promise<void>((r) => (despertar = r)), new Promise((r) => setTimeout(r, 15000))]);
+        despertar = null;
+        if (!cola.length && !s.aborted) await s.writeSSE({ data: '', event: 'latido' });
+      }
+    });
+  });
 
   // Interfaz web compilada (SPA)
   app.get('*', (c) => {

@@ -1,0 +1,315 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { ChildProcess } from 'node:child_process';
+import { db } from '../db.js';
+import { PROYECTOS_DIR } from '../config.js';
+import { emitir } from '../eventos.js';
+import { ahora } from '../util.js';
+import { estilo as cargarEstilo, fasesDe, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
+import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
+import { prepararEntrada, esLink } from '../ingest/entrada.js';
+
+export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
+
+export interface Proyecto {
+  id: string; titulo: string; estilo: string; origen: string; tipo_origen: 'link' | 'archivo' | 'subida';
+  carpeta: string; fase_actual: string | null; estado: string; creado: string;
+}
+export interface Fase {
+  proyecto_id: string; nombre: string; orden: number; estado: EstadoFase; sesion_id: string | null;
+  mensaje: string | null; rondas: number; etapa: string | null; actualizado: string | null;
+}
+
+const enMarcha = new Map<string, ChildProcess>();
+const ocupados = new Set<string>();
+
+// Al arrancar, lo que estaba en marcha se quedó sin proceso.
+db.prepare("UPDATE fases SET estado = 'interrumpida', mensaje = 'La plataforma se cerró mientras esta fase trabajaba. Pulsa Reintentar.' WHERE estado = 'en_curso'").run();
+
+export const rutas = (p: Pick<Proyecto, 'carpeta'>) => ({
+  raiz: p.carpeta,
+  entrada: path.join(p.carpeta, 'entrada'),
+  trabajo: path.join(p.carpeta, 'trabajo'),
+  logs: path.join(p.carpeta, 'logs'),
+});
+
+export function proyecto(id: string): Proyecto | undefined {
+  return db.prepare('SELECT * FROM proyectos WHERE id = ?').get(id) as Proyecto | undefined;
+}
+export function proyectos(): Proyecto[] {
+  return db.prepare('SELECT * FROM proyectos ORDER BY creado DESC').all() as Proyecto[];
+}
+export function fases(id: string): Fase[] {
+  return db.prepare('SELECT * FROM fases WHERE proyecto_id = ? ORDER BY orden').all(id) as Fase[];
+}
+function fase(id: string, nombre: string): Fase {
+  return db.prepare('SELECT * FROM fases WHERE proyecto_id = ? AND nombre = ?').get(id, nombre) as Fase;
+}
+
+function ponerFase(id: string, nombre: string, cambios: Partial<Pick<Fase, 'estado' | 'mensaje' | 'sesion_id' | 'etapa' | 'rondas'>>) {
+  const f = { ...fase(id, nombre), ...cambios };
+  db.prepare('UPDATE fases SET estado = ?, mensaje = ?, sesion_id = ?, etapa = ?, rondas = ?, actualizado = ? WHERE proyecto_id = ? AND nombre = ?')
+    .run(f.estado, f.mensaje, f.sesion_id, f.etapa, f.rondas, ahora(), id, nombre);
+  const estadoProyecto = f.estado === 'hecha' ? 'en_curso' : f.estado;
+  db.prepare('UPDATE proyectos SET fase_actual = ?, estado = ? WHERE id = ?').run(nombre, estadoProyecto, id);
+  emitir(id, nombre, 'fase', { estado: f.estado, mensaje: f.mensaje, etapa: f.etapa });
+}
+
+function slug(s: string) {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'video';
+}
+
+export function crearProyecto(datos: { estilo: string; titulo?: string; origen?: string; subida?: boolean }): Proyecto {
+  const e = cargarEstilo(datos.estilo);
+  if (!e) throw new Error(`No existe el estilo «${datos.estilo}»`);
+  if (e.errores.length) throw new Error(`El estilo tiene errores: ${e.errores.join('; ')}`);
+  const origen = (datos.origen ?? '').trim().replace(/^"|"$/g, '');
+  if (!datos.subida) {
+    if (!origen) throw new Error('Pega un link o la ruta de un vídeo');
+    if (!esLink(origen) && !fs.existsSync(origen)) throw new Error(`No existe el archivo: ${origen}`);
+  }
+  const titulo = datos.titulo?.trim() || (datos.subida ? 'Vídeo subido' : esLink(origen) ? 'Vídeo nuevo' : path.basename(origen, path.extname(origen)));
+  const fecha = new Date();
+  const id = `${fecha.toISOString().slice(0, 10)}-${slug(titulo)}-${Math.random().toString(36).slice(2, 6)}`;
+  const carpeta = path.join(PROYECTOS_DIR, id);
+  const p: Proyecto = {
+    id, titulo, estilo: e.id, origen: datos.subida ? '' : origen, tipo_origen: datos.subida ? 'subida' : esLink(origen) ? 'link' : 'archivo',
+    carpeta, fase_actual: 'entrada', estado: 'pendiente', creado: fecha.toISOString(),
+  };
+  const r = rutas(p);
+  for (const d of [r.entrada, r.logs]) fs.mkdirSync(d, { recursive: true });
+  if (e.plantilla) {
+    fs.cpSync(path.join(e.dir, e.plantilla), r.trabajo, {
+      recursive: true, filter: (src) => !/[\\/](node_modules|out|\.git)([\\/]|$)/.test(path.relative(path.join(e.dir, e.plantilla!), src)),
+    });
+  } else fs.mkdirSync(r.trabajo, { recursive: true });
+  db.transaction(() => {
+    db.prepare('INSERT INTO proyectos (id, titulo, estilo, origen, tipo_origen, carpeta, fase_actual, estado, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.id, p.titulo, p.estilo, p.origen, p.tipo_origen, p.carpeta, p.fase_actual, p.estado, p.creado);
+    fasesDe(e).forEach((n, i) => db.prepare('INSERT INTO fases (proyecto_id, nombre, orden) VALUES (?, ?, ?)').run(id, n, i));
+  })();
+  emitir(id, null, 'aviso', { texto: `Proyecto creado con el estilo ${e.nombre}.` });
+  if (!datos.subida) lanzar(id, 'entrada');
+  return p;
+}
+
+/** Guarda el vídeo subido desde el navegador y empieza la fase de entrada. */
+export async function recibirSubida(id: string, nombre: string, cuerpo: ReadableStream<Uint8Array>) {
+  const p = proyecto(id);
+  if (!p) throw new Error('No existe el proyecto');
+  if (p.tipo_origen !== 'subida' || p.origen) throw new Error('Este proyecto no espera un archivo');
+  const ext = (path.extname(nombre).toLowerCase().match(/^\.(mp4|mov|mkv|webm|avi|m4v)$/) ?? ['.mp4'])[0];
+  const destino = path.join(rutas(p).entrada, `subida${ext}`);
+  const { Readable } = await import('node:stream');
+  const { pipeline } = await import('node:stream/promises');
+  await pipeline(Readable.fromWeb(cuerpo as any), fs.createWriteStream(destino));
+  db.prepare('UPDATE proyectos SET origen = ?, titulo = CASE WHEN titulo = ? THEN ? ELSE titulo END WHERE id = ?')
+    .run(destino, 'Vídeo subido', path.basename(nombre, path.extname(nombre)), id);
+  lanzar(id, 'entrada');
+}
+
+/** Ejecuta una fase en segundo plano (un proyecto no corre dos cosas a la vez). */
+function lanzar(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean } = {}) {
+  if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
+  ocupados.add(id);
+  void ejecutarFase(id, nombre, opciones)
+    .catch((e) => ponerFase(id, nombre, { estado: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+    .finally(() => ocupados.delete(id));
+}
+
+async function ejecutarFase(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean }) {
+  const p = proyecto(id)!;
+  const e = cargarEstilo(p.estilo);
+  if (!e) throw new Error(`El estilo «${p.estilo}» ya no existe`);
+  if (nombre === 'entrada') return faseEntrada(p, e);
+  const cfg = e.fases[nombre];
+  const f = fase(id, nombre);
+  let etapa = f.etapa ?? 'claude';
+  // Reintentar tras un fallo local repite solo lo local; un comentario del usuario siempre vuelve a Claude.
+  if (opciones.comentario || !opciones.continuar || etapa === 'claude') etapa = 'claude';
+
+  if (etapa === 'claude') {
+    ponerFase(id, nombre, { estado: 'en_curso', etapa: 'claude', mensaje: 'Claude está trabajando…' });
+    const r = await turnoClaude(p, e, nombre, cfg, f, opciones);
+    if (!r.ok) {
+      const estado: EstadoFase = r.limite ? 'limite' : r.sinSesion ? 'sin_sesion' : r.cancelado ? 'interrumpida' : 'error';
+      const mensaje = r.limite ? `Se alcanzó el límite de uso de la suscripción. Reanuda cuando se libere el límite. (${r.texto})`
+        : r.sinSesion ? 'Claude Code no tiene sesión iniciada: abre una terminal, ejecuta «claude» y usa /login. Después pulsa Reintentar.'
+        : r.texto;
+      return ponerFase(id, nombre, { estado, mensaje });
+    }
+  }
+  if (etapa === 'claude' || etapa === 'local') {
+    ponerFase(id, nombre, { estado: 'en_curso', etapa: 'local', mensaje: 'Ejecutando comandos locales…' });
+    const comandos = [...(cfg.local ?? []), ...(cfg.verificar ? [cfg.verificar] : [])];
+    for (const comando of comandos) {
+      const esVerificar = comando === cfg.verificar && comando !== undefined;
+      emitir(id, nombre, 'trabajo', { nombre: comando, estado: 'cola' });
+      let ultimo = 0;
+      const t = await encolar({
+        nombre: comando, comando, cwd: rutas(p).trabajo, recurso: esVerificar ? 'cpu' : cfg.recurso ?? 'cpu', proyectoId: id, fase: nombre,
+        carpetaLogs: rutas(p).logs,
+        onLinea: (l) => { const ya = Date.now(); if (ya - ultimo > 1500) { ultimo = ya; emitir(id, nombre, 'progreso', { comando, texto: l.slice(0, 300) }); } },
+      });
+      emitir(id, nombre, 'trabajo', { nombre: comando, estado: t.ok ? 'ok' : t.cancelado ? 'cancelado' : 'error', resumen: t.resumen, log: t.log });
+      if (!t.ok) {
+        return ponerFase(id, nombre, {
+          estado: t.cancelado ? 'interrumpida' : 'error',
+          mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que Claude lo corrija (recibe este error) o «Reintentar» para repetir los comandos.`,
+        });
+      }
+    }
+  }
+  const faltan = (cfg.entregables ?? []).filter((r) => !fs.existsSync(path.join(rutas(p).trabajo, r)));
+  if (faltan.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'local', mensaje: `Faltan entregables: ${faltan.join(', ')}` });
+
+  if (cfg.pausa === false) {
+    ponerFase(id, nombre, { estado: 'hecha', etapa: 'hecha', mensaje: 'Terminada.' });
+    return avanzar(id, e, nombre);
+  }
+  ponerFase(id, nombre, { estado: 'esperando', etapa: 'aprobar', mensaje: 'Revisa y aprueba, o pide cambios.' });
+}
+
+function instruccionInicial(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo): string {
+  const r = rutas(p);
+  const extra = [...(cfg.local ?? []), ...(cfg.verificar ? [cfg.verificar] : [])];
+  return `Trabajas dentro de la Plataforma de vídeos: estilo «${e.nombre}», fase «${cfg.titulo ?? nombre}», proyecto «${p.titulo}».
+
+Modo no interactivo: nadie puede contestarte durante esta ejecución. Si necesitas una decisión del usuario, termina y
+déjala escrita${cfg.documento ? ` en ${cfg.documento}` : ''} y al final de tu respuesta; el usuario contestará y seguirás en esta
+misma conversación.
+
+Rutas:
+- Carpeta de trabajo (directorio actual): ${r.trabajo}
+- Material de entrada (solo lectura; empieza por RESUMEN.md): ${r.entrada}
+- Skill del estilo (solo lectura, no la modifiques): ${path.join(e.dir, e.skill)}
+- ESTADO.md de la carpeta de trabajo es lo único que pasa a la fase siguiente: léelo al empezar y déjalo al día al terminar (máximo 40 líneas).
+${extra.length ? `- Al terminar tú, la plataforma ejecutará en su cola local, en este orden: ${extra.join(' → ')}. No los lances tú.\n` : ''}${cfg.documento ? `- El usuario aprobará leyendo ${cfg.documento}.\n` : ''}
+Respuesta final corta (máximo 10 líneas), en español.
+
+--- Instrucciones de la fase ---
+
+${fs.readFileSync(path.join(e.dir, cfg.instrucciones), 'utf8')}`;
+}
+
+async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean }): Promise<ResultadoClaude> {
+  const r = rutas(p);
+  let prompt: string;
+  let resume: string | undefined;
+  if (f.sesion_id && (o.comentario || o.continuar)) {
+    resume = f.sesion_id;
+    const ultimoError = f.estado === 'error' && f.etapa === 'local' ? `\n\nÚltimo error de los comandos locales:\n${f.mensaje}` : '';
+    prompt = o.comentario
+      ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.`
+      : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
+  } else {
+    prompt = instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');
+  }
+  if (o.comentario) emitir(p.id, nombre, 'usuario', { texto: o.comentario });
+  const correr = (prompt: string, resume?: string) => {
+    const { proceso, resultado } = lanzarClaude({
+      cwd: r.trabajo, prompt, resume, modelo: cfg.modelo, esfuerzo: cfg.esfuerzo,
+      herramientas: e.herramientas_permitidas, carpetasExtra: [r.entrada, path.join(e.dir, e.skill)],
+      logFile: path.join(r.logs, `claude-${nombre}.jsonl`),
+      onEvento: (ev) => {
+        if (ev.tipo === 'inicio') ponerFase(p.id, nombre, { sesion_id: ev.sesionId });
+        emitir(p.id, nombre, 'claude', ev as unknown as Record<string, unknown>);
+      },
+    });
+    enMarcha.set(p.id, proceso);
+    return resultado.finally(() => enMarcha.delete(p.id));
+  };
+  let res = await correr(prompt, resume);
+  // La sesión anterior ya no existe (p. ej. borrada): empezar limpia con las instrucciones y el comentario.
+  if (!res.ok && resume && /no conversation found|session.*not found/i.test(res.texto)) {
+    emitir(p.id, nombre, 'aviso', { texto: 'La sesión anterior no está disponible: empiezo una nueva para esta fase.' });
+    res = await correr(instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : ''));
+  }
+  ponerFase(p.id, nombre, { rondas: fase(p.id, nombre).rondas + 1 });
+  emitir(p.id, nombre, 'resultado', { ok: res.ok, texto: res.texto, costeUsd: res.costeUsd, duracionMs: res.duracionMs, turnos: res.turnos });
+  return res;
+}
+
+async function faseEntrada(p: Proyecto, e: Estilo) {
+  const r = rutas(p);
+  ponerFase(p.id, 'entrada', { estado: 'en_curso', etapa: 'local', mensaje: 'Preparando el material de entrada…' });
+  const aviso = (texto: string) => emitir(p.id, 'entrada', 'progreso', { texto });
+  // Las dependencias del proyecto (npm ci…) se instalan a la vez que se descarga y analiza el vídeo.
+  const preparar = (async () => {
+    for (const comando of e.preparar ?? []) {
+      aviso(`Preparando el proyecto: ${comando}`);
+      const t = await encolar({ nombre: comando, comando, cwd: r.trabajo, recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });
+      emitir(p.id, 'entrada', 'trabajo', { nombre: comando, estado: t.ok ? 'ok' : 'error', resumen: t.resumen, log: t.log });
+      if (!t.ok) throw new Error(`Falló «${comando}» al preparar el proyecto:\n${t.resumen}`);
+    }
+  })();
+  const [datos] = await Promise.all([
+    prepararEntrada({ origen: p.origen, carpeta: r.entrada, proyectoId: p.id, carpetaLogs: r.logs, aviso }),
+    preparar,
+  ]);
+  if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
+  emitir(p.id, 'entrada', 'documento', { ruta: 'entrada/RESUMEN.md' });
+  ponerFase(p.id, 'entrada', { estado: 'hecha', etapa: 'hecha', mensaje: `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.` });
+  avanzar(p.id, e, 'entrada');
+}
+
+function avanzar(id: string, e: Estilo, actual: string) {
+  const orden = fasesDe(e);
+  const siguiente = orden[orden.indexOf(actual) + 1];
+  if (!siguiente) {
+    db.prepare("UPDATE proyectos SET estado = 'terminado' WHERE id = ?").run(id);
+    emitir(id, actual, 'terminado', { texto: 'Proyecto terminado.' });
+    return;
+  }
+  // Pasar a la siguiente fase dentro del mismo «lanzar»: se libera el candado y se vuelve a tomar.
+  setImmediate(() => {
+    try { lanzar(id, siguiente); } catch (x) { emitir(id, siguiente, 'aviso', { texto: String(x) }); }
+  });
+}
+
+function faseActual(id: string): Fase {
+  const p = proyecto(id);
+  if (!p) throw new Error('No existe el proyecto');
+  return fase(id, p.fase_actual ?? 'entrada');
+}
+
+export function aprobar(id: string) {
+  const f = faseActual(id);
+  if (f.estado !== 'esperando') throw new Error('No hay nada que aprobar ahora');
+  const e = cargarEstilo(proyecto(id)!.estilo)!;
+  emitir(id, f.nombre, 'usuario', { texto: '✔ Aprobado' });
+  ponerFase(id, f.nombre, { estado: 'hecha', etapa: 'hecha', mensaje: 'Aprobada.' });
+  avanzar(id, e, f.nombre);
+}
+
+export function pedirCambios(id: string, texto: string) {
+  if (!texto.trim()) throw new Error('Escribe qué quieres cambiar');
+  const f = faseActual(id);
+  if (f.nombre === 'entrada') throw new Error('La fase de entrada no usa a Claude: pulsa Reintentar');
+  if (!['esperando', 'error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('Espera a que termine la fase');
+  lanzar(id, f.nombre, { comentario: texto.trim() });
+}
+
+export function reintentar(id: string) {
+  const f = faseActual(id);
+  if (!['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('No hay nada que reintentar');
+  lanzar(id, f.nombre, { continuar: f.nombre !== 'entrada' });
+}
+
+export function cancelar(id: string) {
+  const h = enMarcha.get(id);
+  if (h) matarArbol(h);
+  cancelarTrabajos(id);
+}
+
+export function trabajando(id: string) {
+  return ocupados.has(id);
+}
+
+/** Resuelve una ruta pedida por la interfaz dentro de la carpeta del proyecto (sin salir de ella). */
+export function rutaSegura(p: Proyecto, rel: string): string | null {
+  const base = path.resolve(p.carpeta);
+  const ruta = path.resolve(base, rel.startsWith('entrada/') || rel.startsWith('logs/') ? rel : path.join('trabajo', rel));
+  return ruta.startsWith(base + path.sep) && fs.existsSync(ruta) && fs.statSync(ruta).isFile() ? ruta : null;
+}

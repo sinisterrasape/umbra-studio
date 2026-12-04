@@ -5,9 +5,9 @@ import fs from 'node:fs';
 /** Raíz del repositorio (PLATAFORMA/). */
 export const ROOT = path.resolve(fileURLToPath(new URL('../../../', import.meta.url)));
 export const PORT = Number(process.env.PLATAFORMA_PORT ?? 4317);
-export const ESTILOS_DIR = path.join(ROOT, 'estilos');
+export const ESTILOS_DIR = process.env.PLATAFORMA_ESTILOS ?? path.join(ROOT, 'estilos');
 export const PROYECTOS_DIR = process.env.PLATAFORMA_PROYECTOS ?? path.join(ROOT, 'proyectos');
-export const DATOS_DIR = path.join(ROOT, 'datos');
+export const DATOS_DIR = process.env.PLATAFORMA_DATOS ?? path.join(ROOT, 'datos');
 export const WEB_DIST = path.join(ROOT, 'apps', 'web', 'dist');
 
 /** Ejecutable de Claude Code. PLATAFORMA_CLAUDE_FAKE=ruta.js sustituye el CLI por un simulador (pruebas). */

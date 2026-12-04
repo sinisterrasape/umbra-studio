@@ -26,3 +26,8 @@ CREATE TABLE IF NOT EXISTS trabajos (
   codigo INTEGER, log TEXT, resumen TEXT, creado TEXT NOT NULL, inicio TEXT, fin TEXT
 );
 `);
+
+// Migraciones sencillas (columnas añadidas después de crear la tabla).
+for (const sql of ["ALTER TABLE fases ADD COLUMN etapa TEXT"]) {
+  try { db.exec(sql); } catch { /* ya existe */ }
+}
