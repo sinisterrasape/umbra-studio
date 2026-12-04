@@ -22,6 +22,8 @@
 - Verificado: YouTube, Instagram (post público), Facebook y archivo local descargan; flujo completo en el navegador.
 
 ## Pendiente / avisos
+- Arrancar SIEMPRE con iniciar.cmd (ventana propia): si el servidor es hijo de una sesión de Claude, muere al cerrarla
+  («Failed to fetch», 2026-12-04). La web avisa si está caída y se reconecta sola; /api/salud; errores en datos/errores.log.
 - Inicio de sesión integrado: Inicio/Nuevo muestran «Conecta tu cuenta de Claude» (bloquea crear sin sesión); el botón
   abre una ventana con `claude auth login --claudeai` y la web consulta `/api/claude/sesion` cada 3 s. Una fase
   parada por «sin sesión» reintenta sola al conectar. Aún sin sesión (2026-12-04): no se ha probado `claude -p` real.

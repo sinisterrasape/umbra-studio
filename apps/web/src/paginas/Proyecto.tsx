@@ -22,11 +22,15 @@ export function PaginaProyecto({ id }: { id: string }) {
 
   useEffect(() => {
     let ultimo = 0;
-    api<DetalleProyecto>(`/api/proyectos/${id}`).then((x) => {
+    const sincronizar = () => api<DetalleProyecto>(`/api/proyectos/${id}`).then((x) => {
       setD(x);
       setEventos(x.eventos);
+      setError('');
       ultimo = x.eventos.at(-1)?.id ?? 0;
-    }, (e) => setError(String(e)));
+    }, (e) => setError(e instanceof Error ? e.message : String(e)));
+    sincronizar();
+    // Si la plataforma se cerró y vuelve, se recupera el estado completo (EventSource se reconecta solo).
+    window.addEventListener('plataforma-reconectada', sincronizar);
     const es = new EventSource(`/api/proyectos/${id}/eventos`);
     es.addEventListener('evento', (m) => {
       const ev: Evento = JSON.parse((m as MessageEvent).data);
@@ -35,7 +39,10 @@ export function PaginaProyecto({ id }: { id: string }) {
       setEventos((xs) => [...xs, ev].slice(-800));
       if (['fase', 'trabajo', 'terminado', 'resultado', 'documento'].includes(ev.tipo)) recargarPronto();
     });
-    return () => es.close();
+    return () => {
+      es.close();
+      window.removeEventListener('plataforma-reconectada', sincronizar);
+    };
   }, [id, recargarPronto]);
 
   if (error && !d) return <p className="error">{error}</p>;

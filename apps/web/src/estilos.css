@@ -89,3 +89,4 @@ label { display: block; margin: 14px 0 6px; color: var(--suave); font-size: 13px
 .panel.sesion.mal { border-color: var(--mal); }
 .panel.sesion h3 { margin-top: 0; }
 .sesion-ok { color: var(--ok); font-size: 13px; }
+.caida { background: #4a1d1d; border-bottom: 1px solid var(--mal); padding: 10px 24px; color: #ffd9d9; }

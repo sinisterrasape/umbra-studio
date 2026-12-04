@@ -14,8 +14,26 @@ function useRuta() {
   return ruta;
 }
 
+/** Comprueba cada 4 s que el servidor local sigue vivo; al volver, avisa a las páginas para que se pongan al día. */
+function useConexion() {
+  const [viva, setViva] = useState(true);
+  useEffect(() => {
+    let antes = true;
+    const t = setInterval(async () => {
+      let ok = false;
+      try { ok = (await fetch('/api/salud', { cache: 'no-store' })).ok; } catch { ok = false; }
+      if (ok && !antes) window.dispatchEvent(new Event('plataforma-reconectada'));
+      antes = ok;
+      setViva(ok);
+    }, 4000);
+    return () => clearInterval(t);
+  }, []);
+  return viva;
+}
+
 export function App() {
   const ruta = useRuta();
+  const viva = useConexion();
   const [, seccion, param] = ruta.split('/');
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
   if (!seccion) pagina = <Inicio />;
@@ -31,6 +49,12 @@ export function App() {
           <a href="#/ajustes">Ajustes</a>
         </nav>
       </header>
+      {!viva && (
+        <div className="caida">
+          ⚠ La plataforma está cerrada. Ábrela con <b>iniciar.cmd</b> (doble clic en la carpeta PLATAFORMA): esta página se
+          reconecta sola y tus proyectos siguen donde estaban.
+        </div>
+      )}
       <main>{pagina}</main>
     </>
   );

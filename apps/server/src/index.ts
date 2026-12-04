@@ -1,8 +1,28 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { crearApp } from './api/app.js';
-import { PORT } from './config.js';
+import { DATOS_DIR, PORT } from './config.js';
+
+// Un fallo inesperado se anota y el servidor sigue vivo: los proyectos en pausa no deben perder su interfaz.
+const registro = path.join(DATOS_DIR, 'errores.log');
+const anotar = (tipo: string, e: unknown) => {
+  const texto = `${new Date().toISOString()} ${tipo}: ${e instanceof Error ? e.stack : String(e)}\n`;
+  console.error(texto);
+  try { fs.appendFileSync(registro, texto); } catch { /* sin disco: solo consola */ }
+};
+process.on('uncaughtException', (e) => anotar('uncaughtException', e));
+process.on('unhandledRejection', (e) => anotar('unhandledRejection', e));
 
 const app = crearApp();
-serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
+const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
   console.log(`Plataforma lista en http://localhost:${PORT}`);
+  console.log('Deja esta ventana abierta mientras uses la plataforma (cerrarla la apaga; los proyectos no se pierden).');
+});
+servidor.on('error', (e: NodeJS.ErrnoException) => {
+  if (e.code === 'EADDRINUSE') {
+    console.log(`La plataforma ya está abierta en http://localhost:${PORT}`);
+    process.exit(0);
+  }
+  anotar('servidor', e);
 });

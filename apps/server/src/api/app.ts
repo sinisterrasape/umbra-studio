@@ -54,6 +54,7 @@ export function crearApp() {
 
   app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
 
+  app.get('/api/salud', (c) => c.json({ ok: true }));
   app.get('/api/claude/sesion', async (c) => c.json(await estadoSesion()));
   app.post('/api/claude/login', (c) => {
     try { abrirInicioSesion(); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 500); }
