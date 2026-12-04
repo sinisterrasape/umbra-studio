@@ -37,6 +37,14 @@ async function whisper(): Promise<Herramienta> {
   };
 }
 
+async function tiktok(): Promise<Herramienta> {
+  const r = await ejecutar('python', ['-c', 'import curl_cffi'], { timeoutMs: 30000 });
+  return {
+    id: 'curl_cffi', nombre: 'curl_cffi (links de TikTok)', ok: r.codigo === 0, obligatoria: false,
+    detalle: r.codigo === 0 ? 'instalado' : 'No instalado: los links de TikTok fallarán (python -m pip install curl_cffi)',
+  };
+}
+
 function espacio(): Herramienta {
   try {
     const s = fs.statfsSync(PROYECTOS_DIR);
@@ -57,6 +65,7 @@ export async function comprobarHerramientas(): Promise<Herramienta[]> {
     version('python', 'Python', 'python', ['--version']),
     gpu(),
     whisper(),
+    tiktok(),
     Promise.resolve(espacio()),
   ]);
 }

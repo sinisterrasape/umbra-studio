@@ -1,0 +1,183 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { encolar } from '../jobs/cola.js';
+import { ejecutar } from '../util.js';
+
+const SCRIPT_WHISPER = fileURLToPath(new URL('../../scripts/transcribir.py', import.meta.url));
+
+export interface OpcionesEntrada {
+  /** Link (http/https) o ruta de un archivo de vídeo local. */
+  origen: string;
+  carpeta: string; // <proyecto>/entrada
+  proyectoId?: string;
+  carpetaLogs?: string;
+  aviso?: (texto: string) => void;
+}
+
+export interface DatosEntrada {
+  video: string;
+  duracion: number;
+  ancho: number;
+  alto: number;
+  fps: number;
+  titulo?: string;
+  transcripcion: 'subtitulos' | 'whisper' | 'ninguna';
+}
+
+export const esLink = (s: string) => /^https?:\/\//i.test(s.trim());
+
+export function plataformaDe(link: string): string {
+  const h = (() => { try { return new URL(link).hostname.toLowerCase(); } catch { return ''; } })();
+  if (/youtube\.com|youtu\.be/.test(h)) return 'YouTube';
+  if (/instagram\.com/.test(h)) return 'Instagram';
+  if (/facebook\.com|fb\.watch/.test(h)) return 'Facebook';
+  if (/tiktok\.com/.test(h)) return 'TikTok';
+  return h || 'desconocida';
+}
+
+const paso = (o: OpcionesEntrada, nombre: string, comando: string[], recurso: 'cpu' | 'gpu' = 'cpu') =>
+  encolar({ nombre, comando, cwd: o.carpeta, recurso, proyectoId: o.proyectoId, fase: 'entrada', carpetaLogs: o.carpetaLogs });
+
+/** Fase 1 común a todos los estilos: descargar o copiar, ffprobe, audio, fotogramas y transcripción. Todo local. */
+export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada> {
+  const aviso = o.aviso ?? (() => {});
+  fs.mkdirSync(path.join(o.carpeta, 'fotogramas'), { recursive: true });
+  let video: string;
+  let titulo: string | undefined;
+  let descripcion = '';
+  let autor = '';
+
+  if (esLink(o.origen)) {
+    aviso(`Descargando de ${plataformaDe(o.origen)} con yt-dlp…`);
+    const r = await paso(o, 'descarga', ['yt-dlp', '--no-playlist', '--no-progress', '-f', 'bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b',
+      '--merge-output-format', 'mp4', '--write-info-json', '-o', 'original.%(ext)s', o.origen]);
+    if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}`);
+    video = buscar(o.carpeta, /^original\.(mp4|mkv|webm|mov)$/) ?? '';
+    if (!video) throw new Error('yt-dlp terminó pero no aparece el vídeo descargado');
+    try {
+      const info = JSON.parse(fs.readFileSync(path.join(o.carpeta, 'original.info.json'), 'utf8'));
+      titulo = info.title;
+      descripcion = info.description ?? '';
+      autor = info.uploader ?? info.channel ?? '';
+    } catch { /* sin info.json */ }
+    // Subtítulos aparte: si fallan (429, no existen) la descarga sigue siendo válida.
+    aviso('Buscando subtítulos…');
+    await paso(o, 'subtitulos', ['yt-dlp', '--no-playlist', '--skip-download', '--write-subs', '--write-auto-subs',
+      '--sub-langs', 'es,es-orig,en,en-orig', '--sub-format', 'vtt', '-o', 'subs.%(ext)s', o.origen]);
+  } else {
+    const ruta = o.origen.trim().replace(/^"|"$/g, '');
+    if (!fs.existsSync(ruta)) throw new Error(`No existe el archivo: ${ruta}`);
+    video = `original${path.extname(ruta).toLowerCase() || '.mp4'}`;
+    if (path.resolve(ruta) !== path.resolve(o.carpeta, video)) {
+      aviso('Copiando el archivo local…');
+      await fs.promises.copyFile(ruta, path.join(o.carpeta, video));
+    }
+    titulo = path.basename(ruta, path.extname(ruta));
+  }
+
+  aviso('Leyendo datos del vídeo (ffprobe)…');
+  const pr = await ejecutar('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', video], { cwd: o.carpeta });
+  if (pr.codigo !== 0) throw new Error(`ffprobe no reconoce el vídeo:\n${pr.error.slice(-1500)}`);
+  fs.writeFileSync(path.join(o.carpeta, 'ffprobe.json'), pr.salida);
+  const probe = JSON.parse(pr.salida);
+  const v = probe.streams.find((s: any) => s.codec_type === 'video');
+  const tieneAudio = probe.streams.some((s: any) => s.codec_type === 'audio');
+  if (!v) throw new Error('El archivo no tiene pista de vídeo');
+  const duracion = Number(probe.format.duration ?? v.duration ?? 0);
+  const [n, d] = String(v.avg_frame_rate ?? '0/1').split('/').map(Number);
+  const datos: DatosEntrada = { video, duracion, ancho: v.width, alto: v.height, fps: d ? Math.round((n / d) * 100) / 100 : 0, titulo, transcripcion: 'ninguna' };
+
+  aviso('Extrayendo audio y fotogramas…');
+  const total = 24;
+  const [audio, fotos] = await Promise.all([
+    tieneAudio ? paso(o, 'audio', ['ffmpeg', '-y', '-hide_banner', '-i', video, '-vn', '-ac', '1', '-ar', '16000', 'audio.wav']) : Promise.resolve(null),
+    paso(o, 'fotogramas', ['ffmpeg', '-y', '-hide_banner', '-i', video, '-vf', `fps=${(total / Math.max(duracion, 1)).toFixed(5)},scale=480:-2`,
+      '-frames:v', String(total), '-q:v', '4', 'fotogramas/%03d.jpg']),
+  ]);
+  if (audio && !audio.ok) aviso('No se pudo extraer el audio (sigo sin él).');
+  if (!fotos.ok) throw new Error(`No se pudieron extraer los fotogramas:\n${fotos.resumen}`);
+  await paso(o, 'hoja', ['ffmpeg', '-y', '-hide_banner', '-i', 'fotogramas/%03d.jpg', '-vf', 'scale=320:-2,tile=6x4:padding=4', '-frames:v', '1', 'hoja_fotogramas.jpg']);
+
+  // Transcripción: subtítulos del vídeo si los hay; si no, Whisper (si está instalado).
+  const vtt = preferirSub(o.carpeta);
+  if (vtt) {
+    fs.writeFileSync(path.join(o.carpeta, 'transcripcion.txt'), `# Transcripción (subtítulos: ${vtt})\n\n${vttATexto(fs.readFileSync(path.join(o.carpeta, vtt), 'utf8'))}`);
+    datos.transcripcion = 'subtitulos';
+  } else if (tieneAudio && audio?.ok) {
+    const w = await ejecutar('python', ['-c', 'import faster_whisper'], { timeoutMs: 30000 });
+    if (w.codigo === 0) {
+      aviso('Transcribiendo con Whisper…');
+      const t = await paso(o, 'whisper', ['python', SCRIPT_WHISPER, 'audio.wav', 'transcripcion.txt'], 'gpu');
+      if (t.ok) datos.transcripcion = 'whisper';
+    }
+  }
+  if (datos.transcripcion === 'ninguna') {
+    fs.writeFileSync(path.join(o.carpeta, 'transcripcion.txt'), tieneAudio
+      ? '(Sin transcripción: el vídeo no trae subtítulos y Whisper no está instalado. Usa el audio y los fotogramas.)\n'
+      : '(El vídeo no tiene audio.)\n');
+  }
+
+  fs.writeFileSync(path.join(o.carpeta, 'RESUMEN.md'), resumen(o.origen, datos, autor, descripcion, tieneAudio));
+  fs.writeFileSync(path.join(o.carpeta, 'entrada.json'), JSON.stringify(datos, null, 2));
+  return datos;
+}
+
+/** Consejo para los fallos de descarga más habituales. */
+export function pistaDescarga(link: string, log: string): string {
+  if (/impersonat|IP address is blocked/i.test(log) && plataformaDe(link) === 'TikTok')
+    return '\n\nTikTok exige suplantación de navegador: instala `python -m pip install curl_cffi` y reintenta.';
+  if (/cookies|login|logged-in|empty media/i.test(log))
+    return '\n\nEl vídeo parece privado o requiere iniciar sesión: descárgalo tú y súbelo como archivo.';
+  return '';
+}
+
+function buscar(dir: string, re: RegExp) {
+  return fs.readdirSync(dir).find((f) => re.test(f));
+}
+
+function preferirSub(dir: string) {
+  const subs = fs.readdirSync(dir).filter((f) => f.endsWith('.vtt'));
+  for (const pref of ['.es.vtt', '.es-orig.vtt', '.en-orig.vtt', '.en.vtt']) {
+    const f = subs.find((s) => s.endsWith(pref));
+    if (f) return f;
+  }
+  return subs[0];
+}
+
+/** Convierte WebVTT (incluidos los subtítulos automáticos de YouTube, que repiten líneas) en texto con marcas de tiempo. */
+export function vttATexto(vtt: string): string {
+  const salida: string[] = [];
+  let ultimo = '';
+  for (const bloque of vtt.replace(/\r/g, '').split(/\n\n+/)) {
+    const lineas = bloque.split('\n');
+    const i = lineas.findIndex((l) => l.includes('-->'));
+    if (i < 0) continue;
+    const inicio = lineas[i].split('-->')[0].trim().replace(/\.\d+$/, '').replace(/^00:/, '');
+    for (const l of lineas.slice(i + 1)) {
+      const t = l.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').trim();
+      if (!t || t === ultimo) continue;
+      ultimo = t;
+      salida.push(`[${inicio}] ${t}`);
+    }
+  }
+  return salida.join('\n') + '\n';
+}
+
+function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: string, audio: boolean) {
+  const min = Math.floor(d.duracion / 60), seg = Math.round(d.duracion % 60);
+  return `# Material de entrada
+
+- Origen: ${origen}${esLink(origen) ? ` (${plataformaDe(origen)})` : ' (archivo local)'}
+- Título: ${d.titulo ?? '—'}${autor ? `\n- Autor: ${autor}` : ''}
+- Duración: ${min}:${String(seg).padStart(2, '0')} · ${d.ancho}×${d.alto} · ${d.fps} fps · ${d.alto > d.ancho ? 'vertical' : 'horizontal'}
+- Audio: ${audio ? 'sí (audio.wav, mono 16 kHz)' : 'no'}
+- Transcripción: ${d.transcripcion} → transcripcion.txt
+
+## Archivos
+- \`${d.video}\`: vídeo original
+- \`hoja_fotogramas.jpg\`: 24 fotogramas repartidos por todo el vídeo en una sola imagen (6×4, en orden)
+- \`fotogramas/001.jpg … 024.jpg\`: los mismos fotogramas sueltos (480 px)
+- \`transcripcion.txt\`, \`ffprobe.json\`${esLink(origen) ? ', `original.info.json`' : ''}
+${descripcion ? `\n## Descripción original\n${descripcion.slice(0, 1500)}\n` : ''}`;
+}
