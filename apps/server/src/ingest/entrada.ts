@@ -52,7 +52,7 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
     aviso(`Descargando de ${plataformaDe(o.origen)} con yt-dlp…`);
     const r = await paso(o, 'descarga', ['yt-dlp', '--no-playlist', '--no-progress', '-f', 'bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b',
       '--merge-output-format', 'mp4', '--write-info-json', '-o', 'original.%(ext)s', o.origen]);
-    if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}`);
+    if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}${pistaDescarga(o.origen, r.resumen)}`);
     video = buscar(o.carpeta, /^original\.(mp4|mkv|webm|mov)$/) ?? '';
     if (!video) throw new Error('yt-dlp terminó pero no aparece el vídeo descargado');
     try {

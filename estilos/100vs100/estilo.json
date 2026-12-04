@@ -1,0 +1,37 @@
+{
+  "id": "100vs100",
+  "nombre": "100 vs 100",
+  "descripcion": "Simulación voxel de dos grupos de 100 personajes compitiendo por una meta. Narrador neural, Short vertical, doblaje a 10 idiomas y subtítulos.",
+  "miniatura": "miniatura.jpg",
+  "skill": "skill/100vs100",
+  "plantilla": "skill/100vs100/template",
+  "preparar": ["npm ci --no-audit --no-fund"],
+  "fases": {
+    "analisis": {
+      "titulo": "Análisis",
+      "modelo": "opus", "esfuerzo": "high", "instrucciones": "fases/analisis.md",
+      "documento": "analisis.md"
+    },
+    "guion": {
+      "titulo": "Guion",
+      "modelo": "opus", "esfuerzo": "high", "instrucciones": "fases/guion.md",
+      "local": ["npm run preparar", "npx tsx scripts/tabla_guion.ts"], "recurso": "cpu",
+      "documento": "guion_para_aprobar.md", "entregables": ["guion_para_aprobar.md"]
+    },
+    "prueba": {
+      "titulo": "Prueba en baja",
+      "modelo": "sonnet", "esfuerzo": "medium", "instrucciones": "fases/prueba.md",
+      "local": ["npm run prueba", "npm run prueba-short"], "recurso": "gpu",
+      "entregables": ["out/prueba_baja.mp4", "out/short_baja.mp4"]
+    },
+    "entrega": {
+      "titulo": "Entrega",
+      "modelo": "sonnet", "esfuerzo": "medium", "instrucciones": "fases/entrega.md", "pausa": false,
+      "local": ["npm run master", "npm run short", "npm run entrega", "npm run tempos"], "recurso": "gpu",
+      "verificar": "npm run verificar", "entregables": ["out/Entrega_Final.zip"]
+    }
+  },
+  "herramientas_permitidas": ["Read", "Edit", "Write", "Glob", "Grep", "TodoWrite", "Agent", "Task",
+    "Bash(npm run *)", "Bash(npx *)", "Bash(python *)", "Bash(edge-tts *)", "Bash(ffmpeg *)", "Bash(ffprobe *)",
+    "Bash(grep *)", "Bash(tail *)", "Bash(head *)", "Bash(ls *)", "Bash(sed -n *)", "Bash(mkdir *)", "Bash(cp *)"]
+}
