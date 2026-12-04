@@ -1,0 +1,93 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 CON IA vs 100 SIN IA: 100 días en una isla 🏝️",
+  "alt_titles": [
+    "¿Sobrevives mejor con IA o sin IA? 100 vs 100 en una isla",
+    "Les quité la IA en una isla desierta… y pasó esto"
+  ],
+  "hook": [
+    "Día tres: cien personas con IA ya tienen agua, fuego y techo. Las otras cien siguen frotando palos.",
+    "Pero el día treinta, un temporal rompe los paneles solares… y nadie sabe hacer nada sin el móvil."
+  ],
+  "summary": "Dos islas, cien personas en cada una, cien días. La isla A tiene móviles con una IA que funciona sin internet y diez paneles solares; la isla B, solo lo que cada uno sabe. Gana la primera que marque diez casillas de supervivencia: agua, fuego, refugio, pesca, huerto, herramientas, botiquín, despensa, canoa y señal. La IA arrasa el primer mes… hasta que llega el temporal. El cuaderno de doña Carmen, la pizarra de Mei y una tapa de olla deciden el final.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿CON IA o SIN IA?",
+    "🔔 Suscríbete para no perderte la próxima isla."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "Día 3: con IA vs sin IA",
+    "La misión y tu apuesta",
+    "Las reglas: móviles con IA vs nada",
+    "La primera semana",
+    "La IA se equivoca: las setas",
+    "Lo que nadie aprende",
+    "Llega el temporal",
+    "El apagón: nadie sabe hacer fuego",
+    "El cuaderno de doña Carmen",
+    "La IA que enseña",
+    "La carrera por la señal",
+    "Rescate y epílogo",
+    "100 mundos simulados",
+    "Tu apuesta y el cierre"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Aprender haciendo: 0,18 por día",
+    "Copiar a la IA: 0,35 por día (más rápido, pero no se queda)",
+    "Acierto de la IA: 92 %",
+    "El temporal rompe los paneles el 95 % de las veces",
+    "Temporal entre los días 15 y 64",
+    "100 mundos simulados: con IA gana 56, sin IA 38, empates 6",
+    "La historia principal está guionizada; solo los 100 mundos salen del modelo con azar."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no una valoración de nadie.",
+  "hashtags": [
+    "#simulación",
+    "#inteligenciaartificial",
+    "#conIAvssinIA",
+    "#supervivencia"
+  ],
+  "tags": [
+    "simulación",
+    "100 vs 100",
+    "con IA vs sin IA",
+    "100 personas con IA vs 100 sin IA",
+    "inteligencia artificial",
+    "IA",
+    "supervivencia en una isla",
+    "isla desierta",
+    "100 días en una isla",
+    "experimento mental",
+    "qué pasaría si",
+    "náufragos",
+    "sobrevivir sin tecnología",
+    "dependencia de la IA",
+    "aprender con IA",
+    "ChatGPT",
+    "apagón",
+    "supervivencia",
+    "experimento social",
+    "curiosidades",
+    "simulación 3D",
+    "animación 3D",
+    "voxel",
+    "animación",
+    "vídeo en español"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 CON IA vs 100 SIN IA en una isla 🏝️",
+    "description": "Al tercer día la IA ya tiene agua, fuego y techo. Pero el día treinta un temporal rompe los paneles… y nadie sabe hacer nada sin el móvil. ¿Quién marca las diez casillas primero? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#inteligenciaartificial"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿CON IA o SIN IA?"
+  }
+}

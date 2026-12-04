@@ -1,0 +1,96 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 CEREBRITOS vs 100 MUSCULOSOS: ¿quién funda una ciudad?",
+  "alt_titles": [
+    "Cerebritos vs musculosos en dos islas: el puente se cayó",
+    "4 musculosos la levantan… y 100 cerebritos no pueden"
+  ],
+  "hook": [
+    "Cuatro musculosos levantan una roca de 200 kilos como si nada. En la isla de al lado, 100 cerebritos no la mueven ni un centímetro… hasta que una física la levanta ella sola.",
+    "Dos islas gemelas y una meta: marcar las 10 casillas de una ciudad. En el mes 20, un puente se viene abajo… con gente encima."
+  ],
+  "summary": "Un barco de cerebritos y otro de musculosos naufragan frente a dos islas gemelas, con lo mismo: hachas, cuerdas y una caja de clavos. Para ser ciudad hay que marcar 10 casillas. El día uno, una roca de 200 kilos tapa el manantial: los musculosos la apartan en 30 segundos y los cerebritos se lastiman nueve espaldas… hasta que Sofía, física, la levanta sola con una palanca. Los musculosos cierran el primer año 6 a 4; después llegan las nasas y las poleas, un temporal, una fiebre, un puente de troncos que se parte con diez personas encima, un gimnasio de piedras y una escuela de noche. 9 a 9, y a cada isla le falta justo lo que peor sabe hacer. Al final repetimos las dos islas en 100 mundos y probamos también una isla mixta.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿CEREBRITOS o MUSCULOSOS?",
+    "🔔 Suscríbete: la próxima isla ya está en marcha."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "Gancho",
+    "La misión y la apuesta",
+    "Las reglas",
+    "Día uno: la roca de 200 kg",
+    "El primer año",
+    "Los dos Toños",
+    "Año dos: nasas y poleas",
+    "El temporal",
+    "El puente se cae",
+    "Cada isla aprende lo que le falta",
+    "Nueve a nueve",
+    "La carrera final",
+    "Año cuatro",
+    "Los 100 mundos",
+    "La isla mixta",
+    "Tu apuesta"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "5 habilidades (0-1). Cerebritos: fuerza 0,25 · manos 0,35 · cálculo 0,80 · planear 0,70 · cuidar 0,55. Musculosos: 0,90 · 0,65 · 0,40 · 0,40 · 0,35. Talento de cada mundo: ±0,14.",
+    "10 casillas: agua, comida, casas, taller, puente, muro, noria, clínica, escuela, luz; cada una pide una mezcla de habilidades.",
+    "Se aprende haciendo: cada mes, el 3 % de lo que falta en las habilidades que se usan.",
+    "Noria, clínica y luz solo avanzan por encima de 0,30 de habilidad (a pleno ritmo en 0,70).",
+    "Con el taller, poleas y carretillas multiplican la fuerza ×(1 + 0,3 × cálculo).",
+    "Un puente calculado con menos de 0,5 de cálculo se cae con un 70 % de probabilidad entre 2 y 10 meses después.",
+    "Temporal entre el mes 10 y el 24: sin muro se pierden las casas; sin filtro (cálculo < 0,45), el agua.",
+    "Suerte de cada mes ±10 %; empate = mismo mes; isla mixta 50/50 = 85 % de la mejor mitad en cada habilidad."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no un juicio sobre nadie: ni sobre los cerebritos ni sobre los musculosos. La historia principal está guionizada para que narración y marcadores cuadren; los 100 mundos y la isla mixta salen del modelo con azar (una semilla reproducible por mundo).",
+  "hashtags": [
+    "#simulación",
+    "#experimentomental",
+    "#cerebritosVSmusculosos",
+    "#100vs100"
+  ],
+  "tags": [
+    "simulación",
+    "cerebritos vs musculosos",
+    "100 vs 100",
+    "experimento mental",
+    "isla desierta",
+    "qué pasaría si",
+    "cerebro vs músculo",
+    "fundar una ciudad",
+    "fuerza vs inteligencia",
+    "nerds vs musculosos",
+    "ingeniería",
+    "física",
+    "palanca",
+    "Arquímedes",
+    "puente",
+    "aprender haciendo",
+    "trabajo en equipo",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "100 mundos",
+    "experimento social",
+    "supervivencia",
+    "naufragio",
+    "Toño"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 CEREBRITOS vs 100 MUSCULOSOS fundan una ciudad 🏝️",
+    "description": "Dos islas gemelas: 100 cerebritos y 100 musculosos con las mismas hachas, cuerdas y clavos. Una física levanta una roca de 200 kilos con una palanca, un puente de troncos se parte con diez encima… y llegan 9 a 9. ¿Quién marca las 10 casillas primero? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#cerebritosVSmusculosos"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿CEREBRITOS o MUSCULOSOS?"
+  }
+}

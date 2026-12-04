@@ -1,0 +1,98 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 Gen Z vs 100 Boomers en una isla: ¿quién vuelve antes?",
+  "alt_titles": [
+    "Gen Z vs Boomers náufragos: nadie esperaba este final",
+    "¿La Gen Z es de cristal? La pusimos contra boomers en una isla"
+  ],
+  "hook": [
+    "Las mismas 100 personas, dos islas idénticas y un barco para volver a casa.",
+    "La única diferencia: en una isla nacieron 50 años antes. Gen Z contra boomers… de jóvenes."
+  ],
+  "summary": "Los boomers levantan la primera casa el primer día; la Gen Z pregunta si alguien trajo cargador. Al año, el barco boomer va casi tres veces más avanzado… pero en una esquina hay un numerito que no para de subir. Tormentas, bebés llamados Liam y Eusebio, un celular buscando señal en una palmera y una remontada que se decide por dos semanas. Al final repetimos la simulación en 100 experimentos para ver si fue suerte.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿BOOMERS o GEN Z?",
+    "🔔 Suscríbete para no perderte la próxima isla."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "La misma isla, 50 años de diferencia",
+    "La meta y tu apuesta",
+    "Las reglas: 4 cosas que cambia la época",
+    "Día 1: el mismo líder y el primer bebé",
+    "Tormentas, hambre y celulares muertos",
+    "Kevin aprende a pescar (y Rigoberto tarda más)",
+    "Liam vs Eusebio: los nombres de los bebés",
+    "Fin del año 1: el numerito que no para de subir",
+    "La remontada de la Gen Z",
+    "Casi 4 años después: zarpan los barcos",
+    "Las mismas vidas, dos veces",
+    "¿Y si los boomers tuvieran pocos hijos?",
+    "100 experimentos: ¿fue suerte?",
+    "¿Por qué la misma edad? Resultado de la apuesta"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 004 + 100 experimentos de comprobación · 1 paso = 1 semana · horizonte de 600 semanas.",
+    "La historia del Experimento 004 está guionizada: sus curvas se fijaron semana a semana para que narración, paneles y gráficos cuadren.",
+    "Los 100 experimentos usan un modelo estocástico reproducible (una semilla distinta por experimento).",
+    "Misma edad (18–27 años) y mismo talento en ambas islas; solo cambia la época en que nacieron.",
+    "Boomers: avance de 0,60 % por semana desde el día 1 (crecieron en el campo o en el mar).",
+    "Gen Z: 0,22 % por semana + 0,0048 por semana de aprendizaje, hasta un máximo de 0,72 %.",
+    "Celular: las primeras 20 semanas la Gen Z rinde un 50 % menos.",
+    "Hambre: en el 30 % de los experimentos la Gen Z pierde entre 6 y 20 semanas al principio.",
+    "Hijos: 0,21 nacimientos por semana (boomers) y 0,10 (Gen Z); cada madre reciente trabaja media jornada durante 26 semanas.",
+    "Variación aleatoria del avance semanal: ±25 % · tormentas: 0,4 % de probabilidad semanal, −4 puntos, iguales en las dos islas.",
+    "Experimento 004: la Gen Z termina en la semana 200 y los boomers en la 202 (2 semanas de diferencia).",
+    "100 experimentos: boomers primero 79 · Gen Z primero 20 · empates 1 · retraso típico de la Gen Z cuando pierde: 9 semanas · sin nostalgia del celular la Gen Z gana 31 · con pocos hijos los boomers ganan 92."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no un juicio sobre ninguna generación.",
+  "hashtags": [
+    "#simulación",
+    "#genz",
+    "#boomers",
+    "#experimentomental"
+  ],
+  "tags": [
+    "simulación",
+    "gen z vs boomers",
+    "experimento mental",
+    "generación de cristal",
+    "boomers",
+    "gen z",
+    "isla desierta",
+    "100 vs 100",
+    "náufragos",
+    "construir un barco",
+    "sobrevivir en una isla",
+    "qué pasaría si",
+    "choque generacional",
+    "generaciones",
+    "años 70",
+    "celular",
+    "adicción al celular",
+    "nombres de bebés",
+    "hijos",
+    "experimento social",
+    "latinoamérica",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "simulación de supervivencia"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 GEN Z vs 100 BOOMERS en una isla 🏝️",
+    "description": "Las mismas personas, nacidas con 50 años de diferencia. Los boomers construyen casas; la Gen Z busca señal en una palmera. Al año, paliza boomer… pero hay un numerito que no para de subir. ¿Quién volvió primero? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#genz",
+      "#boomers"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿BOOMERS o GEN Z?"
+  }
+}

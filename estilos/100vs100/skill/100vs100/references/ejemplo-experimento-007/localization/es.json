@@ -1,0 +1,100 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 de PUEBLO vs 100 de CIUDAD: ¿quién crea una ciudad?",
+  "alt_titles": [
+    "Pueblo vs Ciudad: 10 años construyendo una ciudad desde cero",
+    "Dejé a 100 de pueblo y 100 de ciudad en dos islas… ganó por 3 meses"
+  ],
+  "hook": [
+    "Los de ciudad durmieron 2 años y 4 meses en tiendas. Los de pueblo tenían casa en el mes 10.",
+    "Misma gente, dos islas gemelas y 10 casillas para ser ciudad. Solo cambia dónde crecieron."
+  ],
+  "summary": "En la isla del pueblo, Beto el carpintero levanta casas con todo el pueblo ayudando y en el mes 17 ya van 4 casillas contra 1. En la de la ciudad, Beto el técnico fabrica primero una polea, una carretilla y un molde de ladrillos… y la gente sigue en tiendas. Lupita la campesina contra Lupita la barista, una tormenta que vacía los graneros, una pelea por el agua del arrozal y un duelo final Beto contra Beto por la luz. Y al final repetimos la simulación en 100 mundos para comprobar si fue suerte.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿PUEBLO o CIUDAD?",
+    "🔔 Suscríbete: la próxima isla ya está en marcha."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "2 años y 4 meses en tiendas",
+    "La misión: 10 casillas para ser ciudad",
+    "Tu apuesta: ¿pueblo o ciudad?",
+    "Las reglas: dos costumbres por isla",
+    "Don Ramón y las dos Lupitas",
+    "Beto el carpintero: 4 casillas en el mes 17",
+    "Beto el técnico: primero las herramientas",
+    "La ciudad despega",
+    "El cameo de Toño",
+    "Seis a seis y segunda apuesta",
+    "La tormenta del mes 60",
+    "La luz: Beto aprende la dinamo solo",
+    "La pelea por el agua del arrozal",
+    "Beto contra Beto: nueve a nueve",
+    "Dos vidas y el año diez",
+    "100 mundos: ¿fue suerte?",
+    "La isla mezclada",
+    "Tu apuesta y el final"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 007 + 100 mundos de comprobación · 1 paso = 1 mes · horizonte de 10 años · las mismas 100 personas en las dos islas (mundo n.º 6007).",
+    "La historia principal está guionizada: casillas, población y luz se fijaron mes a mes para que narración y marcadores cuadren. Los 100 mundos salen del modelo aleatorio (una semilla reproducible por mundo).",
+    "10 casillas: comida suficiente, casa para todos, granero, muelle, mercado, centro de salud, camino, escuela, reglas escritas y luz (75 % de la gente). Se pueden perder.",
+    "Habilidades iniciales (0-1). Pueblo: comida 0,60 · materiales 0,55 · construir 0,50 · técnica 0,22 · comercio 0,26 · organizar 0,26 · cuidar 0,30. Ciudad: 0,24 · 0,38 · 0,36 · 0,48 · 0,56 · 0,50 · 0,30.",
+    "Talento de cada mundo: ±0,085 sobre la media; «el que más sabe» de cada isla, +0,16.",
+    "Pueblo: trabajo en equipo (+25 % de trabajo manual). Ciudad: primero las herramientas (24 meses al 70 %; después +40 % de trabajo manual).",
+    "Mercado, salud, escuela, reglas y luz solo avanzan si «el que más sabe» pasa el umbral 0,22 (pleno ritmo en 0,62). Se aprende sobre la marcha: 0,4 % de lo que falta, cada mes.",
+    "Luz: cuadrilla aparte (30 % de la gente) desde el mes 26 (pueblo) o el 24 (ciudad). Tormenta de 3 meses entre los meses 48 y 72: el granero se vacía. Suerte mensual ±4 %. Empate: 1 mes o menos.",
+    "100 mundos: la ciudad termina primero en 49 · el pueblo en 28 · empates 23 · mes medio de la 10.ª casilla: ciudad 79, pueblo 81 · el pueblo va delante en el año 3 en 91.",
+    "Umbral 0,10 («basta con saber un poco»): pueblo 69, ciudad 14 · umbral 0,32 («hay que ser experto»): ciudad 90, pueblo 4 · isla mezclada 50/50: termina primero en 82 (mes medio 71)."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no un juicio sobre la gente de pueblo ni de ciudad.",
+  "hashtags": [
+    "#simulación",
+    "#experimentomental",
+    "#puebloVSciudad",
+    "#100vs100"
+  ],
+  "tags": [
+    "simulación",
+    "pueblo vs ciudad",
+    "100 vs 100",
+    "experimento mental",
+    "construir una ciudad",
+    "ciudad desde cero",
+    "isla desierta",
+    "qué pasaría si",
+    "gente de pueblo",
+    "gente de ciudad",
+    "campo vs ciudad",
+    "civilización",
+    "supervivencia",
+    "100 mundos",
+    "experimento social",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "simulación de civilización",
+    "trabajo en equipo",
+    "herramientas",
+    "electricidad",
+    "rural vs urbano",
+    "náufragos",
+    "10 años"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 de PUEBLO vs 100 de CIUDAD: ¿quién crea una ciudad? 🏝️",
+    "description": "Misma gente, dos islas gemelas y 10 casillas para ser ciudad. El pueblo arranca volando… pero la ciudad fabrica primero las herramientas. ¿Quién marca las 10 primero? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#puebloVSciudad"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿PUEBLO o CIUDAD?"
+  }
+}

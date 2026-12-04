@@ -1,0 +1,9 @@
+node_modules/
+dist/
+proyectos/*
+!proyectos/.gitkeep
+datos/
+*.log
+estilos/*/skill/**/node_modules/
+estilos/*/skill/**/out/
+estilos/*/skill/**/localization/cache/

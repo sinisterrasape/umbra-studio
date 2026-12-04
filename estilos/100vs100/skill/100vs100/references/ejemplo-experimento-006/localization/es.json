@@ -1,0 +1,103 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 en DEMOCRACIA vs 100 con un REY: ¿quién escapa antes?",
+  "alt_titles": [
+    "Dejé a 100 náufragos con un rey… y construyó un palacio",
+    "Democracia vs Monarquía en una isla: la simulación de 10 años"
+  ],
+  "hook": [
+    "Las mismas 100 personas, dos islas idénticas y un barco para volver a casa.",
+    "La única diferencia: en una todo se vota… y en la otra, el primer día alguien dice «yo soy el rey»."
+  ],
+  "summary": "En la isla del Rey las órdenes se cumplen el mismo día: canoa en la semana 2, 16 casas contra 9 y el barco por delante al acabar el primer año. En la Democracia hay asambleas, votaciones y un bloqueo de siete semanas por el nombre del barco. Pero junto a la barra del Rey hay un número pequeño que no para de subir: su palacio. Seguimos a doña Rosa, a Ernesto, a Braulio y al pequeño Julián en las dos islas… y al final repetimos la simulación en 100 mundos para comprobar si fue suerte.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿REY, DEMOCRACIA o NINGUNO?",
+    "🔔 Suscríbete: el próximo experimento ya está en marcha."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "Cien náufragos, dos islas y un rey",
+    "Las reglas: votar u obedecer",
+    "Día uno: Ernesto, jefe sin querer",
+    "Julián y doña Rosa",
+    "Semana 13: 16 casas contra 9",
+    "Año 1: empieza el barco",
+    "El número pequeño: el palacio",
+    "Año 2: la epidemia",
+    "Semana 125: la Democracia adelanta",
+    "¿Derrocan al Rey?",
+    "Año 4: don Pepe, Toño y el bloqueo",
+    "Semana 207: el palacio supera al barco",
+    "Zarpa la Democracia",
+    "Solos en la isla del Rey",
+    "Zarpa el «Braulio Primero»",
+    "Dos vidas",
+    "La cuenta: 1,88 barcos",
+    "100 mundos",
+    "¿Y si el rey es el más listo?",
+    "Nota honesta y la respuesta"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 006 + 100 mundos de comprobación · 1 paso = 1 semana · horizonte de 10 años · las mismas 100 personas en las dos islas (mundo n.º 27).",
+    "La historia principal está guionizada: su progreso se fijó semana a semana para que narración, barras y gráficos cuadren. Los 100 mundos salen del modelo aleatorio (una semilla reproducible por mundo).",
+    "Barco: 5.000 trabajadores-semana. Palacio del Rey en el mundo 27: 9.380 trabajadores-semana (1,88 barcos).",
+    "Democracia: asamblea semanal (5 % de las horas de trabajo), 2 semanas de retraso por decisión y un jefe elegido cada año.",
+    "Rey: órdenes inmediatas, castigo al que no trabaja, 6 guardias con ración un 25 % mayor (sube hasta el 45 %) y una parte creciente del trabajo va al palacio.",
+    "Ganas de volver del rey: bajan cuanto más tiempo manda (parámetro de diseño, no un dato real). El rey es el más ambicioso, no el más listo.",
+    "Tormentas, enfermedades y accidentes: los mismos en las dos islas de cada mundo. Gran hambruna = 20 muertos o más.",
+    "100 mundos: la Democracia vuelve primero en 92 · el Rey en 1 · ninguno en 10 años en 7 · el Rey va delante en la semana 13 en 98 · el primer rey nunca cae en 94.",
+    "Vuelta media: Democracia 3,6 años · Rey 7,2 años · solo 43 de 100 islas del Rey vuelven antes del año 10 · supervivientes medios 85 frente a 69 · peor 10 %: 85 frente a 34.",
+    "Rey más listo y sin ambición: delante al acabar el año 1 en 99 mundos, vuelve primero en 28 (Democracia 72) · asambleas el doble de largas: Democracia 75, Rey 7.",
+    "Referencia: trabajos de Dani Rodrik sobre democracia y estabilidad del crecimiento económico."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación: no es una predicción ni habla de ningún país.",
+  "hashtags": [
+    "#simulación",
+    "#experimentomental",
+    "#democracia",
+    "#100vs100"
+  ],
+  "tags": [
+    "simulación",
+    "democracia vs rey",
+    "democracia vs monarquía",
+    "experimento mental",
+    "100 vs 100",
+    "náufragos",
+    "isla desierta",
+    "qué pasaría si",
+    "democracia",
+    "monarquía",
+    "dictadura",
+    "rey",
+    "palacio",
+    "construir un barco",
+    "supervivencia",
+    "100 mundos",
+    "experimento social",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "política explicada",
+    "formas de gobierno",
+    "Dani Rodrik",
+    "economía",
+    "simulación de civilización"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 en DEMOCRACIA vs 100 con un REY en una isla 🏝️",
+    "description": "Las mismas 100 personas, dos islas idénticas. En una todo se vota; en la otra hay un rey. El Rey arranca más rápido… pero su palacio no para de crecer. ¿Quién vuelve primero? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#democracia"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿REY, DEMOCRACIA o NINGUNO?"
+  }
+}

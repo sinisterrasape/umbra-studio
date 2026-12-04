@@ -1,0 +1,38 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del Experimento 004. Llega hasta el final del año 1 (paliza boomer + el numerito
+// de niños) y corta en «¿puede remontar la Gen Z?» sin revelar quién vuelve primero.
+export const SHORT: Beat[] = [
+  { week: 0.5, scene: { kind: "map", view: "A" }, label: { text: "100 GEN Z vs 100 BOOMERS", color: "yellow" },
+    chips: [{ icon: "people", text: "MISMAS PERSONAS", color: "yellow" }],
+    text: "Dejé a *cien Gen Z* en una isla… y a las mismas personas, nacidas cincuenta años antes, en otra." },
+  { week: 1, scene: { kind: "set", set: "wreck", island: "A", cast: [{ id: "kevin", pose: "hold", prop: "phone", tag: "KEVIN", expr: "sad" }, { id: "britany", pose: "hold", prop: "phone" }] },
+    fx: "deadPhone",
+    text: "La primera semana, la Gen Z sigue *revisando el celular*. Muerto." },
+  { week: 0.15, scene: { kind: "set", set: "field", island: "B", cast: [{ id: "anselmo", pose: "hammer" }, { id: "cirilo", pose: "carry", prop: "log" }], props: [{ id: "house", x: 0, z: -4 }] },
+    label: { text: "DÍA 1 · PRIMERA CASA", color: "B" },
+    text: "Los boomers levantan *la primera casa* el primer día." },
+  { week: 0.15, scene: { kind: "set", set: "beach", island: "A", cast: [{ id: "brayan", pose: "point", prop: "charger", tag: "BRAYAN", expr: "surprised" }] },
+    label: { text: "«¿ALGUIEN TRAJO CARGADOR?»", color: "yellow" },
+    text: "Y en la Gen Z alguien pregunta: *¿alguien trajo cargador?*" },
+  { week: 13, scene: { kind: "set", set: "beach", island: "A", cast: [{ id: "brayan", pose: "climb", prop: "phone", tag: "BRAYAN" }] },
+    label: { text: "BUSCANDO SEÑAL…", color: "yellow" },
+    text: "Mes tres: uno sube a una palmera *buscando señal*." },
+  { week: 17.2, mood: "tense", scene: { kind: "map", view: "both", weather: "storm" }, stamp: "¡TORMENTA!",
+    chips: [{ icon: "house", text: "BOOMERS: EL DOBLE DE CASAS", color: "B" }],
+    text: "Llega la tormenta. Los boomers tienen *el doble de casas*." },
+  { week: 40, scene: { kind: "set", set: "hut", island: "B", cast: [{ id: "remedios", pose: "hold", prop: "baby", expr: "happy" }], props: [{ id: "cradle", x: 3, z: 1 }] },
+    fx: "babyNames", names: ["CLEOTILDE", "FILEMÓN", "EUSEBIO"], fxSide: "B",
+    text: "Bebés boomer: *Cleotilde, Filemón, Eusebio*." },
+  { week: 40, scene: { kind: "set", set: "village", island: "A", cast: [{ id: "valentina", pose: "hold", prop: "baby", expr: "happy" }], props: [{ id: "cradle", x: 3, z: 1 }] },
+    fx: "babyNames", names: ["LIAM", "IVANNA", "DYLAN"], fxSide: "A",
+    text: "Bebés Gen Z: *Liam, Ivanna, Dylan*." },
+  { week: 52, mood: "tense", scene: { kind: "chart" }, progress: true, stamp: "PALIZA",
+    text: "Al año, el barco boomer va *casi tres veces* más avanzado." },
+  { week: 52, mood: "tense", scene: { kind: "map", view: "B-camp" }, progress: true, chips: [{ icon: "baby", text: "NIÑOS BOOMERS: 12", color: "B" }],
+    text: "Pero hay un numerito que *no para de subir*…" },
+  { week: 52, scene: { kind: "popup" }, hold: 4.5,
+    text: "¿Quién crees que vuelve primero? *El resultado te va a sorprender*." },
+  { week: 52, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 004", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];

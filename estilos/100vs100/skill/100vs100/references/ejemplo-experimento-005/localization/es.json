@@ -1,0 +1,104 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 Ingeniería vs 100 Medicina construyen una ciudad",
+  "alt_titles": [
+    "Ingenieros vs médicos en una isla: ¿quién crea la mejor ciudad?",
+    "Dejé 100 ingenieros y 100 médicos en islas vacías 10 años"
+  ],
+  "hook": [
+    "Las mismas 100 personas, dos islas idénticas y diez años para construir una ciudad.",
+    "La única diferencia: unos estudiaron Ingeniería y otros Medicina. Y en el año cuatro pulsé dos botones secretos."
+  ],
+  "summary": "Ingeniería levanta casas de piedra, muelle, farolas y una turbina mientras toma café hasta la madrugada; Medicina hierve el agua, duerme ocho horas y construye una sala de aislamiento… en una isla sin enfermos. Al año tres, Ingeniería va 19 por delante. Entonces llegan una epidemia con el río contaminado, un filtro de agua improvisado, un fusible que echa humo y una gran tormenta que lo cambia todo. Al final repetimos la simulación en 100 mundos, apagamos los botones uno por uno y probamos una isla mixta.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿INGENIERÍA o MEDICINA?",
+    "🔔 Suscríbete y dime qué dos carreras enfrentamos en la próxima isla."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "Dos islas, dos carreras, un adelanto",
+    "Las reglas: 10 años y un barco cada año",
+    "Tu apuesta: ¿quién tendrá más habitantes?",
+    "Ingeniería: piedra, canal y café",
+    "Medicina: agua hervida y ocho horas de sueño",
+    "Primer barco y primer marcador",
+    "Mes 16: muelle contra sala de aislamiento",
+    "Mes 27: se encienden las farolas",
+    "Toño y la antena (cero señal)",
+    "Los botones secretos y tu segunda apuesta",
+    "Clic: epidemia y río sucio en Ingeniería",
+    "La epidemia en Medicina: cero evacuados",
+    "Año 4: las líneas se cruzan",
+    "El filtro de agua de Clara",
+    "Año 6: el fusible de Diego",
+    "Mes 87: la gran tormenta",
+    "Años 9 y 10: el final más apretado",
+    "100 mundos: ¿fue suerte?",
+    "Apago los botones uno por uno",
+    "La isla mixta 50/50",
+    "Moraleja y resultado de tu apuesta"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 005 + 100 mundos de comprobación · 1 paso = 1 mes · 10 años (120 meses) · empiezan 100 personas por isla.",
+    "La historia principal está guionizada: sus cifras se fijaron mes a mes para que narración, barras y gráficas cuadren. Solo los 100 mundos salen del modelo con azar (una semilla reproducible por mundo).",
+    "Barco de recién llegados al final de cada año: 26 + 2 × año ± 6 personas, el mismo para las dos islas.",
+    "Se quedan: 45 % + 45 % × infraestructura − pánico (± 14 % de azar) · crecimiento natural 0,6 % al año.",
+    "Infraestructura (casas, luz, muelle): Ingeniería 0,45 + 0,12 por año; Medicina 0,08 + 0,16 por año (tope 1), × talento del mundo (0,95–1,05).",
+    "Epidemia + río sucio (mes 38–60 al azar): Ingeniería evacúa 12–26 personas y ese año un 25 % menos de recién llegados se queda; Medicina evacúa 0–2 (en el 30 % de los mundos) y gana +3 puntos de atractivo.",
+    "Tormenta (mes 70–110 al azar): derriba 40–60 casas de madera en Medicina (se van 0,3 personas por casa y un 10 % menos se queda ese año) y daña 12–26 casas de piedra en Ingeniería (nadie se va).",
+    "Empate: 6 habitantes de diferencia o menos.",
+    "Experimento 005: Ingeniería 401 · Medicina 393 (epidemia en el mes 44, tormenta en el mes 87).",
+    "100 mundos: Ingeniería gana 55 · Medicina 15 · empates 30 · Ingeniería va delante en el año 3 en 99 · Medicina la adelanta tras la epidemia en 94 · evacuados de media: 19 contra 0,6 · casas derribadas de media: 19 contra 51.",
+    "Sin epidemia: Ingeniería gana 100 de 100 · sin tormenta: Medicina 69, Ingeniería 8 · Ingeniería que duerme bien (mitad de evacuados): 83 contra 1 · isla mixta 50/50: supera a las dos en 72 mundos (mediana 412 habitantes)."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no un juicio sobre ninguna carrera ni profesión.",
+  "hashtags": [
+    "#simulación",
+    "#ingenieria",
+    "#medicina",
+    "#experimentomental"
+  ],
+  "tags": [
+    "simulación",
+    "ingeniería vs medicina",
+    "100 vs 100",
+    "experimento mental",
+    "ingenieros vs médicos",
+    "ingeniería",
+    "medicina",
+    "construir una ciudad",
+    "isla desierta",
+    "qué pasaría si",
+    "epidemia",
+    "tormenta",
+    "estudiantes de ingeniería",
+    "estudiantes de medicina",
+    "carreras universitarias",
+    "qué estudiar",
+    "civilización desde cero",
+    "supervivencia",
+    "100 mundos",
+    "experimento social",
+    "latinoamérica",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "simulación de ciudad"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 INGENIERÍA vs 100 MEDICINA en una isla 🏝️",
+    "description": "Las mismas personas, distinta carrera. Ingeniería construye farolas y un muelle; Medicina hierve el agua y monta una sala de aislamiento sin enfermos. Al año tres, Ingeniería va ganando… hasta que pulso dos botones secretos. ¿Quién tiene más habitantes en el año 10? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#ingenieria",
+      "#medicina"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿INGENIERÍA o MEDICINA?"
+  }
+}

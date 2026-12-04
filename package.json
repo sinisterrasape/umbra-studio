@@ -1,0 +1,20 @@
+{
+  "name": "plataforma-videos",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Plataforma local de vídeos por estilos (motor: Claude Code CLI)",
+  "workspaces": [
+    "apps/server",
+    "apps/web"
+  ],
+  "scripts": {
+    "start": "npm run build -w web && npm run start -w server",
+    "dev": "npm run dev -w server",
+    "build": "npm run build -w web",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web"
+  },
+  "allowScripts": {
+    "better-sqlite3@13.2.0": true,
+    "esbuild@0.28.2": true
+  }
+}

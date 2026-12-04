@@ -1,0 +1,106 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 FLOJOS vs 100 TRABAJADORES: ¿quién tendrá siervos?",
+  "alt_titles": [
+    "Puse a 100 flojos y 100 trabajadores en dos islas durante 1.000 años",
+    "El más flojo de la isla inventó la agricultura… y acabó siendo el jefe"
+  ],
+  "hook": [
+    "El más flojo de la isla afiló un palo para no tener que caminar al bosque. 14 años después, un pueblo entero trabajaba para él.",
+    "Dos islas gemelas, 1.000 años: 100 flojos en una, 100 trabajadores en la otra. ¿En cuál alguien acaba trabajando para otro?"
+  ],
+  "summary": "Dos islas tan fértiles que la fruta cae sola. En una, los 100 más flojos (trabajan 18 de cada 100). En la otra, 100 trabajadores que guardan todo en graneros. Chencho, el más flojo de todos, siembra yuca para no caminar al bosque… y cuando una plaga mata nueve de cada diez árboles, su granero es el único lleno. Ahí nace una frase que se repite durante mil años: «tienen hambre porque son flojos». Reyes, barcos de especias, una peste, un volcán y un guardián que trabaja 2. Al final repetimos las dos islas en 100 mundos para ver si trabajar duro te salva.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿FLOJOS, TRABAJADORES o NINGUNA?",
+    "🔔 Suscríbete: la próxima isla (sin graneros) ya está en marcha."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "El palo del más flojo",
+    "Dos islas, mil años",
+    "Tu apuesta",
+    "Bahía Chica: el segundo día, duermen",
+    "Puerto Firme y el primer granero",
+    "El cameo de Toño",
+    "Chencho inventa la agricultura",
+    "La plaga del año 70",
+    "La puerta de Chencho",
+    "¿Chencho es malo?",
+    "El granero manda",
+    "Los nietos de Chencho",
+    "El primer rey",
+    "La isla trabajadora corona a Bruno",
+    "Segunda apuesta, barcos y peste",
+    "Ciro trabaja dos",
+    "El volcán y la primera sierva trabajadora",
+    "¿De quién es la culpa?",
+    "Tadeo dice «basta»",
+    "Año 1.000",
+    "La fiesta de la primera siembra",
+    "100 mundos: ¿fue casualidad?",
+    "Me equivoqué",
+    "Tu respuesta y la próxima isla"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 008 + 100 mundos de comprobación · 1 paso = 1 año · horizonte de 1.000 años · 100 personas por isla al empezar (mundo n.º 8008).",
+    "La historia principal está guionizada: población, aldeas, bosque y aldeas sometidas se fijaron año a año para que narración y marcadores cuadren. Los 100 mundos salen del modelo aleatorio (una semilla reproducible por mundo).",
+    "Cada isla se simula aldea a aldea: población, granero, campos, bosque y a quién sirve cada aldea. Una aldea «trabaja para otra» cuando pidió comida a cambio de trabajo y aún no ha saldado la deuda.",
+    "Trabajo: flojos 18 % de lo normal, trabajadores 100 %. Lo que guardan de lo que sobra: flojos 5 %, trabajadores 50 % (se pudre un 20 % al año). Cosechas guardadas: 40 % frente a 80 %.",
+    "Bosque de árboles del pan: rinde sin trabajar, se regenera un 7 % al año y se tala para sembrar. Plaga: 1 de cada 110 años (mata el 90 % de los árboles; en este mundo, el año 70). Sequía: 1 de cada 18 años. Volcán: 1 de cada 350 años desde el año 150.",
+    "Agricultura: la inventa alguien al azar (1/70 por año) y se copia (4 % al año los flojos, 12 % los trabajadores). Prudencia: los trabajadores solo crecen si el granero guarda 1,5 años de comida.",
+    "Si una aldea pasa hambre y otra tiene comida, se la pide a cambio de trabajo: los siervos trabajan el 81 % y pagan un tributo del 45 %. Cada año, un 1 % de las aldeas siervas se libera. Rey: el primero que reúne 3 aldeas sometidas cuando la isla tiene 40 aldeas.",
+    "Guerras desde el año 12: probabilidad proporcional a las aldeas con granero lleno (0,3 %), mueren un 6 % de los combatientes.",
+    "100 mundos: los flojos tienen siervos primero en 97 · los trabajadores en 1 · empates 2. Hay siervos en 100/100 mundos flojos (año medio 270) y en 99/100 trabajadores (año medio 640). Primer rey: año 550 frente a 600.",
+    "Media por mundo en 1.000 años: muertos de hambre 35.479 (flojos) frente a 14.978 (trabajadores); muertos en guerras 1.100 frente a 4.200; bosque final 33 % y 34 %."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no un juicio sobre nadie ni sobre ningún país.",
+  "hashtags": [
+    "#simulación",
+    "#experimentomental",
+    "#flojosVStrabajadores",
+    "#100vs100"
+  ],
+  "tags": [
+    "simulación",
+    "flojos vs trabajadores",
+    "100 vs 100",
+    "experimento mental",
+    "isla desierta",
+    "1000 años",
+    "qué pasaría si",
+    "civilización",
+    "origen de la desigualdad",
+    "agricultura",
+    "granero",
+    "reyes",
+    "siervos",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "simulación de civilización",
+    "100 mundos",
+    "experimento social",
+    "perezosos",
+    "trabajo duro",
+    "economía",
+    "feudalismo",
+    "Toño",
+    "simulación 1000 años"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 FLOJOS vs 100 TRABAJADORES durante 1.000 años 🏝️",
+    "description": "Dos islas gemelas donde la comida cae de los árboles. El más flojo inventa la agricultura… y cuando llega la plaga, un pueblo entero acaba trabajando para él. ¿Llegarán los trabajadores al año 1.000 sin siervos? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#flojosVStrabajadores"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿llegan los trabajadores al año 1.000 sin siervos?"
+  }
+}

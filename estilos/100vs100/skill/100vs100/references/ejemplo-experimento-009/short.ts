@@ -1,0 +1,35 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del Experimento 009. Llega hasta la oferta de 50 millones por la isla pobre (año 20) y corta
+// en «¿vendes la isla?» sin revelar quién marca las 10 primero.
+export const SHORT: Beat[] = [
+  { week: 0.3, mood: "tense", scene: { kind: "set", set: "fire", island: "A", time: "night", cast: [{ id: "rodrigo", pose: "throw", prop: "cash" }, { id: "valeria", pose: "shake" }], crowd: 3, props: [{ id: "cashfire", x: 0.5, z: 1.5 }] },
+    label: { text: "100 MILLONARIOS", color: "A" }, chips: [{ icon: "fire", text: "4 MILLONES AL FUEGO", color: "red" }],
+    text: "Cien millonarios queman *cuatro millones de dólares* para no pasar frío." },
+  { week: 0.3, scene: { kind: "set", set: "kitchen", island: "B", time: "night", cast: [{ id: "chela", pose: "eat", prop: "fish" }, { id: "wilmer", pose: "eat", prop: "bowl" }], crowd: 3, props: [{ id: "campfire", x: 2.5, z: 1 }, { id: "well", x: 6, z: -2 }] },
+    label: { text: "100 POBRES", color: "B" }, chips: [{ icon: "drop", text: "POZO: DÍA 1", color: "B" }],
+    text: "En la isla de al lado, cien pobres ya tienen *pozo y cena*." },
+  { week: 0.3, scene: { kind: "map", view: "both" }, fx: "checks", names: ["COMERCIO"],
+    text: "La misión: marcar *diez casillas* de ciudad. La última, venderle algo a un barco." },
+  { week: 7, scene: { kind: "map", view: "both" }, fx: "checks", progress: true, stamp: "4 - 2",
+    text: "Mes siete: los pobres van *cuatro a dos*." },
+  { week: 8.2, scene: { kind: "set", set: "meeting", island: "A", cast: [{ id: "rodrigo", pose: "hold", prop: "voucher", tag: "DON RODRIGO" }], crowd: 4, props: [{ id: "voucherpile", x: 3.5, z: 1.5 }] },
+    stamp: "VALE",
+    text: "Hasta que un banquero inventa *su propio dinero*: vales de papel." },
+  { week: 24, scene: { kind: "map", view: "both" }, fx: "checks", progress: true, stamp: "6 - 5",
+    text: "Año dos: *los millonarios van ganando*." },
+  { week: 74, mood: "tense", scene: { kind: "set", set: "market", island: "A", cast: [{ id: "valeria", pose: "hold", prop: "fish", expr: "angry" }], crowd: 3, props: [{ id: "pricesign", x: 3.5, z: -0.5 }] },
+    fx: "counter", fxTitle: "PRECIO DE UN PESCADO", fxIcon: "fish", count: [1, 40], fxSide: "A",
+    text: "Pero alguien imprime demasiados vales, y un pescado pasa a costar *cuarenta*." },
+  { week: 199, scene: { kind: "map", view: "both", weather: "dusk" }, fx: "checks", stamp: "9 - 9",
+    text: "Año dieciséis: *nueve a nueve*. Solo falta un barco." },
+  { week: 240, mood: "tense", scene: { kind: "map", view: "both", arrive: ["A", "B"] }, hold: 3.5, stamp: "AÑO 20",
+    text: "Llega en el *año veinte*." },
+  { week: 240.3, mood: "tense", scene: { kind: "set", set: "dock", island: "B", hull: 1, cast: [{ id: "rodrigo", pose: "hold", prop: "briefcase" }, { id: "chela", pose: "stand" }], props: [{ id: "cashcase", x: -3.5, z: 1.5 }] },
+    fx: "cheque", names: ["ISLA POBRE", "POR TODA LA ISLA"], count: [50000000], fxSide: "A",
+    text: "Y el banquero le ofrece a los pobres *cincuenta millones* por su isla." },
+  { week: 240.34, scene: { kind: "popup" }, hold: 4.5,
+    text: "¿Quién marca las diez primero? *El final se decide por tres meses*." },
+  { week: 240.34, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 009", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];

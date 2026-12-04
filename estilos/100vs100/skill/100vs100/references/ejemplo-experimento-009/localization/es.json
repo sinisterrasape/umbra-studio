@@ -1,0 +1,97 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "100 MILLONARIOS vs 100 POBRES: ¿quién funda una ciudad?",
+  "alt_titles": [
+    "Le ofrecieron 50 millones por su isla… y dijo que no",
+    "Quemaron 4 millones de dólares para no pasar frío"
+  ],
+  "hook": [
+    "100 millonarios queman 4 millones de dólares para no pasar frío. En la isla de al lado, 100 personas que llegaron sin un peso ya tienen pozo, fuego y pescado.",
+    "Dos islas gemelas y una meta: marcar las 10 casillas de una ciudad. En el año 20 llega un barco… y uno de los dos grupos intenta comprar la isla del otro."
+  ],
+  "summary": "Un crucero de lujo y un ferry naufragan frente a dos islas gemelas. En una, 100 millonarios con un maletín de un millón de dólares cada uno. En la otra, 100 personas que llegaron con lo puesto. Para ser ciudad hay que marcar 10 casillas, y la última, COMERCIO, solo cuenta si le vendes algo a un barco. Los pobres arrancan 4 a 2; don Rodrigo inventa los vales y un banco y los millonarios pasan delante; Sebas imprime la SebaCoin y un pescado pasa de 1 vale a 40; un huracán, una fiebre, una dinamo hecha con el motor del ferry y un albañil que aprende a leer con su hijo. 9 a 9… y en el año 20 llega el barco, con una oferta de 50 millones por la isla pobre. Al final repetimos las dos islas en 100 mundos para ver si fue casualidad.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿MILLONARIOS o POBRES?",
+    "🔔 Suscríbete: la próxima isla ya está en marcha."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "Quemar millones para no pasar frío",
+    "La misión: 10 casillas y tu apuesta",
+    "Las reglas: organizar vs saber hacer",
+    "El naufragio y los primeros meses",
+    "Los vales de don Rodrigo y el banco",
+    "Doña Chela y las conchas azules",
+    "Los dos Toños",
+    "Año 5: el huracán",
+    "La SebaCoin, la inflación y la fiebre",
+    "La dinamo de Yeimy: 8 a 8",
+    "Wilmer aprende a leer",
+    "La luz de Valeria: 9 a 9",
+    "La espera del barco",
+    "Año 20: 50 millones por la isla",
+    "Año 30",
+    "100 mundos: ¿fue casualidad?",
+    "Tu respuesta y la lección"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 009 + 100 mundos de comprobación · 1 paso = 1 mes · horizonte de 30 años · 100 personas por isla al empezar (mundo n.º 9009).",
+    "La historia principal está guionizada: el mes de cada casilla, los habitantes y el dinero se fijaron a mano para que narración y marcadores cuadren. Los 100 mundos salen del modelo aleatorio (una semilla reproducible por mundo).",
+    "Meta: 10 casillas de ciudad (agua, comida, casas, taller, muelle, mercado, clínica, escuela, luz para 3 de cada 4 casas y comercio). Comercio = venderle algo a un barco de fuera; comprar no cuenta. Las casillas se pueden perder.",
+    "Habilidades de partida (0 a 1) en manos, técnica, organizar, cuidar y leer: millonarios 0,18 · 0,16 · 0,62 · 0,58 · 0,70; pobres 0,62 · 0,46 · 0,30 · 0,26 · 0,25 (±0,08 de talento individual). Todos aprenden haciendo.",
+    "Mercado: con vales, los millonarios ganan +150 % de trabajo manual; con conchas, los pobres +30 %. Inflación: 60 % de probabilidad entre el año 4 y el 8 (pierden el mercado de 12 a 24 meses). Huracán entre el año 4 y el 6: las dos islas pierden las casas.",
+    "El barco llega entre el año 3 y el 28 (en este mundo, el año 20). Desde entonces los dólares compran: +300 % para los millonarios en lo que les falte; +40 % para los pobres cuando empiezan a vender. Comercio: 1 mes si la isla tiene comida, muelle y manos (≥0,45); si no, de 3 a 6 meses. Suerte mensual ±5 %. Empate: 1 mes o menos.",
+    "Mundo 9009: los pobres marcan 10/10 en el año 20 (primera semana) y los millonarios 3 meses después. Año 30: 58 frente a 33 millones de dólares que valen algo; 167 frente a 172 habitantes.",
+    "100 mundos: pobres primero en 67 · millonarios en 29 · empates 4. Si el barco llega en el año 15 o después: pobres 45 de 45. Si llega antes: millonarios 29 de 55. Al final del año 2, los millonarios van delante en 35 de 100. Isla mixta 50/50: llega a las 9 casillas antes que las otras dos en 96 de 100."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no un juicio sobre nadie: ni sobre los ricos ni sobre los pobres.",
+  "hashtags": [
+    "#simulación",
+    "#experimentomental",
+    "#millonariosVSpobres",
+    "#100vs100"
+  ],
+  "tags": [
+    "simulación",
+    "millonarios vs pobres",
+    "100 vs 100",
+    "experimento mental",
+    "isla desierta",
+    "qué pasaría si",
+    "ricos vs pobres",
+    "fundar una ciudad",
+    "origen del dinero",
+    "inflación",
+    "dinero",
+    "economía",
+    "banco",
+    "trueque",
+    "comercio",
+    "historia animada",
+    "animación 3D",
+    "voxel",
+    "100 mundos",
+    "experimento social",
+    "supervivencia",
+    "naufragio",
+    "millonarios",
+    "pobres",
+    "Toño"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 MILLONARIOS vs 100 POBRES fundan una ciudad 🏝️",
+    "description": "Dos islas gemelas: 100 millonarios con 100 millones de dólares y 100 pobres con lo puesto. Un banquero inventa su propio dinero, alguien imprime demasiado… y en el año 20 llega un barco con una oferta de 50 millones por la isla pobre. Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#millonariosVSpobres"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿venderías tu isla por 50 millones?"
+  }
+}

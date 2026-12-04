@@ -1,0 +1,38 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del Experimento 005. Llega hasta la epidemia (Ingeniería con 78 en cama) y corta en
+// «¿quién tendrá más habitantes en el año 10?» sin revelar el cruce de Medicina ni la tormenta.
+export const SHORT: Beat[] = [
+  { week: 0, scene: { kind: "map", view: "both" }, label: { text: "100 INGENIERÍA vs 100 MEDICINA", color: "yellow" },
+    chips: [{ icon: "house", text: "UNA CIUDAD EN 10 AÑOS", color: "yellow" }],
+    text: "Cien de *Ingeniería* y cien de *Medicina*, cada grupo en su isla, tienen que construir una ciudad." },
+  { week: 0.5, scene: { kind: "set", set: "quarry", island: "A", cast: [{ id: "diegoA", pose: "point", tag: "DIEGO" }, { id: "lupitaA", pose: "hammer" }], props: [{ id: "stakes", x: 3, z: -0.5 }] },
+    chips: [{ icon: "brick", text: "CASAS DE PIEDRA", color: "A" }],
+    text: "Ingeniería empieza con *cimientos de piedra*…" },
+  { week: 1.5, scene: { kind: "set", set: "workshop", island: "A", time: "night", cast: [{ id: "rodrigoA", pose: "hold", prop: "mug", tag: "RODRIGO" }], props: [{ id: "coffeepot", x: 3, z: 1.6 }] },
+    chips: [{ icon: "coffee", text: "CAFÉ SIN PARAR", color: "A" }],
+    text: "…obras hasta la madrugada y *café sin parar*." },
+  { week: 2.4, scene: { kind: "set", set: "river", island: "B", cast: [{ id: "claraB", pose: "crouch", prop: "flask", tag: "CLARA" }], props: [{ id: "stove", x: 3.5, z: 1.5 }] },
+    chips: [{ icon: "drop", text: "HERVIR EL AGUA", color: "B" }],
+    text: "Medicina, en cambio, *hierve el agua* y duerme ocho horas." },
+  { week: 16, scene: { kind: "set", set: "clinic", island: "B", cast: [{ id: "claraB", pose: "point", tag: "CLARA" }], props: [{ id: "crossflag", x: 4.5, z: 1.5 }] },
+    label: { text: "¿AISLAMIENTO EN UNA ISLA VACÍA?", color: "yellow" },
+    text: "Y su primer edificio es… *una sala de aislamiento*. Sin ningún enfermo." },
+  { week: 27.2, mood: "triumph", scene: { kind: "set", set: "street", island: "A", time: "night", lit: true, cast: [{ id: "rodrigoA", pose: "cheer" }, { id: "diegoA", pose: "cheer" }] },
+    stamp: "¡HAY LUZ!",
+    text: "Al segundo año, Ingeniería ya tiene *farolas*." },
+  { week: 36, scene: { kind: "chart" }, progress: true, stamp: "+19",
+    text: "Año tres: *diecinueve habitantes* de ventaja." },
+  { week: 44, mood: "tense", scene: { kind: "map", view: "both" }, fx: "buttons", names: ["EPIDEMIA", "RÍO SUCIO"], count: [0, 2],
+    text: "Entonces pulso *dos botones secretos*: epidemia y río sucio." },
+  { week: 45.2, mood: "tense", scene: { kind: "set", set: "powerhouse", island: "A", dirty: true, cast: [{ id: "rodrigoA", pose: "shake", expr: "surprised", tag: "RODRIGO" }], props: [{ id: "pipe", x: 3.5, z: 1 }] },
+    chips: [{ icon: "drop", text: "AGUA SUCIA → CASAS", color: "red" }],
+    text: "El agua sucia corre por *las tuberías de Ingeniería*…" },
+  { week: 45.8, mood: "tense", scene: { kind: "set", set: "clinic", island: "A", cast: [{ id: "diegoA", pose: "lie" }, { id: "tonoA", pose: "lie" }, { id: "lupitaA", pose: "sick" }] },
+    fx: "counter", fxTitle: "CON FIEBRE", fxIcon: "fever", count: [0, 78],
+    text: "…y *setenta y ocho* caen en cama." },
+  { week: 46, scene: { kind: "popup" }, hold: 4.5,
+    text: "En el año diez, ¿quién tendrá más habitantes? *El final te va a sorprender*." },
+  { week: 46, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 005", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];

@@ -1,0 +1,103 @@
+{
+  "code": "es",
+  "folder": "02_Espanol",
+  "voice": "es-MX-JorgeNeural",
+  "rate": "+20%",
+  "title": "Los 100 PRIMEROS vs los 100 ÚLTIMOS: ¿quién escapa antes?",
+  "alt_titles": [
+    "Mejores vs peores alumnos en una isla: el ranking los hundió",
+    "Pusimos un ranking en una isla… y los primeros perdieron"
+  ],
+  "hook": [
+    "200 chicos con el mismo talento, dos islas idénticas y un solo barco para volver a casa.",
+    "La única diferencia: unos siempre fueron los primeros de la clase… y otros, los últimos."
+  ],
+  "summary": "En la isla de los primeros hay cálculos, asambleas y una tabla de ranking que deja sin cenar al último. En la de los últimos hay manos rápidas, un chico que \"duerme\" mirando la marea y una lista de tareas donde se anotan los errores. Una tormenta, un timón podrido y un empate 75 % contra 75 %… y al final repetimos la simulación en 100 experimentos para comprobar si fue suerte.",
+  "cta": [
+    "👉 Antes de ver el final, apuesta en los comentarios: ¿PRIMEROS o ÚLTIMOS?",
+    "🔔 Suscríbete para no perderte la próxima isla."
+  ],
+  "chapters_label": "CAPÍTULOS",
+  "chapters": [
+    "Día 3: cero fogatas vs pescado asado",
+    "Las reglas: 200 chicos con el mismo talento",
+    "Tu apuesta: ¿quién vuelve primero?",
+    "Día 1 en la isla de los últimos: Lola y el primer fuego",
+    "La asamblea de los primeros: Teo vs Nuria",
+    "Lola (puesto 98): canal de bambú y balsa",
+    "Gus \"duerme\"… y anota la marea",
+    "Sin señal de radio: a construir barcos",
+    "Semana 45: Gus avisa y los últimos suben el barco",
+    "Semana 47: la tormenta parte el casco (36 % → 24 %)",
+    "Nace la tabla de ranking: Mateo se queda sin cena",
+    "Semana 130 y año 5: los primeros adelante, Lola borra los números",
+    "El precio del ranking: Íker cae al puesto 100",
+    "Errores escondidos y Nuria vs Teo: \"Los números no mienten\"",
+    "56 semanas atascados (75 % vs 75 %) y el timón podrido",
+    "Semanas 417 y 420: zarpan los dos barcos",
+    "¿Fue suerte? 100 experimentos",
+    "La lección para primeros y últimos",
+    "Parámetros y cierre"
+  ],
+  "params_label": "PARÁMETROS DE LA SIMULACIÓN",
+  "params": [
+    "Experimento 001 + 100 experimentos de comprobación · 1 paso = 1 semana · horizonte de 700 semanas.",
+    "La historia del Experimento 001 está guionizada: sus curvas de progreso se fijaron semana a semana para que narración, paneles y gráficos cuadren.",
+    "Los 100 experimentos usan un modelo estocástico reproducible (una semilla distinta por experimento).",
+    "Mismo talento de base en ambas islas; cambian los hábitos de trabajo, no la inteligencia.",
+    "Primeros: avance base 0,25 % por semana (planifican mejor desde el inicio).",
+    "Últimos: 0,21 % por semana + 0,0002 por semana de aprendizaje (aprenden haciendo).",
+    "Variación aleatoria del avance semanal: ±30 %.",
+    "Ranking: adoptado en el 86 % de los experimentos desde la semana 50 · +12 % de velocidad · 24 % de probabilidad semanal de esconder un error · al llegar al 75 %, 1,2 semanas de retrabajo por error escondido.",
+    "Tormentas: 0,6 % de probabilidad semanal, −12 puntos si el casco está expuesto · protección 35 % (primeros) y 85 % (últimos, alguien vigila la marea).",
+    "Segunda gran tormenta entre las semanas 380 y 470: −15 puntos si el barco no está terminado.",
+    "Experimento 001: últimos en la semana 417, primeros en la 420 (3 semanas de diferencia).",
+    "100 experimentos: últimos primero 89 · primeros primero 11 (solo 1 sin ranking) · empates 0 · ventaja media de los últimos: 126 semanas (≈2,4 años)."
+  ],
+  "disclaimer": "Nombres ficticios. Es un experimento mental construido con lógica e imaginación, no una valoración de nadie.",
+  "hashtags": [
+    "#simulación",
+    "#experimentomental",
+    "#primerosvsultimos",
+    "#ranking"
+  ],
+  "tags": [
+    "simulación",
+    "primeros vs últimos",
+    "experimento mental",
+    "mejores alumnos vs peores alumnos",
+    "isla desierta",
+    "ranking escolar",
+    "tabla de ranking",
+    "miedo al error",
+    "construir un barco",
+    "sobrevivir en una isla",
+    "experimento social",
+    "qué pasaría si",
+    "100 vs 100",
+    "trabajo en equipo",
+    "liderazgo",
+    "planificación",
+    "presión social",
+    "cultura del error",
+    "calificaciones",
+    "motivación",
+    "psicología",
+    "educación",
+    "animación 3D",
+    "historia animada",
+    "voxel"
+  ],
+  "lines": null,
+  "short": null,
+  "short_meta": {
+    "title": "100 MEJORES vs 100 PEORES alumnos en una isla 🏝️",
+    "description": "Dos islas, mismo talento, un barco para volver. Una tormenta, un ranking… y un empate 75 % vs 75 %. ¿Quién llegó primero? Respuesta en el vídeo completo de mi canal.",
+    "hashtags": [
+      "#shorts",
+      "#simulación",
+      "#primerosvsultimos"
+    ],
+    "pinned": "👉 Respuesta en el vídeo completo. Antes de verlo: ¿PRIMEROS o ÚLTIMOS?"
+  }
+}

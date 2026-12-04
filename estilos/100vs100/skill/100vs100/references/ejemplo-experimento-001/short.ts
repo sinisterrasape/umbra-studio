@@ -1,0 +1,35 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del mismo Experimento 001. Cuenta hasta el empate 75 % vs 75 %
+// y corta sin revelar quién gana ni el resultado de los 100 experimentos.
+export const SHORT: Beat[] = [
+  { week: 0.4, scene: { kind: "map", view: "A" }, label: { text: "100 MEJORES vs 100 PEORES", color: "yellow" },
+    chips: [{ icon: "people", text: "MISMO TALENTO", color: "yellow" }],
+    text: "Dejamos a los *cien mejores alumnos* en una isla… y a los *cien peores* en otra." },
+  { week: 0.4, scene: { kind: "map", view: "B-camp", weather: "dusk", campPose: "sit" }, fx: "dinner",
+    text: "Los peores no planifican nada. Pero el primer día ya tienen *fuego y pescado*." },
+  { week: 0.4, scene: { kind: "map", view: "A-meet", campPose: "cheer" },
+    chips: [{ icon: "vote", text: "VOTACIÓN Nº 14", color: "A" }, { icon: "fire", text: "FOGATAS: 0", color: "red" }],
+    text: "Los mejores llevan tres días *votando quién manda*." },
+  { week: 6, scene: { kind: "set", set: "beach", island: "B", time: "dusk", cast: [{ id: "gus", pose: "point", tag: "GUS", expr: "surprised" }] }, fx: "tide",
+    text: "Y en la otra isla, Gus, el último de la clase, *anota la marea* en una piedra." },
+  { week: 47, mood: "tense", scene: { kind: "map", view: "A", weather: "storm" }, stamp: "¡TORMENTA!", progress: true,
+    text: "Semana cuarenta y siete: una tormenta *parte su barco*." },
+  { week: 47.2, mood: "tense", scene: { kind: "map", view: "B-hill", weather: "storm" }, chips: [{ icon: "mountain", text: "BARCO A SALVO", color: "B" }],
+    text: "El de los peores, en lo alto de la colina: *intacto*." },
+  { week: 50.5, mood: "tense", scene: { kind: "set", set: "board", island: "A", time: "night", cast: [{ id: "teo", pose: "point", expr: "angry" }, { id: "mateo", pose: "sit", tag: "MATEO" }] },
+    board: { mode: "rank", crossed: true },
+    text: "Y hacen lo que mejor saben: *una tabla de ranking*. El último no cena." },
+  { week: 272, mood: "calm", scene: { kind: "set", set: "board", island: "A", time: "night", cast: [{ id: "iker", pose: "sit", tag: "ÍKER" }] },
+    board: { mode: "rank", ikerLast: true }, label: { text: "ÍKER · PUESTO 100", color: "red" },
+    text: "Íker, que nunca bajó del top tres, *cae al puesto cien*." },
+  { week: 295, mood: "tense", scene: { kind: "set", set: "ship", island: "A", hull: 0.74, cast: [{ id: "mateo", pose: "work", expr: "sad" }, { id: "iker", pose: "shake" }], crowd: 4 },
+    chips: [{ icon: "hide", text: "ERRORES ESCONDIDOS", color: "red" }],
+    text: "Nadie se atreve a admitir un error. Y mientras tanto…" },
+  { week: 356, mood: "tense", scene: { kind: "map", view: "B" }, progress: true, stamp: "75% vs 75%",
+    text: "…los peores *los alcanzan*. Setenta y cinco contra setenta y cinco." },
+  { week: 356, scene: { kind: "popup" }, hold: 4.5,
+    text: "¿Quién crees que llegó primero? *El resultado te va a sorprender*." },
+  { week: 356, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 001", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];

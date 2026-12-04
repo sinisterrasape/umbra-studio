@@ -1,0 +1,38 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del Experimento 006. Llega hasta que el palacio supera al barco (semana 207)
+// y corta sin revelar quién vuelve primero ni el resultado de los 100 experimentos.
+export const SHORT: Beat[] = [
+  { week: 0, scene: { kind: "map", view: "both" }, label: { text: "DEMOCRACIA vs REY", color: "yellow" },
+    chips: [{ icon: "people", text: "100 NÁUFRAGOS", color: "yellow" }],
+    text: "Cien náufragos en dos islas *idénticas*. Solo cambia una cosa." },
+  { week: 0, scene: { kind: "set", set: "assembly", island: "A", cast: [{ id: "rosaA", pose: "hold", prop: "ballot" }, { id: "braulioA", pose: "hold", prop: "ballot" }], crowd: 10 },
+    chips: [{ icon: "vote", text: "TODO SE VOTA", color: "A" }],
+    text: "En una, todo se *vota*." },
+  { week: 0, scene: { kind: "set", set: "wreck", island: "B", cast: [{ id: "braulioB", pose: "point", expr: "happy" }], crowd: 8 },
+    chips: [{ icon: "crown", text: "«YO SOY EL REY»", color: "B" }],
+    text: "En la otra, el primer día alguien dice: «*yo soy el rey*»." },
+  { week: 2, scene: { kind: "set", set: "beach", island: "B", cast: [{ id: "ernestoB", pose: "carry", prop: "plank" }, { id: "ramiro", pose: "point", prop: "whip" }], crowd: 4, props: [{ id: "canoe", x: 3.5, z: -2.5, rot: 0.4 }] },
+    chips: [{ icon: "boat", text: "CANOA: SEMANA 2", color: "B" }],
+    text: "Semana dos: el Rey ya tiene canoa. La Democracia *sigue en asamblea*." },
+  { week: 13, scene: { kind: "set", set: "village", island: "B", cast: [{ id: "braulioB", pose: "point" }, { id: "ernestoB", pose: "hammer" }], crowd: 4 },
+    fx: "bars", fxTitle: "CASAS · SEMANA 13", names: ["DEMOCRACIA", "REY"], count: [9, 16],
+    text: "Semana trece: *dieciséis casas* contra nueve." },
+  { week: 52, scene: { kind: "map", view: "both" }, progress: true, fx: "bars", fxTitle: "BARCO · AÑO 1", names: ["DEMOCRACIA", "REY", "%"], count: [10, 16],
+    text: "Y al final del primer año, el barco del Rey va *más avanzado*." },
+  { week: 52.2, mood: "tense", scene: { kind: "map", view: "B" }, chips: [{ icon: "palace", text: "EL NÚMERO PEQUEÑO", color: "B" }],
+    text: "Pero hay un número pequeño que no para de subir…" },
+  { week: 52.4, mood: "tense", scene: { kind: "set", set: "palace", island: "B", hull: 0.15, cast: [{ id: "braulioB", pose: "cheer", expr: "happy" }, { id: "rosaB", pose: "carry", prop: "stone", expr: "sad" }], crowd: 3 },
+    fx: "counter", fxTitle: "PALACIO · TRABAJADORES-SEMANA", fxIcon: "palace", fxSide: "B", count: [0, 342],
+    text: "…*la casa del Rey*." },
+  { week: 53, scene: { kind: "set", set: "kitchen", island: "B", cast: [{ id: "beto", pose: "eat", prop: "fish", expr: "happy" }, { id: "rosaB", pose: "eat", prop: "bowl", expr: "sad" }], crowd: 3 },
+    fx: "ration", fxTitle: "RACIONES", names: ["GUARDIAS", "PUEBLO"], count: [1.35, 1],
+    text: "Y sus guardias *comen primero*." },
+  { week: 207, mood: "tense", scene: { kind: "set", set: "palace", island: "B", hull: 0.62, cast: [{ id: "braulioB", pose: "sit", expr: "happy" }, { id: "tonoB", pose: "hold", prop: "fan", tag: "TOÑO" }] },
+    fx: "palaceShip", fxTitle: "PALACIO vs SU BARCO", count: [3080, 3050], stamp: "¡MÁS GRANDE!",
+    text: "Cuatro años después, el palacio ya es *más grande que el barco*." },
+  { week: 207, scene: { kind: "popup" }, hold: 4.5,
+    text: "¿Quién crees que vuelve primero? *El resultado te va a sorprender*." },
+  { week: 207, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 006", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];

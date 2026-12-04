@@ -1,0 +1,37 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del Experimento 011. Llega hasta el 9 a 9 del día 66 (a las dos islas les falta la señal) y
+// corta en la apuesta sin revelar quién marca las 10 primero.
+export const SHORT: Beat[] = [
+  { week: 3, mood: "tense", scene: { kind: "set", set: "village", island: "A", cast: [{ id: "valeria", pose: "hold", prop: "phone", expr: "happy" }, { id: "bruno", pose: "point" }], crowd: 3, props: [{ id: "filter", x: 4.5, z: 0.5 }, { id: "campfire", x: -4.5, z: 0.8 }] },
+    label: { text: "100 CON IA", color: "A" }, chips: [{ icon: "drop", text: "AGUA", color: "A" }, { icon: "fire", text: "FUEGO", color: "A" }, { icon: "house", text: "TECHO", color: "A" }],
+    text: "Cien personas con IA: al tercer día tienen agua, fuego *y techo*." },
+  { week: 3.5, scene: { kind: "set", set: "field", island: "B", time: "dusk", cast: [{ id: "ernesto", pose: "work", prop: "log", expr: "angry" }], crowd: 3, crowdPose: "sit", props: [{ id: "woodpile", x: 3.5, z: -0.5 }] },
+    mark: { id: "ernesto", kind: "tremble" }, label: { text: "100 SIN IA", color: "B" }, chips: [{ icon: "x", text: "PALOS ROTOS: 41", color: "red" }],
+    text: "Cien sin IA llevan tres días *frotando palos*." },
+  { week: 10.3, scene: { kind: "set", set: "clinic", island: "A", cast: [{ id: "dylan", pose: "sick" }, { id: "valeria", pose: "sick" }], crowd: 2, crowdPose: "lie" },
+    stamp: "«¡EXCELENTE PREGUNTA!»", chips: [{ icon: "cross", text: "23 ENFERMOS", color: "red" }],
+    text: "La IA dice que las setas se comen. *Veintitrés enfermos*." },
+  { week: 15.1, scene: { kind: "map", view: "both" }, fx: "checks", progress: true,
+    text: "Aun así, día quince: *ocho a cuatro* para la IA." },
+  { week: 18, scene: { kind: "map", view: "A" }, fx: "bars", fxTitle: "SABEN HACER FUEGO SOLOS", names: ["CON IA", "SIN IA"], count: [4, 38],
+    text: "Pero sin mirar el móvil, solo *cuatro* saben hacer fuego." },
+  { week: 30.1, mood: "tense", scene: { kind: "set", set: "field", island: "A", time: "dusk", cast: [{ id: "bruno", pose: "shake", expr: "surprised" }], props: [{ id: "solarDown", x: -3, z: -3 }, { id: "solarDown", x: 2.5, z: -4, rot: 0.8 }] },
+    stamp: "DÍA 30", chips: [{ icon: "storm", text: "PANELES ROTOS", color: "red" }],
+    text: "Día treinta: un temporal *rompe los paneles solares*." },
+  { week: 34, mood: "tense", scene: { kind: "set", set: "camp", island: "A", time: "night", cast: [{ id: "valeria", pose: "sit", prop: "phone", expr: "sad" }], crowd: 2, crowdPose: "sit" },
+    fx: "deadPhone",
+    text: "Los móviles se apagan… y *nadie recuerda nada*." },
+  { week: 37, mood: "tense", scene: { kind: "set", set: "clinic", island: "A", cast: [{ id: "valeria", pose: "sick" }], crowd: 3, crowdPose: "lie" },
+    chips: [{ icon: "fever", text: "34 ENFERMOS", color: "red" }, { icon: "check", text: "4 CASILLAS", color: "red" }],
+    text: "Agua sucia, treinta y cuatro enfermos. *De nueve casillas a cuatro*." },
+  { week: 35.5, mood: "calm", scene: { kind: "set", set: "fire", island: "A", time: "night", cast: [{ id: "carmen", pose: "hold", prop: "book", expr: "happy" }], crowd: 3, crowdPose: "sit" },
+    stamp: "EL CUADERNO",
+    text: "Hasta que una abuela saca *su cuaderno*." },
+  { week: 66.4, mood: "tense", scene: { kind: "map", view: "both", weather: "dusk" }, fx: "compare", fxTitle: "9 - 9 · FALTA LA SEÑAL", names: ["UNA RADIO|SIN PIEZAS", "HUMO|NO LLEGA"],
+    text: "Día sesenta y seis: *nueve a nueve*. Solo falta la señal." },
+  { week: 66.4, scene: { kind: "popup" }, hold: 4.5,
+    text: "¿Con IA o sin IA? ¿Quién marca las diez primero? *Se decide por días*." },
+  { week: 66.4, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 011", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];

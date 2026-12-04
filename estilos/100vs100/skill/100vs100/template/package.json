@@ -1,0 +1,46 @@
+{
+    "name": "video-100vs100",
+    "version": "1.0.0",
+    "description": "Simulación 100 vs 100 en dos islas (Remotion + three.js) con doblaje a 10 idiomas",
+    "scripts": {
+        "dev": "remotion studio",
+        "guion": "tsx scripts/export-guion.ts",
+        "voz": "python scripts/gen_voice.py && python scripts/gen_voice.py short",
+        "timeline": "tsx scripts/build-timeline.ts",
+        "audio": "python scripts/gen_audio.py && python scripts/gen_audio.py short",
+        "preparar": "npm run guion && npm run voz && npm run timeline && npm run audio",
+        "beats": "tsx scripts/beats.ts",
+        "stills": "node scripts/stills.cjs",
+        "hoja": "node scripts/stills.cjs --hoja",
+        "hud": "node scripts/stills.cjs --hud",
+        "prueba": "remotion render VideoCompleto out/prueba_baja.mp4 --crf=32 --jpeg-quality=70 --concurrency=2",
+        "prueba-short": "remotion render Short out/short_baja.mp4 --crf=30 --jpeg-quality=75 --concurrency=2",
+        "master": "remotion render VideoCompleto out/video_master.mp4 --crf=16 --jpeg-quality=95 --audio-bitrate=320k --concurrency=2",
+        "short": "remotion render Short out/short_01.mp4 --crf=16 --jpeg-quality=95 --audio-bitrate=320k --concurrency=2",
+        "check": "python scripts/localize.py --check",
+        "entrega": "python scripts/localize.py",
+        "tempos": "python scripts/tempos.py",
+        "verificar": "python scripts/verificar.py",
+        "loc": "python -I scripts/build_loc.py"
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "dependencies": {
+        "@react-three/fiber": "^9.8.2",
+        "@remotion/cli": "^4.0.547",
+        "@remotion/google-fonts": "4.0.547",
+        "@remotion/media": "4.0.547",
+        "@remotion/three": "^4.0.547",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1",
+        "remotion": "^4.0.547",
+        "three": "^0.187.0"
+    },
+    "devDependencies": {
+        "@types/react": "^19.3.3",
+        "@types/three": "^0.187.0",
+        "tsx": "^4.23.15",
+        "typescript": "^7.0.2"
+    }
+}

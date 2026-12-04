@@ -1,0 +1,37 @@
+import type { Beat } from "./types";
+
+// Short vertical (~45 s) del Experimento 007. Llega hasta el 9-9 (Beto contra Beto, a las dos les falta la luz) y corta
+// en «¿quién marca las 10 primero?» sin revelar que gana la ciudad por 3 meses.
+export const SHORT: Beat[] = [
+  { week: 10, scene: { kind: "set", set: "village", island: "A", cast: [{ id: "betoA", pose: "cheer" }, { id: "lupitaA", pose: "cheer" }], crowd: 5 },
+    label: { text: "100 DE PUEBLO", color: "A" }, chips: [{ icon: "house", text: "CASA PARA TODOS: MES 10", color: "A" }],
+    text: "Cien chicos de pueblo: en el *mes diez*, todos tienen casa." },
+  { week: 10, scene: { kind: "set", set: "camp", island: "B", time: "night", cast: [{ id: "lupitaB", pose: "sleep" }, { id: "tonoB", pose: "sleep" }], crowd: 2 },
+    label: { text: "100 DE CIUDAD", color: "B" }, stamp: "28 MESES",
+    text: "Cien chicos de ciudad: *dos años y cuatro meses* durmiendo en tiendas." },
+  { week: 10, scene: { kind: "card", title: "LA MISMA GENTE", sub: "Solo cambia dónde crecieron", tone: "dark" },
+    text: "Es *la misma gente*. Solo cambia dónde crecieron." },
+  { week: 10, scene: { kind: "map", view: "both" }, fx: "checks", names: ["LUZ 75%"],
+    text: "La misión: marcar *diez casillas* para ser ciudad." },
+  { week: 17, scene: { kind: "set", set: "dock", island: "A", cast: [{ id: "betoA", pose: "hammer", tag: "BETO" }], crowd: 2 },
+    fx: "checks", names: ["MUELLE"],
+    text: "En el mes diecisiete, el pueblo ya tiene *cuatro*. La ciudad, una." },
+  { week: 18, scene: { kind: "set", set: "workshop", island: "B", cast: [{ id: "betoB", pose: "point", tag: "BETO" }], props: [{ id: "pulley", x: 3.5, z: -0.5 }] },
+    fx: "sequence", fxTitle: "PRIMERO LA HERRAMIENTA", names: ["POLEA", "CARRETILLA", "MOLDE"], fxSide: "B",
+    text: "¿Por qué? Porque los de ciudad fabrican *primero las herramientas*." },
+  { week: 31, scene: { kind: "set", set: "quarry", island: "B", cast: [{ id: "betoB", pose: "carry", prop: "stone" }], crowd: 3, props: [{ id: "wheelbarrow", x: -4, z: 1.5 }, { id: "bricks", x: 4, z: 1.5 }] },
+    chips: [{ icon: "gear", text: "+40% MÁS RÁPIDO", color: "B" }],
+    text: "Y cuando las terminan, trabajan *un cuarenta por ciento* más rápido." },
+  { week: 48, scene: { kind: "map", view: "both" }, fx: "checks", progress: true, stamp: "6 - 6",
+    text: "Año cuatro: *seis a seis*." },
+  { week: 60, mood: "tense", scene: { kind: "map", view: "both", weather: "storm" }, stamp: "¡TORMENTA!",
+    text: "Llega una tormenta y las dos pierden *el granero*." },
+  { week: 73, mood: "tense", scene: { kind: "map", view: "both" }, fx: "power", count: [57, 71], names: ["75"],
+    text: "Mes setenta y tres: *nueve a nueve*. A las dos solo les falta la luz." },
+  { week: 73.2, mood: "tense", scene: { kind: "card", title: "BETO vs BETO", sub: "Técnico de aires contra carpintero", tone: "gold" },
+    text: "El técnico de aires contra el carpintero que aprendió *desde cero*." },
+  { week: 73.5, scene: { kind: "popup" }, hold: 4.5,
+    text: "¿Quién marca las diez primero? *El final se decide por tres meses*." },
+  { week: 73.5, mood: "triumph", scene: { kind: "card", title: "VÍDEO COMPLETO", sub: "en el canal · Experimento 007", tone: "gold" }, hold: 2.5,
+    text: "Míralo completo en mi canal." },
+];
