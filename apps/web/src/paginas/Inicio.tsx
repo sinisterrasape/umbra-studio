@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import { ICONO, TEXTO_ESTADO, type EstiloResumen, type EstadoFase, type Proyecto } from '../tipos';
 
 type ProyectoLista = Proyecto & { fases: { nombre: string; estado: EstadoFase }[] };
@@ -8,6 +9,7 @@ export function Inicio() {
   const [estilos, setEstilos] = useState<EstiloResumen[] | null>(null);
   const [proyectos, setProyectos] = useState<ProyectoLista[]>([]);
   const [error, setError] = useState('');
+  const sesion = useSesionClaude();
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then(setEstilos, (e) => setError(String(e)));
     api<ProyectoLista[]>('/api/proyectos').then(setProyectos, () => {});
@@ -15,6 +17,7 @@ export function Inicio() {
   return (
     <>
       <section>
+        <PasoSesion sesion={sesion} />
         <h1>Elige un estilo</h1>
         {error && <p className="error">{error}</p>}
         {!estilos ? <p>Cargando…</p> : (

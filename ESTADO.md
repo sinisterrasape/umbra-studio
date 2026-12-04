@@ -22,8 +22,9 @@
 - Verificado: YouTube, Instagram (post público), Facebook y archivo local descargan; flujo completo en el navegador.
 
 ## Pendiente / avisos
-- `claude auth status` → `loggedIn: false` (OAuth caducado, 2026-12-04): el usuario debe hacer `claude` → `/login`.
-  Sin eso no se ha probado `claude -p` real (el lanzador sí detecta el fallo como «sin sesión»).
+- Inicio de sesión integrado: Inicio/Nuevo muestran «Conecta tu cuenta de Claude» (bloquea crear sin sesión); el botón
+  abre una ventana con `claude auth login --claudeai` y la web consulta `/api/claude/sesion` cada 3 s. Una fase
+  parada por «sin sesión» reintenta sola al conectar. Aún sin sesión (2026-12-04): no se ha probado `claude -p` real.
 - TikTok: `curl_cffi` instalado (2026-12-04); descarga OK (algunos posts concretos están bloqueados por región).
 - Whisper no forma parte del workflow (usa subtítulos de yt-dlp). Solo se usaría como respaldo si estuviera instalado.
 - Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).

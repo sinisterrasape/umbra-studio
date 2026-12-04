@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import type { EstiloResumen, Proyecto } from '../tipos';
 
 const PLATAFORMAS = [/youtube\.com|youtu\.be/, /instagram\.com/, /facebook\.com|fb\.watch/, /tiktok\.com/];
@@ -13,6 +14,8 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   const [enviando, setEnviando] = useState('');
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const sesion = useSesionClaude();
+  const conectado = !!sesion.estado?.sesion;
 
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then((es) => setEstilo(es.find((e) => e.id === estiloId) ?? null));
@@ -47,6 +50,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <p><a href="#/">← Estilos</a></p>
       <h1>Nuevo vídeo · {estilo?.nombre ?? estiloId}</h1>
       {estilo && <p className="suave">{estilo.descripcion}</p>}
+      <PasoSesion sesion={sesion} siempre />
       <label>Link del vídeo de referencia o ruta de un archivo local</label>
       <input value={origen} disabled={!!archivo} placeholder="https://www.youtube.com/watch?v=…  ·  C:\Videos\referencia.mp4" onChange={(e) => setOrigen(e.target.value)} />
       {aviso && <p className="aviso">{aviso}</p>}
@@ -65,7 +69,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <input value={titulo} placeholder="Se toma del vídeo si lo dejas vacío" onChange={(e) => setTitulo(e.target.value)} />
       {error && <p className="error">{error}</p>}
       <p>
-        <button disabled={!!enviando || (!archivo && !origen.trim()) || !estilo} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
+        <button disabled={!!enviando || (!archivo && !origen.trim()) || !estilo || !conectado} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
       </p>
       {estilo && (
         <p className="suave">Fases: {['Entrada (local)', ...estilo.fases.map((f) => `${f.titulo} (${f.modelo}${f.pausa ? ', con pausa' : ''})`)].join(' → ')}</p>

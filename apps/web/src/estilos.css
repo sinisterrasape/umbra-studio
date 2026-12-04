@@ -85,3 +85,7 @@ label { display: block; margin: 14px 0 6px; color: var(--suave); font-size: 13px
 .msg.ok { color: var(--ok); }
 .pulso { color: var(--acento); animation: pulso 1.2s infinite; font-size: 12px; }
 @keyframes pulso { 50% { opacity: .3; } }
+.panel.sesion { border-color: var(--aviso); }
+.panel.sesion.mal { border-color: var(--mal); }
+.panel.sesion h3 { margin-top: 0; }
+.sesion-ok { color: var(--ok); font-size: 13px; }

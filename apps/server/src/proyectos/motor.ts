@@ -137,7 +137,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
     if (!r.ok) {
       const estado: EstadoFase = r.limite ? 'limite' : r.sinSesion ? 'sin_sesion' : r.cancelado ? 'interrumpida' : 'error';
       const mensaje = r.limite ? `Se alcanzó el límite de uso de la suscripción. Reanuda cuando se libere el límite. (${r.texto})`
-        : r.sinSesion ? 'Claude Code no tiene sesión iniciada: abre una terminal, ejecuta «claude» y usa /login. Después pulsa Reintentar.'
+        : r.sinSesion ? 'Claude Code no tiene sesión iniciada. Pulsa «Iniciar sesión en Claude»: en cuanto entres con tu cuenta, la fase continúa sola.'
         : r.texto;
       return ponerFase(id, nombre, { estado, mensaje });
     }

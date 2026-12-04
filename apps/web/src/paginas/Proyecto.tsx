@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { marked } from 'marked';
 import { api, postJson } from '../api';
+import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase } from '../tipos';
 
 const archivo = (id: string, ruta: string, descargar = false) =>
@@ -106,6 +107,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
     <div className="panel">
       <h2>{ICONO[f.estado]} {f.titulo} <small className="suave">{TEXTO_ESTADO[f.estado]}{f.modelo ? ` · ${f.modelo}` : ''}</small></h2>
       {f.mensaje && <p className={problema ? 'error' : 'suave'}>{f.mensaje}</p>}
+      {f.estado === 'sin_sesion' && esActual && <ReconectarYSeguir onConectado={() => accion('reintentar')} />}
       {f.estado === 'limite' && <p className="aviso">Nada se pierde: cuando se libere el límite de tu suscripción, pulsa «Reintentar» y Claude continuará en la misma conversación.</p>}
 
       {f.nombre === 'entrada' && f.estado === 'hecha' && (
@@ -199,4 +201,17 @@ function Linea({ e, verHerramientas }: { e: Evento; verHerramientas: boolean }) 
     case 'aviso': return <div className="msg sis">{x.texto}</div>;
     default: return null;
   }
+}
+
+/** Fase parada por falta de sesión: botón para iniciar sesión y, en cuanto hay sesión, reintenta sola. */
+function ReconectarYSeguir({ onConectado }: { onConectado: () => void }) {
+  const sesion = useSesionClaude();
+  const hecho = useRef(false);
+  useEffect(() => {
+    if (sesion.estado?.sesion && !hecho.current) {
+      hecho.current = true;
+      onConectado();
+    }
+  }, [sesion.estado?.sesion]);
+  return <PasoSesion sesion={sesion} />;
 }

@@ -9,6 +9,7 @@ import { bus, eventosDe, type Evento } from '../eventos.js';
 import { estadoCola } from '../jobs/cola.js';
 import { db } from '../db.js';
 import * as motor from '../proyectos/motor.js';
+import { abrirInicioSesion, estadoSesion } from '../claude/sesion.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -52,6 +53,11 @@ export function crearApp() {
   const app = new Hono();
 
   app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
+
+  app.get('/api/claude/sesion', async (c) => c.json(await estadoSesion()));
+  app.post('/api/claude/login', (c) => {
+    try { abrirInicioSesion(); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 500); }
+  });
 
   app.get('/api/estilos', (c) => c.json(cargarEstilos().map(({ dir, ...e }) => ({ ...e, fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) }))));
   app.get('/api/estilos/:id/miniatura', (c) => {
