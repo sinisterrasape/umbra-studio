@@ -131,8 +131,10 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   const cfg = e.fases[nombre];
   const f = fase(id, nombre);
   let etapa = f.etapa ?? 'claude';
-  // Reintentar tras un fallo local repite solo lo local; un comentario del usuario siempre vuelve a Claude.
+  // Reintentar tras un fallo local sigue desde el comando que falló («local:N»); un comentario del usuario siempre vuelve a Claude.
   if (opciones.comentario || !opciones.continuar || etapa === 'claude') etapa = 'claude';
+  const desde = etapa.startsWith('local:') ? Number(etapa.slice(6)) || 0 : 0;
+  if (etapa.startsWith('local')) etapa = 'local';
 
   if (etapa === 'claude') {
     ponerFase(id, nombre, { estado: 'en_curso', etapa: 'claude', mensaje: 'Claude está trabajando…' });
@@ -146,14 +148,18 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
     }
   }
   if (etapa === 'claude' || etapa === 'local') {
-    ponerFase(id, nombre, { estado: 'en_curso', etapa: 'local', mensaje: 'Ejecutando comandos locales…' });
     const comandos = [...(cfg.local ?? []), ...(cfg.verificar ? [cfg.verificar] : [])];
-    for (const comando of comandos) {
+    const inicio = etapa === 'local' && desde < comandos.length ? desde : 0;
+    if (inicio > 0) emitir(id, nombre, 'aviso', { texto: `Se continúa desde «${comandos[inicio]}»: los comandos anteriores ya terminaron bien.` });
+    for (let i = inicio; i < comandos.length; i++) {
+      const comando = comandos[i];
+      ponerFase(id, nombre, { estado: 'en_curso', etapa: `local:${i}`, mensaje: `Ejecutando comandos locales (${i + 1}/${comandos.length}): ${comando}` });
       const esVerificar = comando === cfg.verificar && comando !== undefined;
       emitir(id, nombre, 'trabajo', { nombre: comando, estado: 'cola' });
       let ultimo = 0;
       const t = await encolar({
-        nombre: comando, comando, cwd: rutas(p).trabajo, recurso: esVerificar ? 'cpu' : cfg.recurso ?? 'cpu', proyectoId: id, fase: nombre,
+        // «{estilo}» en un comando = carpeta del estilo (para scripts propios del estilo).
+        nombre: comando, comando: comando.replaceAll('{estilo}', `"${e.dir}"`), cwd: rutas(p).trabajo, recurso: esVerificar ? 'cpu' : cfg.recurso ?? 'cpu', proyectoId: id, fase: nombre,
         carpetaLogs: rutas(p).logs,
         onLinea: (l) => { const ya = Date.now(); if (ya - ultimo > 1500) { ultimo = ya; emitir(id, nombre, 'progreso', { comando, texto: l.slice(0, 300) }); } },
       });
@@ -161,7 +167,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
       if (!t.ok) {
         return ponerFase(id, nombre, {
           estado: t.cancelado ? 'interrumpida' : 'error',
-          mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que Claude lo corrija (recibe este error) o «Reintentar» para repetir los comandos.`,
+          mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que Claude lo corrija (recibe este error) o «Reintentar» para seguir desde este comando.`,
         });
       }
     }
@@ -204,7 +210,7 @@ async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEsti
   let resume: string | undefined;
   if (f.sesion_id && (o.comentario || o.continuar)) {
     resume = f.sesion_id;
-    const ultimoError = f.estado === 'error' && f.etapa === 'local' ? `\n\nÚltimo error de los comandos locales:\n${f.mensaje}` : '';
+    const ultimoError = f.estado === 'error' && f.etapa?.startsWith('local') ? `\n\nÚltimo error de los comandos locales:\n${f.mensaje}` : '';
     prompt = o.comentario
       ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.`
       : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;

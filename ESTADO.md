@@ -11,7 +11,7 @@
 - Marca: «Umbra Studio by ShadowYield Networks» (logo en `marca/` y `apps/web/public/marca/`). Tema arcade CRT pixel (`estilos.css`, fuentes @fontsource Press Start 2P y VT323), barras por bloques (`componentes/Bloques.tsx`) y sonidos 8 bits silenciables (`sonido.ts`).
 - `apps/web/src`: Bienvenida `#/` (PRESS START, Enter o Espacio), Estilos `#/estilos` (galería + partidas) con ✖ Borrar (diálogo con tamaño; borra carpeta,
   historial de Claude en ~/.claude/projects y filas; valida ruta = proyectos<id>, rechaza enlaces/uniones; para lo que esté en marcha), Nuevo (link, ruta o arrastrar archivo), Proyecto (línea de fases,
-  documento, vídeos, Aprobar / Pedir cambios / Reintentar / Cancelar, chat en vivo), Ajustes.
+  documento, vídeos, Aprobar / Pedir cambios / Reintentar (sigue desde el comando local que falló, etapa `local:N`) / Cancelar, chat en vivo), Ajustes.
 - `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git
   ni `localization/cache`).
 - Las fases se lanzan con `--setting-sources user` para que este CLAUDE.md no entre en ellas.
@@ -20,7 +20,7 @@
 
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
-  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts` (flujo completo por API). `servidor-demo.ts`: demo en :4318 sin gastar uso.
+  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API). `servidor-demo.ts`: demo en :4318 sin gastar uso.
 - Verificado: YouTube, Instagram (post público), Facebook y archivo local descargan; flujo completo en el navegador.
 
 ## Pendiente / avisos

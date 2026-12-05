@@ -58,12 +58,15 @@
         "npm run master",
         "npm run short",
         "npm run entrega",
-        "npm run tempos"
+        "npm run tempos",
+        "node {estilo}/scripts/limpiar_out.mjs"
       ],
       "recurso": "gpu",
       "verificar": "npm run verificar",
       "entregables": [
-        "out/Entrega_Final.zip"
+        "out/Entrega_Final.zip",
+        "renders/video_master.mp4",
+        "renders/short_01.mp4"
       ]
     }
   },

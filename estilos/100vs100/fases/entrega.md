@@ -13,7 +13,8 @@ aplica las notas pendientes.
 4. Actualiza `ESTADO.md`.
 
 **No renderices ni empaquetes:** al terminar tú, la plataforma lanza en la GPU `npm run master`,
-`npm run short`, `npm run entrega` y `npm run tempos`, y después `npm run verificar`. Si algo falla (por
+`npm run short`, `npm run entrega` y `npm run tempos`; luego mueve a `renders/` todo lo que no sea
+`Entrega_Final.zip` (paso 8: en `out/` solo queda el ZIP) y al final `npm run verificar`. Si algo falla (por
 ejemplo, frases por encima de ×1,10 en `tempos` o `REVISAR` en `verificar`), recibirás el error en esta misma
 conversación para corregirlo. No hagas commit, push ni cambios en la skill: aquí no aplica el paso 9 del
 protocolo, y tampoco el 10 (memoria del canal).
