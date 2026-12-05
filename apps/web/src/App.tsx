@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { sonar, useSonidoActivo } from './sonido';
 import { Ajustes } from './paginas/Ajustes';
+import { Bienvenida } from './paginas/Bienvenida';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { PaginaProyecto } from './paginas/Proyecto';
@@ -39,13 +40,14 @@ export function App() {
   const [sonido, alternarSonido] = useSonidoActivo();
   // Clic de máquina recreativa en cualquier botón.
   useEffect(() => {
-    const f = (e: PointerEvent) => { if ((e.target as Element).closest?.('button:not(:disabled), .boton')) sonar('clic'); };
+    const f = (e: PointerEvent) => { if ((e.target as Element).closest?.('button:not(:disabled):not(.start), .boton')) sonar('clic'); };
     document.addEventListener('pointerdown', f);
     return () => document.removeEventListener('pointerdown', f);
   }, []);
   const [, seccion, param] = ruta.split('/');
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
-  if (!seccion) pagina = <Inicio />;
+  if (!seccion) pagina = <Bienvenida />;
+  else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
@@ -58,6 +60,7 @@ export function App() {
         </a>
         <nav>
           <a href="#/">Inicio</a>
+          <a href="#/estilos">Estilos</a>
           <a href="#/ajustes">Ajustes</a>
           <button className="sonido" onClick={alternarSonido} aria-pressed={sonido} title={sonido ? 'Silenciar sonidos' : 'Activar sonidos'}>{sonido ? '♪ Sonido on' : '♪ Sonido off'}</button>
         </nav>

@@ -47,7 +47,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
 
   return (
     <section className="estrecho">
-      <p><a href="#/">← Estilos</a></p>
+      <p><a href="#/estilos">← Estilos</a></p>
       <h1>Nuevo vídeo · {estilo?.nombre ?? estiloId}</h1>
       {estilo && <p className="suave">{estilo.descripcion}</p>}
       <PasoSesion sesion={sesion} siempre />

@@ -19,16 +19,6 @@ export function Inicio() {
   }, []);
   return (
     <>
-      <section className="portada" aria-label="Umbra Studio by ShadowYield Networks">
-        <img src="/marca/logo.webp" alt="ShadowYield Networks" />
-        <p className="lema">Vídeos por estilos a partir de una referencia</p>
-        <p className="start parpadeo">▶ Press start ◀</p>
-        <div className="marcador">
-          <span>Partidas<b>{String(proyectos.length).padStart(3, '0')}</b></span>
-          <span>Hi-score<b>{String(proyectos.filter((p) => p.estado === 'terminado').length).padStart(3, '0')}</b></span>
-          <span>Estilos<b>{String(estilos?.length ?? 0).padStart(2, '0')}</b></span>
-        </div>
-      </section>
       <section>
         <PasoSesion sesion={sesion} />
         <h1>Elige tu estilo</h1>

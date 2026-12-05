@@ -60,7 +60,7 @@ export function PaginaProyecto({ id }: { id: string }) {
 
   return (
     <section>
-      <p><a href="#/">← Inicio</a></p>
+      <p><a href="#/estilos">← Partidas</a></p>
       <h1>{d.proyecto.titulo}</h1>
       <p className="suave">
         {d.estiloNombre} · {d.proyecto.tipo_origen === 'link' ? <a href={d.proyecto.origen} target="_blank" rel="noreferrer">{d.proyecto.origen}</a> : <code>{d.proyecto.origen || 'esperando archivo…'}</code>}

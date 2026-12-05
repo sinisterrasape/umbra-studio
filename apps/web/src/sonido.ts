@@ -1,7 +1,7 @@
 // Sonidos 8 bits generados al vuelo con Web Audio (onda cuadrada): sin archivos de audio.
 import { useEffect, useState } from 'react';
 
-export type Sonido = 'clic' | 'ok' | 'fase' | 'espera' | 'error' | 'fanfarria';
+export type Sonido = 'moneda' | 'clic' | 'ok' | 'fase' | 'espera' | 'error' | 'fanfarria';
 
 const CLAVE = 'umbra-sonido';
 let ctx: AudioContext | null = null;
@@ -10,6 +10,7 @@ const oyentes = new Set<(v: boolean) => void>();
 
 // Notas [frecuencia Hz, duración s]
 const MELODIAS: Record<Sonido, [number, number][]> = {
+  moneda: [[988, 0.08], [1319, 0.35]],
   clic: [[880, 0.04]],
   ok: [[660, 0.07], [990, 0.1]],
   fase: [[523, 0.08], [659, 0.08], [784, 0.12]],
