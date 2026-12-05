@@ -98,3 +98,14 @@ button.borrar:hover { color: #fff; background: #7a2b2b; border-color: var(--mal)
 .velo { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
 .dialogo { background: var(--panel); border: 1px solid var(--mal); border-radius: 12px; padding: 20px 22px; max-width: 520px; width: 100%; }
 .dialogo h2 { margin-top: 0; }
+
+/* Marca ShadowYield Networks: el logo tiene fondo negro. «lighten» deja ver el fondo de la página en su lugar. */
+.logo-firma { display: inline-flex; align-items: center; gap: 6px; }
+.logo-simbolo { width: 22px; height: 22px; mix-blend-mode: lighten; image-rendering: pixelated; }
+.portada { position: relative; display: flex; flex-direction: column; align-items: center; margin: -8px 0 8px; padding: 18px 0 14px;
+  background: radial-gradient(ellipse 46% 50% at 50% 50%, #000 0%, #000 40%, rgba(0,0,0,0) 100%); }
+.portada img { width: min(440px, 80vw); height: auto; display: block; image-rendering: pixelated;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 70%, transparent 100%); }
+.portada p { margin: 6px 0 0; color: var(--suave); font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.pie { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 20px 24px 28px; border-top: 1px solid var(--borde); color: var(--suave); font-size: 0.78rem; }
+.pie-logo { width: 130px; height: auto; mix-blend-mode: lighten; image-rendering: pixelated; }

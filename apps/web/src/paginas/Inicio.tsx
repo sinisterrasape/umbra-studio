@@ -18,6 +18,10 @@ export function Inicio() {
   }, []);
   return (
     <>
+      <section className="portada" aria-label="Umbra Studio by ShadowYield Networks">
+        <img src="/marca/logo.webp" alt="ShadowYield Networks" />
+        <p>Umbra Studio · vídeos por estilos a partir de una referencia</p>
+      </section>
       <section>
         <PasoSesion sesion={sesion} />
         <h1>Elige un estilo</h1>
