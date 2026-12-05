@@ -8,7 +8,8 @@
   (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (yt-dlp/archivo, ffprobe, audio, 24 fotogramas
   + hoja, subtítulos o Whisper), `estilos/cargador.ts`, `proyectos/motor.ts` (fases, pausas, aprobar/cambios,
   comandos locales, verificar, entregables), `api/app.ts` (REST + SSE + vídeo con Range).
-- `apps/web/src`: Inicio (galería + proyectos) con 🗑 Borrar (diálogo con tamaño; borra carpeta,
+- Marca: «Umbra Studio by ShadowYield Networks» (logo en `marca/` y `apps/web/public/marca/`). Tema arcade CRT pixel (`estilos.css`, fuentes @fontsource Press Start 2P y VT323), barras por bloques (`componentes/Bloques.tsx`) y sonidos 8 bits silenciables (`sonido.ts`).
+- `apps/web/src`: Inicio (galería + proyectos) con ✖ Borrar (diálogo con tamaño; borra carpeta,
   historial de Claude en ~/.claude/projects y filas; valida ruta = proyectos<id>, rechaza enlaces/uniones; para lo que esté en marcha), Nuevo (link, ruta o arrastrar archivo), Proyecto (línea de fases,
   documento, vídeos, Aprobar / Pedir cambios / Reintentar / Cancelar, chat en vivo), Ajustes.
 - `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git

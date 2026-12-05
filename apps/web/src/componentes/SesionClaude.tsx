@@ -44,7 +44,7 @@ export function PasoSesion({ sesion, siempre = false }: { sesion: ReturnType<typ
   );
   return (
     <div className="panel sesion">
-      <h3>🔑 Conecta tu cuenta de Claude</h3>
+      <h3>! Conecta tu cuenta de Claude</h3>
       <p>Antes de empezar, inicia sesión con tu suscripción de Claude. Se abrirá una ventana y después tu navegador:
         entra con tu cuenta y autoriza a Claude Code. La plataforma no ve ni guarda tu contraseña.</p>
       {esperando ? (

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { sonar, useSonidoActivo } from './sonido';
 import { Ajustes } from './paginas/Ajustes';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
@@ -22,7 +23,8 @@ function useConexion() {
     const t = setInterval(async () => {
       let ok = false;
       try { ok = (await fetch('/api/salud', { cache: 'no-store' })).ok; } catch { ok = false; }
-      if (ok && !antes) window.dispatchEvent(new Event('plataforma-reconectada'));
+      if (ok && !antes) { window.dispatchEvent(new Event('plataforma-reconectada')); sonar('ok'); }
+      if (!ok && antes) sonar('error');
       antes = ok;
       setViva(ok);
     }, 4000);
@@ -34,6 +36,13 @@ function useConexion() {
 export function App() {
   const ruta = useRuta();
   const viva = useConexion();
+  const [sonido, alternarSonido] = useSonidoActivo();
+  // Clic de máquina recreativa en cualquier botón.
+  useEffect(() => {
+    const f = (e: PointerEvent) => { if ((e.target as Element).closest?.('button:not(:disabled), .boton')) sonar('clic'); };
+    document.addEventListener('pointerdown', f);
+    return () => document.removeEventListener('pointerdown', f);
+  }, []);
   const [, seccion, param] = ruta.split('/');
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
   if (!seccion) pagina = <Inicio />;
@@ -50,11 +59,12 @@ export function App() {
         <nav>
           <a href="#/">Inicio</a>
           <a href="#/ajustes">Ajustes</a>
+          <button className="sonido" onClick={alternarSonido} aria-pressed={sonido} title={sonido ? 'Silenciar sonidos' : 'Activar sonidos'}>{sonido ? '♪ Sonido on' : '♪ Sonido off'}</button>
         </nav>
       </header>
       {!viva && (
         <div className="caida">
-          ⚠ La plataforma está cerrada. Ábrela con <b>iniciar.cmd</b> (doble clic en la carpeta PLATAFORMA): esta página se
+          La plataforma está cerrada. Ábrela con <b>iniciar.cmd</b> (doble clic en la carpeta PLATAFORMA): esta página se
           reconecta sola y tus proyectos siguen donde estaban.
         </div>
       )}

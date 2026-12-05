@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { marked } from 'marked';
 import { api, postJson } from '../api';
+import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
+import { sonar } from '../sonido';
 import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase } from '../tipos';
 
 const archivo = (id: string, ruta: string, descargar = false) =>
@@ -38,6 +40,11 @@ export function PaginaProyecto({ id }: { id: string }) {
       ultimo = ev.id;
       setEventos((xs) => [...xs, ev].slice(-800));
       if (['fase', 'trabajo', 'terminado', 'resultado', 'documento'].includes(ev.tipo)) recargarPronto();
+      // Sonidos de partida: fase superada, espera de aprobación, error y final.
+      if (ev.tipo === 'terminado') sonar('fanfarria');
+      else if (ev.tipo === 'fase' && ev.datos.estado === 'hecha') sonar('fase');
+      else if (ev.tipo === 'fase' && ev.datos.estado === 'esperando') sonar('espera');
+      else if (ev.tipo === 'fase' && ['error', 'limite', 'sin_sesion'].includes(ev.datos.estado)) sonar('error');
     });
     return () => {
       es.close();
@@ -60,6 +67,11 @@ export function PaginaProyecto({ id }: { id: string }) {
         {' · '}<code title="Carpeta del proyecto">{d.proyecto.carpeta}</code>
       </p>
 
+      <div className="etapa-cab">
+        <span>Stage <b>{d.fases.findIndex((f) => f.nombre === actual.nombre) + 1}/{d.fases.length}</b></span>
+        <Bloques grande estados={d.fases.map((f) => f.estado)} />
+        <span>{d.proyecto.estado === 'terminado' ? 'Stage clear' : TEXTO_ESTADO[actual.estado]}</span>
+      </div>
       <ol className="linea">
         {d.fases.map((f) => (
           <li key={f.nombre} className={`paso e-${f.estado} ${f.nombre === seleccionada.nombre ? 'sel' : ''}`} onClick={() => setVista(f.nombre)}>
@@ -72,7 +84,7 @@ export function PaginaProyecto({ id }: { id: string }) {
 
       {d.proyecto.estado === 'terminado' && (
         <div className="panel ok">
-          <h2>✔ Entrega lista</h2>
+          <h2>★ Stage clear · entrega lista</h2>
           {ultima.entregables.filter((e) => e.existe).map((e) => (
             <p key={e.ruta}><a className="boton" href={archivo(id, e.ruta, true)}>⬇ Descargar {e.ruta.split('/').pop()}</a></p>
           ))}
@@ -99,9 +111,10 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
     setError('');
     try {
       await postJson(`/api/proyectos/${id}/${ruta}`, cuerpo ?? {});
+      if (ruta === 'aprobar') sonar('ok');
       if (ruta === 'cambios') setTexto('');
       recargar();
-    } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); sonar('error'); }
     setOcupado(false);
   };
   const problema = ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado);
@@ -162,7 +175,7 @@ function Documento({ id, ruta, clave }: { id: string; ruta: string; clave?: stri
   if (html === null) return null;
   return (
     <details className="documento" open>
-      <summary>📄 {ruta} <a href={archivo(id, ruta, true)} onClick={(e) => e.stopPropagation()}>descargar</a></summary>
+      <summary>▤ {ruta} <a href={archivo(id, ruta, true)} onClick={(e) => e.stopPropagation()}>descargar</a></summary>
       <div className="md" dangerouslySetInnerHTML={{ __html: html }} />
     </details>
   );
@@ -196,15 +209,15 @@ function Linea({ e, verHerramientas }: { e: Evento; verHerramientas: boolean }) 
   switch (e.tipo) {
     case 'claude':
       if (x.tipo === 'texto') return <div className="msg claude"><div className="md" dangerouslySetInnerHTML={{ __html: marked.parse(x.texto as string) as string }} /></div>;
-      if (x.tipo === 'herramienta') return verHerramientas ? <div className="msg herr">🔧 {x.nombre} <code>{x.detalle}</code></div> : null;
+      if (x.tipo === 'herramienta') return verHerramientas ? <div className="msg herr">» {x.nombre} <code>{x.detalle}</code></div> : null;
       if (x.tipo === 'inicio') return <div className="msg sis">{hora} · Claude ({x.modelo}) empieza</div>;
       return <div className="msg sis">{x.texto}</div>;
     case 'usuario': return <div className="msg usuario">{x.texto}</div>;
     case 'fase': return <div className="msg sis">{hora} · {e.fase}: {TEXTO_ESTADO[x.estado] ?? x.estado}</div>;
     case 'progreso': return <div className="msg prog">{x.comando ? <code>{x.comando}</code> : null} {x.texto}</div>;
-    case 'trabajo': return <div className={`msg trab t-${x.estado}`}>{x.estado === 'cola' ? '⏱' : x.estado === 'ok' ? '✔' : '✖'} <code>{x.nombre}</code>{x.estado === 'error' && x.resumen ? <pre>{x.resumen}</pre> : null}</div>;
+    case 'trabajo': return <div className={`msg trab t-${x.estado}`}>{x.estado === 'cola' ? '…' : x.estado === 'ok' ? '✔' : '✖'} <code>{x.nombre}</code>{x.estado === 'error' && x.resumen ? <pre>{x.resumen}</pre> : null}</div>;
     case 'resultado': return <div className={`msg sis ${x.ok ? '' : 'error'}`}>{hora} · Claude terminó{x.duracionMs ? ` en ${Math.round(x.duracionMs / 1000)} s` : ''}{x.turnos ? `, ${x.turnos} turnos` : ''}{x.ok ? '' : `: ${x.texto}`}</div>;
-    case 'terminado': return <div className="msg ok">🎉 {x.texto}</div>;
+    case 'terminado': return <div className="msg ok">★ {x.texto}</div>;
     case 'aviso': return <div className="msg sis">{x.texto}</div>;
     default: return null;
   }

@@ -19,7 +19,7 @@ export interface DetalleProyecto {
 }
 
 export const ICONO: Record<EstadoFase, string> = {
-  pendiente: '○', en_curso: '◐', esperando: '⏸', hecha: '✔', error: '✖', limite: '⏳', sin_sesion: '🔑', interrumpida: '⚠',
+  pendiente: '□', en_curso: '▶', esperando: '‖', hecha: '✔', error: '✖', limite: '!', sin_sesion: '?', interrumpida: '!',
 };
 export const TEXTO_ESTADO: Record<string, string> = {
   pendiente: 'pendiente', en_curso: 'trabajando', esperando: 'espera tu aprobación', hecha: 'hecha', error: 'error',

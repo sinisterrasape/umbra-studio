@@ -22,7 +22,7 @@ export function Ajustes() {
             <tbody>
               {datos.herramientas.map((h) => (
                 <tr key={h.id}>
-                  <td>{h.ok ? '✅' : h.obligatoria ? '❌' : '⚠️'}</td>
+                  <td><span className={h.ok ? 'e-hecha' : h.obligatoria ? 'e-error' : 'e-limite'}>{h.ok ? '✔' : h.obligatoria ? '✖' : '!'}</span></td>
                   <td><b>{h.nombre}</b></td>
                   <td>{h.detalle}</td>
                 </tr>
