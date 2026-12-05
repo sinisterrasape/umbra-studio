@@ -1,4 +1,4 @@
-# Plataforma de vídeos por estilos — reglas del proyecto
+# Umbra Studio by ShadowYield Networks (plataforma de vídeos por estilos) — reglas del proyecto
 
 - Diseño aprobado: `DISEÑO.md`. Avance y siguiente paso: `ESTADO.md` (máx. 40 líneas, actualizar al cerrar cada paso).
 - Stack: Node + TypeScript. `apps/server` (Hono, better-sqlite3, tsx) y `apps/web` (React + Vite). Arranque: `npm start` → http://localhost:4317.

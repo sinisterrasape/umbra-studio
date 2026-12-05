@@ -2,7 +2,7 @@
   "name": "plataforma-videos",
   "private": true,
   "version": "0.1.0",
-  "description": "Plataforma local de vídeos por estilos (motor: Claude Code CLI)",
+  "description": "Umbra Studio by ShadowYield Networks: vídeos por estilos en local (motor: Claude Code CLI)",
   "workspaces": [
     "apps/server",
     "apps/web"

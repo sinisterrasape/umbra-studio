@@ -1,7 +1,7 @@
 @echo off
 rem Arranca la plataforma en esta ventana y abre el navegador cuando esta lista.
 rem Si ya estaba abierta, solo abre el navegador. Cerrar esta ventana apaga la plataforma (no se pierde nada).
-title Plataforma de videos
+title Umbra Studio by ShadowYield Networks
 cd /d "%~dp0"
 curl.exe -s -o nul http://localhost:4317/api/salud
 if %errorlevel%==0 (

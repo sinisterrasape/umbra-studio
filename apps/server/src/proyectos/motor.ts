@@ -179,7 +179,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
 function instruccionInicial(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo): string {
   const r = rutas(p);
   const extra = [...(cfg.local ?? []), ...(cfg.verificar ? [cfg.verificar] : [])];
-  return `Trabajas dentro de la Plataforma de vídeos: estilo «${e.nombre}», fase «${cfg.titulo ?? nombre}», proyecto «${p.titulo}».
+  return `Trabajas dentro de Umbra Studio (by ShadowYield Networks): estilo «${e.nombre}», fase «${cfg.titulo ?? nombre}», proyecto «${p.titulo}».
 
 Modo no interactivo: nadie puede contestarte durante esta ejecución. Si necesitas una decisión del usuario, termina y
 déjala escrita${cfg.documento ? ` en ${cfg.documento}` : ''} y al final de tu respuesta; el usuario contestará y seguirás en esta

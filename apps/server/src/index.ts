@@ -16,12 +16,12 @@ process.on('unhandledRejection', (e) => anotar('unhandledRejection', e));
 
 const app = crearApp();
 const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
-  console.log(`Plataforma lista en http://localhost:${PORT}`);
+  console.log(`Umbra Studio by ShadowYield Networks — listo en http://localhost:${PORT}`);
   console.log('Deja esta ventana abierta mientras uses la plataforma (cerrarla la apaga; los proyectos no se pierden).');
 });
 servidor.on('error', (e: NodeJS.ErrnoException) => {
   if (e.code === 'EADDRINUSE') {
-    console.log(`La plataforma ya está abierta en http://localhost:${PORT}`);
+    console.log(`Umbra Studio ya está abierto en http://localhost:${PORT}`);
     process.exit(0);
   }
   anotar('servidor', e);

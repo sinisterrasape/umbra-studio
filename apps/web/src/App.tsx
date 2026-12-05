@@ -43,7 +43,10 @@ export function App() {
   return (
     <>
       <header className="barra">
-        <a href="#/" className="logo">▶ Plataforma de vídeos</a>
+        <a href="#/" className="logo" aria-label="Umbra Studio by ShadowYield Networks">
+          <span className="logo-nombre">▶ Umbra Studio</span>
+          <span className="logo-firma">by ShadowYield Networks</span>
+        </a>
         <nav>
           <a href="#/">Inicio</a>
           <a href="#/ajustes">Ajustes</a>
