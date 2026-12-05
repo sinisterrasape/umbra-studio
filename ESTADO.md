@@ -8,7 +8,8 @@
   (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (yt-dlp/archivo, ffprobe, audio, 24 fotogramas
   + hoja, subtítulos o Whisper), `estilos/cargador.ts`, `proyectos/motor.ts` (fases, pausas, aprobar/cambios,
   comandos locales, verificar, entregables), `api/app.ts` (REST + SSE + vídeo con Range).
-- `apps/web/src`: Inicio (galería + proyectos), Nuevo (link, ruta o arrastrar archivo), Proyecto (línea de fases,
+- `apps/web/src`: Inicio (galería + proyectos) con 🗑 Borrar (diálogo con tamaño; borra carpeta,
+  historial de Claude en ~/.claude/projects y filas; valida ruta = proyectos<id>, rechaza enlaces/uniones; para lo que esté en marcha), Nuevo (link, ruta o arrastrar archivo), Proyecto (línea de fases,
   documento, vídeos, Aprobar / Pedir cambios / Reintentar / Cancelar, chat en vivo), Ajustes.
 - `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git
   ni `localization/cache`).
@@ -18,7 +19,7 @@
 
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
-  `estilos.test.ts`, `motor.test.ts` (flujo completo por API). `servidor-demo.ts`: demo en :4318 sin gastar uso.
+  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts` (flujo completo por API). `servidor-demo.ts`: demo en :4318 sin gastar uso.
 - Verificado: YouTube, Instagram (post público), Facebook y archivo local descargan; flujo completo en el navegador.
 
 ## Pendiente / avisos

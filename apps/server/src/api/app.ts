@@ -9,6 +9,7 @@ import { bus, eventosDe, type Evento } from '../eventos.js';
 import { estadoCola } from '../jobs/cola.js';
 import { db } from '../db.js';
 import * as motor from '../proyectos/motor.js';
+import { borrarProyecto, tamanoProyecto } from '../proyectos/borrado.js';
 import { abrirInicioSesion, estadoSesion } from '../claude/sesion.js';
 
 const MIME: Record<string, string> = {
@@ -80,6 +81,12 @@ export function crearApp() {
       await motor.recibirSubida(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? 'video.mp4'), c.req.raw.body);
       return c.json({ ok: true });
     } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/proyectos/:id/tamano', async (c) => {
+    try { return c.json(await tamanoProyecto(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/proyectos/:id', async (c) => {
+    try { return c.json({ ok: true, ...(await borrarProyecto(c.req.param('id'))) }); } catch (e) { return c.json(error(e), 400); }
   });
   app.get('/api/proyectos/:id', (c) => {
     const d = detalleProyecto(c.req.param('id'));

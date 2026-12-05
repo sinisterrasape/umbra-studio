@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { DialogoBorrar } from '../componentes/BorrarProyecto';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import { ICONO, TEXTO_ESTADO, type EstiloResumen, type EstadoFase, type Proyecto } from '../tipos';
 
@@ -9,6 +10,7 @@ export function Inicio() {
   const [estilos, setEstilos] = useState<EstiloResumen[] | null>(null);
   const [proyectos, setProyectos] = useState<ProyectoLista[]>([]);
   const [error, setError] = useState('');
+  const [aBorrar, setABorrar] = useState<ProyectoLista | null>(null);
   const sesion = useSesionClaude();
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then(setEstilos, (e) => setError(String(e)));
@@ -41,7 +43,7 @@ export function Inicio() {
         <h2>Proyectos</h2>
         {proyectos.length === 0 ? <p className="suave">Todavía no hay proyectos.</p> : (
           <table className="tabla">
-            <thead><tr><th>Título</th><th>Estilo</th><th>Fases</th><th>Estado</th><th>Creado</th></tr></thead>
+            <thead><tr><th>Título</th><th>Estilo</th><th>Fases</th><th>Estado</th><th>Creado</th><th></th></tr></thead>
             <tbody>
               {proyectos.map((p) => (
                 <tr key={p.id} className="fila" onClick={() => (location.hash = `#/p/${p.id}`)}>
@@ -50,10 +52,14 @@ export function Inicio() {
                   <td className="mono">{p.fases.map((f) => <span key={f.nombre} title={`${f.nombre}: ${TEXTO_ESTADO[f.estado]}`} className={`e-${f.estado}`}>{ICONO[f.estado]} </span>)}</td>
                   <td>{TEXTO_ESTADO[p.estado] ?? p.estado}{p.fase_actual && p.estado !== 'terminado' ? ` · ${p.fase_actual}` : ''}</td>
                   <td className="suave">{new Date(p.creado).toLocaleString('es')}</td>
+                  <td><button className="borrar" title="Borrar proyecto" aria-label={`Borrar ${p.titulo}`} onClick={(e) => { e.stopPropagation(); setABorrar(p); }}>🗑 Borrar</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
+        )}
+        {aBorrar && (
+          <DialogoBorrar proyecto={aBorrar} onCerrar={() => setABorrar(null)} onBorrado={(id) => { setProyectos((xs) => xs.filter((x) => x.id !== id)); setABorrar(null); }} />
         )}
       </section>
     </>

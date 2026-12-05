@@ -90,3 +90,8 @@ label { display: block; margin: 14px 0 6px; color: var(--suave); font-size: 13px
 .panel.sesion h3 { margin-top: 0; }
 .sesion-ok { color: var(--ok); font-size: 13px; }
 .caida { background: #4a1d1d; border-bottom: 1px solid var(--mal); padding: 10px 24px; color: #ffd9d9; }
+button.borrar { background: transparent; color: var(--suave); border: 1px solid var(--borde); padding: 5px 10px; font-size: 12px; }
+button.borrar:hover { color: #fff; background: #7a2b2b; border-color: var(--mal); }
+.velo { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 16px; }
+.dialogo { background: var(--panel); border: 1px solid var(--mal); border-radius: 12px; padding: 20px 22px; max-width: 520px; width: 100%; }
+.dialogo h2 { margin-top: 0; }

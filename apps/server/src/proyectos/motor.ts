@@ -23,6 +23,8 @@ export interface Fase {
 
 const enMarcha = new Map<string, ChildProcess>();
 const ocupados = new Set<string>();
+/** Proyectos que se están borrando: no se puede lanzar nada en ellos. */
+export const borrando = new Set<string>();
 
 // Al arrancar, lo que estaba en marcha se quedó sin proceso.
 db.prepare("UPDATE fases SET estado = 'interrumpida', mensaje = 'La plataforma se cerró mientras esta fase trabajaba. Pulsa Reintentar.' WHERE estado = 'en_curso'").run();
@@ -113,6 +115,7 @@ export async function recibirSubida(id: string, nombre: string, cuerpo: Readable
 
 /** Ejecuta una fase en segundo plano (un proyecto no corre dos cosas a la vez). */
 function lanzar(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean } = {}) {
+  if (borrando.has(id)) throw new Error('El proyecto se está borrando');
   if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
   ocupados.add(id);
   void ejecutarFase(id, nombre, opciones)
