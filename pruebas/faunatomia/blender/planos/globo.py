@@ -197,6 +197,7 @@ def material_globo(img):
     rug = nodo_math("ADD", nodo_math("MULTIPLY", rgb.outputs["Red"], valor_b=0.4), valor_b=0.3)
     L.new(rug, p.inputs["Roughness"])
     p.inputs["Coat Weight"].default_value = 0.0
+    p.inputs["Specular IOR Level"].default_value = 0.25  # reflejo de la luz más pequeño y suave
     # Fresnel: el borde del globo se aclara hacia el azul del halo
     lw = N.new("ShaderNodeLayerWeight")
     lw.inputs["Blend"].default_value = 0.25

@@ -1,5 +1,6 @@
-import React from "react";
-import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import React, { useEffect, useState } from "react";
+import { AbsoluteFill, Audio, OffthreadVideo, Sequence, continueRender, delayRender, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { MOTOR_3D } from "./guion";
 import { BokehDelante, Fondo, Viñeta } from "./escena/Fondo";
 import { Escena3D } from "./escena/Escena3D";
 import { useModeloGLB } from "./escena/ModeloGLB";
@@ -23,6 +24,35 @@ const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
       {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} zoom={b.imagenReal.zoom} credito={b.imagenReal.credito} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
     </AbsoluteFill>
   );
+};
+
+/** Planos que ya tienen su vídeo de Blender en public/blender/<id>.mp4 (se comprueba una vez al cargar). */
+function useBeatsBlender(): Set<string> | null {
+  const [listo, setListo] = useState<Set<string> | null>(MOTOR_3D === "blender" ? null : new Set());
+  const [handle] = useState(() => delayRender("Buscando los vídeos de Blender"));
+  useEffect(() => {
+    if (MOTOR_3D !== "blender") {
+      continueRender(handle);
+      return;
+    }
+    Promise.all(
+      TRAMOS.map((t) =>
+        fetch(staticFile(`blender/${t.beat.id}.mp4`), { method: "HEAD" })
+          .then((r) => (r.ok ? t.beat.id : null))
+          .catch(() => null),
+      ),
+    ).then((ids) => {
+      setListo(new Set(ids.filter((x): x is string => !!x)));
+      continueRender(handle);
+    });
+  }, [handle]);
+  return listo;
+}
+
+/** El lienzo three.js (y su fondo 2D) solo en los planos que no tienen vídeo de Blender. */
+const SoloSinBlender: React.FC<{ blender: Set<string>; children: React.ReactNode }> = ({ blender, children }) => {
+  const frame = useCurrentFrame();
+  return blender.has(tramoEn(frame).beat.id) ? null : <>{children}</>;
 };
 
 /** Fondo de estudio (2D) solo en los planos de estudio: los demás escenarios pintan su propio cielo o agua. */
@@ -77,13 +107,21 @@ export const Prueba: React.FC = () => {
   // de ello, y ThreeCanvas solo repinta al cambiar de fotograma
   const modelo = useModeloGLB();
   const temp = useModelosTemp();
-  if (modelo.tipo === "cargando" || !temp.listo) return null;
+  const blender = useBeatsBlender();
+  if (modelo.tipo === "cargando" || !temp.listo || !blender) return null;
   const glb = modelo.tipo === "ok";
   return (
     <AbsoluteFill style={{ backgroundColor: "#000C14" }}>
-      <FondoSiEstudio capa="fondo" />
-      <Escena3D modelo={modelo} temp={temp} />
-      <FondoSiEstudio capa="delante" />
+      <SoloSinBlender blender={blender}>
+        <FondoSiEstudio capa="fondo" />
+        <Escena3D modelo={modelo} temp={temp} />
+        <FondoSiEstudio capa="delante" />
+      </SoloSinBlender>
+      {TRAMOS.filter((t) => blender.has(t.beat.id)).map((t) => (
+        <Sequence key={`v${t.beat.id}`} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · Blender`}>
+          <OffthreadVideo src={staticFile(`blender/${t.beat.id}.mp4`)} muted style={{ width: "100%", height: "100%" }} />
+        </Sequence>
+      ))}
       <Viñeta />
       {TRAMOS.map((t, i) => (
         <Sequence key={t.beat.id} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · ${t.beat.texto.slice(0, 30)}`}>

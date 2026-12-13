@@ -152,6 +152,12 @@ export const ESTILO = {
   ala: "#7FA14A",
 };
 
+/**
+ * Motor del 3D: "blender" usa el vídeo de cada plano renderizado por blender/planos/video.py (public/blender/<id>.mp4)
+ * y Remotion solo pone HUD, voz y cortes; si falta el vídeo de un plano, ese plano se dibuja con three.js.
+ */
+export const MOTOR_3D: "three" | "blender" = "blender";
+
 // El guion de cada vídeo vive en src/guiones/<id>.ts; aquí se elige cuál se renderiza.
 export { GUION, TITULO, CANAL } from "./guiones/activo";
 

@@ -177,8 +177,9 @@ def material_emision(nombre, color, fuerza=1.0):
     return m
 
 
-def material_pbr_imagenes(nombre, carpeta, prefijo, escala=1.0, tono=None):
-    """Material con texturas Poly Haven (diff / nor_gl / rough) en coordenadas de objeto escaladas."""
+def material_pbr_imagenes(nombre, carpeta, prefijo, escala=1.0, tono=None, caja=False):
+    """Material con texturas Poly Haven (diff / nor_gl / rough). caja=True: proyección triplanar en coordenadas
+    de objeto (para mallas sin UV útiles, como las piedras hechas por código)."""
     m = bpy.data.materials.new(nombre)
     if hasattr(m, "use_nodes"):
         m.use_nodes = True
@@ -187,7 +188,7 @@ def material_pbr_imagenes(nombre, carpeta, prefijo, escala=1.0, tono=None):
     tc = nt.nodes.new("ShaderNodeTexCoord")
     mp = nt.nodes.new("ShaderNodeMapping")
     mp.inputs["Scale"].default_value = (escala, escala, escala)
-    nt.links.new(tc.outputs["UV"], mp.inputs["Vector"])
+    nt.links.new(tc.outputs["Object" if caja else "UV"], mp.inputs["Vector"])
 
     def img(sufijo, no_color):
         ruta = os.path.join(carpeta, f"{prefijo}_{sufijo}_1k.jpg")
@@ -195,6 +196,9 @@ def material_pbr_imagenes(nombre, carpeta, prefijo, escala=1.0, tono=None):
         t.image = bpy.data.images.load(ruta, check_existing=True)
         if no_color:
             t.image.colorspace_settings.name = "Non-Color"
+        if caja:
+            t.projection = "BOX"
+            t.projection_blend = 0.35
         nt.links.new(mp.outputs["Vector"], t.inputs["Vector"])
         return t
 
@@ -479,9 +483,11 @@ def render(args, nombre):
     ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
     mp4 = os.path.normpath(os.path.join(args["salida"], f"{nombre}.mp4"))
     # viñeta + grano leve, como el canal
+    # viñeta + grano leve, como el canal (en los planos del vídeo la viñeta la pone Remotion: post="grano")
+    filtro = "noise=alls=4:allf=t,format=yuv420p" if args.get("post") == "grano" else "vignette=angle=PI/5,noise=alls=5:allf=t,format=yuv420p"
     subprocess.run([ffmpeg, "-v", "error", "-y", "-framerate", str(FPS), "-start_number", str(s.frame_start),
                     "-i", os.path.join(carpeta, f"{nombre}_%04d.png"),
-                    "-vf", "vignette=angle=PI/5,noise=alls=5:allf=t,format=yuv420p",
+                    "-vf", filtro,
                     "-c:v", "libx264", "-crf", "18", "-preset", "medium", mp4], check=True)
     print(f"[plano] vídeo: {mp4}")
 

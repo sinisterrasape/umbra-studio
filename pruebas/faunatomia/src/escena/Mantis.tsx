@@ -145,7 +145,7 @@ function construirPartes(): Parte[] {
   return partes;
 }
 
-function organos(an: Anatomia) {
+export function organos(an: Anatomia) {
   const m = matrizDe(an);
   const k = an.abdomen.largo / 1.15; // el recorrido se diseñó para un abdomen de 1,15
   const kr = an.abdomen.radio / 0.2;

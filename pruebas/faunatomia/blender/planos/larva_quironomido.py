@@ -214,7 +214,7 @@ def rayos(n=5):
     """Focos estrechos desde la superficie: con la niebla del agua dibujan haces de luz."""
     for i in range(n):
         d = bpy.data.lights.new(f"Rayo {i}", "SPOT")
-        d.energy = random.uniform(2500, 4500)
+        d.energy = random.uniform(1300, 2300)  # menos: la roca grande ya no se quema
         d.color = (0.75, 0.95, 0.9)
         d.spot_size = math.radians(random.uniform(9, 16))
         d.spot_blend = 0.6
@@ -299,7 +299,9 @@ def plano_corto(args):
     lv.location = (0, 0, 0)
     # piel lisa y translúcida para ver lo que pasa dentro (con rugosidad alta parece vidrio esmerilado)
     piel = bpy.data.materials["Larva piel"].node_tree.nodes["Principled BSDF"]
-    piel.inputs["Roughness"].default_value = 0.12
+    piel.inputs["Roughness"].default_value = 0.3
+    piel.inputs["Transmission Weight"].default_value = 0.45
+    piel.inputs["Subsurface Weight"].default_value = 0.35
     piel.inputs["IOR"].default_value = 1.2
     piel.inputs["Base Color"].default_value = (*C.hex_a_lineal("#B0180C"), 1) if not piel.inputs["Base Color"].is_linked else piel.inputs["Base Color"].default_value
     mezcla = [n for n in bpy.data.materials["Larva piel"].node_tree.nodes if n.type == "MIX"]
@@ -356,4 +358,5 @@ def main():
         plano_general(args)
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -55,7 +55,7 @@ def regla(largo_cm=32, ancho_cm=4.0, grosor_cm=0.35, color="#F2B705"):
         tx = bpy.context.object
         tx.name = f"Número {cm}"
         tx.data.body = str(cm)
-        tx.data.size = 0.95 * CM
+        tx.data.size = 1.5 * CM
         tx.data.align_x = "CENTER"
         tx.data.align_y = "CENTER"
         tx.data.extrude = 0.0004
