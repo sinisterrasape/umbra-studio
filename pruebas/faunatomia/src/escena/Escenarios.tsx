@@ -95,6 +95,48 @@ function geoPiedra(semilla: number, escala: THREE.Vector3, plano = false, colorB
   return g;
 }
 
+/**
+ * Material de roca con relieve procedural en el shader: rugosidad fina (bump por derivadas de un ruido 3D en
+ * coordenadas del objeto), granulado de color y poros. Así la piedra no se ve como una masa lisa de cerca.
+ */
+function materialRoca(rugosidad: number, relieve = 1): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosidad, metalness: 0, envMapIntensity: 0.6 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uRelieve = { value: relieve };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vPObj;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPObj = position;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+        varying vec3 vPObj; uniform float uRelieve;
+        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+          return mix(mix(mix(h3(i), h3(i+vec3(1,0,0)), f.x), mix(h3(i+vec3(0,1,0)), h3(i+vec3(1,1,0)), f.x), f.y),
+                     mix(mix(h3(i+vec3(0,0,1)), h3(i+vec3(1,0,1)), f.x), mix(h3(i+vec3(0,1,1)), h3(i+vec3(1,1,1)), f.x), f.y), f.z); }
+        float relieveRoca(vec3 p){ return n3(p*4.0)*0.55 + n3(p*11.0)*0.3 + n3(p*26.0)*0.15 - smoothstep(0.8, 0.92, n3(p*18.0))*0.35; }
+        vec3 perturbaRoca(vec3 pos, vec3 n, vec2 dH, float fd){
+          vec3 sx = dFdx(pos), sy = dFdy(pos); vec3 r1 = cross(sy, n), r2 = cross(n, sx);
+          float det = dot(sx, r1) * fd; vec3 g = sign(det) * (dH.x * r1 + dH.y * r2);
+          return normalize(abs(det) * n - g); }`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        float hR = relieveRoca(vPObj);
+        diffuseColor.rgb *= 0.86 + 0.28 * hR;`,
+      )
+      .replace(
+        "#include <normal_fragment_maps>",
+        `#include <normal_fragment_maps>
+        vec2 dHR = vec2(dFdx(hR), dFdy(hR)) * 0.22 * uRelieve;
+        normal = perturbaRoca(-vViewPosition, normal, dHR, faceDirection);`,
+      );
+  };
+  return m;
+}
+
 /** Cielo: esfera con degradado (cénit → horizonte) y halo del sol. */
 const Cielo: React.FC<{ luz: Luz }> = ({ luz }) => {
   const L = LUCES[luz];
@@ -257,7 +299,7 @@ const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
   const matArbol = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, color: luz === "atardecer" ? "#9aa08a" : "#ffffff" }), [luz]);
   const agua = useMemo(() => materialAgua(luz), [luz]);
   agua.uniforms.uT.value = t;
-  const matRoca = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0, envMapIntensity: 0.6 }), []);
+  const matRoca = useMemo(() => materialRoca(0.72, 1), []);
   const matOrilla = useMemo(() => new THREE.MeshStandardMaterial({ color: luz === "atardecer" ? "#1c2a22" : "#3b5a3a", roughness: 1 }), [luz]);
   return (
     <>
@@ -396,7 +438,7 @@ const FondoRio: React.FC<{ t: number; ySuelo?: number; densidad?: number }> = ({
     }
     return lista;
   }, [ySuelo]);
-  const matCanto = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), []);
+  const matCanto = useMemo(() => materialRoca(0.7, 0.6), []);
   return (
     <>
       <Atmosfera color={TURQUESA} densidad={densidad} />

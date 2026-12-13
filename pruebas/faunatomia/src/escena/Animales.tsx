@@ -358,16 +358,35 @@ export function transformActor(a: Actor, t: number, dur: number) {
   // el recorrido acaba en `en + dura` si se indica; si no, al desaparecer o al final del plano
   const finMov = a.dura !== undefined ? en + a.dura : a.fin ?? dur;
   const p = a.hasta ? suave((t - en) / Math.max(finMov - en, 0.01)) : 0;
-  const desde = new THREE.Vector3(...a.pos);
-  const pos = a.hasta ? desde.clone().lerp(new THREE.Vector3(...a.hasta), p) : desde;
+  let desde = new THREE.Vector3(...a.pos);
+  let hasta = a.hasta ? new THREE.Vector3(...a.hasta) : undefined;
+  let pos = hasta ? desde.clone().lerp(hasta, p) : desde.clone();
+  // segundo tramo: de `hasta` a `luego` entre el final del primero y el final del plano
+  if (hasta && a.luego && t > finMov) {
+    const q = suave((t - finMov) / Math.max(dur - finMov, 0.01));
+    desde = hasta;
+    hasta = new THREE.Vector3(...a.luego);
+    pos = desde.clone().lerp(hasta, q);
+  }
   const tl = t - en;
   // giro: hacia donde se mueve (si se mueve) o el indicado
   let rot = a.rot ?? 0;
   let incl = 0;
-  if (a.hasta) {
-    const d = new THREE.Vector3(...a.hasta).sub(desde);
+  if (hasta) {
+    const d = hasta.clone().sub(desde);
     if (a.rot === undefined) rot = Math.atan2(-d.z, d.x);
     if (a.inclinar) incl = Math.atan2(d.y, Math.hypot(d.x, d.z));
+    // al empezar el segundo tramo el giro cambia en 0,6 s (no de golpe)
+    if (a.luego && a.hasta && t > finMov) {
+      const d1 = new THREE.Vector3(...a.hasta).sub(new THREE.Vector3(...a.pos));
+      const k = suave((t - finMov) / 0.6);
+      const rot1 = a.rot ?? Math.atan2(-d1.z, d1.x);
+      const incl1 = a.inclinar ? Math.atan2(d1.y, Math.hypot(d1.x, d1.z)) : 0;
+      let dr = rot - rot1;
+      dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+      rot = rot1 + dr * k;
+      incl = incl1 + (incl - incl1) * k;
+    }
   }
   // vuelo/natación: pequeño balanceo vertical
   const bob = a.tipo === "mosquito" ? 0.04 * Math.sin(tl * 9) : a.tipo === "trucha" ? 0.05 * Math.sin(tl * 2) : 0;

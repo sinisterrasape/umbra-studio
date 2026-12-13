@@ -73,6 +73,8 @@ export type Actor = {
   /** segundo del plano en que desaparece */
   fin?: number;
   rayosX?: boolean;
+  /** segundo recorrido tras llegar a `hasta` (hasta el final del plano), p. ej. alejarse tras comer */
+  luego?: V3;
   /** inclina el morro hacia donde se mueve (subir/bajar), p. ej. un pez que ataca hacia arriba */
   inclinar?: boolean;
   /** luz de relleno que sigue al actor (intensidad), para que no se pierda en fondos oscuros */

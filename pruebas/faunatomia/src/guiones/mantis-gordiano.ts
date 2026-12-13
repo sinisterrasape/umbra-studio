@@ -57,11 +57,11 @@ export const GUION: Beat[] = [
     mantis: { oculta: true },
     actores: [
       { tipo: "larva_quironomido", pos: [0.6, -0.3, 0], rot: 0.2 },
-      { tipo: "larva_gordiano", pos: [1.1, 0.25, 0.4], hasta: [0.72, -0.22, 0.05], escala: 1.0, dura: 3.5 },
+      { tipo: "larva_gordiano", pos: [1.25, 0.2, 0.45], hasta: [0.74, -0.24, 0.05], escala: 1.2, dura: 4.0 },
     ],
     camara: { desde: [0.35, 0.35, 2.0], hasta: [0.3, 0.2, 1.6], mira: [0.3, -0.15, 0], fov: 40, orbita: -0.15 },
     etiquetas: [
-      { texto: "LARVA CON GANCHOS", ancla: { actor: 1, desfase: [0.04, 0.03, 0] }, caja: [0.6, 0.1], en: 0.8, color: AMARILLO },
+      { texto: "LARVA CON GANCHOS", sub: "Gordiano (ampliada)", ancla: { actor: 1, desfase: [0.06, 0.04, 0] }, caja: [0.6, 0.1], en: 0.8, color: AMARILLO },
       { texto: "LARVA DE QUIRONÓMIDO", ancla: [0.1, -0.28, 0], caja: [0.06, 0.74], en: 3.4, color: NARANJA },
     ],
   },
@@ -71,8 +71,9 @@ export const GUION: Beat[] = [
     escenario: "orilla",
     luz: "atardecer",
     mantis: { oculta: true },
-    actores: [{ tipo: "mosquito", pos: [2.2, -1.25, 1.5], hasta: [0.6, -0.22, 0.7], rot: Math.PI, escala: 2.6 }],
-    camara: { desde: [3.3, -0.8, 3.7], hasta: [2.1, -0.25, 3.0], mira: [2.1, -1.15, 1.5], mira2: [0.7, 0.05, 0.7], fov: 38 },
+    actores: [{ tipo: "mosquito", pos: [2.0, -1.1, 1.8], hasta: [0.6, 0.65, 0.8], rot: Math.PI, escala: 2.6 }],
+    // sigue volando (no se posa): acaba suspendido sobre la piedra con las patas colgando
+    camara: { desde: [3.3, -0.7, 4.0], hasta: [2.1, -0.05, 3.2], mira: [2.0, -1.05, 1.8], mira2: [0.7, 0.75, 0.8], fov: 38 },
     graficos: [{ tipo: "ciclo", en: 2.6 }],
   },
   {
@@ -114,7 +115,7 @@ export const GUION: Beat[] = [
     texto: "Durante semanas crece y crece, enrollado como una madeja, hasta ocupar casi todo tu abdomen.",
     rayosX: true,
     gusano: { fase: "enrollado", crecer: [0.3, 1] },
-    camara: { desde: [0.95, 1.3, 3.2], hasta: [0.9, 1.05, 2.8], mira: [0.85, 0.0, 0], orbita: 0.2 },
+    camara: { desde: [0.6, 1.35, 3.5], hasta: [0.55, 1.1, 3.1], mira: [0.5, 0.0, 0], orbita: 0.2 },
     graficos: [{ tipo: "semanas", en: 0.2, hasta: 8 }],
     tarjeta: { titulo: "LONGITUD DEL GUSANO", cifra: "×3", detalle: "hasta tres veces tu cuerpo", en: 3.4 },
   },
@@ -133,7 +134,7 @@ export const GUION: Beat[] = [
     texto: "Cuando el gusano está listo para salir, algo cambia en tu cabeza.",
     escenario: "orilla",
     luz: "atardecer",
-    camara: { desde: [4.6, -1.3, 2.3], hasta: [4.0, -1.25, 2.0], mira: [0.3, 0.75, 0], fov: 42, orbita: 0.12 },
+    camara: { desde: [4.6, -1.3, 2.3], hasta: [4.0, -1.25, 2.0], mira: [0.3, 1.0, 0], fov: 44, orbita: 0.12 },
     anim: { cabeza: -0.4 },
     rotulo: { texto: "¿POR QUÉ EL AGUA?", en: 1.6 },
   },
@@ -193,7 +194,7 @@ export const GUION: Beat[] = [
     anim: { clip: "flotar" },
     mantis: { pos: [0, 0.38, 0] },
     actores: [{ tipo: "gusano", pos: [-0.3, -0.9, 1.1], hasta: [-2.8, -1.7, 0.1], escala: 1.3, grosor: 0.035, luz: 2 }],
-    camara: { desde: [1.0, -0.7, 3.6], hasta: [0.5, -0.9, 3.1], mira: [-0.6, -0.6, 0.6], mira2: [-1.9, -1.2, 0.3], fov: 46 },
+    camara: { desde: [1.2, -0.9, 3.8], hasta: [0.7, -1.0, 3.4], mira: [-0.5, -0.2, 0.4], mira2: [-1.5, -0.7, 0.2], fov: 48 },
   },
   {
     id: "e20",
@@ -202,7 +203,7 @@ export const GUION: Beat[] = [
     anim: { clip: "flotar" },
     mantis: { pos: [0, 0.38, 0], desaparece: 5.3 },
     // sube en diagonal desde abajo a la derecha y llega con el hocico a la mantis (centro = boca − 1,9 × dirección)
-    actores: [{ tipo: "trucha", pos: [6.0, -3.2, -0.6], hasta: [1.69, -0.74, -0.17], inclinar: true, escala: 1.2, en: 0.5, dura: 4.8, luz: 4 }],
+    actores: [{ tipo: "trucha", pos: [6.0, -3.2, -0.6], hasta: [1.55, -0.6, -0.15], luego: [-3.5, -3.2, -1.6], inclinar: true, escala: 1.2, en: 0.5, dura: 4.8, luz: 4 }],
     camara: { desde: [0.0, -2.6, 5.4], hasta: [0.2, -2.2, 4.6], mira: [0.6, -1.4, 0], mira2: [0.2, -0.4, 0], fov: 50 },
     tarjeta: { titulo: "DIETA ANUAL DE LA TRUCHA", cifra: "60 %", detalle: "insectos empujados al agua por gusanos", en: 6.2, barras: [] },
   },
