@@ -16,7 +16,7 @@ export const ZONAS = {
   antenas: { y: [0.92, 1.0] },
   raptoras: { x: [0.16, 0.3], y: [-0.02, 0.1], pivote: [0.08, 0.58, 0] },
   abdomen: { x: [-0.12, -0.35], pivote: [-0.08, 0.03, 0] },
-  patas: { y: [-0.12, -0.32] },
+  patas: { y: [-0.04, -0.24] },
 };
 
 export type Rig = { uT: { value: number }; uGolpe: { value: number }; uPaso: { value: number }; uCabeza: { value: number } };
@@ -58,7 +58,10 @@ vec3 rig(vec3 p) {
 
   // patas raptoras: vaivén en reposo + golpe (hacia delante y abajo)
   float vaiven = 0.035 * sin(uT * 1.7) + 0.02 * sin(uT * 4.1);
-  q = mix(q, rotarZ(q, ${v3(Z.raptoras.pivote)}, vaiven - 0.85 * uGolpe), wRaptor);
+  // armado (uGolpe < 0): la pata sube girando; zarpazo (uGolpe > 0): se estira hacia delante (+X) hacia la presa
+  float arma = min(uGolpe, 0.0), lanza = max(uGolpe, 0.0);
+  q = mix(q, rotarZ(q, ${v3(Z.raptoras.pivote)}, vaiven - 0.85 * arma - 0.22 * lanza), wRaptor);
+  q += wRaptor * lanza * vec3(0.26, 0.03, 0.0);
 
   // cabeza: giro (yaw) e inclinación; antenas que ondulan
   float yaw = uCabeza + 0.10 * sin(uT * 0.7) + 0.04 * sin(uT * 2.3);
@@ -71,7 +74,7 @@ vec3 rig(vec3 p) {
   float lado = sign(p.z + 0.0001);
   float fase = uT * 5.0 + (p.x > 0.0 ? 0.0 : 3.14159) + (lado > 0.0 ? 0.0 : 3.14159);
   float alza = max(sin(fase), 0.0);
-  q.y += wPata * uPaso * 0.09 * alza;
+  q.y += wPata * uPaso * 0.13 * alza;
   q.x += wPata * uPaso * 0.07 * cos(fase);
 
   return q;
