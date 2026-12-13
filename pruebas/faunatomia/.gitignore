@@ -4,3 +4,4 @@ public/audio/voz/*.wav
 public/audio/sfx/*.wav
 public/real/*.mp4
 .voces/
+public/modelos/temp/

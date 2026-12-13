@@ -11,6 +11,7 @@ import { MantisProcedural, Organos } from "./Mantis";
 import { ActorEscena } from "./Animales";
 import { Escenario } from "./Escenarios";
 import { estadoMantis } from "./estado";
+import type { ModelosTemp } from "./ModelosTemp";
 import { ModeloGLB, type Estado } from "./ModeloGLB";
 import { crearMaterialRayosX } from "./rayosx";
 import { crearRig, curvaGolpe } from "./rig";
@@ -70,7 +71,7 @@ const SombraContacto: React.FC = () =>
     </mesh>
   ) : null;
 
-export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
+export const Escena3D: React.FC<{ modelo: Estado; temp?: ModelosTemp }> = ({ modelo, temp }) => {
   const frame = useCurrentFrame();
   const { width, height, fps } = useVideoConfig();
   const tramo = tramoEn(frame);
@@ -144,10 +145,10 @@ export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
         const pegado = a.tipo === "gusano" && a.dura !== undefined;
         return pegado ? (
           <group key={i} position={m.pos} rotation={[0, m.rot, m.inclina, "YXZ"]}>
-            <ActorEscena a={{ ...a, pos: [-1.15, 0.05, 0.05] }} t={m.tAnim} dur={m.dur} />
+            <ActorEscena a={{ ...a, pos: [-1.15, 0.05, 0.05] }} t={m.tAnim} dur={m.dur} temp={temp} />
           </group>
         ) : (
-          <ActorEscena key={i} a={a} t={m.tAnim} dur={m.dur} />
+          <ActorEscena key={i} a={a} t={m.tAnim} dur={m.dur} temp={temp} />
         );
       })}
     </ThreeCanvas>

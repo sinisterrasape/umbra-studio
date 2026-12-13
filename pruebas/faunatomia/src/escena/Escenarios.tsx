@@ -164,7 +164,7 @@ ${FOG_GLSL}
 const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
   const L = LUCES[luz];
   const roca = useMemo(() => {
-    const g = geoPiedra(3.1, new THREE.Vector3(1.9, 0.78, 1.5), true);
+    const g = geoPiedra(3.1, new THREE.Vector3(1.9, 1.05, 1.5), true);
     g.computeBoundingBox();
     return { g, y: -0.402 - g.boundingBox!.max.y };
   }, []);
@@ -178,7 +178,9 @@ const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
   }, []);
   const otraOrilla = useMemo(() => {
     const r = mulberry(5);
-    return Array.from({ length: 14 }, () => ({ pos: [-30 + r() * 60, -1.6, -26 - r() * 10] as [number, number, number], esc: [4 + r() * 6, 2 + r() * 4, 3] as [number, number, number] }));
+    const lista = Array.from({ length: 14 }, () => ({ pos: [-30 + r() * 60, -1.6, -26 - r() * 10] as [number, number, number], esc: [4 + r() * 6, 1.2 + r() * 2, 3] as [number, number, number], arbol: false }));
+    for (let i = 0; i < 70; i++) lista.push({ pos: [-34 + r() * 68, -1.6 + r() * 1.2, -22 - r() * 12], esc: [0.6 + r() * 0.6, 2.2 + r() * 2.8, 0.6 + r() * 0.6], arbol: true });
+    return lista;
   }, []);
   const agua = useMemo(() => materialAgua(luz), [luz]);
   agua.uniforms.uT.value = t;
@@ -208,7 +210,7 @@ const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
       ))}
       {otraOrilla.map((o, i) => (
         <mesh key={i} position={o.pos} scale={o.esc} material={matOrilla}>
-          <sphereGeometry args={[1, 16, 10]} />
+          {o.arbol ? <coneGeometry args={[1, 1, 7]} /> : <sphereGeometry args={[1, 16, 10]} />}
         </mesh>
       ))}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.6, 0]} material={agua}>

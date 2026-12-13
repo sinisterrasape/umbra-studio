@@ -3,6 +3,7 @@ import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoCon
 import { BokehDelante, Fondo, Viñeta } from "./escena/Fondo";
 import { Escena3D } from "./escena/Escena3D";
 import { useModeloGLB } from "./escena/ModeloGLB";
+import { useModelosTemp } from "./escena/ModelosTemp";
 import { Etiqueta } from "./hud/Etiqueta";
 import { ImagenReal, Rotulo, Tarjeta } from "./hud/Paneles";
 import { GraficoBeat } from "./hud/Graficos";
@@ -75,12 +76,13 @@ export const Prueba: React.FC = () => {
   // se decide primero qué mantis usar (GLB o por código): el lienzo 3D y las anclas de las etiquetas dependen
   // de ello, y ThreeCanvas solo repinta al cambiar de fotograma
   const modelo = useModeloGLB();
-  if (modelo.tipo === "cargando") return null;
+  const temp = useModelosTemp();
+  if (modelo.tipo === "cargando" || !temp.listo) return null;
   const glb = modelo.tipo === "ok";
   return (
     <AbsoluteFill style={{ backgroundColor: "#000C14" }}>
       <FondoSiEstudio capa="fondo" />
-      <Escena3D modelo={modelo} />
+      <Escena3D modelo={modelo} temp={temp} />
       <FondoSiEstudio capa="delante" />
       <Viñeta />
       {TRAMOS.map((t, i) => (

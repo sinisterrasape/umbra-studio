@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import type { Actor } from "../guion";
+import { MODELOS_TEMP, ModeloTempVista, type ModelosTemp } from "./ModelosTemp";
 
 /*
  * Animales secundarios hechos por código (deterministas: solo dependen de `t`, el segundo del plano).
@@ -64,9 +65,9 @@ export const Huevos: React.FC<{ t: number }> = ({ t }) => {
       ctrl.push(p);
     }
     const curva = new THREE.CatmullRomCurve3(ctrl);
-    const n = 900;
+    const n = 340;
     const centros = Array.from({ length: n }, (_, i) => curva.getPointAt(i / (n - 1)));
-    return { geo: new THREE.SphereGeometry(0.028, 10, 8), centros };
+    return { geo: new THREE.SphereGeometry(0.036, 12, 10), centros };
   }, []);
   const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#f3ead4", roughness: 0.25, transmission: 0.25, thickness: 0.05, emissive: new THREE.Color("#3a3426"), emissiveIntensity: 0.4 }), []);
   const malla = useMemo(() => new THREE.InstancedMesh(geo, mat, centros.length), [geo, mat, centros.length]);
@@ -301,7 +302,7 @@ export const Trucha: React.FC<{ t: number; boca: number }> = ({ t, boca }) => {
 };
 
 // ───────────────────────────────────────── actor genérico (posición, recorrido y tiempo)
-export const ActorEscena: React.FC<{ a: Actor; t: number; dur: number }> = ({ a, t, dur }) => {
+export const ActorEscena: React.FC<{ a: Actor; t: number; dur: number; temp?: ModelosTemp }> = ({ a, t, dur, temp }) => {
   const en = a.en ?? 0;
   if (t < en) return null;
   if (a.fin !== undefined && t >= a.fin) return null;
@@ -340,6 +341,13 @@ export const ActorEscena: React.FC<{ a: Actor; t: number; dur: number }> = ({ a,
     }
     default:
       cuerpo = null;
+  }
+  // modelo descargado (si existe) en lugar del de código
+  const mt = temp?.modelos[a.tipo];
+  if (mt) {
+    const cfg = MODELOS_TEMP[a.tipo];
+    const atacando = a.tipo === "trucha" && a.dura !== undefined && tl > a.dura - 1.2;
+    cuerpo = <ModeloTempVista m={mt} clip={atacando ? cfg.atacar : cfg.nadar} t={tl} />;
   }
   // vuelo/natación: pequeño balanceo vertical
   const bob = a.tipo === "mosquito" ? 0.04 * Math.sin(tl * 9) : a.tipo === "trucha" ? 0.05 * Math.sin(tl * 2) : 0;

@@ -58,7 +58,7 @@ const Ciclo: React.FC<{ t: number }> = ({ t }) => {
     ["ADULTO", IconoAdulto],
   ];
   return (
-    <div style={{ ...tarjeta, left: (width - 1180) / 2, bottom: 70 + interpolate(s, [0, 1], [-60, 0]), width: 1180, padding: "26px 40px", opacity: s }}>
+    <div style={{ ...tarjeta, left: (width - 1180) / 2, top: 60 + interpolate(s, [0, 1], [-60, 0]), width: 1180, padding: "26px 40px", opacity: s }}>
       <Titulo>CICLO DEL QUIRONÓMIDO · EL PASAJERO VIAJA DENTRO</Titulo>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14 }}>
         {paneles.map(([nombre, Icono], i) => {

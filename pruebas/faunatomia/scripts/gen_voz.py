@@ -21,8 +21,8 @@ AUDIO = RAIZ / "public" / "audio"
 VOZ_DIR = AUDIO / "voz"
 MOTOR = os.environ.get("FAUNA_MOTOR", "edge")
 VOZ = os.environ.get("FAUNA_VOZ", "es-ES-AlvaroNeural" if MOTOR == "edge" else "es_ES-davefx-medium")
-# edge-tts: velocidad relativa («-4%» ≈ 2,5 palabras/s, como el canal)
-RATE = os.environ.get("FAUNA_RATE", "-4%")
+# edge-tts: velocidad relativa (Álvaro a -4% iba a 2,9 palabras/s; -14% ≈ 2,5, como el canal)
+RATE = os.environ.get("FAUNA_RATE", "-14%")
 # las referencias van a ≈2,6 palabras/s; con davefx, 1,3 da ≈2,7 de media (0,92 daba 3,6: demasiado rápido)
 VELOCIDAD = float(os.environ.get("FAUNA_LENGTH_SCALE", "1.3"))
 PALABRAS_SEG = 2.5
