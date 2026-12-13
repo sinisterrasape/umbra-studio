@@ -69,7 +69,12 @@ export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materia
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const mat of mats) {
           const std = mat as THREE.MeshStandardMaterial;
-          if (std.isMeshStandardMaterial) std.roughness = Math.min(std.roughness, 0.45);
+          if (std.isMeshStandardMaterial) {
+            std.roughness = Math.min(std.roughness, 0.45);
+            // sin reflejos metálicos: el entorno teñía de rosa/violeta la cabeza en el plano cenital
+            std.metalness = 0;
+            std.envMapIntensity = 0.4;
+          }
         }
       }
     });

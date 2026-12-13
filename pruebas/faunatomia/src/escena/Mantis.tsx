@@ -154,7 +154,9 @@ function organos(an: Anatomia) {
     const s = i / 10;
     ptsAbd.push(enAbd(-0.05 - s * 1.0, -0.02 + 0.05 * Math.sin(s * Math.PI * 3), 0.04 * Math.cos(s * Math.PI * 4)));
   }
-  const intestino = new THREE.CatmullRomCurve3([...an.frente.map((p) => new THREE.Vector3(...p)), ...ptsAbd]);
+  // dos tramos: fino por el tórax (en el GLB erguido sube en vertical) y más grueso en el abdomen
+  const esofago = new THREE.CatmullRomCurve3([...an.frente.map((p) => new THREE.Vector3(...p)), ptsAbd[0]]);
+  const intestino = new THREE.CatmullRomCurve3(ptsAbd);
   // gusano gordiano: 2-3 hebras finas enredadas a lo largo del abdomen
   const ptsGusano: THREE.Vector3[] = [];
   const pasos = 1400;
@@ -163,14 +165,15 @@ function organos(an: Anatomia) {
     const u = 0.5 + 0.44 * Math.sin(2 * Math.PI * 1.6 * s) + 0.04 * Math.sin(2 * Math.PI * 6.3 * s + 0.7);
     const x = -0.12 - u * 0.9;
     const env = Math.pow(Math.sin(Math.PI * (0.05 + u * 0.9)), 0.8);
-    const ang = 2 * Math.PI * (7 * s + 0.5 * Math.sin(2 * Math.PI * 2.3 * s));
+    const ang = 2 * Math.PI * (4.5 * s + 0.5 * Math.sin(2 * Math.PI * 2.3 * s));
     const r = env * (0.045 + 0.065 * Math.abs(Math.sin(2 * Math.PI * 5.1 * s + 1.1)));
     ptsGusano.push(enAbd(x, 0.025 + r * Math.cos(ang) * 0.9, r * Math.sin(ang)));
   }
   const gusano = new THREE.CatmullRomCurve3(ptsGusano);
   return {
-    intestino: new THREE.TubeGeometry(intestino, 220, 0.03, 12),
-    gusano: new THREE.TubeGeometry(gusano, 2400, 0.008, 8),
+    esofago: new THREE.TubeGeometry(esofago, 120, 0.012, 10),
+    intestino: new THREE.TubeGeometry(intestino, 220, 0.026, 12),
+    gusano: new THREE.TubeGeometry(gusano, 2400, 0.0055, 8),
   };
 }
 
@@ -216,6 +219,7 @@ export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolea
   );
   return (
     <group visible={visible}>
+      <mesh geometry={org.esofago} material={mats.intestino} />
       <mesh geometry={org.intestino} material={mats.intestino} />
       <mesh geometry={org.gusano} material={mats.gusano} />
     </group>

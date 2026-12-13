@@ -65,7 +65,7 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
           transformOrigin: `${ex - bx}px ${ey - by}px`,
         }}
       >
-        <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.62)" }} />
+        <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.82)" }} />
         <Corchetes w={w} h={h} color={color} lado={22} grosor={5} />
         <div style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center", fontFamily: DIN }}>
           <div style={{ color: "#FFFFFF", fontSize: TAM_TITULO, fontWeight: 800, letterSpacing: "0.03em", lineHeight: 1.05, textTransform: "uppercase" }}>{e.texto}</div>

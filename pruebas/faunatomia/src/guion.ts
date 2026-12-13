@@ -97,17 +97,17 @@ export const GUION: Beat[] = [
     texto: "Mira dentro. Ese hilo enroscado no es parte de ti: es un gusano gordiano.",
     rayosX: true,
     // lateral pegado al cuerpo, como en la referencia
-    camara: { desde: [-0.4, 0.42, 2.4], hasta: [-0.5, 0.35, 2.0], mira: [-0.45, 0.15, 0] },
+    camara: { desde: [-0.55, 0.28, 2.15], hasta: [-0.6, 0.22, 1.8], mira: [-0.55, 0.06, 0] },
     etiquetas: [
-      { texto: "EL PARÁSITO", sub: "Gusano gordiano", ancla: "gusano", caja: [0.62, 0.12], en: 2.0, color: "#FFC548" },
-      { texto: "TU INTESTINO", ancla: "intestino", caja: [0.06, 0.74], en: 3.1, color: "#EF5B24" },
+      { texto: "EL PARÁSITO", sub: "Gusano gordiano", ancla: "gusano", caja: [0.14, 0.12], en: 2.0, color: "#FFC548" },
+      { texto: "TU INTESTINO", ancla: "intestino", caja: [0.62, 0.74], en: 3.1, color: "#EF5B24" },
     ],
   },
   {
     id: "b06",
     texto: "Entró de larva, escondido en un insecto que te comiste, y ha crecido comiéndote por dentro.",
     rayosX: true,
-    camara: { desde: [-1.5, 0.45, 1.75], hasta: [-1.1, 0.38, 1.4], mira: [-0.55, 0.08, 0], fov: 34 },
+    camara: { desde: [-1.6, 0.35, 1.75], hasta: [-1.25, 0.3, 1.45], mira: [-0.6, 0.04, 0], fov: 34 },
     imagenReal: { archivo: "gordiano.mp4", en: 1.2 },
   },
   {
@@ -150,7 +150,7 @@ export const MODELO = {
   anatomia: {
     abdomen: { pos: [-0.06, 0.03, 0], rotZ: -0.04, largo: 1.05, radio: 0.145 },
     frente: [[0.2, 0.76, 0], [0.08, 0.62, 0], [0.03, 0.35, 0], [-0.03, 0.1, 0]],
-    anclas: { cabeza: [0.08, 0.8, 0], ojo: [0.1, 0.82, 0.05], pata: [0.55, 0.45, 0.1], torax: [0.03, 0.45, 0], intestino: [0.03, 0.35, 0] },
+    anclas: { cabeza: [0.08, 0.8, 0], ojo: [0.1, 0.82, 0.05], pata: [0.55, 0.45, 0.1], torax: [0.03, 0.45, 0], intestino: [-0.22, 0.03, 0] },
   } as Anatomia,
   /** crédito para la descripción del vídeo (CC-BY 4.0) */
   credito: "«Praying Mantis» de VirReal4 (https://sketchfab.com/3d-models/praying-mantis-ec088115ec8746d79c41f2db69665f15), CC BY 4.0",
