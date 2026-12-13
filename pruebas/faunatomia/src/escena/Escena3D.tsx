@@ -45,6 +45,29 @@ const Entorno: React.FC = () => {
 };
 
 /** Suelo invisible: solo recibe la sombra (la mantis «flota» sobre el fondo del estudio, como en la referencia). */
+/** Sombra de contacto: mancha oscura suave justo bajo el cuerpo, para que las patas «pisen». */
+const texturaContacto = (() => {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  r.addColorStop(0, "rgba(0,0,0,0.75)");
+  r.addColorStop(0.5, "rgba(0,0,0,0.35)");
+  r.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+
+export const SombraContacto: React.FC<{ x: number }> = ({ x }) =>
+  texturaContacto ? (
+    <mesh position={[x, -0.398, 0]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+      <planeGeometry args={[1.9, 0.75]} />
+      <meshBasicMaterial map={texturaContacto} transparent depthWrite={false} />
+    </mesh>
+  ) : null;
+
 const Suelo: React.FC = () => (
   <mesh position={[0, -0.4, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
     <planeGeometry args={[14, 14]} />
@@ -147,6 +170,7 @@ export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
       <spotLight position={[3.5, 1.2, -3.5]} intensity={30} angle={0.6} penumbra={0.8} color="#9fe8ff" />
       <pointLight position={[0, -1.5, 2.5]} intensity={2} color="#2a6f86" />
       <Suelo />
+      <SombraContacto x={avance - 0.1} />
       {beat.agua ? <Agua /> : null}
       {modelo.tipo === "ok" ? (
         <ModeloGLB escena={modelo.escena} rayosX={rayosX} materialRayos={materialRayos} rig={rig} avance={avance} />
