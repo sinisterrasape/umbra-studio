@@ -108,7 +108,35 @@ def pesar(malla, arm):
                 etiqueta[v] = etiqueta[u]
                 heapq.heappush(h, (d + w, v))
     sueltos = etiqueta < 0
-    etiqueta[sueltos] = np.argmin(D[sueltos], axis=1)
+    if sueltos.any():
+        # cada pieza suelta (antena, garra, ojo) va ENTERA al hueso del vértice etiquetado más cercano a ella:
+        # por distancia al hueso, la punta de una antena caía en una raptora levantada y se separaba de la cabeza
+        from mathutils.kdtree import KDTree
+
+        arbol = KDTree(int((~sueltos).sum()))
+        idx_ok = np.nonzero(~sueltos)[0]
+        for k, i in enumerate(idx_ok):
+            arbol.insert(co[i], k)
+        arbol.balance()
+        pieza = np.full(n, -1)
+        for i in np.nonzero(sueltos)[0]:
+            if pieza[i] >= 0:
+                continue
+            pila, miembros = [int(i)], []
+            pieza[i] = i
+            while pila:
+                u = pila.pop()
+                miembros.append(u)
+                for v, _ in vecinos[u]:
+                    if pieza[v] < 0:
+                        pieza[v] = i
+                        pila.append(v)
+            mejor_d, mejor_l = 1e9, 0
+            for u in miembros:
+                _, k, d = arbol.find(co[u])
+                if d < mejor_d:
+                    mejor_d, mejor_l = d, etiqueta[idx_ok[k]]
+            etiqueta[miembros] = mejor_l
     W = np.zeros((n, len(nombres)))
     W[np.arange(n), etiqueta] = 1.0
     for _ in range(spec.get("suavizado", 8)):
@@ -278,17 +306,17 @@ def clip_andar(t, ciclo=1.0):
 
 
 def curva_zarpazo(t):
-    """(armado, lanzado): armado 0.15→0.45 s; lanzado 0.45→0.62 s; aguanta; vuelve 0.85→1.45 s."""
+    """(armado, lanzado): armado 0.15→0.45 s; lanzado 0.45→0.70 s; aguanta; vuelve 0.90→1.50 s."""
     if t < 0.15:
         return 0.0, 0.0
     if t < 0.45:
         return suave((t - 0.15) / 0.3), 0.0
-    if t < 0.62:
-        u = suave((t - 0.45) / 0.17)
+    if t < 0.7:
+        u = 1 - (1 - (t - 0.45) / 0.25) ** 2  # sale rápido y frena al llegar (8 fotogramas)
         return 1 - u, u
-    if t < 0.85:
+    if t < 0.9:
         return 0.0, 1.0
-    return 0.0, 1 - suave((t - 0.85) / 0.6)
+    return 0.0, 1 - suave((t - 0.9) / 0.6)
 
 
 def clip_zarpazo(t):
