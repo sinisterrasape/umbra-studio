@@ -74,6 +74,8 @@ export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materia
             // sin reflejos metálicos: el entorno teñía de rosa/violeta la cabeza en el plano cenital
             std.metalness = 0;
             std.envMapIntensity = 0.4;
+            // tinte verdoso suave: quita el rosa/violeta de la textura de la cabeza
+            std.color.set("#cfe6bf");
           }
         }
       }

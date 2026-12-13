@@ -213,13 +213,15 @@ export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolea
   const mats = useMemo(
     () => ({
       intestino: new THREE.MeshStandardMaterial({ color: colores.intestino, roughness: 0.55 }),
+      // el tramo del tórax, discreto: que el protagonista sea el abdomen
+      esofago: new THREE.MeshStandardMaterial({ color: colores.intestino, roughness: 0.6, transparent: true, opacity: 0.35, depthWrite: false }),
       gusano: new THREE.MeshStandardMaterial({ color: colores.gusano, roughness: 0.45, emissive: new THREE.Color(colores.gusano), emissiveIntensity: 0.12 }),
     }),
     [colores.intestino, colores.gusano],
   );
   return (
     <group visible={visible}>
-      <mesh geometry={org.esofago} material={mats.intestino} />
+      <mesh geometry={org.esofago} material={mats.esofago} />
       <mesh geometry={org.intestino} material={mats.intestino} />
       <mesh geometry={org.gusano} material={mats.gusano} />
     </group>

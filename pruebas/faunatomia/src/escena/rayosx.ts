@@ -30,9 +30,9 @@ export function crearMaterialRayosX(color: string, fuerza = 1): THREE.ShaderMate
       varying vec3 vVista;
       void main() {
         float f = 1.0 - abs(dot(normalize(vNormal), normalize(vVista)));
-        float borde = pow(f, 2.2);
-        vec3 c = uColor * (0.22 + 1.5 * borde);
-        float a = 0.2 + 0.8 * borde;
+        float borde = pow(f, 2.6);
+        vec3 c = uColor * (0.26 + 1.05 * borde);
+        float a = 0.22 + 0.6 * borde;
         gl_FragColor = vec4(c * a, a);
       }
     `,
