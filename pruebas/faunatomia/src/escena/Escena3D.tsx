@@ -96,6 +96,9 @@ export const Escena3D: React.FC = () => {
   const materialRayos = useMemo(() => crearMaterialRayosX(ESTILO.rayosX), []);
   const materialRayosSuave = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 0.3), []);
   const modelo = useModeloGLB();
+  // el lienzo se monta cuando ya se sabe qué modelo usar: ThreeCanvas solo vuelve a pintar al cambiar de
+  // fotograma, así que si el GLB llegara después, el primer fotograma de cada página saldría sin mantis
+  if (modelo.tipo === "cargando") return null;
 
   return (
     <ThreeCanvas
@@ -136,10 +139,10 @@ export const Escena3D: React.FC = () => {
       {beat.agua ? <Agua /> : null}
       {modelo.tipo === "ok" ? (
         <ModeloGLB escena={modelo.escena} rayosX={rayosX} materialRayos={materialRayos} />
-      ) : modelo.tipo === "nada" ? (
+      ) : (
         <MantisProcedural rayosX={rayosX} materialRayos={materialRayos} materialRayosSuave={materialRayosSuave} />
-      ) : null}
-      <Organos visible={rayosX} colores={{ intestino: ESTILO.intestino, gusano: ESTILO.gusano }} />
+      )}
+      <Organos visible={rayosX} glb={modelo.tipo === "ok"} colores={{ intestino: ESTILO.intestino, gusano: ESTILO.gusano }} />
     </ThreeCanvas>
   );
 };

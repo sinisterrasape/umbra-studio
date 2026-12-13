@@ -2,6 +2,5 @@ node_modules/
 out/
 public/audio/voz/*.wav
 public/audio/sfx/*.wav
-public/modelos/*.glb
 public/real/*.mp4
 .voces/

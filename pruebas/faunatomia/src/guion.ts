@@ -70,20 +70,20 @@ export const GUION: Beat[] = [
     id: "b01",
     texto: "Eres una mantis religiosa: paciente, rápida y letal.",
     // plano general: la mantis ocupa ~40 % del ancho, algo a la derecha, con aire alrededor
-    camara: { desde: [-0.2, 1.0, 5.4], hasta: [-0.25, 0.85, 4.5], mira: [-0.45, 0.2, 0] },
+    camara: { desde: [-0.2, 1.1, 5.4], hasta: [-0.25, 0.95, 4.5], mira: [-0.4, 0.32, 0] },
     etiquetas: [{ texto: "TÚ", ancla: "cabeza", caja: [0.66, 0.16], en: 0.35, tam: 96 }],
   },
   {
     id: "b02",
     texto: "Con estas patas atrapas una mosca en menos de una décima de segundo.",
-    camara: { desde: [2.3, 0.62, 2.0], hasta: [2.0, 0.58, 2.3], mira: [0.8, 0.42, 0], fov: 34 },
+    camara: { desde: [2.3, 0.9, 2.2], hasta: [2.0, 0.85, 2.5], mira: [0.45, 0.58, 0], fov: 34 },
     etiquetas: [{ texto: "PATAS RAPTORAS", sub: "Espinas para no soltar a la presa", ancla: "pata", caja: [0.06, 0.7], en: 0.6 }],
   },
   {
     id: "b03",
     texto: "Pero hoy no cazas. Hoy caminas hacia el agua, y no sabes por qué.",
     // contrapicado frontal bajo (el agua queda fuera de plano hasta tener un agua creíble)
-    camara: { desde: [3.3, -0.15, 1.8], hasta: [2.8, -0.1, 1.4], mira: [0.4, 0.5, 0], fov: 38 },
+    camara: { desde: [3.4, -0.1, 2.0], hasta: [2.9, -0.05, 1.6], mira: [0.2, 0.55, 0], fov: 40 },
     rotulo: { texto: "¿POR QUÉ?", en: 2.4 },
   },
   {
@@ -97,7 +97,7 @@ export const GUION: Beat[] = [
     texto: "Mira dentro. Ese hilo enroscado no es parte de ti: es un gusano gordiano.",
     rayosX: true,
     // lateral pegado al cuerpo, como en la referencia
-    camara: { desde: [-0.25, 0.4, 2.35], hasta: [-0.35, 0.32, 1.95], mira: [-0.3, 0.12, 0] },
+    camara: { desde: [-0.4, 0.42, 2.4], hasta: [-0.5, 0.35, 2.0], mira: [-0.45, 0.15, 0] },
     etiquetas: [
       { texto: "EL PARÁSITO", sub: "Gusano gordiano", ancla: "gusano", caja: [0.62, 0.12], en: 2.0, color: "#FFC548" },
       { texto: "TU INTESTINO", ancla: "intestino", caja: [0.06, 0.74], en: 3.1, color: "#EF5B24" },
@@ -124,11 +124,34 @@ export const GUION: Beat[] = [
  * El GLB se normaliza: se gira con `rotacion` para que la cabeza mire a +X, se escala a `largo` y se apoya
  * en la hoja. `ajuste` mueve el modelo para que los órganos (por código) queden dentro del abdomen.
  */
+export type Anatomia = {
+  /** abdomen: base (junto al tórax), giro en Z (negativo = punta trasera levantada), largo hacia -X y radio */
+  abdomen: { pos: V3; rotZ: number; largo: number; radio: number };
+  /** recorrido del intestino desde la boca hasta la base del abdomen */
+  frente: V3[];
+  /** anclas de las etiquetas fuera del abdomen (las de abdomen, gusano y ala se calculan con el abdomen) */
+  anclas: { cabeza: V3; ojo: V3; pata: V3; torax: V3; intestino: V3 };
+};
+
+/** Medidas de la mantis por código. */
+export const ANATOMIA_CODIGO: Anatomia = {
+  abdomen: { pos: [-0.08, 0.02, 0], rotZ: -0.12, largo: 1.15, radio: 0.2 },
+  frente: [[0.86, 0.44, 0], [0.6, 0.34, 0], [0.3, 0.2, 0], [0.05, 0.06, 0]],
+  anclas: { cabeza: [0.84, 0.56, 0], ojo: [0.86, 0.6, 0.15], pata: [0.93, 0.32, 0.09], torax: [0.35, 0.24, 0], intestino: [0.12, 0.08, 0] },
+};
+
 export const MODELO = {
   archivo: "mantis.glb",
-  rotacion: [0, 0, 0] as V3,
+  /** el GLB de Sketchfab viene con la mantis a lo largo de Z: un cuarto de vuelta deja la cabeza en +X */
+  rotacion: [0, Math.PI / 2, 0] as V3,
   largo: 2.3,
   ajuste: [0, 0, 0] as V3,
-  /** créditos que irían en la descripción del vídeo (CC-BY) */
-  credito: "",
+  /** medidas tomadas de la silueta del GLB ya normalizado (abdomen de x -1,15 a -0,05; protórax erguido) */
+  anatomia: {
+    abdomen: { pos: [-0.06, 0.03, 0], rotZ: -0.04, largo: 1.05, radio: 0.145 },
+    frente: [[0.2, 0.76, 0], [0.08, 0.62, 0], [0.03, 0.35, 0], [-0.03, 0.1, 0]],
+    anclas: { cabeza: [0.02, 0.86, 0], ojo: [0.04, 0.88, 0.05], pata: [0.33, 0.62, 0.08], torax: [0.03, 0.45, 0], intestino: [0.03, 0.35, 0] },
+  } as Anatomia,
+  /** crédito para la descripción del vídeo (CC-BY 4.0) */
+  credito: "«Praying Mantis» de VirReal4 (https://sketchfab.com/3d-models/praying-mantis-ec088115ec8746d79c41f2db69665f15), CC BY 4.0",
 };

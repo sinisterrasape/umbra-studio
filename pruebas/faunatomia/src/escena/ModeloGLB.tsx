@@ -3,6 +3,7 @@ import { continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MODELO } from "../guion";
+import { usarAnatomiaGLB } from "./Mantis";
 
 type Estado = { tipo: "cargando" } | { tipo: "nada" } | { tipo: "ok"; escena: THREE.Group };
 
@@ -14,8 +15,8 @@ export function useModeloGLB(): Estado {
     const url = staticFile(`modelos/${MODELO.archivo}`);
     let vivo = true;
     const fin = (e: Estado) => {
+      usarAnatomiaGLB(e.tipo === "ok");
       if (vivo) setEstado(e);
-      continueRender(handle);
     };
     fetch(url, { method: "HEAD" })
       .then((r) => {
@@ -35,6 +36,10 @@ export function useModeloGLB(): Estado {
       vivo = false;
     };
   }, [handle]);
+  // se libera el render cuando el estado ya está aplicado (si no, el primer fotograma sale sin el modelo)
+  useEffect(() => {
+    if (estado.tipo !== "cargando") continueRender(handle);
+  }, [estado, handle]);
   return estado;
 }
 

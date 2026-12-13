@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { ESTILO, type Ancla } from "../guion";
+import { ANATOMIA_CODIGO, ESTILO, MODELO, type Anatomia, type Ancla } from "../guion";
 
 /*
  * Mantis por código (respaldo mientras no haya un GLB con licencia libre en public/modelos/mantis.glb).
@@ -8,25 +8,44 @@ import { ESTILO, type Ancla } from "../guion";
  * El abdomen y los órganos comparten el mismo grupo para que el gusano quede siempre dentro.
  */
 
-// grupo del abdomen: base junto al tórax, la punta trasera algo levantada
-export const ABDOMEN = { pos: new THREE.Vector3(-0.08, 0.02, 0), rotZ: -0.12, largo: 1.15, radio: 0.2 };
-const matrizAbdomen = new THREE.Matrix4().compose(
-  ABDOMEN.pos,
-  new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, ABDOMEN.rotZ)),
-  new THREE.Vector3(1, 1, 1),
-);
+// abdomen de la mantis por código (la geometría del cuerpo se construye con estas medidas)
+export const ABDOMEN = { ...ANATOMIA_CODIGO.abdomen, pos: new THREE.Vector3(...ANATOMIA_CODIGO.abdomen.pos) };
+
+function matrizDe(an: Anatomia): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(
+    new THREE.Vector3(...an.abdomen.pos),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, an.abdomen.rotZ)),
+    new THREE.Vector3(1, 1, 1),
+  );
+}
+const matrizAbdomen = matrizDe(ANATOMIA_CODIGO);
 const enAbdomen = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyMatrix4(matrizAbdomen);
 
-export const ANCLAS: Record<Ancla, THREE.Vector3> = {
-  cabeza: new THREE.Vector3(0.84, 0.56, 0),
-  ojo: new THREE.Vector3(0.86, 0.6, 0.15),
-  pata: new THREE.Vector3(0.93, 0.32, 0.09),
-  torax: new THREE.Vector3(0.35, 0.24, 0),
-  abdomen: enAbdomen(-0.6, 0.05, 0),
-  gusano: enAbdomen(-0.5, 0.06, 0.08),
-  intestino: new THREE.Vector3(0.12, 0.08, 0),
-  ala: enAbdomen(-0.5, 0.2, 0),
-};
+function anclasDe(an: Anatomia): Record<Ancla, THREE.Vector3> {
+  const m = matrizDe(an);
+  const k = an.abdomen.largo / 1.15;
+  const abd = (x: number, y: number, z: number) => new THREE.Vector3(x * k, y * k, z * k).applyMatrix4(m);
+  const v = (p: [number, number, number]) => new THREE.Vector3(...p);
+  return {
+    cabeza: v(an.anclas.cabeza),
+    ojo: v(an.anclas.ojo),
+    pata: v(an.anclas.pata),
+    torax: v(an.anclas.torax),
+    intestino: v(an.anclas.intestino),
+    abdomen: abd(-0.6, 0.05, 0),
+    gusano: abd(-0.5, 0.05, 0.06),
+    ala: abd(-0.5, 0.18, 0),
+  };
+}
+
+// anatomía activa: la de la mantis por código hasta que se carga un GLB (ModeloGLB llama a usarAnatomiaGLB)
+let activa: Anatomia = ANATOMIA_CODIGO;
+let anclasActivas = anclasDe(activa);
+export function usarAnatomiaGLB(si: boolean) {
+  activa = si ? MODELO.anatomia : ANATOMIA_CODIGO;
+  anclasActivas = anclasDe(activa);
+}
+export const anclas = () => anclasActivas;
 
 type Parte = { geo: THREE.BufferGeometry; tipo: "cuerpo" | "ojo" | "ala"; matriz?: THREE.Matrix4 };
 
@@ -128,15 +147,19 @@ function construirPartes(): Parte[] {
   return partes;
 }
 
-function organos() {
+function organos(an: Anatomia) {
+  const m = matrizDe(an);
+  const k = an.abdomen.largo / 1.15; // el recorrido se diseñó para un abdomen de 1,15
+  const kr = an.abdomen.radio / 0.2;
+  const enAbd = (x: number, y: number, z: number) => new THREE.Vector3(x * k, y * kr, z * kr).applyMatrix4(m);
   // intestino: de la boca, por el protórax, y en zigzag a lo largo del abdomen
   const ptsAbd = [] as THREE.Vector3[];
   for (let i = 0; i <= 10; i++) {
     const s = i / 10;
-    ptsAbd.push(enAbdomen(-0.05 - s * 1.0, -0.02 + 0.05 * Math.sin(s * Math.PI * 3), 0.04 * Math.cos(s * Math.PI * 4)));
+    ptsAbd.push(enAbd(-0.05 - s * 1.0, -0.02 + 0.05 * Math.sin(s * Math.PI * 3), 0.04 * Math.cos(s * Math.PI * 4)));
   }
-  const intestino = new THREE.CatmullRomCurve3([P(0.86, 0.44, 0), P(0.6, 0.34, 0), P(0.3, 0.2, 0), P(0.05, 0.06, 0), ...ptsAbd]);
-  // gusano gordiano: un hilo largo y enredado (no un muelle) que llena el abdomen
+  const intestino = new THREE.CatmullRomCurve3([...an.frente.map((p) => new THREE.Vector3(...p)), ...ptsAbd]);
+  // gusano gordiano: 2-3 hebras finas enredadas a lo largo del abdomen
   const ptsGusano: THREE.Vector3[] = [];
   const pasos = 1400;
   for (let i = 0; i <= pasos; i++) {
@@ -146,7 +169,7 @@ function organos() {
     const env = Math.pow(Math.sin(Math.PI * (0.05 + u * 0.9)), 0.8);
     const ang = 2 * Math.PI * (7 * s + 0.5 * Math.sin(2 * Math.PI * 2.3 * s));
     const r = env * (0.045 + 0.065 * Math.abs(Math.sin(2 * Math.PI * 5.1 * s + 1.1)));
-    ptsGusano.push(enAbdomen(x, 0.025 + r * Math.cos(ang) * 0.9, r * Math.sin(ang)));
+    ptsGusano.push(enAbd(x, 0.025 + r * Math.cos(ang) * 0.9, r * Math.sin(ang)));
   }
   const gusano = new THREE.CatmullRomCurve3(ptsGusano);
   return {
@@ -186,8 +209,8 @@ export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.
 };
 
 /** Órganos (opacos, colores planos): solo se ven tras el corte a rayos X. */
-export const Organos: React.FC<{ visible: boolean; colores: Colores }> = ({ visible, colores }) => {
-  const org = useMemo(organos, []);
+export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolean }> = ({ visible, colores, glb }) => {
+  const org = useMemo(() => organos(glb ? MODELO.anatomia : ANATOMIA_CODIGO), [glb]);
   const mats = useMemo(
     () => ({
       intestino: new THREE.MeshStandardMaterial({ color: colores.intestino, roughness: 0.55 }),

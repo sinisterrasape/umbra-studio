@@ -2,7 +2,7 @@ import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { ESTILO, type Etiqueta as TEtiqueta } from "../guion";
 import { aPantalla } from "../escena/camara";
-import { ANCLAS } from "../escena/Mantis";
+import { anclas } from "../escena/Mantis";
 import { DIN } from "./fuentes";
 
 /** Corchetes de color en las cuatro esquinas (etiquetas v2 de las referencias). */
@@ -31,7 +31,7 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number }>
   const t = local - inicio;
   const color = e.color ?? ESTILO.acento;
   const TAM_TITULO = e.tam ?? 64;
-  const [ax, ay] = aPantalla(global, ANCLAS[e.ancla], width, height);
+  const [ax, ay] = aPantalla(global, anclas()[e.ancla], width, height);
 
   // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
   const w = Math.max(e.texto.length * TAM_TITULO * 0.62, (e.sub?.length ?? 0) * TAM_SUB * 0.5) + 64;
