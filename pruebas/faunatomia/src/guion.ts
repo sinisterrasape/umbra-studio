@@ -158,7 +158,9 @@ export const ANATOMIA_CODIGO: Anatomia = {
 };
 
 export const MODELO = {
-  archivo: "mantis.glb",
+  /** GLB con esqueleto y clips hechos en Blender (blender/rig_animal.py); si falta, se usa el estático + rig por shader */
+  archivo: "mantis_anim.glb",
+  normalizado: true,
   /** el GLB de Sketchfab viene con la mantis a lo largo de Z: un cuarto de vuelta deja la cabeza en +X */
   rotacion: [0, Math.PI / 2, 0] as V3,
   largo: 2.3,
@@ -167,7 +169,7 @@ export const MODELO = {
   anatomia: {
     abdomen: { pos: [-0.06, 0.03, 0], rotZ: -0.04, largo: 1.05, radio: 0.145 },
     frente: [[0.2, 0.76, 0], [0.08, 0.62, 0], [0.03, 0.35, 0], [-0.03, 0.1, 0]],
-    anclas: { cabeza: [0.08, 0.8, 0], ojo: [0.1, 0.82, 0.05], pata: [0.55, 0.45, 0.1], torax: [0.03, 0.45, 0], intestino: [-0.22, 0.03, 0] },
+    anclas: { cabeza: [0.08, 0.8, 0], ojo: [0.1, 0.82, 0.05], pata: [0.42, 0.62, 0.15], torax: [0.03, 0.45, 0], intestino: [-0.22, 0.03, 0] },
   } as Anatomia,
   /** crédito para la descripción del vídeo (CC-BY 4.0) */
   credito: "«Praying Mantis» de VirReal4 (https://sketchfab.com/3d-models/praying-mantis-ec088115ec8746d79c41f2db69665f15), CC BY 4.0",

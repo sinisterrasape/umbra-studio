@@ -5,7 +5,10 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MODELO } from "../guion";
 import { aplicarRig, type Rig } from "./rig";
 
-export type Estado = { tipo: "cargando" } | { tipo: "nada" } | { tipo: "ok"; escena: THREE.Group };
+export type Estado =
+  | { tipo: "cargando" }
+  | { tipo: "nada" }
+  | { tipo: "ok"; escena: THREE.Group; clips: THREE.AnimationClip[] };
 
 /** Carga public/modelos/<archivo> si existe. Devuelve null mientras carga y "nada" si no hay archivo. */
 export function useModeloGLB(): Estado {
@@ -22,7 +25,7 @@ export function useModeloGLB(): Estado {
         if (!r.ok) return fin({ tipo: "nada" });
         new GLTFLoader().load(
           url,
-          (gltf) => fin({ tipo: "ok", escena: normalizar(gltf.scene) }),
+          (gltf) => fin({ tipo: "ok", escena: normalizar(gltf.scene), clips: gltf.animations }),
           undefined,
           (err) => {
             console.warn("No se pudo cargar el GLB; uso la mantis por código", err);
@@ -44,6 +47,11 @@ export function useModeloGLB(): Estado {
 
 function normalizar(escena: THREE.Group): THREE.Group {
   const raiz = new THREE.Group();
+  if (MODELO.normalizado) {
+    // el GLB animado sale de Blender ya normalizado (cabeza a +X, suelo en -0.4, largo 2.3)
+    raiz.add(escena);
+    return raiz;
+  }
   escena.rotation.set(...MODELO.rotacion);
   raiz.add(escena);
   raiz.updateMatrixWorld(true);
@@ -59,13 +67,38 @@ function normalizar(escena: THREE.Group): THREE.Group {
 }
 
 /** Pinta el GLB con sus materiales o con el de rayos X (corte seco). */
-export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materialRayos: THREE.Material; rig: Rig; avance: number }> = ({
-  escena,
-  rayosX,
-  materialRayos,
-  rig,
-  avance,
-}) => {
+/** Qué clip de Blender suena en este fotograma y en qué segundo (determinista: se fija el tiempo, no se avanza). */
+export type Pose = { clip: string; t: number; cabeza: number };
+
+export const ModeloGLB: React.FC<{
+  escena: THREE.Group;
+  clips: THREE.AnimationClip[];
+  pose: Pose;
+  rayosX: boolean;
+  materialRayos: THREE.Material;
+  rig: Rig;
+  avance: number;
+}> = ({ escena, clips, pose, rayosX, materialRayos, rig, avance }) => {
+  const animado = clips.length > 0;
+  const mixer = useMemo(() => (animado ? new THREE.AnimationMixer(escena) : null), [escena, animado]);
+  const cabeza = useMemo(() => escena.getObjectByName("cabeza") ?? null, [escena]);
+  if (mixer) {
+    const clip = clips.find((c) => c.name === pose.clip) ?? clips[0];
+    mixer.stopAllAction();
+    const accion = mixer.clipAction(clip);
+    accion.reset();
+    accion.play();
+    accion.time = Math.min(Math.max(pose.t, 0), clip.duration);
+    mixer.update(0);
+    if (cabeza && pose.cabeza) {
+      // giro extra de la cabeza (mirar a cámara / a un lado) sobre el eje vertical del mundo
+      escena.updateMatrixWorld(true);
+      const q = new THREE.Quaternion();
+      cabeza.parent!.getWorldQuaternion(q);
+      const eje = new THREE.Vector3(0, 1, 0).applyQuaternion(q.invert());
+      cabeza.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(eje, pose.cabeza));
+    }
+  }
   const originales = useMemo(() => {
     const m = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
     escena.traverse((o) => {
@@ -83,13 +116,13 @@ export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materia
             std.envMapIntensity = 0.4;
             // tinte verdoso suave: quita el rosa/violeta de la textura de la cabeza
             std.color.set("#cfe6bf");
-            aplicarRig(std, rig);
+            if (!animado) aplicarRig(std, rig);
           }
         }
       }
     });
     return m;
-  }, [escena, rig]);
+  }, [escena, rig, animado]);
   for (const [mesh, mat] of originales) {
     mesh.material = rayosX ? materialRayos : mat;
     mesh.renderOrder = rayosX ? 2 : 0;

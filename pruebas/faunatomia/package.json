@@ -12,7 +12,8 @@
     "hd": "remotion render Prueba out/prueba_hd.mp4 --crf=18 --jpeg-quality=92 --audio-bitrate=320k --concurrency=2",
     "fotogramas": "node scripts/fotogramas.mjs",
     "comparar": "node scripts/comparar.mjs",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "rig": "blender --background --factory-startup --python blender/rig_animal.py -- public/modelos/mantis.glb blender/mantis.rig.json public/modelos/mantis_anim.glb"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

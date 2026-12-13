@@ -6,7 +6,7 @@ import { RIG_GLSL, type Rig } from "./rig";
  * En las referencias es un corte seco (1 fotograma) con la misma cámara, así que no hace falta interpolar:
  * se cambia el material de la carcasa y los órganos (opacos, colores planos) quedan a la vista.
  */
-export function crearMaterialRayosX(color: string, fuerza = 1, rig?: Rig): THREE.ShaderMaterial {
+export function crearMaterialRayosX(color: string, fuerza = 1, rig?: Rig, piel = false): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -17,12 +17,24 @@ export function crearMaterialRayosX(color: string, fuerza = 1, rig?: Rig): THREE
       ...(rig ?? {}),
     },
     vertexShader: /* glsl */ `
+      #include <common>
+      #include <skinning_pars_vertex>
       ${rig ? RIG_GLSL : ""}
       varying vec3 vNormal;
       varying vec3 vVista;
       void main() {
-        vNormal = normalize(normalMatrix * normal);
-        vec3 pos = position;
+        ${
+          piel
+            ? `#include <beginnormal_vertex>
+        #include <skinbase_vertex>
+        #include <skinnormal_vertex>
+        vNormal = normalize(normalMatrix * objectNormal);
+        #include <begin_vertex>
+        #include <skinning_vertex>
+        vec3 pos = transformed;`
+            : `vNormal = normalize(normalMatrix * normal);
+        vec3 pos = position;`
+        }
         ${rig ? "vec4 rigW = modelMatrix * vec4(pos, 1.0); rigW.xyz = rig(rigW.xyz); pos = (inverse(modelMatrix) * rigW).xyz;" : ""}
         vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         vVista = -mv.xyz;

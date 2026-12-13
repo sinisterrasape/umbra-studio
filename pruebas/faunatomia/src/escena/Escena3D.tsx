@@ -8,7 +8,7 @@ import { ESTILO } from "../guion";
 import { tramoEn } from "../tiempos";
 import { camaraEn } from "./camara";
 import { MantisProcedural, Organos } from "./Mantis";
-import { ModeloGLB, type Estado } from "./ModeloGLB";
+import { ModeloGLB, type Estado, type Pose } from "./ModeloGLB";
 import { crearMaterialRayosX } from "./rayosx";
 import { crearRig, curvaGolpe } from "./rig";
 
@@ -121,7 +121,11 @@ export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
   const rayosX = !!beat.rayosX;
   const rig = useMemo(crearRig, []);
   const glb = modelo.tipo === "ok";
-  const materialRayos = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 1, glb ? rig : undefined), [glb, rig]);
+  const animado = modelo.tipo === "ok" && modelo.clips.length > 0;
+  const materialRayos = useMemo(
+    () => crearMaterialRayosX(ESTILO.rayosX, 1, glb && !animado ? rig : undefined, animado),
+    [glb, animado, rig],
+  );
 
   // animación del animal: reposo continuo (tiempo global) + acciones del plano (tiempo local)
   const tLocal = (frame - tramo.desde) / fps;
@@ -131,7 +135,13 @@ export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
   rig.uPaso.value = anim.caminar ? 1 : 0;
   const giro = anim.cabeza ?? 0;
   rig.uCabeza.value = giro * Math.min(tLocal / 0.8, 1);
-  const avance = anim.caminar ? 0.11 * tLocal : 0;
+  const avance = anim.caminar ? (animado ? 0.15 : 0.11) * tLocal : 0;
+  // clip de Blender: andar / zarpazo (desde el armado, 0,15 s antes del golpe) / reposo con el tiempo global
+  const pose: Pose = anim.caminar
+    ? { clip: "andar", t: tLocal % 2, cabeza: 0 }
+    : anim.ataque !== undefined && tLocal >= anim.ataque - 0.15
+      ? { clip: "zarpazo", t: tLocal - anim.ataque + 0.15, cabeza: 0 }
+      : { clip: "reposo", t: (frame / fps) % 4, cabeza: giro * Math.min(tLocal / 0.8, 1) };
   const materialRayosSuave = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 0.3), []);
 
   return (
@@ -173,7 +183,7 @@ export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
       <SombraContacto x={avance - 0.1} />
       {beat.agua ? <Agua /> : null}
       {modelo.tipo === "ok" ? (
-        <ModeloGLB escena={modelo.escena} rayosX={rayosX} materialRayos={materialRayos} rig={rig} avance={avance} />
+        <ModeloGLB escena={modelo.escena} clips={modelo.clips} pose={pose} rayosX={rayosX} materialRayos={materialRayos} rig={rig} avance={avance} />
       ) : (
         <MantisProcedural rayosX={rayosX} materialRayos={materialRayos} materialRayosSuave={materialRayosSuave} />
       )}

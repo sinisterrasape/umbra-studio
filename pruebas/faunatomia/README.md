@@ -29,3 +29,14 @@ Sin Piper: `python scripts/gen_voz.py --sin-voz` (duraciones estimadas, sin audi
 - `src/escena/` fondo radial + bokeh con semilla, hoja, luces (cenital + contra cian), mantis por código o GLB,
   material de rayos X (Fresnel, corte seco) y órganos por código (intestino, gusano).
 - `src/hud/` etiquetas con corchetes y línea guía (0,25 s), rótulo, tarjeta (cian/amarillo) e imagen real.
+
+## v5 · Animación con Blender (gratis)
+`npm run rig` (necesita `blender` en el PATH; vale cualquier Blender 4.2+ instalado en el PC, fuera del proyecto)
+convierte el GLB estático en `public/modelos/mantis_anim.glb` con esqueleto y clips:
+- `blender/rig_animal.py`: normaliza el modelo, crea los huesos de `blender/<animal>.rig.json`, pesa la malla
+  por caminos sobre la superficie (el «calor» de Blender falla con mallas de Sketchfab), corrige la pose de
+  reposo (`pose_base`), apoya las patas en el suelo y genera los clips `reposo`, `andar` (trípode) y `zarpazo`.
+- `blender/mantis.rig.json`: articulaciones medidas una vez por modelo (vistas ortográficas + caminos geodésicos).
+- Remotion reproduce el clip del plano con `AnimationMixer` fijando el tiempo de cada fotograma (determinista);
+  los rayos X usan el mismo esqueleto (skinning en el shader).
+Para otro animal: nuevo `<animal>.rig.json` (y, si es otro tipo de cuerpo, sus clips en `rig_animal.py`).
