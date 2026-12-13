@@ -9,7 +9,7 @@ import type { Beat } from "../guion";
  */
 
 export const TITULO = "Eres una mantis… y un gusano te obliga a ahogarte";
-export const CANAL = "FAUNATOMÍA";
+export const CANAL = "ANIMATOMÍA";
 
 const AMARILLO = "#FFC548";
 const NARANJA = "#EF5B24";
