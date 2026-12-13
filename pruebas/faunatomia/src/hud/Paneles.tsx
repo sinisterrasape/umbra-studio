@@ -45,24 +45,31 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
   const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
   const barra = spring({ frame: t - Math.round(0.5 * fps), fps, config: { damping: 20, stiffness: 60 } });
   const k = pantalla ? 2 : 1;
-  const w = pantalla ? width - 240 : 620;
+  const w = pantalla ? width - 120 : 620;
   const filas: [string, number, string][] = [
     ["MANTIS", 1 / 3, "#9BD46A"],
     ["GUSANO", barra, ESTILO.gusano],
   ];
   const caja: React.CSSProperties = pantalla
-    ? { left: 120, top: 100, height: height - 200, transform: `scale(${interpolate(s, [0, 1], [0.92, 1])})` }
+    ? {
+        left: 60,
+        top: 60,
+        height: height - 120,
+        transform: `scale(${interpolate(s, [0, 1], [0.94, 1])})`,
+        backgroundImage: `linear-gradient(rgba(128,231,254,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(128,231,254,0.06) 1px, transparent 1px), linear-gradient(160deg, ${ESTILO.tarjetaDe}, ${ESTILO.tarjetaA})`,
+        backgroundSize: "60px 60px, 60px 60px, 100% 100%",
+      }
     : { left: width - w - 90 + interpolate(s, [0, 1], [260, 0]), top: 250 };
   return (
     <div
       style={{
         position: "absolute",
-        ...caja,
         width: w,
         opacity: s,
         padding: pantalla ? "70px 90px" : "36px 40px",
         borderRadius: 18 * k,
         background: `linear-gradient(160deg, ${ESTILO.tarjetaDe}, ${ESTILO.tarjetaA})`,
+        ...caja,
         border: "1.5px solid rgba(128, 231, 254, 0.35)",
         boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
         fontFamily: SANS,

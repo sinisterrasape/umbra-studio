@@ -141,23 +141,23 @@ function organos() {
   const pasos = 1400;
   for (let i = 0; i <= pasos; i++) {
     const s = i / pasos;
-    const u = 0.5 + 0.42 * Math.sin(2 * Math.PI * 2.7 * s) + 0.06 * Math.sin(2 * Math.PI * 11.3 * s + 0.7);
+    const u = 0.5 + 0.44 * Math.sin(2 * Math.PI * 1.6 * s) + 0.04 * Math.sin(2 * Math.PI * 6.3 * s + 0.7);
     const x = -0.12 - u * 0.9;
     const env = Math.pow(Math.sin(Math.PI * (0.05 + u * 0.9)), 0.8);
-    const ang = 2 * Math.PI * (17 * s + 0.6 * Math.sin(2 * Math.PI * 4.3 * s));
+    const ang = 2 * Math.PI * (7 * s + 0.5 * Math.sin(2 * Math.PI * 2.3 * s));
     const r = env * (0.045 + 0.065 * Math.abs(Math.sin(2 * Math.PI * 5.1 * s + 1.1)));
     ptsGusano.push(enAbdomen(x, 0.025 + r * Math.cos(ang) * 0.9, r * Math.sin(ang)));
   }
   const gusano = new THREE.CatmullRomCurve3(ptsGusano);
   return {
     intestino: new THREE.TubeGeometry(intestino, 220, 0.03, 12),
-    gusano: new THREE.TubeGeometry(gusano, 3600, 0.011, 8),
+    gusano: new THREE.TubeGeometry(gusano, 2400, 0.008, 8),
   };
 }
 
 type Colores = { intestino: string; gusano: string };
 
-export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.Material }> = ({ rayosX, materialRayos }) => {
+export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.Material; materialRayosSuave: THREE.Material }> = ({ rayosX, materialRayos, materialRayosSuave }) => {
   const partes = useMemo(construirPartes, []);
   const mats = useMemo(
     () => ({
@@ -174,7 +174,7 @@ export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.
         <mesh
           key={i}
           geometry={p.geo}
-          material={rayosX ? materialRayos : mats[p.tipo]}
+          material={rayosX ? (p.tipo === "ala" ? materialRayosSuave : materialRayos) : mats[p.tipo]}
           matrixAutoUpdate={false}
           matrix={p.matriz ?? identidad}
           renderOrder={rayosX ? 2 : 0}

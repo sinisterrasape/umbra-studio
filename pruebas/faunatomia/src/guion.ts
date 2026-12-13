@@ -82,9 +82,8 @@ export const GUION: Beat[] = [
   {
     id: "b03",
     texto: "Pero hoy no cazas. Hoy caminas hacia el agua, y no sabes por qué.",
-    agua: true,
-    // desde detrás de la mantis, mirando al agua que tiene delante
-    camara: { desde: [-3.2, 1.1, 1.9], hasta: [-2.5, 0.9, 1.45], mira: [1.6, -0.15, 0] },
+    // contrapicado frontal bajo (el agua queda fuera de plano hasta tener un agua creíble)
+    camara: { desde: [3.3, -0.15, 1.8], hasta: [2.8, -0.1, 1.4], mira: [0.4, 0.5, 0], fov: 38 },
     rotulo: { texto: "¿POR QUÉ?", en: 2.4 },
   },
   {

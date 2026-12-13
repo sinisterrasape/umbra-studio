@@ -94,6 +94,7 @@ export const Escena3D: React.FC = () => {
   const beat = tramoEn(frame).beat;
   const rayosX = !!beat.rayosX;
   const materialRayos = useMemo(() => crearMaterialRayosX(ESTILO.rayosX), []);
+  const materialRayosSuave = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 0.3), []);
   const modelo = useModeloGLB();
 
   return (
@@ -136,7 +137,7 @@ export const Escena3D: React.FC = () => {
       {modelo.tipo === "ok" ? (
         <ModeloGLB escena={modelo.escena} rayosX={rayosX} materialRayos={materialRayos} />
       ) : modelo.tipo === "nada" ? (
-        <MantisProcedural rayosX={rayosX} materialRayos={materialRayos} />
+        <MantisProcedural rayosX={rayosX} materialRayos={materialRayos} materialRayosSuave={materialRayosSuave} />
       ) : null}
       <Organos visible={rayosX} colores={{ intestino: ESTILO.intestino, gusano: ESTILO.gusano }} />
     </ThreeCanvas>

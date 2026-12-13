@@ -5,14 +5,14 @@ import * as THREE from "three";
  * En las referencias es un corte seco (1 fotograma) con la misma cámara, así que no hace falta interpolar:
  * se cambia el material de la carcasa y los órganos (opacos, colores planos) quedan a la vista.
  */
-export function crearMaterialRayosX(color: string): THREE.ShaderMaterial {
+export function crearMaterialRayosX(color: string, fuerza = 1): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     uniforms: {
-      uColor: { value: new THREE.Color(color) },
+      uColor: { value: new THREE.Color(color).multiplyScalar(fuerza) },
     },
     vertexShader: /* glsl */ `
       varying vec3 vNormal;
