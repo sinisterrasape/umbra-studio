@@ -33,7 +33,7 @@ def regla(largo_cm=32, ancho_cm=4.0, grosor_cm=0.35, color="#F2B705"):
     bpy.ops.object.transform_apply(scale=True)
     bv = r.modifiers.new("Bisel", "BEVEL")
     bv.width, bv.segments = 0.012, 3
-    C.asignar(r, C.material("Regla amarilla", color, rugosidad=0.62, capa=0.0))
+    C.asignar(r, C.material("Regla amarilla", color, rugosidad=0.7, capa=0.0))
     for p in r.data.polygons:
         p.use_smooth = True
     r.modifiers.new("Normales", "WEIGHTED_NORMAL") if hasattr(bpy.types, "WeightedNormalModifier") else None
@@ -45,7 +45,7 @@ def regla(largo_cm=32, ancho_cm=4.0, grosor_cm=0.35, color="#F2B705"):
         lg = 0.85 if mm % 10 == 0 else (0.6 if mm % 5 == 0 else 0.38)
         bpy.ops.mesh.primitive_cube_add(size=1)
         m = bpy.context.object
-        m.scale = (0.0035, lg * CM, 0.0008)
+        m.scale = (0.0065 if mm % 10 else 0.009, lg * CM, 0.0008)
         m.location = (mm * CM / 10, borde + lg * CM / 2, 0.0004)
         marcas.append(m)
     t = C.unir(marcas, "Marcas")
@@ -120,13 +120,13 @@ def main():
     C.mover_camara(cam, mira, foco, [
         (1, (-0.55, -0.95, 0.85), (0.55, 0.18, 0.0), (0.45, 0.25, 0.0)),
         (18, (-0.50, -0.92, 0.84), (0.57, 0.18, 0.0), (0.45, 0.25, 0.0)),
-        (78, (medio, -2.55, 1.55), (medio, 0.30, 0.0), (medio, 0.30, 0.0)),
-        (210, (medio + 0.05, -2.95, 1.75), (medio, 0.30, 0.0), (medio, 0.30, 0.0), "LINEAR"),
+        (78, (medio, -3.9, 2.25), (medio, 0.32, 0.0), (medio, 0.30, 0.0)),
+        (210, (medio + 0.05, -4.4, 2.5), (medio, 0.32, 0.0), (medio, 0.30, 0.0), "LINEAR"),
     ])
     C.temblor_suave(cam, 0.0025, 0.25)
     C.estudio(cam, distancia=12)
     C.polvo((medio, 0.5, 0.9), (7, 5, 2.5), cantidad=45)
-    C.luces_estudio((medio, 0, 0), escala=1.3, clave_e=450, contorno_e=450, relleno_e=25)
+    C.luces_estudio((medio, 0, 0), escala=1.3, clave_e=450, contorno_e=300, relleno_e=0)
     C.render(args, "regla")
 
 

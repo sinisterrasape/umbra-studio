@@ -33,14 +33,18 @@ def aplicar_modificadores(ob):
 
 
 def larva(nombre, segmentos=12, largo=2.4, radio=0.13, color="#7E0804", color_cabeza="#4A220E",
-          ojos=True, pseudopatas=True, cerdas=True, cola=True, ganchos=0, sss=0.15, transmision=0.0):
+          ojos=True, pseudopatas=True, cerdas=True, cola=True, ganchos=0, sss=0.4, transmision=0.0, largo_cerdas=1.0):
     """Organismo segmentado genérico (larvas de insecto, gusanos, orugas). Cola en x=0, cabeza hacia +X."""
     piezas = []
-    cuerpo = C.cuerpo_segmentado(f"{nombre} cuerpo", segmentos, largo, radio, surco=0.22, achatar=0.92)
+    cuerpo = C.cuerpo_segmentado(f"{nombre} cuerpo", segmentos, largo, radio, surco=0.2, achatar=0.92,
+                                 anillos_por_segmento=16, lados=24, variacion=0.06, pliegues=0.035)
     C.suavizar_malla(cuerpo, 1)
     aplicar_modificadores(cuerpo)
-    m_cuerpo = C.material(f"{nombre} piel", color, rugosidad=0.42, sss=sss, radio_sss=(1.0, 0.2, 0.1),
-                          escala_sss=radio * 0.25, capa=0.2, transmision=transmision)
+    C.color_por_segmento(cuerpo, segmentos, largo)
+    m_cuerpo = C.material(f"{nombre} piel", color, rugosidad=0.5, sss=sss, radio_sss=(1.0, 0.25, 0.12),
+                          escala_sss=radio * 0.5, capa=0.08, transmision=transmision)
+    m_cuerpo.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.3
+    C.multiplicar_por_atributo(m_cuerpo)
     C.asignar(cuerpo, m_cuerpo)
     piezas.append(cuerpo)
 
@@ -70,24 +74,31 @@ def larva(nombre, segmentos=12, largo=2.4, radio=0.13, color="#7E0804", color_ca
             C.asignar(a, m_cab)
             piezas.append(a)
 
-    m_patas = C.material(f"{nombre} apéndices", color, rugosidad=0.35, sss=sss * 0.6, capa=0.3)
+    m_patas = C.material(f"{nombre} apéndices", color, rugosidad=0.5, sss=sss, capa=0.05)
     if pseudopatas:
         for lado in (-1, 1):
-            for base, punta_p in (((largo - radio * 1.0, lado * radio * 0.35, -radio * 0.6), (largo - radio * 0.4, lado * radio * 0.45, -radio * 1.45)),
-                                  ((radio * 1.2, lado * radio * 0.35, -radio * 0.55), (radio * 0.2, lado * radio * 0.45, -radio * 1.4))):
-                pp = C.cono(f"{nombre} pseudopata", base, punta_p, radio * 0.22, radio * 0.12, 10)
+            for base, punta_p in (((largo - radio * 0.9, lado * radio * 0.25, -radio * 0.2), (largo - radio * 0.6, lado * radio * 0.3, -radio * 1.15)),
+                                  ((radio * 0.9, lado * radio * 0.25, -radio * 0.2), (radio * 0.5, lado * radio * 0.3, -radio * 1.1))):
+                pp = C.cono(f"{nombre} pseudopata", base, punta_p, radio * 0.34, radio * 0.2, 12)
+                for pl in pp.data.polygons:
+                    pl.use_smooth = True
                 C.asignar(pp, m_patas)
                 piezas.append(pp)
+                bpy.ops.mesh.primitive_uv_sphere_add(radius=radio * 0.21, location=punta_p)
+                al = bpy.context.object
+                bpy.ops.object.shade_smooth()
+                C.asignar(al, m_cab)
+                piezas.append(al)
     if cerdas:
-        m_cerda = C.material(f"{nombre} cerda", (0.45, 0.2, 0.12), rugosidad=0.4, transmision=0.2)
+        m_cerda = C.material(f"{nombre} cerda", (0.95, 0.78, 0.62), rugosidad=0.35, sss=0.5, transmision=0.4)
         for i in range(segmentos):
             xc = (i + 0.5) / segmentos * largo
             for k in range(6):
                 ang = k / 6 * 2 * math.pi + i * 0.4
                 d = Vector((-0.45, math.cos(ang), math.sin(ang))).normalized()
                 base = Vector((xc, math.cos(ang) * radio * 0.92, math.sin(ang) * radio * 0.85))
-                lg = radio * random.uniform(0.5, 0.9)
-                cz = C.cono(f"{nombre} cerda", base, base + d * lg, radio * 0.014, 0.0, 5)
+                lg = radio * random.uniform(0.9, 1.5) * largo_cerdas
+                cz = C.cono(f"{nombre} cerda", base, base + d * lg, radio * 0.018, 0.0, 5)
                 C.asignar(cz, m_cerda)
                 piezas.append(cz)
     if cola:
@@ -126,7 +137,7 @@ def lecho(tam=60):
     suelo = bpy.context.object
     suelo.name = "Lecho"
     carpeta = os.path.join(C.TEMP, "river_small_rocks")
-    C.asignar(suelo, C.material_pbr_imagenes("Lecho", carpeta, "river_small_rocks", escala=tam / 2.2, tono=(0.55, 0.7, 0.55)))
+    C.asignar(suelo, C.material_pbr_imagenes("Lecho", carpeta, "river_small_rocks", escala=tam / 2.2, tono=(0.38, 0.47, 0.4)))
     return suelo
 
 
@@ -174,10 +185,11 @@ def rocas():
         poner(o, x, y, random.uniform(0.05, 0.22))
     for o in sueltas:
         o.hide_render = o.hide_viewport = True
+    C.ajustar_materiales(grandes + sueltas, oscurecer=0.55, rugosidad=0.6)  # rocas mojadas, más oscuras
     return principal, colocadas
 
 
-def agua(niebla=0.042, color=(0.3, 0.65, 0.6)):
+def agua(niebla=0.026, color=(0.3, 0.65, 0.6)):
     bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 4, 4))
     vol = bpy.context.object
     vol.name = "Agua"
@@ -214,43 +226,45 @@ def rayos(n=5):
         ob.rotation_euler = (math.radians(random.uniform(8, 16)), math.radians(random.uniform(-14, 6)), 0)
 
 
-def main():
-    args = C.argumentos("larva_quironomido")
-    s = C.escena_nueva(5.0, semilla=11)
-    C.configurar_render(s, args)
+def mundo_agua(s):
     w = bpy.data.worlds.new("Agua profunda")
     s.world = w
     if hasattr(w, "use_nodes"):
         w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.012, 0.05, 0.055, 1)
+    w.node_tree.nodes["Background"].inputs["Color"].default_value = (0.01, 0.042, 0.048, 1)
     w.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
 
+
+def plano_general(args):
+    """Plano general: la larva avanza por el lecho hacia el pasajero que espera en la roca."""
+    s = C.escena_nueva(5.0, semilla=11)
+    C.configurar_render(s, args)
+    mundo_agua(s)
     lecho()
     principal, _ = rocas()
     agua()
     rayos()
 
-    # larva protagonista: avanza de izquierda a derecha ondulando
-    lv = larva("Larva", segmentos=int(op("segmentos", "12")), color=op("color", "#7E0804"), color_cabeza=op("color-cabeza", "#4A220E"))
-    lv.location = (-3.2, 0.0, 0.15)
-    ondular(lv)
-    C.clave(lv, "location", 1, Vector((-3.2, 0.0, 0.15)), "LINEAR")
-    C.clave(lv, "location", s.frame_end, Vector((-0.9, 0.0, 0.15)), "LINEAR")
-    cabeza = lambda f: -3.2 + 2.4 + 0.2 + (2.3 * (f - 1) / (s.frame_end - 1))  # noqa: E731
+    largo, radio, amp = 2.4, 0.13, 0.07
+    lv = larva("Larva", segmentos=int(op("segmentos", "12")), largo=largo, radio=radio,
+               color=op("color", "#7E0804"), color_cabeza=op("color-cabeza", "#4A220E"))
+    z0 = radio + amp * 0.6
+    lv.location = (-3.2, 0.0, z0)
+    col = C.ondular_curva(lv, largo + radio * 2, amplitud=amp, onda=1.25, periodo=0.9, lateral=0.5)
+    C.clave(col, "location", 1, Vector((-3.2, 0.0, z0)), "LINEAR")
+    C.clave(col, "location", s.frame_end, Vector((-0.9, 0.0, z0)), "LINEAR")
+    cabeza = lambda f: -3.2 + largo + 0.2 + (2.3 * (f - 1) / (s.frame_end - 1))  # noqa: E731
 
-    # pasajero esperando sobre la roca (larva del parásito, beige y translúcida, con ganchos)
     if "--sin-pasajero" not in sys.argv:
-        ps = larva("Pasajero", segmentos=9, largo=0.42, radio=0.055, color="#D8C09A", color_cabeza="#C9A77A",
-                   ojos=False, pseudopatas=False, cerdas=False, cola=False, ganchos=8, sss=0.6, transmision=0.15)
+        ps = pasajero()
         px, py = 2.35, 0.45
         z = C.altura_en(px, py, [principal]) or 0.8
-        ps.location = (px, py, z + 0.045)
+        ps.location = (px, py, z + 0.05)
         ps.rotation_euler = (0, 0, math.radians(195))
-        ondular(ps, alto=0.006, ancho=0.3, velocidad=0.01)
+        C.ondular_curva(ps, 0.5, amplitud=0.01, onda=0.35, periodo=1.6, lateral=1.0)
 
-    # luz principal cálida desde arriba-izquierda y contorno frío desde atrás, sobre la larva
     C.luz_area("Principal", (-2.0, -2.5, 3.0), (0.0, 0.0, 0.2), (1.0, 0.88, 0.72), 900, 2.5)
-    C.luz_area("Contorno", (1.5, 3.5, 1.6), (-0.5, 0, 0.2), (0.5, 0.8, 1.0), 500, 2.0)
+    C.luz_area("Contorno", (0.5, 2.2, 1.0), (-0.5, 0, 0.25), (0.55, 0.85, 1.0), 700, 1.5)
 
     cam, mira, foco = C.camara(lente=32, fstop=2.2)
     f_fin = s.frame_end
@@ -262,6 +276,84 @@ def main():
     C.polvo((0.5, 0.5, 1.2), (9, 6, 2.6), cantidad=90, radio=0.012, fuerza=0.6, color=(0.7, 0.9, 0.85),
             deriva=(0.05, 0.02, 0.04))
     C.render(args, "larva_quironomido")
+
+
+def pasajero(brillo=0.0):
+    ps = larva("Pasajero", segmentos=9, largo=0.42, radio=0.055, color="#D8C09A", color_cabeza="#C9A77A",
+               ojos=False, pseudopatas=False, cerdas=False, cola=False, ganchos=8, sss=0.6, transmision=0.15)
+    if brillo:
+        for sl in ps.material_slots:
+            p = sl.material.node_tree.nodes["Principled BSDF"]
+            p.inputs["Emission Color"].default_value = (1.0, 0.45, 0.12, 1)
+            p.inputs["Emission Strength"].default_value = brillo
+    return ps
+
+
+def plano_corto(args):
+    """Primer plano de seguimiento: el pasajero atraviesa la piel, se enrosca dentro de un segmento y forma un quiste."""
+    s = C.escena_nueva(6.0, semilla=12)
+    C.configurar_render(s, args)
+    largo, radio = 2.4, 0.13
+    lv = larva("Larva", segmentos=12, largo=largo, radio=radio, color=op("color", "#7E0804"),
+               color_cabeza=op("color-cabeza", "#4A220E"), sss=0.15, transmision=0.8, largo_cerdas=0.45)
+    lv.location = (0, 0, 0)
+    # piel lisa y translúcida para ver lo que pasa dentro (con rugosidad alta parece vidrio esmerilado)
+    piel = bpy.data.materials["Larva piel"].node_tree.nodes["Principled BSDF"]
+    piel.inputs["Roughness"].default_value = 0.12
+    piel.inputs["IOR"].default_value = 1.2
+    piel.inputs["Base Color"].default_value = (*C.hex_a_lineal("#B0180C"), 1) if not piel.inputs["Base Color"].is_linked else piel.inputs["Base Color"].default_value
+    mezcla = [n for n in bpy.data.materials["Larva piel"].node_tree.nodes if n.type == "MIX"]
+    if mezcla:
+        mezcla[0].inputs[6].default_value = (*C.hex_a_lineal("#B0180C"), 1)
+    C.ondular_curva(lv, largo + radio * 2, amplitud=0.018, onda=1.6, periodo=2.2, lateral=0.3)
+
+    seg = 5  # segmento donde entra
+    xs = (seg + 0.5) / 12 * largo
+    ps = pasajero(brillo=4.0)
+    ps.scale = (0.32, 0.32, 0.32)
+    ps.location = (xs - 0.07, -0.32, 0.05)
+    ps.rotation_euler = (0, 0, math.radians(75))
+    C.clave(ps, "location", 1, Vector((xs - 0.07, -0.32, 0.05)))
+    C.clave(ps, "location", 70, Vector((xs - 0.05, -0.01, 0.0)))
+    C.clave(ps, "rotation_euler", 70, Vector((0, 0, math.radians(75))))
+    C.clave(ps, "rotation_euler", 120, Vector((0, math.radians(20), math.radians(20))))
+    dob = ps.modifiers.new("Enroscar", "SIMPLE_DEFORM")
+    dob.deform_method, dob.deform_axis = "BEND", "Z"
+    C.clave(dob, "angle", 70, 0.0)
+    C.clave(dob, "angle", 120, math.radians(320))
+
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.075, location=(xs, 0.0, 0.0), segments=48, ring_count=24)
+    quiste = bpy.context.object
+    bpy.ops.object.shade_smooth()
+    mq = C.material("Quiste", (0.95, 0.85, 0.7), rugosidad=0.05, transmision=0.85, emision=(1.0, 0.85, 0.6), fuerza_emision=0.25)
+    mq.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.15
+    C.asignar(quiste, mq)
+    C.clave(quiste, "scale", 1, Vector((0.001, 0.001, 0.001)))
+    C.clave(quiste, "scale", 105, Vector((0.001, 0.001, 0.001)))
+    C.clave(quiste, "scale", 140, Vector((1, 1, 1)))
+
+    cam, mira, foco = C.camara(lente=45, fstop=2.0)
+    C.mover_camara(cam, mira, foco, [
+        (1, (largo * 0.85, -1.05, 0.18), (largo * 0.62, 0, 0.02), (largo * 0.62, 0, 0)),
+        (110, (xs + 0.3, -1.0, 0.14), (xs, 0, 0.0), (xs, -0.05, 0)),
+        (180, (xs + 0.2, -0.85, 0.12), (xs, 0, 0.0), (xs, -0.05, 0), "LINEAR"),
+    ])
+    C.temblor_suave(cam, 0.002, 0.25)
+    C.estudio(cam, centro="#123A44", borde="#00080C", distancia=10, fuerza=1.2)
+    C.polvo((xs, 1.5, 0.2), (5, 3, 2), cantidad=50, radio=0.015, fuerza=0.4)
+    C.luz_area("Principal", (xs - 1.2, -1.4, 1.4), (xs, 0, 0), (1.0, 0.88, 0.72), 260, 2.5)
+    C.luz_area("Contorno", (xs + 0.4, 1.4, 0.5), (xs, 0, 0), (0.55, 0.85, 1.0), 200, 1.5)
+    C.luz_area("Relleno", (xs + 1.5, -1.0, 0.0), (xs, 0, 0), (0.6, 0.75, 0.9), 12, 3.0)
+    C.render(args, "larva_quiste")
+
+
+def main():
+    args = C.argumentos("larva_quironomido")
+    if op("plano", "general") == "corto":
+        args["salida"] = args["salida"].replace("larva_quironomido", "larva_quiste")
+        plano_corto(args)
+    else:
+        plano_general(args)
 
 
 main()

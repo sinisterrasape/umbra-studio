@@ -301,6 +301,7 @@ def luz_area(nombre, pos, mirar, color, energia, tam=2.0):
     d = bpy.data.lights.new(nombre, "AREA")
     d.energy = energia
     d.color = color
+    d.shape = "DISK"  # reflejos redondos y suaves, no rectángulos
     d.size = tam
     ob = bpy.data.objects.new(nombre, d)
     bpy.context.collection.objects.link(ob)
@@ -361,9 +362,11 @@ def temblor_suave(cam, amplitud=0.004, frecuencia=0.35):
 
 # ---------------------------------------------------------------- cuerpos segmentados (larvas, gusanos, orugas…)
 def cuerpo_segmentado(nombre, segmentos=12, largo=3.0, radio=0.13, surco=0.16, punta_cola=0.55, punta_cabeza=0.8,
-                      anillos_por_segmento=8, lados=20, achatar=1.0):
+                      anillos_por_segmento=8, lados=20, achatar=1.0, variacion=0.0, pliegues=0.0, semilla=5):
     """Malla de cuerpo a lo largo de +X (cola en 0, cabeza en `largo`) con segmentos en barril separados por surcos."""
     import bmesh
+    rnd = random.Random(semilla)
+    tam_seg = [1.0 + rnd.uniform(-variacion, variacion) for _ in range(segmentos)]
     bm = bmesh.new()
     n = segmentos * anillos_por_segmento
     anillos = []
@@ -372,6 +375,8 @@ def cuerpo_segmentado(nombre, segmentos=12, largo=3.0, radio=0.13, surco=0.16, p
         x = u * largo
         fs = (u * segmentos) % 1.0
         barril = 1.0 - surco * (1.0 - math.sin(math.pi * fs) ** 0.5)
+        barril *= tam_seg[min(segmentos - 1, int(u * segmentos))]
+        barril *= 1.0 - pliegues * math.sin(math.pi * fs * 4) ** 8  # arrugas finas dentro de cada segmento
         # afinar extremos
         ext = min(1.0, (u / 0.08)) ** 0.5 * punta_cola + (1 - punta_cola) if u < 0.08 else 1.0
         if u > 0.92:
@@ -479,3 +484,107 @@ def render(args, nombre):
                     "-vf", "vignette=angle=PI/5,noise=alls=5:allf=t,format=yuv420p",
                     "-c:v", "libx264", "-crf", "18", "-preset", "medium", mp4], check=True)
     print(f"[plano] vídeo: {mp4}")
+
+
+# ---------------------------------------------------------------- ondulación en S (onda viajera)
+def ondular_curva(ob, largo, amplitud=0.06, onda=1.2, periodo=1.0, lateral=0.25, cada=2, puntos=40, margen=0.6):
+    """Dobla `ob` (a lo largo de +X, cola en 0) sobre una curva cuyos puntos se animan con una onda que viaja
+    de la cabeza a la cola: así el cuerpo hace una S clara que parece empujarlo hacia delante.
+    Devuelve la curva (mueve/rota la curva para mover al animal)."""
+    s = bpy.context.scene
+    cu = bpy.data.curves.new(f"{ob.name} columna", "CURVE")
+    cu.dimensions = "3D"
+    sp = cu.splines.new("POLY")
+    sp.points.add(puntos - 1)
+    xs = [-margen + i / (puntos - 1) * (largo + 2 * margen) for i in range(puntos)]
+    for p, x in zip(sp.points, xs):
+        p.co = (x, 0, 0, 1)
+    curva = bpy.data.objects.new(f"{ob.name} columna", cu)
+    bpy.context.collection.objects.link(curva)
+    curva.location = ob.location.copy()
+    curva.rotation_euler = ob.rotation_euler.copy()
+    ob.location = (0, 0, 0)
+    ob.rotation_euler = (0, 0, 0)
+    ob.parent = curva
+    m = ob.modifiers.new("Columna", "CURVE")
+    m.object = curva
+    m.deform_axis = "POS_X"
+    pref = bpy.context.preferences.edit
+    pref.keyframe_new_interpolation_type = "BEZIER"
+    for f in range(s.frame_start, s.frame_end + 2, cada):
+        t = (f - 1) / FPS
+        for p, x in zip(sp.points, xs):
+            # envolvente: la cabeza se mueve menos que el cuerpo y la cola
+            env = 0.35 + 0.65 * min(1.0, max(0.0, (largo - x) / (largo * 0.5)))
+            fase = 2 * math.pi * (x / onda + t / periodo)
+            p.co = (x, lateral * amplitud * env * math.cos(fase), amplitud * env * math.sin(fase), 1)
+            p.keyframe_insert("co", frame=f)
+    return curva
+
+
+def color_por_segmento(ob, segmentos, largo, variacion=0.18, nombre="tono", semilla=3):
+    """Atributo de color por vértice: tono distinto en cada segmento y más oscuro en los surcos."""
+    rnd = random.Random(semilla)
+    tonos = [1.0 + rnd.uniform(-variacion, variacion) for _ in range(segmentos)]
+    me = ob.data
+    at = me.color_attributes.new(nombre, "FLOAT_COLOR", "POINT")
+    for i, v in enumerate(me.vertices):
+        x = v.co.x
+        u = max(0.0, min(0.9999, x / largo))
+        k = int(u * segmentos)
+        fs = (u * segmentos) % 1.0
+        surco = 0.6 + 0.4 * math.sin(math.pi * fs) ** 0.35
+        t = tonos[k] * surco
+        at.data[i].color = (t, t, t, 1)
+    return at
+
+
+def multiplicar_por_atributo(mat, nombre="tono"):
+    nt = mat.node_tree
+    p = nt.nodes["Principled BSDF"]
+    base = p.inputs["Base Color"].default_value[:]
+    at = nt.nodes.new("ShaderNodeAttribute")
+    at.attribute_name = nombre
+    mx = nt.nodes.new("ShaderNodeMix")
+    mx.data_type = "RGBA"
+    mx.blend_type = "MULTIPLY"
+    mx.inputs[0].default_value = 1.0
+    mx.inputs[6].default_value = base
+    nt.links.new(at.outputs["Color"], mx.inputs[7])
+    nt.links.new(mx.outputs[2], p.inputs["Base Color"])
+
+
+def ajustar_materiales(objetos, oscurecer=0.6, rugosidad=None):
+    """Oscurece (y moja) los materiales importados: multiplica el color base y baja la rugosidad."""
+    hechos = set()
+    for o in objetos:
+        for slot in o.material_slots:
+            m = slot.material
+            if not m or m.name in hechos or not m.node_tree:
+                continue
+            hechos.add(m.name)
+            nt = m.node_tree
+            p = next((n for n in nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if not p:
+                continue
+            ent = p.inputs["Base Color"]
+            mx = nt.nodes.new("ShaderNodeMix")
+            mx.data_type = "RGBA"
+            mx.blend_type = "MULTIPLY"
+            mx.inputs[0].default_value = 1.0
+            mx.inputs[7].default_value = (oscurecer, oscurecer, oscurecer, 1)
+            if ent.is_linked:
+                nt.links.new(ent.links[0].from_socket, mx.inputs[6])
+            else:
+                mx.inputs[6].default_value = ent.default_value[:]
+            nt.links.new(mx.outputs[2], ent)
+            if rugosidad is not None:
+                r = p.inputs["Roughness"]
+                if r.is_linked:
+                    mr = nt.nodes.new("ShaderNodeMath")
+                    mr.operation = "MULTIPLY"
+                    nt.links.new(r.links[0].from_socket, mr.inputs[0])
+                    mr.inputs[1].default_value = rugosidad
+                    nt.links.new(mr.outputs[0], r)
+                else:
+                    r.default_value = rugosidad

@@ -178,7 +178,7 @@ def material_globo(img):
                 L.new(x, n.inputs[i])
         return n.outputs[2]
 
-    oceano, tierra = C.hex_a_lineal("#0B2636"), C.hex_a_lineal("#4A6B7C")
+    oceano, tierra = C.hex_a_lineal("#0F3D5C"), C.hex_a_lineal("#4A6B7C")
     menta, linea = C.hex_a_lineal("#2CCB86"), C.hex_a_lineal("#A8D2E0")
     g = nodo_math("MULTIPLY", rgb.outputs["Green"], f1.outputs[0])
     b = nodo_math("MULTIPLY", rgb.outputs["Blue"], f2.outputs[0])
@@ -193,8 +193,15 @@ def material_globo(img):
                        nodo_math("ADD", nodo_math("MULTIPLY", tex.outputs["Alpha"], valor_b=0.35),
                                  nodo_math("MULTIPLY", rgb.outputs["Red"], valor_b=0.12)))
     L.new(brillo, p.inputs["Emission Strength"])
-    p.inputs["Roughness"].default_value = 0.6
+    # océano liso como cristal (brillo especular), tierra mate
+    rug = nodo_math("ADD", nodo_math("MULTIPLY", rgb.outputs["Red"], valor_b=0.4), valor_b=0.3)
+    L.new(rug, p.inputs["Roughness"])
     p.inputs["Coat Weight"].default_value = 0.0
+    # Fresnel: el borde del globo se aclara hacia el azul del halo
+    lw = N.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.25
+    borde = nodo_math("MULTIPLY", lw.outputs["Fresnel"], valor_b=0.6)
+    L.new(mezcla(borde, c, (0.25, 0.55, 0.85)), p.inputs["Base Color"])
     return m, f1, f2
 
 
