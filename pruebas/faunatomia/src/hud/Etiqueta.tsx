@@ -2,7 +2,9 @@ import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { ESTILO, type Etiqueta as TEtiqueta } from "../guion";
 import { aPantalla } from "../escena/camara";
+import * as THREE from "three";
 import { anclasPara } from "../escena/Mantis";
+import { estadoMantis, matrizMantis } from "../escena/estado";
 import { DIN } from "./fuentes";
 
 /** Corchetes de color en las cuatro esquinas (etiquetas v2 de las referencias). */
@@ -31,7 +33,11 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
   const t = local - inicio;
   const color = e.color ?? ESTILO.acento;
   const TAM_TITULO = e.tam ?? 64;
-  const [ax, ay] = aPantalla(global, anclasPara(glb)[e.ancla], width, height);
+  // ancla con nombre: punto del cuerpo de la mantis (sigue su posición en la escena); si no, punto fijo
+  const anclaP = Array.isArray(e.ancla)
+    ? new THREE.Vector3(...e.ancla)
+    : anclasPara(glb)[e.ancla].clone().applyMatrix4(matrizMantis(estadoMantis(global)));
+  const [ax, ay] = aPantalla(global, anclaP, width, height);
 
   // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
   const w = Math.max(e.texto.length * TAM_TITULO * 0.62, (e.sub?.length ?? 0) * TAM_SUB * 0.5) + 64;

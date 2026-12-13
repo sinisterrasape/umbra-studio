@@ -332,7 +332,51 @@ def clip_zarpazo(t):
     return q
 
 
-CLIPS = {"reposo": (clip_reposo, 4.0), "andar": (clip_andar, 2.0), "zarpazo": (clip_zarpazo, 1.6)}
+def clip_comer(t):
+    """Sujeta la presa junto a la boca y mordisquea (la presa la pinta Remotion entre las raptoras)."""
+    q = {}
+    pose_comun(t, q)
+    for coxa, femur, tibia in spec["patas"]["raptoras"]:
+        q[coxa] = q.get(coxa, Quaternion()) @ giro(coxa, ADELANTE, 12)
+        q[tibia] = q.get(tibia, Quaternion()) @ giro(tibia, ABAJO, 12 + 6 * math.sin(t * 2 * math.pi * 1.5))
+    cab = spec["cabeza"]
+    q[cab] = q.get(cab, Quaternion()) @ giro(cab, ABAJO, 10 + 7 * max(0.0, math.sin(t * 2 * math.pi * 3.0)))
+    return q
+
+
+def clip_saltar(t):
+    """Se agacha (0–0.4 s), se impulsa (0.4–0.55 s) y en el aire abre las patas; la trayectoria la pone Remotion."""
+    q = {}
+    pose_comun(t, q)
+    agacha = suave(t / 0.4) * (1 - suave((t - 0.4) / 0.15))
+    estira = suave((t - 0.4) / 0.15)
+    for cadena in spec["patas"]["grupo_a"] + spec["patas"]["grupo_b"]:
+        fe, ti, ta = cadena
+        q[fe] = q.get(fe, Quaternion()) @ giro(fe, ARRIBA, 18 * agacha) @ giro(fe, (-1, 0, 0), 25 * estira)
+        q[ti] = q.get(ti, Quaternion()) @ giro(ti, (-1, 0, 0), 20 * estira)
+    for coxa, femur, tibia in spec["patas"]["raptoras"]:
+        q[coxa] = q.get(coxa, Quaternion()) @ giro(coxa, ADELANTE, 30 * estira)
+        q[femur] = q.get(femur, Quaternion()) @ giro(femur, ADELANTE, 20 * estira)
+    return q
+
+
+def clip_flotar(t):
+    """Flota agotada sobre el agua: patas abiertas y planas, pequeños espasmos."""
+    q = {}
+    pose_comun(t * 0.4, q)
+    for cadena in spec["patas"]["grupo_a"] + spec["patas"]["grupo_b"]:
+        fe, ti, ta = cadena
+        lado = 1 if dir_mundo(fe).y > 0 else -1
+        q[fe] = q.get(fe, Quaternion()) @ giro(fe, ARRIBA, 14 + 3 * math.sin(t * 5 + lado))
+        q[ti] = q.get(ti, Quaternion()) @ giro(ti, ARRIBA, 30)
+    for coxa, femur, tibia in spec["patas"]["raptoras"]:
+        q[coxa] = q.get(coxa, Quaternion()) @ giro(coxa, ADELANTE, 35)
+        q[tibia] = q.get(tibia, Quaternion()) @ giro(tibia, ADELANTE, 25)
+    q[spec["cuello"]] = q.get(spec["cuello"], Quaternion()) @ giro(spec["cuello"], ADELANTE, 30)
+    return q
+
+
+CLIPS = {"reposo": (clip_reposo, 4.0), "andar": (clip_andar, 2.0), "zarpazo": (clip_zarpazo, 1.6), "comer": (clip_comer, 2.0), "saltar": (clip_saltar, 1.2), "flotar": (clip_flotar, 4.0)}
 
 bpy.context.view_layer.objects.active = arm
 bpy.ops.object.mode_set(mode="POSE")

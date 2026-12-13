@@ -39,7 +39,7 @@ export const Rotulo: React.FC<{ texto: string; t: number }> = ({ texto, t }) => 
 
 /** Tarjeta de dato: título cian, cifra amarilla y barras de escala (mantis 1× frente a gusano 3×).
  *  `pantalla`: ocupa casi toda la imagen (como las tarjetas de dato de la referencia). */
-export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string; t: number; pantalla?: boolean }> = ({ titulo, cifra, detalle, t, pantalla }) => {
+export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string; t: number; pantalla?: boolean; barras?: [string, number, string][] }> = ({ titulo, cifra, detalle, t, pantalla, barras }) => {
   const { fps, width, height } = useVideoConfig();
   if (t < 0) return null;
   const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
@@ -47,12 +47,13 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
   const k = pantalla ? 2 : 1;
   // la cifra cuenta hacia arriba al ritmo de la barra (×1 → ×3)
   const m = cifra.match(/^(\D*)(\d+)(\D*)$/);
-  const cifraAnimada = m ? `${m[1]}${Math.max(1, Math.round(Number(m[2]) * Math.max(barra, 1 / Number(m[2]))))}${m[3]}` : cifra;
+  const cifraAnimada = m && Number(m[2]) > 0 ? `${m[1]}${Math.max(1, Math.round(Number(m[2]) * Math.max(barra, 1 / Number(m[2]))))}${m[3]}` : cifra;
   const w = pantalla ? width - 120 : 620;
-  const filas: [string, number, string][] = [
+  // barras por defecto: mantis 1× frente a gusano 3×; cada barra crece con la animación hasta su fracción
+  const filas: [string, number, string][] = (barras ?? [
     ["MANTIS", 1 / 3, "#9BD46A"],
-    ["GUSANO", barra, ESTILO.gusano],
-  ];
+    ["GUSANO", 1, ESTILO.gusano],
+  ]).map(([n, f, c]) => [n, f * Math.max(barra, 0), c] as [string, number, string]);
   const caja: React.CSSProperties = pantalla
     ? {
         left: 60,
@@ -84,7 +85,7 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
     >
       <div style={{ color: ESTILO.tarjetaTitulo, fontSize: 30 * k, fontWeight: 800, letterSpacing: "0.06em" }}>{titulo}</div>
       <div style={{ color: ESTILO.tarjetaCifra, fontSize: 150 * k, fontWeight: 800, lineHeight: 1.05, fontFamily: CONDENSADA }}>{cifraAnimada}</div>
-      <div style={{ color: "#E8F6FA", fontSize: 28 * k, fontWeight: 600, marginBottom: 26 * k }}>{detalle}</div>
+      <div style={{ color: "#E8F6FA", fontSize: 28 * k, fontWeight: 600, marginBottom: filas.length ? 26 * k : 0 }}>{detalle}</div>
       {filas.map(([nombre, p, color]) => (
         <div key={nombre} style={{ display: "flex", alignItems: "center", gap: 16 * k, marginTop: 12 * k }}>
           <div style={{ width: 120 * k, color: "#9FC3CF", fontSize: 22 * k, fontWeight: 800, letterSpacing: "0.05em" }}>{nombre}</div>

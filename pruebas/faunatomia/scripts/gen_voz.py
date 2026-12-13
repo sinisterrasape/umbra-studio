@@ -1,4 +1,4 @@
-"""Voz del narrador con Piper: una pista por beat.
+"""Voz del narrador: edge-tts (por defecto, es-ES-AlvaroNeural, gratis) o Piper (FAUNA_MOTOR=piper). Una pista por beat.
 
 Uso (desde pruebas/faunatomia):
   npm run voz            (exporta public/audio/guion.json y ejecuta este script)
@@ -19,10 +19,13 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 AUDIO = RAIZ / "public" / "audio"
 VOZ_DIR = AUDIO / "voz"
-VOZ = os.environ.get("FAUNA_VOZ", "es_ES-davefx-medium")
+MOTOR = os.environ.get("FAUNA_MOTOR", "edge")
+VOZ = os.environ.get("FAUNA_VOZ", "es-ES-AlvaroNeural" if MOTOR == "edge" else "es_ES-davefx-medium")
+# edge-tts: velocidad relativa («-4%» ≈ 2,5 palabras/s, como el canal)
+RATE = os.environ.get("FAUNA_RATE", "-4%")
 # las referencias van a ≈2,6 palabras/s; con davefx, 1,3 da ≈2,7 de media (0,92 daba 3,6: demasiado rápido)
 VELOCIDAD = float(os.environ.get("FAUNA_LENGTH_SCALE", "1.3"))
-PALABRAS_SEG = 2.6
+PALABRAS_SEG = 2.5
 FFMPEG = os.environ.get("REA_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("REA_FFPROBE", "ffprobe")
 RECORTE = (
@@ -68,26 +71,40 @@ def main() -> None:
         print(f"voz.json con duraciones estimadas ({len(nuevo)} líneas)")
         return
 
-    from piper import PiperVoice  # piper-tts ≥ 1.3
-    try:
-        from piper import SynthesisConfig
-    except ImportError:  # versiones donde está en piper.config
-        from piper.config import SynthesisConfig
-
     voz = None
+    if MOTOR != "edge":
+        from piper import PiperVoice  # piper-tts ≥ 1.3
+        try:
+            from piper import SynthesisConfig
+        except ImportError:  # versiones donde está en piper.config
+            from piper.config import SynthesisConfig
+
     nuevo = {}
     for l in lineas:
-        clave = hashlib.sha1(f"{l['texto']}|{VOZ}|{VELOCIDAD}".encode("utf-8")).hexdigest()[:12]
+        clave = hashlib.sha1(f"{l['texto']}|{VOZ}|{VELOCIDAD if MOTOR != 'edge' else RATE}".encode("utf-8")).hexdigest()[:12]
         destino = VOZ_DIR / f"{l['id']}.wav"
         previo = indice.get(l["id"])
         if previo and previo.get("clave") == clave and destino.exists():
             nuevo[l["id"]] = previo
             continue
-        if voz is None:
-            voz = PiperVoice.load(str(buscar_modelo()))
-        crudo = VOZ_DIR / f"{l['id']}.raw.wav"
-        with wave.open(str(crudo), "wb") as wf:
-            voz.synthesize_wav(l["texto"], wf, syn_config=SynthesisConfig(length_scale=VELOCIDAD))
+        if MOTOR == "edge":
+            crudo = VOZ_DIR / f"{l['id']}.raw.mp3"
+            for intento in range(4):  # edge-tts a veces responde «No audio received»
+                r = subprocess.run(
+                    [sys.executable, "-m", "edge_tts", "--voice", VOZ, f"--rate={RATE}", "--text", l["texto"], "--write-media", str(crudo)],
+                    capture_output=True, text=True,
+                )
+                if r.returncode == 0 and crudo.exists() and crudo.stat().st_size > 1000:
+                    break
+                print(f"  reintento {intento + 1} de {l['id']}: {r.stderr.strip()[-200:]}")
+            else:
+                raise SystemExit(f"edge-tts falló en {l['id']}")
+        else:
+            if voz is None:
+                voz = PiperVoice.load(str(buscar_modelo()))
+            crudo = VOZ_DIR / f"{l['id']}.raw.wav"
+            with wave.open(str(crudo), "wb") as wf:
+                voz.synthesize_wav(l["texto"], wf, syn_config=SynthesisConfig(length_scale=VELOCIDAD))
         subprocess.run(
             [FFMPEG, "-v", "error", "-y", "-i", str(crudo), "-af", RECORTE, "-ar", "48000", "-ac", "1", str(destino)],
             check=True,

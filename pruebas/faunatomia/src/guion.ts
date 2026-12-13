@@ -5,7 +5,7 @@
 export type V3 = [number, number, number];
 
 /** Punto del cuerpo al que apuntan las etiquetas (espacio del modelo normalizado: cabeza en +X). */
-export type Ancla = "cabeza" | "ojo" | "pata" | "torax" | "abdomen" | "gusano" | "intestino" | "ala";
+export type Ancla = "cabeza" | "ojo" | "pata" | "torax" | "abdomen" | "gusano" | "intestino" | "ala" | "punta";
 
 export type Camara = {
   /** posición al empezar y al acabar el plano (push-in / órbita lenta) */
@@ -27,12 +27,68 @@ export type Anim = {
   ataque?: number;
   /** giro de la cabeza en radianes (+ = hacia la cámara si está a la derecha) */
   cabeza?: number;
+  /** clip de Blender fijo para todo el plano (reposo, andar, zarpazo, comer, saltar, flotar) */
+  clip?: string;
+  /** salto: segundo del plano en que se impulsa, punto de llegada (espacio de la escena) y altura del arco */
+  salto?: { en: number; hasta: V3; altura: number };
 };
+
+/** Escenarios del estilo (todos en 3D salvo el estudio, que es un fondo 2D con bokeh). */
+export type Escenario = "estudio" | "orilla" | "fondo_rio" | "bajo_superficie";
+
+/** La mantis protagonista en el plano: dónde está y cómo está girada (y = suelo del escenario). */
+export type MantisCfg = {
+  pos?: V3;
+  /** giro sobre la vertical (radianes); 0 = cabeza hacia +X */
+  rot?: number;
+  /** inclinación (radianes, + = cabeza arriba), p. ej. trepando por la piedra */
+  inclina?: number;
+  /** recorrido lineal durante el plano (caminar o trepar hasta aquí) */
+  hasta?: V3;
+  oculta?: boolean;
+  /** segundo del plano en que desaparece (se la come un pez) */
+  desaparece?: number;
+};
+
+/** Estado del gusano dentro de la mantis en rayos X. */
+export type GusanoDentro = {
+  fase: "capsula" | "larva" | "enrollado";
+  /** fracción del gusano ya crecido al empezar y al acabar el plano (0-1) */
+  crecer?: [number, number];
+};
+
+/** Otros animales u objetos del plano, hechos por código (o un GLB si existe en public/modelos/). */
+export type Actor = {
+  tipo: "gusano" | "huevos" | "larva_gordiano" | "larva_quironomido" | "pupa" | "mosquito" | "capsula" | "trucha" | "presa";
+  pos: V3;
+  /** recorrido durante el plano (nadar, volar, salir) */
+  hasta?: V3;
+  /** giro sobre la vertical (radianes, 0 = mirando a +X) */
+  rot?: number;
+  escala?: number;
+  /** segundo del plano en que aparece */
+  en?: number;
+  /** gusano saliendo: longitud visible que crece de 0 a 1 entre `en` y `en + dura` */
+  dura?: number;
+  /** segundo del plano en que desaparece */
+  fin?: number;
+  rayosX?: boolean;
+};
+
+/** Infografías 2D de pantalla completa o en recuadro. */
+export type Grafico =
+  | { tipo: "ciclo"; en: number }
+  | { tipo: "polarizada"; en: number }
+  | { tipo: "energia"; en: number }
+  | { tipo: "semanas"; en: number; hasta: number }
+  | { tipo: "fuente"; en: number; texto: string }
+  | { tipo: "cierre"; en: number; pregunta: string };
 
 export type Etiqueta = {
   texto: string;
   sub?: string;
-  ancla: Ancla;
+  /** punto del cuerpo de la mantis o un punto fijo de la escena */
+  ancla: Ancla | V3;
   /** posición de la caja en pantalla, en fracción de 1920×1080 */
   caja: [number, number];
   /** segundos desde que empieza el plano */
@@ -46,6 +102,13 @@ export type Beat = {
   id: string;
   texto: string;
   camara: Camara;
+  escenario?: Escenario;
+  /** luz del escenario exterior */
+  luz?: "atardecer" | "mediodia";
+  mantis?: MantisCfg;
+  gusano?: GusanoDentro;
+  actores?: Actor[];
+  graficos?: Grafico[];
   rayosX?: boolean;
   anim?: Anim;
   /** decorado extra del plano: agua delante de la mantis */
@@ -53,7 +116,9 @@ export type Beat = {
   /** rótulo grande centrado («¿POR QUÉ?»): texto suelto con brillo, sin caja */
   rotulo?: { texto: string; en: number };
   etiquetas?: Etiqueta[];
-  tarjeta?: { titulo: string; cifra: string; detalle: string; en: number; pantalla?: boolean };
+  /** ralentí: la animación del animal va a esta velocidad (0.35 = cámara lenta) */
+  lento?: number;
+  tarjeta?: { titulo: string; cifra: string; detalle: string; en: number; pantalla?: boolean; barras?: [string, number, string][] };
   /** ventana «● IMAGEN REAL»: archivo en public/real/ (si falta, se ve un marcador de posición) */
   imagenReal?: { archivo: string; en: number; zoom?: number; credito?: string };
 };
@@ -78,63 +143,8 @@ export const ESTILO = {
   ala: "#7FA14A",
 };
 
-export const GUION: Beat[] = [
-  {
-    id: "b01",
-    texto: "Eres una mantis religiosa: paciente, rápida y letal.",
-    // plano general: la mantis ocupa ~40 % del ancho, algo a la derecha, con aire alrededor
-    camara: { desde: [-0.2, 1.1, 5.4], hasta: [-0.25, 0.95, 4.5], mira: [-0.4, 0.32, 0], orbita: 0.22 },
-    anim: { cabeza: 0.35 },
-    etiquetas: [{ texto: "TÚ", ancla: "cabeza", caja: [0.66, 0.16], en: 0.35, tam: 96 }],
-  },
-  {
-    id: "b02",
-    texto: "Con estas patas atrapas una mosca en menos de una décima de segundo.",
-    camara: { desde: [2.3, 0.9, 2.2], hasta: [2.0, 0.85, 2.5], mira: [0.45, 0.58, 0], fov: 34, orbita: -0.18 },
-    anim: { ataque: 1.1 },
-    etiquetas: [{ texto: "PATAS RAPTORAS", sub: "Espinas para no soltar a la presa", ancla: "pata", caja: [0.06, 0.7], en: 0.6 }],
-  },
-  {
-    id: "b03",
-    texto: "Pero hoy no cazas. Hoy caminas hacia el agua, y no sabes por qué.",
-    // contrapicado frontal bajo (el agua queda fuera de plano hasta tener un agua creíble)
-    camara: { desde: [3.4, -0.1, 2.0], hasta: [2.9, -0.05, 1.6], mira: [0.2, 0.55, 0], fov: 40, orbita: 0.2 },
-    anim: { caminar: true },
-    rotulo: { texto: "¿POR QUÉ?", en: 2.4 },
-  },
-  {
-    id: "b04",
-    texto: "La respuesta es peor de lo que imaginas.",
-    // cenital lento
-    camara: { desde: [0.0, 4.6, 0.9], hasta: [-0.1, 3.8, 0.7], mira: [-0.1, 0, 0], fov: 36, orbita: 0.35 },
-    anim: { cabeza: -0.3 },
-  },
-  {
-    id: "b05",
-    texto: "Mira dentro. Ese hilo enroscado no es parte de ti: es un gusano gordiano.",
-    rayosX: true,
-    // lateral pegado al cuerpo, como en la referencia
-    camara: { desde: [-0.55, 0.28, 2.15], hasta: [-0.6, 0.22, 1.8], mira: [-0.55, 0.06, 0], orbita: 0.15 },
-    etiquetas: [
-      { texto: "EL PARÁSITO", sub: "Gusano gordiano", ancla: "gusano", caja: [0.14, 0.12], en: 2.0, color: "#FFC548" },
-      { texto: "TU INTESTINO", ancla: "intestino", caja: [0.62, 0.74], en: 3.1, color: "#EF5B24" },
-    ],
-  },
-  {
-    id: "b06",
-    texto: "Entró de larva, escondido en un insecto que te comiste, y ha crecido comiéndote por dentro.",
-    rayosX: true,
-    camara: { desde: [-1.6, 0.35, 1.75], hasta: [-1.25, 0.3, 1.45], mira: [-0.6, 0.04, 0], fov: 34, orbita: -0.2 },
-    imagenReal: { archivo: "gordiano.mp4", en: 1.2, zoom: 1.7, credito: "Traumrune · Wikimedia Commons · CC BY-SA 3.0" },
-  },
-  {
-    id: "b07",
-    texto: "Ahora mide hasta tres veces más que tu cuerpo. Y para salir, necesita agua.",
-    rayosX: true,
-    camara: { desde: [-0.2, 2.6, 3.4], hasta: [-0.2, 2.0, 3.0], mira: [-0.2, 0, 0], orbita: 0.3 },
-    tarjeta: { titulo: "LONGITUD DEL GUSANO", cifra: "×3", detalle: "hasta tres veces tu cuerpo", en: 0.5, pantalla: true },
-  },
-];
+// El guion de cada vídeo vive en src/guiones/<id>.ts; aquí se elige cuál se renderiza.
+export { GUION, TITULO, CANAL } from "./guiones/activo";
 
 /**
  * Modelo 3D del animal. Si public/modelos/<archivo> existe se usa; si no, la mantis hecha por código.

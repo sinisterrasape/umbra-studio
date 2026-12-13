@@ -67,8 +67,8 @@ function normalizar(escena: THREE.Group): THREE.Group {
 }
 
 /** Pinta el GLB con sus materiales o con el de rayos X (corte seco). */
-/** Qué clip de Blender suena en este fotograma y en qué segundo (determinista: se fija el tiempo, no se avanza). */
-export type Pose = { clip: string; t: number; cabeza: number };
+import type { Pose } from "./estado";
+export type { Pose };
 
 export const ModeloGLB: React.FC<{
   escena: THREE.Group;
@@ -78,10 +78,22 @@ export const ModeloGLB: React.FC<{
   materialRayos: THREE.Material;
   rig: Rig;
   avance: number;
-}> = ({ escena, clips, pose, rayosX, materialRayos, rig, avance }) => {
+  /** se rellena con la matriz del hueso del abdomen (para que los órganos lo sigan) */
+  matrizOrganos?: THREE.Matrix4;
+}> = ({ escena, clips, pose, rayosX, materialRayos, rig, avance, matrizOrganos }) => {
   const animado = clips.length > 0;
   const mixer = useMemo(() => (animado ? new THREE.AnimationMixer(escena) : null), [escena, animado]);
   const cabeza = useMemo(() => escena.getObjectByName("cabeza") ?? null, [escena]);
+  const piel = useMemo(() => {
+    let sm: THREE.SkinnedMesh | null = null;
+    escena.traverse((o) => {
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh && !sm) sm = o as THREE.SkinnedMesh;
+    });
+    if (!sm) return null;
+    const malla = sm as THREE.SkinnedMesh;
+    const i = malla.skeleton.bones.findIndex((b) => b.name === "abdomen_2");
+    return i >= 0 ? { malla, i } : null;
+  }, [escena]);
   if (mixer) {
     const clip = clips.find((c) => c.name === pose.clip) ?? clips[0];
     mixer.stopAllAction();
@@ -97,6 +109,17 @@ export const ModeloGLB: React.FC<{
       cabeza.parent!.getWorldQuaternion(q);
       const eje = new THREE.Vector3(0, 1, 0).applyQuaternion(q.invert());
       cabeza.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(eje, pose.cabeza));
+    }
+    if (matrizOrganos && piel) {
+      // órganos = hueso del abdomen (pose actual × inversa de la de enlace), relativo a la raíz del modelo
+      escena.updateMatrixWorld(true);
+      const hueso = piel.malla.skeleton.bones[piel.i];
+      matrizOrganos
+        .copy(escena.matrixWorld)
+        .invert()
+        .multiply(hueso.matrixWorld)
+        .multiply(piel.malla.skeleton.boneInverses[piel.i])
+        .multiply(piel.malla.bindMatrix);
     }
   }
   const originales = useMemo(() => {

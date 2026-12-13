@@ -1,37 +1,112 @@
 {
-  "b01": {
+  "e01": {
     "archivo": null,
-    "duracion": 3.077,
+    "duracion": 6.8,
     "clave": "estimada"
   },
-  "b02": {
+  "e02": {
     "archivo": null,
-    "duracion": 5.0,
+    "duracion": 8.0,
     "clave": "estimada"
   },
-  "b03": {
+  "e03": {
     "archivo": null,
-    "duracion": 5.385,
+    "duracion": 6.4,
     "clave": "estimada"
   },
-  "b04": {
+  "e04": {
     "archivo": null,
-    "duracion": 3.077,
+    "duracion": 5.2,
     "clave": "estimada"
   },
-  "b05": {
+  "e05": {
     "archivo": null,
-    "duracion": 5.385,
+    "duracion": 10.0,
     "clave": "estimada"
   },
-  "b06": {
+  "e06": {
     "archivo": null,
-    "duracion": 6.154,
+    "duracion": 6.0,
     "clave": "estimada"
   },
-  "b07": {
+  "e07": {
     "archivo": null,
-    "duracion": 5.385,
+    "duracion": 2.8,
+    "clave": "estimada"
+  },
+  "e08": {
+    "archivo": null,
+    "duracion": 3.6,
+    "clave": "estimada"
+  },
+  "e09": {
+    "archivo": null,
+    "duracion": 8.0,
+    "clave": "estimada"
+  },
+  "e10": {
+    "archivo": null,
+    "duracion": 7.2,
+    "clave": "estimada"
+  },
+  "e11": {
+    "archivo": null,
+    "duracion": 6.0,
+    "clave": "estimada"
+  },
+  "e12": {
+    "archivo": null,
+    "duracion": 6.8,
+    "clave": "estimada"
+  },
+  "e13": {
+    "archivo": null,
+    "duracion": 4.8,
+    "clave": "estimada"
+  },
+  "e14": {
+    "archivo": null,
+    "duracion": 8.8,
+    "clave": "estimada"
+  },
+  "e15": {
+    "archivo": null,
+    "duracion": 7.2,
+    "clave": "estimada"
+  },
+  "e16": {
+    "archivo": null,
+    "duracion": 5.2,
+    "clave": "estimada"
+  },
+  "e17": {
+    "archivo": null,
+    "duracion": 0.8,
+    "clave": "estimada"
+  },
+  "e18": {
+    "archivo": null,
+    "duracion": 7.6,
+    "clave": "estimada"
+  },
+  "e19": {
+    "archivo": null,
+    "duracion": 6.8,
+    "clave": "estimada"
+  },
+  "e20": {
+    "archivo": null,
+    "duracion": 14.0,
+    "clave": "estimada"
+  },
+  "e21": {
+    "archivo": null,
+    "duracion": 4.4,
+    "clave": "estimada"
+  },
+  "e22": {
+    "archivo": null,
+    "duracion": 5.2,
     "clave": "estimada"
   }
 }

@@ -5,7 +5,8 @@ import { Escena3D } from "./escena/Escena3D";
 import { useModeloGLB } from "./escena/ModeloGLB";
 import { Etiqueta } from "./hud/Etiqueta";
 import { ImagenReal, Rotulo, Tarjeta } from "./hud/Paneles";
-import { FPS, TOTAL, TRAMOS, type Tramo } from "./tiempos";
+import { GraficoBeat } from "./hud/Graficos";
+import { FPS, TOTAL, TRAMOS, tramoEn, type Tramo } from "./tiempos";
 
 const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
   const local = useCurrentFrame();
@@ -16,10 +17,19 @@ const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
     <AbsoluteFill>
       {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} glb={glb} />)}
       {b.rotulo ? <Rotulo texto={b.rotulo.texto} t={local - Math.round(b.rotulo.en * fps)} /> : null}
+      {b.graficos?.map((g, i) => <GraficoBeat key={`g${i}`} g={g} t={local - Math.round(g.en * fps)} dur={tramo.dur - Math.round(g.en * fps)} />)}
       {b.tarjeta ? <Tarjeta {...b.tarjeta} t={local - Math.round(b.tarjeta.en * fps)} /> : null}
       {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} zoom={b.imagenReal.zoom} credito={b.imagenReal.credito} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
     </AbsoluteFill>
   );
+};
+
+/** Fondo de estudio (2D) solo en los planos de estudio: los demás escenarios pintan su propio cielo o agua. */
+const FondoSiEstudio: React.FC<{ capa: "fondo" | "delante" }> = ({ capa }) => {
+  const frame = useCurrentFrame();
+  const esc = tramoEn(frame).beat.escenario ?? "estudio";
+  if (esc !== "estudio") return null;
+  return capa === "fondo" ? <Fondo /> : <BokehDelante />;
 };
 
 /** Sonido del beat: voz, «pop» por etiqueta, «ding» en rótulos/tarjetas y golpe en el corte a rayos X. */
@@ -44,6 +54,13 @@ const AudioBeat: React.FC<{ tramo: Tramo; anterior?: Tramo }> = ({ tramo, anteri
           <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.35} />
         </Sequence>
       ) : null}
+      {b.graficos?.map((g, i) =>
+        g.tipo === "fuente" ? null : (
+          <Sequence key={`gd${i}`} from={f(g.en)} layout="none">
+            <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.3} />
+          </Sequence>
+        ),
+      )}
       {b.imagenReal ? (
         <Sequence from={f(b.imagenReal.en)} layout="none">
           <Audio src={staticFile("audio/sfx/pop.wav")} volume={0.45} />
@@ -62,9 +79,9 @@ export const Prueba: React.FC = () => {
   const glb = modelo.tipo === "ok";
   return (
     <AbsoluteFill style={{ backgroundColor: "#000C14" }}>
-      <Fondo />
+      <FondoSiEstudio capa="fondo" />
       <Escena3D modelo={modelo} />
-      <BokehDelante />
+      <FondoSiEstudio capa="delante" />
       <Viñeta />
       {TRAMOS.map((t, i) => (
         <Sequence key={t.beat.id} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · ${t.beat.texto.slice(0, 30)}`}>

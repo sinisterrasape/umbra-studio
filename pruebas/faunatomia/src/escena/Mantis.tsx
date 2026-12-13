@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import { ANATOMIA_CODIGO, ESTILO, MODELO, type Anatomia, type Ancla } from "../guion";
+import { ANATOMIA_CODIGO, ESTILO, MODELO, type Anatomia, type Ancla, type GusanoDentro } from "../guion";
 import type { Rig } from "./rig";
 
 /*
@@ -36,6 +36,7 @@ function anclasDe(an: Anatomia): Record<Ancla, THREE.Vector3> {
     abdomen: abd(-0.6, 0.05, 0),
     gusano: abd(-0.5, 0.05, 0.06),
     ala: abd(-0.5, 0.18, 0),
+    punta: new THREE.Vector3(-1.15, 0.055, 0.05),
   };
 }
 
@@ -171,10 +172,16 @@ function organos(an: Anatomia) {
     ptsGusano.push(enAbd(x, 0.025 + r * Math.cos(ang) * 0.9, r * Math.sin(ang)));
   }
   const gusano = new THREE.CatmullRomCurve3(ptsGusano);
+  // larva atravesando la pared del intestino: de dentro del tubo hacia la cavidad (arriba y a un lado)
+  const pIn = intestino.getPointAt(0.35);
+  const larva = new THREE.CatmullRomCurve3([pIn, pIn.clone().add(new THREE.Vector3(-0.05, 0.03, 0.03)), pIn.clone().add(new THREE.Vector3(-0.12, 0.06, 0.07)), pIn.clone().add(new THREE.Vector3(-0.2, 0.06, 0.08))]);
   return {
     esofago: new THREE.TubeGeometry(esofago, 120, 0.012, 10),
     intestino: new THREE.TubeGeometry(intestino, 220, 0.026, 12),
     gusano: new THREE.TubeGeometry(gusano, 2400, 0.0055, 8),
+    curvaEsofago: esofago,
+    curvaIntestino: intestino,
+    larva,
   };
 }
 
@@ -224,7 +231,18 @@ function animarOrgano(mat: THREE.Material, rig: Rig, tipo: "gusano" | "intestino
   mat.customProgramCacheKey = () => `organo-${tipo}`;
 }
 
-export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolean; rig: Rig }> = ({ visible, colores, glb, rig }) => {
+export const Organos: React.FC<{
+  visible: boolean;
+  colores: Colores;
+  glb: boolean;
+  rig: Rig;
+  /** fase del gusano dentro (por defecto, enrollado y crecido) */
+  estado?: GusanoDentro;
+  /** progreso del plano (0-1) para cápsula que baja, larva que atraviesa y gusano que crece */
+  avance?: number;
+  /** matriz que sigue al hueso del abdomen (los órganos nunca se salen del cuerpo al animarlo) */
+  matriz?: THREE.Matrix4 | null;
+}> = ({ visible, colores, glb, rig, estado, avance = 0, matriz }) => {
   const org = useMemo(() => organos(glb ? MODELO.anatomia : ANATOMIA_CODIGO), [glb]);
   const mats = useMemo(
     () => ({
@@ -232,6 +250,7 @@ export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolea
       // el tramo del tórax, discreto: que el protagonista sea el abdomen
       esofago: new THREE.MeshStandardMaterial({ color: colores.intestino, roughness: 0.6, transparent: true, opacity: 0.35, depthWrite: false }),
       gusano: new THREE.MeshStandardMaterial({ color: colores.gusano, roughness: 0.45, emissive: new THREE.Color(colores.gusano), emissiveIntensity: 0.12 }),
+      capsula: new THREE.MeshStandardMaterial({ color: "#fff2c8", roughness: 0.3, emissive: new THREE.Color("#ffd27a"), emissiveIntensity: 0.6 }),
     }),
     [colores.intestino, colores.gusano],
   );
@@ -239,11 +258,29 @@ export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolea
     animarOrgano(mats.gusano, rig, "gusano");
     animarOrgano(mats.intestino, rig, "intestino");
   }, [mats, rig]);
+  const fase = estado?.fase ?? "enrollado";
+  // gusano enrollado: se dibuja solo la fracción crecida (crece durante el plano)
+  const [c0, c1] = estado?.crecer ?? [1, 1];
+  const fraccion = c0 + (c1 - c0) * avance;
+  const total = org.gusano.index ? org.gusano.index.count : 0;
+  org.gusano.setDrawRange(0, Math.max(6, Math.floor((total * fraccion) / 6) * 6));
+  // cápsula: baja por el esófago y entra en el intestino
+  const posCapsula =
+    avance < 0.5 ? org.curvaEsofago.getPointAt(Math.min(avance / 0.5, 1)) : org.curvaIntestino.getPointAt(Math.min(((avance - 0.5) / 0.5) * 0.35, 0.35));
+  const larvaGeo = useMemo(() => new THREE.TubeGeometry(org.larva, 60, 0.008, 8), [org.larva]);
+  const nLarva = larvaGeo.index ? larvaGeo.index.count : 0;
+  larvaGeo.setDrawRange(0, Math.max(6, Math.floor((nLarva * Math.min(avance * 1.4, 1)) / 6) * 6));
   return (
-    <group visible={visible}>
+    <group visible={visible} matrixAutoUpdate={!matriz} matrix={matriz ?? undefined}>
       <mesh geometry={org.esofago} material={mats.esofago} />
       <mesh geometry={org.intestino} material={mats.intestino} />
-      <mesh geometry={org.gusano} material={mats.gusano} />
+      {fase === "enrollado" ? <mesh geometry={org.gusano} material={mats.gusano} /> : null}
+      {fase === "capsula" ? (
+        <mesh position={posCapsula} material={mats.capsula}>
+          <sphereGeometry args={[0.03, 16, 12]} />
+        </mesh>
+      ) : null}
+      {fase === "larva" ? <mesh geometry={larvaGeo} material={mats.gusano} /> : null}
     </group>
   );
 };
