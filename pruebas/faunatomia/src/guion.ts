@@ -26,6 +26,8 @@ export type Etiqueta = {
   /** segundos desde que empieza el plano */
   en: number;
   color?: string;
+  /** tamaño de letra del título (por defecto 64) */
+  tam?: number;
 };
 
 export type Beat = {
@@ -33,10 +35,12 @@ export type Beat = {
   texto: string;
   camara: Camara;
   rayosX?: boolean;
-  /** rótulo grande centrado («¿POR QUÉ?») */
+  /** decorado extra del plano: agua delante de la mantis */
+  agua?: boolean;
+  /** rótulo grande centrado («¿POR QUÉ?»): texto suelto con brillo, sin caja */
   rotulo?: { texto: string; en: number };
   etiquetas?: Etiqueta[];
-  tarjeta?: { titulo: string; cifra: string; detalle: string; en: number };
+  tarjeta?: { titulo: string; cifra: string; detalle: string; en: number; pantalla?: boolean };
   /** ventana «● IMAGEN REAL»: archivo en public/real/ (si falta, se ve un marcador de posición) */
   imagenReal?: { archivo: string; en: number };
 };
@@ -47,7 +51,7 @@ export const ESTILO = {
   fondoBorde: "#000C14",
   bokeh: "#7FE3FF",
   /** color de la carcasa en rayos X (cambia por vídeo en las referencias: cian, verde, ámbar…) */
-  rayosX: "#4FE3FF",
+  rayosX: "#7DFF9A",
   acento: "#4FE3FF",
   tarjetaDe: "#08192B",
   tarjetaA: "#102F48",
@@ -55,48 +59,56 @@ export const ESTILO = {
   tarjetaCifra: "#FFC548",
   imagenRealPunto: "#FF484F",
   intestino: "#EF5B24",
-  gusano: "#E9D7A6",
+  gusano: "#E3CB93",
+  cuerpo: "#557F2A",
+  ojo: "#46702A",
+  ala: "#7FA14A",
 };
 
 export const GUION: Beat[] = [
   {
     id: "b01",
     texto: "Eres una mantis religiosa: paciente, rápida y letal.",
-    camara: { desde: [0.5, 0.95, 4.1], hasta: [0.35, 0.8, 3.2], mira: [0.15, 0.15, 0] },
-    etiquetas: [{ texto: "TÚ", ancla: "cabeza", caja: [0.62, 0.2], en: 0.35 }],
+    // plano general: la mantis ocupa ~40 % del ancho, algo a la derecha, con aire alrededor
+    camara: { desde: [-0.2, 1.0, 5.4], hasta: [-0.25, 0.85, 4.5], mira: [-0.45, 0.2, 0] },
+    etiquetas: [{ texto: "TÚ", ancla: "cabeza", caja: [0.66, 0.16], en: 0.35, tam: 96 }],
   },
   {
     id: "b02",
     texto: "Con estas patas atrapas una mosca en menos de una décima de segundo.",
-    camara: { desde: [1.9, 0.55, 1.3], hasta: [1.6, 0.5, 1.75], mira: [0.75, 0.35, 0], fov: 32 },
-    etiquetas: [{ texto: "PATAS RAPTORAS", sub: "Espinas para no soltar a la presa", ancla: "pata", caja: [0.05, 0.74], en: 0.6 }],
+    camara: { desde: [2.3, 0.62, 2.0], hasta: [2.0, 0.58, 2.3], mira: [0.8, 0.42, 0], fov: 34 },
+    etiquetas: [{ texto: "PATAS RAPTORAS", sub: "Espinas para no soltar a la presa", ancla: "pata", caja: [0.06, 0.7], en: 0.6 }],
   },
   {
     id: "b03",
     texto: "Pero hoy no cazas. Hoy caminas hacia el agua, y no sabes por qué.",
-    camara: { desde: [-2.6, 0.9, 2.8], hasta: [-1.6, 0.7, 3.4], mira: [0, 0.1, 0] },
+    agua: true,
+    // desde detrás de la mantis, mirando al agua que tiene delante
+    camara: { desde: [-3.2, 1.1, 1.9], hasta: [-2.5, 0.9, 1.45], mira: [1.6, -0.15, 0] },
     rotulo: { texto: "¿POR QUÉ?", en: 2.4 },
   },
   {
     id: "b04",
     texto: "La respuesta es peor de lo que imaginas.",
-    camara: { desde: [0.2, 1.6, 3.2], hasta: [0.1, 1.3, 2.6], mira: [-0.2, 0.1, 0] },
+    // cenital lento
+    camara: { desde: [0.0, 4.6, 0.9], hasta: [-0.1, 3.8, 0.7], mira: [-0.1, 0, 0], fov: 36 },
   },
   {
     id: "b05",
     texto: "Mira dentro. Ese hilo enroscado no es parte de ti: es un gusano gordiano.",
     rayosX: true,
-    camara: { desde: [0.1, 1.3, 2.6], hasta: [-0.3, 0.9, 2.3], mira: [-0.2, 0.1, 0], mira2: [-0.45, 0.05, 0] },
+    // lateral pegado al cuerpo, como en la referencia
+    camara: { desde: [-0.25, 0.4, 2.35], hasta: [-0.35, 0.32, 1.95], mira: [-0.3, 0.12, 0] },
     etiquetas: [
-      { texto: "GUSANO GORDIANO", sub: "Parásito", ancla: "gusano", caja: [0.6, 0.16], en: 2.0, color: "#FFC548" },
-      { texto: "INTESTINO", ancla: "intestino", caja: [0.08, 0.7], en: 3.1, color: "#EF5B24" },
+      { texto: "EL PARÁSITO", sub: "Gusano gordiano", ancla: "gusano", caja: [0.62, 0.12], en: 2.0, color: "#FFC548" },
+      { texto: "TU INTESTINO", ancla: "intestino", caja: [0.06, 0.74], en: 3.1, color: "#EF5B24" },
     ],
   },
   {
     id: "b06",
     texto: "Entró de larva, escondido en un insecto que te comiste, y ha crecido comiéndote por dentro.",
     rayosX: true,
-    camara: { desde: [-1.6, 0.4, 1.7], hasta: [-1.15, 0.35, 1.35], mira: [-0.55, 0.05, 0], fov: 34 },
+    camara: { desde: [-1.5, 0.45, 1.75], hasta: [-1.1, 0.38, 1.4], mira: [-0.55, 0.08, 0], fov: 34 },
     imagenReal: { archivo: "gordiano.mp4", en: 1.2 },
   },
   {
@@ -104,7 +116,7 @@ export const GUION: Beat[] = [
     texto: "Ahora mide hasta tres veces más que tu cuerpo. Y para salir, necesita agua.",
     rayosX: true,
     camara: { desde: [-0.2, 2.6, 3.4], hasta: [-0.2, 2.0, 3.0], mira: [-0.2, 0, 0] },
-    tarjeta: { titulo: "LONGITUD DEL GUSANO", cifra: "×3", detalle: "hasta tres veces tu cuerpo", en: 1.0 },
+    tarjeta: { titulo: "LONGITUD DEL GUSANO", cifra: "×3", detalle: "hasta tres veces tu cuerpo", en: 0.5, pantalla: true },
   },
 ];
 

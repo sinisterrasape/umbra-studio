@@ -75,6 +75,7 @@ export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materia
   for (const [mesh, mat] of originales) {
     mesh.material = rayosX ? materialRayos : mat;
     mesh.renderOrder = rayosX ? 2 : 0;
+    mesh.castShadow = !rayosX;
   }
   return <primitive object={escena} />;
 };

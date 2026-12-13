@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
-import type { Ancla } from "../guion";
+import { ESTILO, type Ancla } from "../guion";
 
 /*
  * Mantis por código (respaldo mientras no haya un GLB con licencia libre en public/modelos/mantis.glb).
@@ -150,8 +150,8 @@ function organos() {
   }
   const gusano = new THREE.CatmullRomCurve3(ptsGusano);
   return {
-    intestino: new THREE.TubeGeometry(intestino, 220, 0.018, 10),
-    gusano: new THREE.TubeGeometry(gusano, 3600, 0.0135, 8),
+    intestino: new THREE.TubeGeometry(intestino, 220, 0.03, 12),
+    gusano: new THREE.TubeGeometry(gusano, 3600, 0.011, 8),
   };
 }
 
@@ -161,9 +161,9 @@ export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.
   const partes = useMemo(construirPartes, []);
   const mats = useMemo(
     () => ({
-      cuerpo: new THREE.MeshPhysicalMaterial({ color: "#6aa23a", roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.4, sheenColor: new THREE.Color("#d8ff9a") }),
-      ojo: new THREE.MeshPhysicalMaterial({ color: "#5d8f35", roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }),
-      ala: new THREE.MeshPhysicalMaterial({ color: "#a7cf72", roughness: 0.4, clearcoat: 0.6, transparent: true, opacity: 0.9 }),
+      cuerpo: new THREE.MeshPhysicalMaterial({ color: ESTILO.cuerpo, roughness: 0.42, clearcoat: 1, clearcoatRoughness: 0.18, sheen: 0.15, sheenColor: new THREE.Color("#c8f08a") }),
+      ojo: new THREE.MeshPhysicalMaterial({ color: ESTILO.ojo, roughness: 0.15, clearcoat: 1, clearcoatRoughness: 0.05 }),
+      ala: new THREE.MeshPhysicalMaterial({ color: ESTILO.ala, roughness: 0.4, clearcoat: 0.6, transparent: true, opacity: 0.9 }),
     }),
     [],
   );
@@ -178,6 +178,7 @@ export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.
           matrixAutoUpdate={false}
           matrix={p.matriz ?? identidad}
           renderOrder={rayosX ? 2 : 0}
+          castShadow={!rayosX}
         />
       ))}
     </group>

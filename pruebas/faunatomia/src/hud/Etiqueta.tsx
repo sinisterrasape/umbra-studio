@@ -3,7 +3,7 @@ import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { ESTILO, type Etiqueta as TEtiqueta } from "../guion";
 import { aPantalla } from "../escena/camara";
 import { ANCLAS } from "../escena/Mantis";
-import { CONDENSADA } from "./fuentes";
+import { DIN } from "./fuentes";
 
 /** Corchetes de color en las cuatro esquinas (etiquetas v2 de las referencias). */
 export const Corchetes: React.FC<{ w: number; h: number; color: string; lado?: number; grosor?: number }> = ({ w, h, color, lado = 18, grosor = 4 }) => {
@@ -18,8 +18,7 @@ export const Corchetes: React.FC<{ w: number; h: number; color: string; lado?: n
   );
 };
 
-const TAM_TITULO = 52;
-const TAM_SUB = 28;
+const TAM_SUB = 34;
 
 /**
  * Etiqueta anclada a un punto del animal: punto + línea guía que se dibuja en ~0,25 s y caja con corchetes.
@@ -31,10 +30,11 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number }>
   if (local < inicio) return null;
   const t = local - inicio;
   const color = e.color ?? ESTILO.acento;
+  const TAM_TITULO = e.tam ?? 64;
   const [ax, ay] = aPantalla(global, ANCLAS[e.ancla], width, height);
 
   // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
-  const w = Math.max(e.texto.length * TAM_TITULO * 0.5, (e.sub?.length ?? 0) * TAM_SUB * 0.46) + 56;
+  const w = Math.max(e.texto.length * TAM_TITULO * 0.62, (e.sub?.length ?? 0) * TAM_SUB * 0.5) + 64;
   const h = TAM_TITULO + 34 + (e.sub ? TAM_SUB + 8 : 0);
   const bx = e.caja[0] * width;
   const by = e.caja[1] * height;
@@ -66,8 +66,8 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number }>
         }}
       >
         <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.62)" }} />
-        <Corchetes w={w} h={h} color={color} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center", fontFamily: CONDENSADA }}>
+        <Corchetes w={w} h={h} color={color} lado={22} grosor={5} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center", fontFamily: DIN }}>
           <div style={{ color: "#FFFFFF", fontSize: TAM_TITULO, fontWeight: 800, letterSpacing: "0.03em", lineHeight: 1.05, textTransform: "uppercase" }}>{e.texto}</div>
           {e.sub ? <div style={{ color: "#CFE9F2", fontSize: TAM_SUB, fontWeight: 600, marginTop: 6 }}>{e.sub}</div> : null}
         </div>

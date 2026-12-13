@@ -1,63 +1,85 @@
 import React, { useEffect, useState } from "react";
 import { continueRender, delayRender, interpolate, OffthreadVideo, spring, staticFile, useVideoConfig } from "remotion";
 import { ESTILO } from "../guion";
-import { Corchetes } from "./Etiqueta";
-import { CONDENSADA, SANS } from "./fuentes";
+import { CONDENSADA, DIN, SANS } from "./fuentes";
 
-/** Rótulo grande («¿POR QUÉ?»). */
+/** Rótulo grande («¿POR QUÉ?»): texto suelto blanco y dorado con brillo, sin caja (como en la referencia). */
 export const Rotulo: React.FC<{ texto: string; t: number }> = ({ texto, t }) => {
-  const { fps, width } = useVideoConfig();
+  const { fps } = useVideoConfig();
   if (t < 0) return null;
   const s = spring({ frame: t, fps, config: { damping: 11, stiffness: 200 } });
-  const tam = 150;
-  const w = texto.length * tam * 0.52 + 120;
-  const h = tam + 70;
-  return (
-    <div style={{ position: "absolute", left: (width - w) / 2, top: 120, width: w, height: h, transform: `scale(${interpolate(s, [0, 1], [1.25, 1])})`, opacity: Math.min(s * 1.4, 1) }}>
-      <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.5)" }} />
-      <Corchetes w={w} h={h} color={ESTILO.tarjetaCifra} lado={34} grosor={7} />
-      <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center", fontFamily: CONDENSADA, fontWeight: 800, fontSize: tam, color: "#FFFFFF", letterSpacing: "0.02em" }}>
-        {texto}
-      </div>
-    </div>
-  );
-};
-
-/** Tarjeta de dato: título cian, cifra amarilla y una barra de escala (mantis 1× frente a gusano 3×). */
-export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string; t: number }> = ({ titulo, cifra, detalle, t }) => {
-  const { fps, width } = useVideoConfig();
-  if (t < 0) return null;
-  const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
-  const barra = spring({ frame: t - Math.round(0.5 * fps), fps, config: { damping: 20, stiffness: 60 } });
-  const w = 620;
-  const filas: [string, number, string][] = [
-    ["MANTIS", 1 / 3, "#9BD46A"],
-    ["GUSANO", barra, ESTILO.gusano],
-  ];
+  const brillo = `0 0 18px rgba(255, 197, 72, 0.55), 0 0 60px rgba(255, 197, 72, 0.25), 0 6px 18px rgba(0,0,0,0.6)`;
+  const partes = texto.split(/([¿?])/).filter(Boolean);
   return (
     <div
       style={{
         position: "absolute",
-        left: width - w - 90 + interpolate(s, [0, 1], [260, 0]),
-        top: 250,
+        left: 0,
+        right: 0,
+        top: 150,
+        textAlign: "center",
+        fontFamily: DIN,
+        fontWeight: 800,
+        fontSize: 170,
+        letterSpacing: "0.01em",
+        color: "#FFFFFF",
+        textShadow: brillo,
+        transform: `scale(${interpolate(s, [0, 1], [1.3, 1])})`,
+        opacity: Math.min(s * 1.4, 1),
+      }}
+    >
+      {partes.map((p, i) => (
+        <span key={i} style={{ color: /[¿?]/.test(p) ? ESTILO.tarjetaCifra : "#FFFFFF" }}>
+          {p}
+        </span>
+      ))}
+    </div>
+  );
+};
+
+/** Tarjeta de dato: título cian, cifra amarilla y barras de escala (mantis 1× frente a gusano 3×).
+ *  `pantalla`: ocupa casi toda la imagen (como las tarjetas de dato de la referencia). */
+export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string; t: number; pantalla?: boolean }> = ({ titulo, cifra, detalle, t, pantalla }) => {
+  const { fps, width, height } = useVideoConfig();
+  if (t < 0) return null;
+  const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
+  const barra = spring({ frame: t - Math.round(0.5 * fps), fps, config: { damping: 20, stiffness: 60 } });
+  const k = pantalla ? 2 : 1;
+  const w = pantalla ? width - 240 : 620;
+  const filas: [string, number, string][] = [
+    ["MANTIS", 1 / 3, "#9BD46A"],
+    ["GUSANO", barra, ESTILO.gusano],
+  ];
+  const caja: React.CSSProperties = pantalla
+    ? { left: 120, top: 100, height: height - 200, transform: `scale(${interpolate(s, [0, 1], [0.92, 1])})` }
+    : { left: width - w - 90 + interpolate(s, [0, 1], [260, 0]), top: 250 };
+  return (
+    <div
+      style={{
+        position: "absolute",
+        ...caja,
         width: w,
         opacity: s,
-        padding: "36px 40px",
-        borderRadius: 18,
+        padding: pantalla ? "70px 90px" : "36px 40px",
+        borderRadius: 18 * k,
         background: `linear-gradient(160deg, ${ESTILO.tarjetaDe}, ${ESTILO.tarjetaA})`,
         border: "1.5px solid rgba(128, 231, 254, 0.35)",
         boxShadow: "0 20px 60px rgba(0,0,0,0.5)",
         fontFamily: SANS,
+        boxSizing: "border-box",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
       }}
     >
-      <div style={{ color: ESTILO.tarjetaTitulo, fontSize: 30, fontWeight: 800, letterSpacing: "0.06em" }}>{titulo}</div>
-      <div style={{ color: ESTILO.tarjetaCifra, fontSize: 150, fontWeight: 800, lineHeight: 1.05, fontFamily: CONDENSADA }}>{cifra}</div>
-      <div style={{ color: "#E8F6FA", fontSize: 28, fontWeight: 600, marginBottom: 26 }}>{detalle}</div>
+      <div style={{ color: ESTILO.tarjetaTitulo, fontSize: 30 * k, fontWeight: 800, letterSpacing: "0.06em" }}>{titulo}</div>
+      <div style={{ color: ESTILO.tarjetaCifra, fontSize: 150 * k, fontWeight: 800, lineHeight: 1.05, fontFamily: CONDENSADA }}>{cifra}</div>
+      <div style={{ color: "#E8F6FA", fontSize: 28 * k, fontWeight: 600, marginBottom: 26 * k }}>{detalle}</div>
       {filas.map(([nombre, p, color]) => (
-        <div key={nombre} style={{ display: "flex", alignItems: "center", gap: 16, marginTop: 12 }}>
-          <div style={{ width: 120, color: "#9FC3CF", fontSize: 22, fontWeight: 800, letterSpacing: "0.05em" }}>{nombre}</div>
-          <div style={{ flex: 1, height: 18, borderRadius: 9, background: "rgba(255,255,255,0.08)" }}>
-            <div style={{ width: `${Math.max(p, 0) * 100}%`, height: "100%", borderRadius: 9, background: color }} />
+        <div key={nombre} style={{ display: "flex", alignItems: "center", gap: 16 * k, marginTop: 12 * k }}>
+          <div style={{ width: 120 * k, color: "#9FC3CF", fontSize: 22 * k, fontWeight: 800, letterSpacing: "0.05em" }}>{nombre}</div>
+          <div style={{ flex: 1, height: 18 * k, borderRadius: 9 * k, background: "rgba(255,255,255,0.08)" }}>
+            <div style={{ width: `${Math.max(p, 0) * 100}%`, height: "100%", borderRadius: 9 * k, background: color }} />
           </div>
         </div>
       ))}
@@ -128,7 +150,7 @@ export const ImagenReal: React.FC<{ archivo: string; t: number }> = ({ archivo, 
       )}
       <div style={{ position: "absolute", left: 16, top: 14, display: "flex", alignItems: "center", gap: 10, padding: "6px 14px", borderRadius: 6, background: "rgba(0,0,0,0.55)" }}>
         <div style={{ width: 16, height: 16, borderRadius: 8, background: ESTILO.imagenRealPunto }} />
-        <div style={{ color: "#fff", fontFamily: CONDENSADA, fontWeight: 800, fontSize: 30, letterSpacing: "0.05em" }}>IMAGEN REAL</div>
+        <div style={{ color: "#fff", fontFamily: DIN, fontWeight: 800, fontSize: 30, letterSpacing: "0.05em" }}>IMAGEN REAL</div>
       </div>
     </div>
   );
