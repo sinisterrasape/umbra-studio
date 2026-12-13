@@ -100,7 +100,7 @@ function geoPiedra(semilla: number, escala: THREE.Vector3, plano = false, colorB
  * coordenadas del objeto), granulado de color y poros. Así la piedra no se ve como una masa lisa de cerca.
  */
 function materialRoca(rugosidad: number, relieve = 1): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosidad, metalness: 0, envMapIntensity: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugosidad, metalness: 0, envMapIntensity: 0.25 });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRelieve = { value: relieve };
     sh.vertexShader = sh.vertexShader
@@ -299,7 +299,7 @@ const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
   const matArbol = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, color: luz === "atardecer" ? "#9aa08a" : "#ffffff" }), [luz]);
   const agua = useMemo(() => materialAgua(luz), [luz]);
   agua.uniforms.uT.value = t;
-  const matRoca = useMemo(() => materialRoca(0.72, 1), []);
+  const matRoca = useMemo(() => materialRoca(0.92, 1), []);
   const matOrilla = useMemo(() => new THREE.MeshStandardMaterial({ color: luz === "atardecer" ? "#1c2a22" : "#3b5a3a", roughness: 1 }), [luz]);
   return (
     <>
@@ -438,7 +438,7 @@ const FondoRio: React.FC<{ t: number; ySuelo?: number; densidad?: number }> = ({
     }
     return lista;
   }, [ySuelo]);
-  const matCanto = useMemo(() => materialRoca(0.7, 0.6), []);
+  const matCanto = useMemo(() => materialRoca(0.88, 0.6), []);
   return (
     <>
       <Atmosfera color={TURQUESA} densidad={densidad} />

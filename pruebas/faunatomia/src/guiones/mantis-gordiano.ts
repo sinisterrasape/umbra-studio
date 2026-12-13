@@ -71,16 +71,16 @@ export const GUION: Beat[] = [
     escenario: "orilla",
     luz: "atardecer",
     mantis: { oculta: true },
-    actores: [{ tipo: "mosquito", pos: [2.0, -1.1, 1.8], hasta: [0.6, 0.65, 0.8], rot: Math.PI, escala: 2.6 }],
+    actores: [{ tipo: "mosquito", pos: [2.0, -0.5, 1.8], hasta: [0.6, 0.65, 0.8], rot: Math.PI, escala: 2.6, luz: 3 }],
     // sigue volando (no se posa): acaba suspendido sobre la piedra con las patas colgando
-    camara: { desde: [3.3, -0.7, 4.0], hasta: [2.1, -0.05, 3.2], mira: [2.0, -1.05, 1.8], mira2: [0.7, 0.75, 0.8], fov: 38 },
+    camara: { desde: [3.3, -0.7, 4.0], hasta: [2.1, -0.05, 3.2], mira: [2.0, -0.45, 1.8], mira2: [0.7, 0.75, 0.8], fov: 38 },
     graficos: [{ tipo: "ciclo", en: 2.6 }],
   },
   {
     id: "e07",
     texto: "Y entonces apareciste tú. Un bocado fácil.",
     // llega en 1,1 s y desaparece justo cuando se cierran los brazos (zarpazo: ataque + 0,55 s)
-    actores: [{ tipo: "mosquito", pos: [1.9, 1.1, 0.5], hasta: [1.05, 0.62, 0.1], rot: Math.PI, dura: 1.1, fin: 1.3, escala: 1.8, luz: 3 }],
+    actores: [{ tipo: "mosquito", pos: [1.9, 1.1, 0.5], hasta: [1.05, 0.62, 0.1], rot: Math.PI, dura: 1.1, fin: 1.45, escala: 1.8, luz: 3 }],
     anim: { ataque: 0.75 },
     camara: { desde: [2.3, 0.95, 2.4], hasta: [2.0, 0.85, 2.2], mira: [0.6, 0.55, 0], fov: 36, orbita: -0.15 },
     rotulo: { texto: "¡ÑAM!", en: 1.3 },
@@ -193,7 +193,7 @@ export const GUION: Beat[] = [
     escenario: "bajo_superficie",
     anim: { clip: "flotar" },
     mantis: { pos: [0, 0.38, 0] },
-    actores: [{ tipo: "gusano", pos: [-0.3, -0.9, 1.1], hasta: [-2.8, -1.7, 0.1], escala: 1.3, grosor: 0.035, luz: 2 }],
+    actores: [{ tipo: "gusano", pos: [-0.3, -0.9, 1.1], hasta: [-2.8, -1.35, 0.1], escala: 1.3, grosor: 0.035, luz: 2 }],
     camara: { desde: [1.2, -0.9, 3.8], hasta: [0.7, -1.0, 3.4], mira: [-0.5, -0.2, 0.4], mira2: [-1.5, -0.7, 0.2], fov: 48 },
   },
   {
