@@ -110,7 +110,7 @@ function useExiste(ruta: string): boolean | null {
 }
 
 /** Ventana «● IMAGEN REAL»: abajo a la derecha, 32 % del ancho. Sin clip: marcador de posición. */
-export const ImagenReal: React.FC<{ archivo: string; t: number }> = ({ archivo, t }) => {
+export const ImagenReal: React.FC<{ archivo: string; t: number; zoom?: number; credito?: string }> = ({ archivo, t, zoom = 1, credito }) => {
   const { fps, width, height } = useVideoConfig();
   const existe = useExiste(`real/${archivo}`);
   if (t < 0) return null;
@@ -135,7 +135,7 @@ export const ImagenReal: React.FC<{ archivo: string; t: number }> = ({ archivo, 
       }}
     >
       {existe ? (
-        <OffthreadVideo src={staticFile(`real/${archivo}`)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        <OffthreadVideo src={staticFile(`real/${archivo}`)} muted style={{ width: "100%", height: "100%", objectFit: "cover", transform: `scale(${zoom})` }} />
       ) : (
         <div
           style={{
@@ -162,6 +162,9 @@ export const ImagenReal: React.FC<{ archivo: string; t: number }> = ({ archivo, 
         <div style={{ width: 16, height: 16, borderRadius: 8, background: ESTILO.imagenRealPunto }} />
         <div style={{ color: "#fff", fontFamily: DIN, fontWeight: 800, fontSize: 30, letterSpacing: "0.05em" }}>IMAGEN REAL</div>
       </div>
+      {credito ? (
+        <div style={{ position: "absolute", right: 10, bottom: 8, color: "rgba(255,255,255,0.75)", fontFamily: SANS, fontSize: 15, textShadow: "0 1px 3px #000" }}>{credito}</div>
+      ) : null}
     </div>
   );
 };

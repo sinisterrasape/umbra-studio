@@ -17,7 +17,7 @@ const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
       {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} glb={glb} />)}
       {b.rotulo ? <Rotulo texto={b.rotulo.texto} t={local - Math.round(b.rotulo.en * fps)} /> : null}
       {b.tarjeta ? <Tarjeta {...b.tarjeta} t={local - Math.round(b.tarjeta.en * fps)} /> : null}
-      {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
+      {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} zoom={b.imagenReal.zoom} credito={b.imagenReal.credito} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
     </AbsoluteFill>
   );
 };

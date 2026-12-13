@@ -69,10 +69,10 @@ vec3 rig(vec3 p) {
 
   // pasos: cada pata se levanta por turnos (trípode alterno), solo mientras camina
   float lado = sign(p.z + 0.0001);
-  float fase = uT * 6.0 + (p.x > 0.0 ? 0.0 : 3.14159) + (lado > 0.0 ? 0.0 : 3.14159);
+  float fase = uT * 5.0 + (p.x > 0.0 ? 0.0 : 3.14159) + (lado > 0.0 ? 0.0 : 3.14159);
   float alza = max(sin(fase), 0.0);
-  q.y += wPata * uPaso * 0.05 * alza;
-  q.x += wPata * uPaso * 0.04 * cos(fase);
+  q.y += wPata * uPaso * 0.09 * alza;
+  q.x += wPata * uPaso * 0.07 * cos(fase);
 
   return q;
 }
@@ -96,10 +96,16 @@ export function aplicarRig(material: THREE.Material, rig: Rig): void {
   material.needsUpdate = true;
 }
 
-/** Curva del golpe de caza: sube en 0,12 s, vuelve en 0,45 s. */
+/**
+ * Curva del golpe de caza (negativo = la pata sube y se arma; positivo = zarpazo hacia delante y abajo):
+ * se arma en 0,25 s, golpea en 0,08 s, aguanta 0,15 s y vuelve en 0,5 s.
+ */
 export function curvaGolpe(t: number): number {
+  const suave = (x: number) => x * x * (3 - 2 * x);
   if (t < 0) return 0;
-  if (t < 0.12) return t / 0.12;
-  if (t < 0.57) return 1 - (t - 0.12) / 0.45;
+  if (t < 0.25) return -0.55 * suave(t / 0.25);
+  if (t < 0.33) return -0.55 + 1.55 * ((t - 0.25) / 0.08);
+  if (t < 0.48) return 1;
+  if (t < 0.98) return 1 - suave((t - 0.48) / 0.5);
   return 0;
 }

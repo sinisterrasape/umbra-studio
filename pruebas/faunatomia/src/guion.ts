@@ -55,7 +55,7 @@ export type Beat = {
   etiquetas?: Etiqueta[];
   tarjeta?: { titulo: string; cifra: string; detalle: string; en: number; pantalla?: boolean };
   /** ventana «● IMAGEN REAL»: archivo en public/real/ (si falta, se ve un marcador de posición) */
-  imagenReal?: { archivo: string; en: number };
+  imagenReal?: { archivo: string; en: number; zoom?: number; credito?: string };
 };
 
 export const ESTILO = {
@@ -125,7 +125,7 @@ export const GUION: Beat[] = [
     texto: "Entró de larva, escondido en un insecto que te comiste, y ha crecido comiéndote por dentro.",
     rayosX: true,
     camara: { desde: [-1.6, 0.35, 1.75], hasta: [-1.25, 0.3, 1.45], mira: [-0.6, 0.04, 0], fov: 34, orbita: -0.2 },
-    imagenReal: { archivo: "gordiano.mp4", en: 1.2 },
+    imagenReal: { archivo: "gordiano.mp4", en: 1.2, zoom: 1.7, credito: "Traumrune · Wikimedia Commons · CC BY-SA 3.0" },
   },
   {
     id: "b07",
