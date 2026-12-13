@@ -1,0 +1,77 @@
+import React from "react";
+import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
+import { ESTILO, type Etiqueta as TEtiqueta } from "../guion";
+import { aPantalla } from "../escena/camara";
+import { ANCLAS } from "../escena/Mantis";
+import { CONDENSADA } from "./fuentes";
+
+/** Corchetes de color en las cuatro esquinas (etiquetas v2 de las referencias). */
+export const Corchetes: React.FC<{ w: number; h: number; color: string; lado?: number; grosor?: number }> = ({ w, h, color, lado = 18, grosor = 4 }) => {
+  const s = { position: "absolute" as const, width: lado, height: lado, borderColor: color, borderStyle: "solid", borderWidth: 0 };
+  return (
+    <div style={{ position: "absolute", left: 0, top: 0, width: w, height: h, pointerEvents: "none" }}>
+      <div style={{ ...s, left: 0, top: 0, borderLeftWidth: grosor, borderTopWidth: grosor }} />
+      <div style={{ ...s, right: 0, top: 0, borderRightWidth: grosor, borderTopWidth: grosor }} />
+      <div style={{ ...s, left: 0, bottom: 0, borderLeftWidth: grosor, borderBottomWidth: grosor }} />
+      <div style={{ ...s, right: 0, bottom: 0, borderRightWidth: grosor, borderBottomWidth: grosor }} />
+    </div>
+  );
+};
+
+const TAM_TITULO = 52;
+const TAM_SUB = 28;
+
+/**
+ * Etiqueta anclada a un punto del animal: punto + línea guía que se dibuja en ~0,25 s y caja con corchetes.
+ * `local` = fotograma dentro del plano; `global` = fotograma de la composición (para proyectar con la cámara).
+ */
+export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number }> = ({ e, local, global }) => {
+  const { fps, width, height } = useVideoConfig();
+  const inicio = Math.round(e.en * fps);
+  if (local < inicio) return null;
+  const t = local - inicio;
+  const color = e.color ?? ESTILO.acento;
+  const [ax, ay] = aPantalla(global, ANCLAS[e.ancla], width, height);
+
+  // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
+  const w = Math.max(e.texto.length * TAM_TITULO * 0.5, (e.sub?.length ?? 0) * TAM_SUB * 0.46) + 56;
+  const h = TAM_TITULO + 34 + (e.sub ? TAM_SUB + 8 : 0);
+  const bx = e.caja[0] * width;
+  const by = e.caja[1] * height;
+  // la línea llega al lado de la caja más cercano al ancla
+  const ex = ax < bx ? bx : ax > bx + w ? bx + w : bx + w / 2;
+  const ey = ay < by ? by : ay > by + h ? by + h : by + h / 2;
+
+  const linea = interpolate(t, [0, 0.25 * fps], [0, 1], { extrapolateRight: "clamp" });
+  const punto = spring({ frame: t, fps, config: { damping: 12, stiffness: 220 } });
+  const caja = spring({ frame: t - Math.round(0.2 * fps), fps, config: { damping: 14, stiffness: 180 } });
+
+  return (
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      <svg width={width} height={height} style={{ position: "absolute", inset: 0 }}>
+        <line x1={ax} y1={ay} x2={ax + (ex - ax) * linea} y2={ay + (ey - ay) * linea} stroke={color} strokeWidth={4} strokeLinecap="round" />
+        <circle cx={ax} cy={ay} r={11 * punto} fill="none" stroke={color} strokeWidth={3} opacity={0.6} />
+        <circle cx={ax} cy={ay} r={6 * punto} fill={color} />
+      </svg>
+      <div
+        style={{
+          position: "absolute",
+          left: bx,
+          top: by,
+          width: w,
+          height: h,
+          opacity: caja,
+          transform: `scale(${interpolate(caja, [0, 1], [0.86, 1])})`,
+          transformOrigin: `${ex - bx}px ${ey - by}px`,
+        }}
+      >
+        <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.62)" }} />
+        <Corchetes w={w} h={h} color={color} />
+        <div style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center", fontFamily: CONDENSADA }}>
+          <div style={{ color: "#FFFFFF", fontSize: TAM_TITULO, fontWeight: 800, letterSpacing: "0.03em", lineHeight: 1.05, textTransform: "uppercase" }}>{e.texto}</div>
+          {e.sub ? <div style={{ color: "#CFE9F2", fontSize: TAM_SUB, fontWeight: 600, marginTop: 6 }}>{e.sub}</div> : null}
+        </div>
+      </div>
+    </div>
+  );
+};

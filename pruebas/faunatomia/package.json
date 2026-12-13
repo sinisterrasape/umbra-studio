@@ -1,0 +1,34 @@
+{
+  "name": "prueba-faunatomia",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prueba de 30 s del estilo Faunatomía (Remotion + three.js)",
+  "scripts": {
+    "dev": "remotion studio",
+    "voz": "tsx scripts/exportar_guion.ts && python scripts/gen_voz.py",
+    "sfx": "python scripts/gen_sfx.py",
+    "preparar": "npm run voz && python scripts/gen_sfx.py",
+    "prueba": "remotion render Prueba out/prueba_baja.mp4 --scale=0.5 --crf=26 --jpeg-quality=80 --concurrency=2",
+    "hd": "remotion render Prueba out/prueba_hd.mp4 --crf=18 --jpeg-quality=92 --audio-bitrate=320k --concurrency=2",
+    "fotogramas": "node scripts/fotogramas.mjs",
+    "comparar": "node scripts/comparar.mjs",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "@remotion/cli": "4.0.547",
+    "@remotion/google-fonts": "4.0.547",
+    "@remotion/media": "4.0.547",
+    "@remotion/three": "4.0.547",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.547",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/three": "^0.187.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.0"
+  }
+}

@@ -1,0 +1,75 @@
+import React from "react";
+import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
+import { BokehDelante, Fondo, Viñeta } from "./escena/Fondo";
+import { Escena3D } from "./escena/Escena3D";
+import { Etiqueta } from "./hud/Etiqueta";
+import { ImagenReal, Rotulo, Tarjeta } from "./hud/Paneles";
+import { FPS, TOTAL, TRAMOS, type Tramo } from "./tiempos";
+
+const HudBeat: React.FC<{ tramo: Tramo }> = ({ tramo }) => {
+  const local = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const b = tramo.beat;
+  const global = tramo.desde + local;
+  return (
+    <AbsoluteFill>
+      {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} />)}
+      {b.rotulo ? <Rotulo texto={b.rotulo.texto} t={local - Math.round(b.rotulo.en * fps)} /> : null}
+      {b.tarjeta ? <Tarjeta {...b.tarjeta} t={local - Math.round(b.tarjeta.en * fps)} /> : null}
+      {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
+    </AbsoluteFill>
+  );
+};
+
+/** Sonido del beat: voz, «pop» por etiqueta, «ding» en rótulos/tarjetas y golpe en el corte a rayos X. */
+const AudioBeat: React.FC<{ tramo: Tramo; anterior?: Tramo }> = ({ tramo, anterior }) => {
+  const b = tramo.beat;
+  const f = (s: number) => Math.round(s * FPS);
+  return (
+    <>
+      {tramo.voz?.archivo ? <Audio src={staticFile(tramo.voz.archivo)} /> : null}
+      {b.etiquetas?.map((e, i) => (
+        <Sequence key={`pop${i}`} from={f(e.en)} layout="none">
+          <Audio src={staticFile("audio/sfx/pop.wav")} volume={0.55} />
+        </Sequence>
+      ))}
+      {b.rotulo ? (
+        <Sequence from={f(b.rotulo.en)} layout="none">
+          <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.45} />
+        </Sequence>
+      ) : null}
+      {b.tarjeta ? (
+        <Sequence from={f(b.tarjeta.en)} layout="none">
+          <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.35} />
+        </Sequence>
+      ) : null}
+      {b.imagenReal ? (
+        <Sequence from={f(b.imagenReal.en)} layout="none">
+          <Audio src={staticFile("audio/sfx/pop.wav")} volume={0.45} />
+        </Sequence>
+      ) : null}
+      {b.rayosX && !anterior?.beat.rayosX ? <Audio src={staticFile("audio/sfx/rayos.wav")} volume={0.6} /> : null}
+    </>
+  );
+};
+
+export const Prueba: React.FC = () => {
+  return (
+    <AbsoluteFill style={{ backgroundColor: "#000C14" }}>
+      <Fondo />
+      <Escena3D />
+      <BokehDelante />
+      <Viñeta />
+      {TRAMOS.map((t, i) => (
+        <Sequence key={t.beat.id} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · ${t.beat.texto.slice(0, 30)}`}>
+          <HudBeat tramo={t} />
+          <AudioBeat tramo={t} anterior={TRAMOS[i - 1]} />
+        </Sequence>
+      ))}
+      <Audio
+        src={staticFile("audio/sfx/musica.wav")}
+        volume={(f) => 0.16 * Math.min(f / 20, 1) * Math.min((TOTAL - f) / 25, 1)}
+      />
+    </AbsoluteFill>
+  );
+};
