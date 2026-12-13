@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 /*
  * Escenarios 3D del estilo (todo por código, sin texturas externas, determinista: depende solo de `t`).
@@ -56,10 +56,26 @@ function geoPiedra(semilla: number, escala: THREE.Vector3, plano = false, colorB
   const col = new Float32Array(p.count * 3);
   const a = new THREE.Color(colorBase), b = new THREE.Color(colorHumedo), c = new THREE.Color();
   const v = new THREE.Vector3();
+  // fracturas: planos de corte que dejan caras planas y aristas, como una piedra partida
+  const rr = mulberry(Math.floor(semilla * 1000) + 7);
+  const cortes = Array.from({ length: 7 }, () => {
+    const n = new THREE.Vector3(rr() - 0.5, (rr() - 0.5) * 1.2, rr() - 0.5).normalize();
+    return { n, d: 0.78 + rr() * 0.16 };
+  });
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
-    const r = 1 + 0.16 * (fbm(v.x * 1.4 + semilla, v.y * 1.4, v.z * 1.4) - 0.5) * 2 + 0.03 * (ruido(v.x * 9, v.y * 9 + semilla, v.z * 9) - 0.5);
-    v.multiplyScalar(r).multiply(escala);
+    const dir = v.clone().normalize();
+    const r = 1 + 0.16 * (fbm(v.x * 1.4 + semilla, v.y * 1.4, v.z * 1.4) - 0.5) * 2 + 0.05 * (fbm(v.x * 4.5, v.y * 4.5 + semilla, v.z * 4.5) - 0.5) + 0.025 * (ruido(v.x * 14, v.y * 14 + semilla, v.z * 14) - 0.5);
+    v.multiplyScalar(r);
+    // recorta contra cada plano (si el punto queda fuera, se lleva al plano por su dirección radial)
+    for (const c of cortes) {
+      const k = dir.dot(c.n);
+      if (k > 0.05) {
+        const lim = c.d / k;
+        if (v.length() > lim) v.setLength(lim + 0.012 * (ruido(v.x * 11, v.y * 11, v.z * 11 + semilla) - 0.5));
+      }
+    }
+    v.multiply(escala);
     if (plano && v.y > escala.y * 0.78) v.y = escala.y * 0.78 + (v.y - escala.y * 0.78) * 0.18;
     p.setXYZ(i, v.x, v.y, v.z);
     // más oscura y húmeda abajo; vetas
@@ -68,6 +84,8 @@ function geoPiedra(semilla: number, escala: THREE.Vector3, plano = false, colorB
     const grano = ruido(v.x * 22, v.y * 22 + semilla, v.z * 22);
     c.copy(b).lerp(a, THREE.MathUtils.smoothstep(altura, 0.15, 0.75) * (0.6 + 0.5 * veta) * (0.85 + 0.3 * grano));
     // manchas de liquen/musgo
+    const grieta = 1 - THREE.MathUtils.smoothstep(Math.abs(ruido(v.x * 5 + semilla, v.y * 5, v.z * 5) - 0.5), 0.0, 0.035);
+    c.multiplyScalar(1 - 0.45 * grieta);
     const liquen = THREE.MathUtils.smoothstep(ruido(v.x * 2.2 + 9, v.y * 2.2, v.z * 2.2 + semilla), 0.68, 0.8);
     c.lerp(new THREE.Color("#4d5a35"), liquen * 0.55 * altura);
     col.set([c.r, c.g, c.b], i * 3);
@@ -161,6 +179,56 @@ ${FOG_GLSL}
   });
 }
 
+/** Árbol lejano: tronco + copa por capas con ramas desiguales (conífera) o nube de bultos (frondoso). */
+function geoArbol(semilla: number, conifera: boolean): THREE.BufferGeometry {
+  const r = mulberry(semilla);
+  const partes: THREE.BufferGeometry[] = [];
+  const tronco = new THREE.CylinderGeometry(0.04, 0.07, 0.35, 6).translate(0, 0.175, 0);
+  partes.push(tronco);
+  if (conifera) {
+    const capas = 5;
+    for (let i = 0; i < capas; i++) {
+      const u = i / capas;
+      const g = new THREE.ConeGeometry(0.5 * (1 - u * 0.75) * (0.85 + r() * 0.3), 0.42, 11, 2, true).translate(0, 0.42 + u * 0.62, 0);
+      partes.push(g);
+    }
+  } else {
+    for (let i = 0; i < 7; i++) {
+      const g = new THREE.IcosahedronGeometry(0.22 + r() * 0.12, 1).translate((r() - 0.5) * 0.45, 0.55 + r() * 0.45, (r() - 0.5) * 0.45);
+      partes.push(g);
+    }
+  }
+  const sinIndice = partes.map((g) => (g.index ? g.toNonIndexed() : g));
+  sinIndice.forEach((g) => {
+    g.deleteAttribute("uv");
+    g.deleteAttribute("normal");
+  });
+  const geo = mergeGeometries(sinIndice)!;
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  const col = new Float32Array(p.count * 3);
+  const v = new THREE.Vector3();
+  const verde = new THREE.Color(conifera ? "#1d3324" : "#2a3c22"), claro = new THREE.Color(conifera ? "#3c5a35" : "#55663a"), madera = new THREE.Color("#2d2219");
+  const c = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    const esTronco = v.y < 0.3 && Math.hypot(v.x, v.z) < 0.08;
+    if (!esTronco) {
+      // copa irregular: ruido radial + puntas de ramas
+      const n = ruido(v.x * 9 + semilla, v.y * 9, v.z * 9);
+      const k = 1 + 0.35 * (n - 0.5);
+      v.x *= k;
+      v.z *= k;
+      v.y += 0.04 * (ruido(v.x * 13, v.y * 13 + semilla, v.z * 13) - 0.5);
+      p.setXYZ(i, v.x, v.y, v.z);
+    }
+    c.copy(esTronco ? madera : verde).lerp(claro, esTronco ? 0 : THREE.MathUtils.clamp(ruido(v.x * 6, v.y * 6, v.z * 6 + semilla) * (0.4 + v.x * 0.5), 0, 1));
+    col.set([c.r, c.g, c.b], i * 3);
+  }
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
 const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
   const L = LUCES[luz];
   const roca = useMemo(() => {
@@ -179,9 +247,14 @@ const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
   const otraOrilla = useMemo(() => {
     const r = mulberry(5);
     const lista = Array.from({ length: 14 }, () => ({ pos: [-30 + r() * 60, -1.6, -26 - r() * 10] as [number, number, number], esc: [4 + r() * 6, 1.2 + r() * 2, 3] as [number, number, number], arbol: false }));
-    for (let i = 0; i < 70; i++) lista.push({ pos: [-34 + r() * 68, -1.6 + r() * 1.2, -22 - r() * 12], esc: [0.6 + r() * 0.6, 2.2 + r() * 2.8, 0.6 + r() * 0.6], arbol: true });
+    for (let i = 0; i < 90; i++) {
+      const alto = 1.9 + r() * 2.4;
+      lista.push({ pos: [-34 + r() * 68, -1.6 + r() * 1.2, -22 - r() * 12], esc: [alto * (0.7 + r() * 0.3), alto, alto * (0.7 + r() * 0.3)], arbol: true });
+    }
     return lista;
   }, []);
+  const arboles = useMemo(() => [geoArbol(1, true), geoArbol(2, true), geoArbol(3, false), geoArbol(4, true), geoArbol(5, false)], []);
+  const matArbol = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide, color: luz === "atardecer" ? "#9aa08a" : "#ffffff" }), [luz]);
   const agua = useMemo(() => materialAgua(luz), [luz]);
   agua.uniforms.uT.value = t;
   const matRoca = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0, envMapIntensity: 0.6 }), []);
@@ -208,11 +281,15 @@ const Orilla: React.FC<{ luz: Luz; t: number }> = ({ luz, t }) => {
       {piedras.map((p, i) => (
         <mesh key={i} geometry={p.g} material={matRoca} position={p.pos} receiveShadow />
       ))}
-      {otraOrilla.map((o, i) => (
-        <mesh key={i} position={o.pos} scale={o.esc} material={matOrilla}>
-          {o.arbol ? <coneGeometry args={[1, 1, 7]} /> : <sphereGeometry args={[1, 16, 10]} />}
-        </mesh>
-      ))}
+      {otraOrilla.map((o, i) =>
+        o.arbol ? (
+          <mesh key={i} position={o.pos} scale={o.esc} rotation={[0, i * 1.7, 0]} geometry={arboles[i % arboles.length]} material={matArbol} />
+        ) : (
+          <mesh key={i} position={o.pos} scale={o.esc} material={matOrilla}>
+            <sphereGeometry args={[1, 24, 14]} />
+          </mesh>
+        ),
+      )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.6, 0]} material={agua}>
         <planeGeometry args={[160, 160, 1, 1]} />
       </mesh>

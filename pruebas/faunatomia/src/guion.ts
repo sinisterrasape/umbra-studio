@@ -73,6 +73,12 @@ export type Actor = {
   /** segundo del plano en que desaparece */
   fin?: number;
   rayosX?: boolean;
+  /** inclina el morro hacia donde se mueve (subir/bajar), p. ej. un pez que ataca hacia arriba */
+  inclinar?: boolean;
+  /** luz de relleno que sigue al actor (intensidad), para que no se pierda en fondos oscuros */
+  luz?: number;
+  /** grosor del gusano (radio del tubo) */
+  grosor?: number;
 };
 
 /** Infografías 2D de pantalla completa o en recuadro. */
@@ -88,7 +94,8 @@ export type Etiqueta = {
   texto: string;
   sub?: string;
   /** punto del cuerpo de la mantis o un punto fijo de la escena */
-  ancla: Ancla | V3;
+  /** punto del cuerpo de la mantis, punto fijo de la escena o un actor del plano (sigue su recorrido) */
+  ancla: Ancla | V3 | { actor: number; desfase?: V3 };
   /** posición de la caja en pantalla, en fracción de 1920×1080 */
   caja: [number, number];
   /** segundos desde que empieza el plano */

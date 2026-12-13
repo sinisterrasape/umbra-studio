@@ -16,7 +16,7 @@ const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
   const global = tramo.desde + local;
   return (
     <AbsoluteFill>
-      {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} glb={glb} />)}
+      {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} glb={glb} actores={b.actores} />)}
       {b.rotulo ? <Rotulo texto={b.rotulo.texto} t={local - Math.round(b.rotulo.en * fps)} /> : null}
       {b.graficos?.map((g, i) => <GraficoBeat key={`g${i}`} g={g} t={local - Math.round(g.en * fps)} dur={tramo.dur - Math.round(g.en * fps)} />)}
       {b.tarjeta ? <Tarjeta {...b.tarjeta} t={local - Math.round(b.tarjeta.en * fps)} /> : null}

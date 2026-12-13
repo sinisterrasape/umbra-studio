@@ -28,7 +28,7 @@ function mulberry(semilla: number) {
 // ───────────────────────────────────────── gusano gordiano libre (saliendo o nadando)
 const matGusano = new THREE.MeshStandardMaterial({ color: "#7a4d27", roughness: 0.38, emissive: new THREE.Color("#3a1d08"), emissiveIntensity: 0.25 });
 
-export const GusanoLibre: React.FC<{ t: number; visible: number; nadando: boolean }> = ({ t, visible, nadando }) => {
+export const GusanoLibre: React.FC<{ t: number; visible: number; nadando: boolean; grosor?: number }> = ({ t, visible, nadando, grosor = 0.022 }) => {
   const L = 6.2; // ≈ 3 veces la mantis
   const largo = Math.max(visible, 0.02) * L;
   const pts: THREE.Vector3[] = [];
@@ -46,13 +46,15 @@ export const GusanoLibre: React.FC<{ t: number; visible: number; nadando: boolea
       pts.push(new THREE.Vector3(-0.12 * s + r * Math.sin(giro), -0.42 * s + 0.08 * Math.sin(k * 3 + t * 4), r * Math.cos(giro)));
     }
   }
-  const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, 0.022, 8);
+  const geo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 320, grosor, 10);
   return <mesh geometry={geo} material={matGusano} castShadow />;
 };
 
 // ───────────────────────────────────────── cordón de huevos
-export const Huevos: React.FC<{ t: number }> = ({ t }) => {
-  const { geo, centros } = useMemo(() => {
+// Cordón gelatinoso translúcido con miles de huevos diminutos dentro (no un tubo liso).
+const R_CORDON = 0.05;
+export const Huevos: React.FC<{ t: number }> = () => {
+  const { curva, tubo, huevos } = useMemo(() => {
     const r = mulberry(17);
     // camino enredado sobre la arena
     const ctrl: THREE.Vector3[] = [];
@@ -65,20 +67,43 @@ export const Huevos: React.FC<{ t: number }> = ({ t }) => {
       ctrl.push(p);
     }
     const curva = new THREE.CatmullRomCurve3(ctrl);
-    const n = 340;
-    const centros = Array.from({ length: n }, (_, i) => curva.getPointAt(i / (n - 1)));
-    return { geo: new THREE.SphereGeometry(0.036, 12, 10), centros };
+    const tubo = new THREE.TubeGeometry(curva, 400, R_CORDON, 14);
+    // huevos: posición a lo largo (u), ángulo y radio dentro del cordón, tamaño
+    const n = 2600;
+    const huevos = Array.from({ length: n }, () => ({ u: r(), a: r() * Math.PI * 2, d: Math.sqrt(r()) * R_CORDON * 0.8, s: 0.75 + r() * 0.5 }));
+    return { curva, tubo, huevos };
   }, []);
-  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#f3ead4", roughness: 0.25, transmission: 0.25, thickness: 0.05, emissive: new THREE.Color("#3a3426"), emissiveIntensity: 0.4 }), []);
-  const malla = useMemo(() => new THREE.InstancedMesh(geo, mat, centros.length), [geo, mat, centros.length]);
+  const mats = useMemo(
+    () => ({
+      gel: new THREE.MeshPhysicalMaterial({ color: "#e8f1ec", roughness: 0.08, transparent: true, opacity: 0.28, clearcoat: 1, clearcoatRoughness: 0.05, depthWrite: false, side: THREE.DoubleSide }),
+      huevo: new THREE.MeshStandardMaterial({ color: "#f4ecd6", roughness: 0.45, emissive: new THREE.Color("#4a4230"), emissiveIntensity: 0.35 }),
+    }),
+    [],
+  );
+  const malla = useMemo(() => {
+    const m = new THREE.InstancedMesh(new THREE.SphereGeometry(0.0105, 8, 6), mats.huevo, huevos.length);
+    const col = new THREE.Color();
+    huevos.forEach((h, i) => m.setColorAt(i, col.setHSL(0.12, 0.35, 0.78 + 0.16 * (h.s - 1))));
+    return m;
+  }, [huevos, mats.huevo]);
+  const frames = useMemo(() => curva.computeFrenetFrames(800, false), [curva]);
   const m = new THREE.Matrix4();
-  centros.forEach((c, i) => {
-    const vaiven = 0.03 * Math.sin(t * 1.3 + i * 0.012) * (c.y + 0.05) * 6;
-    m.makeTranslation(c.x + vaiven, c.y + 0.03, c.z);
+  const q = new THREE.Quaternion();
+  const e = new THREE.Vector3();
+  huevos.forEach((h, i) => {
+    const k = Math.min(Math.floor(h.u * 800), 799);
+    const c = curva.getPointAt(h.u);
+    const off = frames.normals[k].clone().multiplyScalar(Math.cos(h.a) * h.d).addScaledVector(frames.binormals[k], Math.sin(h.a) * h.d);
+    m.compose(e.set(c.x + off.x, c.y + off.y + 0.05, c.z + off.z), q, new THREE.Vector3(h.s, h.s * 0.85, h.s));
     malla.setMatrixAt(i, m);
   });
   malla.instanceMatrix.needsUpdate = true;
-  return <primitive object={malla} />;
+  return (
+    <group>
+      <primitive object={malla} />
+      <mesh geometry={tubo} material={mats.gel} position={[0, 0.05, 0]} renderOrder={2} />
+    </group>
+  );
 };
 
 // ───────────────────────────────────────── larva del gordiano (con ganchos y estilete)
@@ -149,6 +174,30 @@ export const LarvaQuironomido: React.FC<{ t: number }> = ({ t }) => {
 };
 
 // ───────────────────────────────────────── quironómido adulto (mosquito no picador)
+/** Par de alas transparentes que baten (se usa en el mosquito por código y sobre el modelo descargado). */
+export const AlasMosquito: React.FC<{ t: number; escala?: number }> = ({ t, escala = 1 }) => {
+  const mat = useMemo(() => new THREE.MeshPhysicalMaterial({ color: "#dfefff", roughness: 0.1, transparent: true, opacity: 0.35, side: THREE.DoubleSide, depthWrite: false }), []);
+  const geo = useMemo(() => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.bezierCurveTo(0.04, 0.03, 0.2, 0.035, 0.24, 0.005);
+    s.bezierCurveTo(0.2, -0.02, 0.05, -0.012, 0, 0);
+    return new THREE.ShapeGeometry(s, 12);
+  }, []);
+  // batido rápido: a 30 fps se ve como un temblor de las alas, más un halo borroso del barrido
+  const aleteo = Math.sin(t * 2 * Math.PI * 9.3);
+  return (
+    <group scale={escala}>
+      {[-1, 1].map((l) => (
+        <group key={l}>
+          <mesh geometry={geo} material={mat} rotation={[-Math.PI / 2 + l * (0.3 + aleteo * 0.9), l * 0.25, Math.PI]} scale={[1, l, 1]} />
+          <mesh geometry={geo} material={mat} rotation={[-Math.PI / 2 + l * (0.3 - aleteo * 0.5), l * 0.35, Math.PI]} scale={[1, l, 1]} />
+        </group>
+      ))}
+    </group>
+  );
+};
+
 export const Mosquito: React.FC<{ t: number }> = ({ t }) => {
   const mats = useMemo(
     () => ({
@@ -302,25 +351,37 @@ export const Trucha: React.FC<{ t: number; boca: number }> = ({ t, boca }) => {
 };
 
 // ───────────────────────────────────────── actor genérico (posición, recorrido y tiempo)
-export const ActorEscena: React.FC<{ a: Actor; t: number; dur: number; temp?: ModelosTemp }> = ({ a, t, dur, temp }) => {
+/** Dónde está un actor en el segundo `t` del plano (lo usan la escena 3D y las etiquetas que lo siguen). */
+export function transformActor(a: Actor, t: number, dur: number) {
   const en = a.en ?? 0;
-  if (t < en) return null;
-  if (a.fin !== undefined && t >= a.fin) return null;
-  const finMov = a.fin ?? (a.dura !== undefined ? en + a.dura : dur);
+  const visible = t >= en && (a.fin === undefined || t < a.fin);
+  // el recorrido acaba en `en + dura` si se indica; si no, al desaparecer o al final del plano
+  const finMov = a.dura !== undefined ? en + a.dura : a.fin ?? dur;
   const p = a.hasta ? suave((t - en) / Math.max(finMov - en, 0.01)) : 0;
   const desde = new THREE.Vector3(...a.pos);
   const pos = a.hasta ? desde.clone().lerp(new THREE.Vector3(...a.hasta), p) : desde;
+  const tl = t - en;
   // giro: hacia donde se mueve (si se mueve) o el indicado
   let rot = a.rot ?? 0;
-  if (a.hasta && a.rot === undefined) {
+  let incl = 0;
+  if (a.hasta) {
     const d = new THREE.Vector3(...a.hasta).sub(desde);
-    rot = Math.atan2(-d.z, d.x);
+    if (a.rot === undefined) rot = Math.atan2(-d.z, d.x);
+    if (a.inclinar) incl = Math.atan2(d.y, Math.hypot(d.x, d.z));
   }
-  const tl = t - en;
+  // vuelo/natación: pequeño balanceo vertical
+  const bob = a.tipo === "mosquito" ? 0.04 * Math.sin(tl * 9) : a.tipo === "trucha" ? 0.05 * Math.sin(tl * 2) : 0;
+  pos.y += bob;
+  return { visible, pos, rot, incl, tl };
+}
+
+export const ActorEscena: React.FC<{ a: Actor; t: number; dur: number; temp?: ModelosTemp }> = ({ a, t, dur, temp }) => {
+  const { visible, pos, rot, incl, tl } = transformActor(a, t, dur);
+  if (!visible) return null;
   let cuerpo: React.ReactNode = null;
   switch (a.tipo) {
     case "gusano":
-      cuerpo = <GusanoLibre t={tl} visible={a.dura !== undefined ? suave(tl / a.dura) : 1} nadando={a.dura === undefined} />;
+      cuerpo = <GusanoLibre t={tl} visible={a.dura !== undefined ? suave(tl / a.dura) : 1} nadando={a.dura === undefined} grosor={a.grosor} />;
       break;
     case "huevos":
       cuerpo = <Huevos t={t} />;
@@ -347,13 +408,12 @@ export const ActorEscena: React.FC<{ a: Actor; t: number; dur: number; temp?: Mo
   if (mt) {
     const cfg = MODELOS_TEMP[a.tipo];
     const atacando = a.tipo === "trucha" && a.dura !== undefined && tl > a.dura - 1.2;
-    cuerpo = <ModeloTempVista m={mt} clip={atacando ? cfg.atacar : cfg.nadar} t={tl} />;
+    cuerpo = <ModeloTempVista m={mt} cfg={cfg} clip={atacando ? cfg.atacar : cfg.nadar} t={tl} />;
   }
-  // vuelo/natación: pequeño balanceo vertical
-  const bob = a.tipo === "mosquito" ? 0.04 * Math.sin(tl * 9) : a.tipo === "trucha" ? 0.05 * Math.sin(tl * 2) : 0;
   return (
-    <group position={[pos.x, pos.y + bob, pos.z]} rotation={[0, rot, 0]} scale={a.escala ?? 1}>
+    <group position={[pos.x, pos.y, pos.z]} rotation={[0, rot, incl, "YZX"]} scale={a.escala ?? 1}>
       {cuerpo}
+      {a.luz ? <pointLight position={[0.3, 0.8, 0.9]} intensity={a.luz} distance={6} decay={1.5} color="#e8f4ff" /> : null}
     </group>
   );
 };

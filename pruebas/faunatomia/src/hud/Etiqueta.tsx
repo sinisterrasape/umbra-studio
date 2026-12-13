@@ -1,6 +1,7 @@
 import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
-import { ESTILO, type Etiqueta as TEtiqueta } from "../guion";
+import { ESTILO, type Actor, type Etiqueta as TEtiqueta } from "../guion";
+import { transformActor } from "../escena/Animales";
 import { aPantalla } from "../escena/camara";
 import * as THREE from "three";
 import { anclasPara } from "../escena/Mantis";
@@ -26,7 +27,7 @@ const TAM_SUB = 34;
  * Etiqueta anclada a un punto del animal: punto + línea guía que se dibuja en ~0,25 s y caja con corchetes.
  * `local` = fotograma dentro del plano; `global` = fotograma de la composición (para proyectar con la cámara).
  */
-export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; glb: boolean }> = ({ e, local, global, glb }) => {
+export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; glb: boolean; actores?: Actor[] }> = ({ e, local, global, glb, actores }) => {
   const { fps, width, height } = useVideoConfig();
   const inicio = Math.round(e.en * fps);
   if (local < inicio) return null;
@@ -34,9 +35,14 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
   const color = e.color ?? ESTILO.acento;
   const TAM_TITULO = e.tam ?? 64;
   // ancla con nombre: punto del cuerpo de la mantis (sigue su posición en la escena); si no, punto fijo
-  const anclaP = Array.isArray(e.ancla)
-    ? new THREE.Vector3(...e.ancla)
-    : anclasPara(glb)[e.ancla].clone().applyMatrix4(matrizMantis(estadoMantis(global)));
+  // ancla en un actor: sigue su recorrido (posición del actor + desfase)
+  let anclaP: THREE.Vector3;
+  if (Array.isArray(e.ancla)) anclaP = new THREE.Vector3(...e.ancla);
+  else if (typeof e.ancla === "object") {
+    const a = actores?.[e.ancla.actor];
+    const m = estadoMantis(global); // mismo reloj que la escena 3D (respeta la cámara lenta)
+    anclaP = a ? transformActor(a, m.tAnim, m.dur).pos.add(new THREE.Vector3(...(e.ancla.desfase ?? [0, 0, 0]))) : new THREE.Vector3();
+  } else anclaP = anclasPara(glb)[e.ancla].clone().applyMatrix4(matrizMantis(estadoMantis(global)));
   const [ax, ay] = aPantalla(global, anclaP, width, height);
 
   // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
