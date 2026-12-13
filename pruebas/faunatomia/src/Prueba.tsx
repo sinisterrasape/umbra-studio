@@ -2,18 +2,19 @@ import React from "react";
 import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { BokehDelante, Fondo, Viñeta } from "./escena/Fondo";
 import { Escena3D } from "./escena/Escena3D";
+import { useModeloGLB } from "./escena/ModeloGLB";
 import { Etiqueta } from "./hud/Etiqueta";
 import { ImagenReal, Rotulo, Tarjeta } from "./hud/Paneles";
 import { FPS, TOTAL, TRAMOS, type Tramo } from "./tiempos";
 
-const HudBeat: React.FC<{ tramo: Tramo }> = ({ tramo }) => {
+const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
   const local = useCurrentFrame();
   const { fps } = useVideoConfig();
   const b = tramo.beat;
   const global = tramo.desde + local;
   return (
     <AbsoluteFill>
-      {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} />)}
+      {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} glb={glb} />)}
       {b.rotulo ? <Rotulo texto={b.rotulo.texto} t={local - Math.round(b.rotulo.en * fps)} /> : null}
       {b.tarjeta ? <Tarjeta {...b.tarjeta} t={local - Math.round(b.tarjeta.en * fps)} /> : null}
       {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
@@ -54,15 +55,20 @@ const AudioBeat: React.FC<{ tramo: Tramo; anterior?: Tramo }> = ({ tramo, anteri
 };
 
 export const Prueba: React.FC = () => {
+  // se decide primero qué mantis usar (GLB o por código): el lienzo 3D y las anclas de las etiquetas dependen
+  // de ello, y ThreeCanvas solo repinta al cambiar de fotograma
+  const modelo = useModeloGLB();
+  if (modelo.tipo === "cargando") return null;
+  const glb = modelo.tipo === "ok";
   return (
     <AbsoluteFill style={{ backgroundColor: "#000C14" }}>
       <Fondo />
-      <Escena3D />
+      <Escena3D modelo={modelo} />
       <BokehDelante />
       <Viñeta />
       {TRAMOS.map((t, i) => (
         <Sequence key={t.beat.id} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · ${t.beat.texto.slice(0, 30)}`}>
-          <HudBeat tramo={t} />
+          <HudBeat tramo={t} glb={glb} />
           <AudioBeat tramo={t} anterior={TRAMOS[i - 1]} />
         </Sequence>
       ))}

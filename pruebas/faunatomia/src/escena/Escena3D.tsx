@@ -8,7 +8,7 @@ import { ESTILO } from "../guion";
 import { tramoEn } from "../tiempos";
 import { camaraEn } from "./camara";
 import { MantisProcedural, Organos } from "./Mantis";
-import { ModeloGLB, useModeloGLB } from "./ModeloGLB";
+import { ModeloGLB, type Estado } from "./ModeloGLB";
 import { crearMaterialRayosX } from "./rayosx";
 
 const CamaraRig: React.FC = () => {
@@ -88,17 +88,13 @@ const Agua: React.FC = () => {
   );
 };
 
-export const Escena3D: React.FC = () => {
+export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const beat = tramoEn(frame).beat;
   const rayosX = !!beat.rayosX;
   const materialRayos = useMemo(() => crearMaterialRayosX(ESTILO.rayosX), []);
   const materialRayosSuave = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 0.3), []);
-  const modelo = useModeloGLB();
-  // el lienzo se monta cuando ya se sabe qué modelo usar: ThreeCanvas solo vuelve a pintar al cambiar de
-  // fotograma, así que si el GLB llegara después, el primer fotograma de cada página saldría sin mantis
-  if (modelo.tipo === "cargando") return null;
 
   return (
     <ThreeCanvas

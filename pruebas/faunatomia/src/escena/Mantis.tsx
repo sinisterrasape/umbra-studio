@@ -38,14 +38,10 @@ function anclasDe(an: Anatomia): Record<Ancla, THREE.Vector3> {
   };
 }
 
-// anatomía activa: la de la mantis por código hasta que se carga un GLB (ModeloGLB llama a usarAnatomiaGLB)
-let activa: Anatomia = ANATOMIA_CODIGO;
-let anclasActivas = anclasDe(activa);
-export function usarAnatomiaGLB(si: boolean) {
-  activa = si ? MODELO.anatomia : ANATOMIA_CODIGO;
-  anclasActivas = anclasDe(activa);
-}
-export const anclas = () => anclasActivas;
+const ANCLAS_CODIGO = anclasDe(ANATOMIA_CODIGO);
+const ANCLAS_GLB = anclasDe(MODELO.anatomia);
+/** anclas de las etiquetas según el modelo que se está usando */
+export const anclasPara = (glb: boolean) => (glb ? ANCLAS_GLB : ANCLAS_CODIGO);
 
 type Parte = { geo: THREE.BufferGeometry; tipo: "cuerpo" | "ojo" | "ala"; matriz?: THREE.Matrix4 };
 

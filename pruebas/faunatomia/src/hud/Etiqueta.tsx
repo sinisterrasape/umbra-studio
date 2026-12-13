@@ -2,7 +2,7 @@ import React from "react";
 import { interpolate, spring, useCurrentFrame, useVideoConfig } from "remotion";
 import { ESTILO, type Etiqueta as TEtiqueta } from "../guion";
 import { aPantalla } from "../escena/camara";
-import { anclas } from "../escena/Mantis";
+import { anclasPara } from "../escena/Mantis";
 import { DIN } from "./fuentes";
 
 /** Corchetes de color en las cuatro esquinas (etiquetas v2 de las referencias). */
@@ -24,14 +24,14 @@ const TAM_SUB = 34;
  * Etiqueta anclada a un punto del animal: punto + línea guía que se dibuja en ~0,25 s y caja con corchetes.
  * `local` = fotograma dentro del plano; `global` = fotograma de la composición (para proyectar con la cámara).
  */
-export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number }> = ({ e, local, global }) => {
+export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; glb: boolean }> = ({ e, local, global, glb }) => {
   const { fps, width, height } = useVideoConfig();
   const inicio = Math.round(e.en * fps);
   if (local < inicio) return null;
   const t = local - inicio;
   const color = e.color ?? ESTILO.acento;
   const TAM_TITULO = e.tam ?? 64;
-  const [ax, ay] = aPantalla(global, anclas()[e.ancla], width, height);
+  const [ax, ay] = aPantalla(global, anclasPara(glb)[e.ancla], width, height);
 
   // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
   const w = Math.max(e.texto.length * TAM_TITULO * 0.62, (e.sub?.length ?? 0) * TAM_SUB * 0.5) + 64;

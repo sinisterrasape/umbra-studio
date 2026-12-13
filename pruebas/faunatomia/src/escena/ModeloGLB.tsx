@@ -3,9 +3,8 @@ import { continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MODELO } from "../guion";
-import { usarAnatomiaGLB } from "./Mantis";
 
-type Estado = { tipo: "cargando" } | { tipo: "nada" } | { tipo: "ok"; escena: THREE.Group };
+export type Estado = { tipo: "cargando" } | { tipo: "nada" } | { tipo: "ok"; escena: THREE.Group };
 
 /** Carga public/modelos/<archivo> si existe. Devuelve null mientras carga y "nada" si no hay archivo. */
 export function useModeloGLB(): Estado {
@@ -15,7 +14,6 @@ export function useModeloGLB(): Estado {
     const url = staticFile(`modelos/${MODELO.archivo}`);
     let vivo = true;
     const fin = (e: Estado) => {
-      usarAnatomiaGLB(e.tipo === "ok");
       if (vivo) setEstado(e);
     };
     fetch(url, { method: "HEAD" })
@@ -48,12 +46,12 @@ function normalizar(escena: THREE.Group): THREE.Group {
   escena.rotation.set(...MODELO.rotacion);
   raiz.add(escena);
   raiz.updateMatrixWorld(true);
-  const caja = new THREE.Box3().setFromObject(raiz);
+  const caja = new THREE.Box3().setFromObject(raiz, true);
   const tam = caja.getSize(new THREE.Vector3());
   const esc = MODELO.largo / Math.max(tam.x, 0.0001);
   raiz.scale.setScalar(esc);
   raiz.updateMatrixWorld(true);
-  const c2 = new THREE.Box3().setFromObject(raiz);
+  const c2 = new THREE.Box3().setFromObject(raiz, true);
   const centro = c2.getCenter(new THREE.Vector3());
   raiz.position.set(-centro.x + MODELO.ajuste[0], -0.4 - c2.min.y + MODELO.ajuste[1], -centro.z + MODELO.ajuste[2]);
   return raiz;
