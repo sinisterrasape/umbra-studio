@@ -45,6 +45,9 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
   const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
   const barra = spring({ frame: t - Math.round(0.5 * fps), fps, config: { damping: 20, stiffness: 60 } });
   const k = pantalla ? 2 : 1;
+  // la cifra cuenta hacia arriba al ritmo de la barra (×1 → ×3)
+  const m = cifra.match(/^(\D*)(\d+)(\D*)$/);
+  const cifraAnimada = m ? `${m[1]}${Math.max(1, Math.round(Number(m[2]) * Math.max(barra, 1 / Number(m[2]))))}${m[3]}` : cifra;
   const w = pantalla ? width - 120 : 620;
   const filas: [string, number, string][] = [
     ["MANTIS", 1 / 3, "#9BD46A"],
@@ -80,7 +83,7 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
       }}
     >
       <div style={{ color: ESTILO.tarjetaTitulo, fontSize: 30 * k, fontWeight: 800, letterSpacing: "0.06em" }}>{titulo}</div>
-      <div style={{ color: ESTILO.tarjetaCifra, fontSize: 150 * k, fontWeight: 800, lineHeight: 1.05, fontFamily: CONDENSADA }}>{cifra}</div>
+      <div style={{ color: ESTILO.tarjetaCifra, fontSize: 150 * k, fontWeight: 800, lineHeight: 1.05, fontFamily: CONDENSADA }}>{cifraAnimada}</div>
       <div style={{ color: "#E8F6FA", fontSize: 28 * k, fontWeight: 600, marginBottom: 26 * k }}>{detalle}</div>
       {filas.map(([nombre, p, color]) => (
         <div key={nombre} style={{ display: "flex", alignItems: "center", gap: 16 * k, marginTop: 12 * k }}>

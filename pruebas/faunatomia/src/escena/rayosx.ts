@@ -1,11 +1,12 @@
 import * as THREE from "three";
+import { RIG_GLSL, type Rig } from "./rig";
 
 /**
  * Carcasa en rayos X: translúcida, con el borde brillante (Fresnel) y un relleno muy tenue.
  * En las referencias es un corte seco (1 fotograma) con la misma cámara, así que no hace falta interpolar:
  * se cambia el material de la carcasa y los órganos (opacos, colores planos) quedan a la vista.
  */
-export function crearMaterialRayosX(color: string, fuerza = 1): THREE.ShaderMaterial {
+export function crearMaterialRayosX(color: string, fuerza = 1, rig?: Rig): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -13,13 +14,17 @@ export function crearMaterialRayosX(color: string, fuerza = 1): THREE.ShaderMate
     blending: THREE.AdditiveBlending,
     uniforms: {
       uColor: { value: new THREE.Color(color).multiplyScalar(fuerza) },
+      ...(rig ?? {}),
     },
     vertexShader: /* glsl */ `
+      ${rig ? RIG_GLSL : ""}
       varying vec3 vNormal;
       varying vec3 vVista;
       void main() {
         vNormal = normalize(normalMatrix * normal);
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec3 pos = position;
+        ${rig ? "vec4 rigW = modelMatrix * vec4(pos, 1.0); rigW.xyz = rig(rigW.xyz); pos = (inverse(modelMatrix) * rigW).xyz;" : ""}
+        vec4 mv = modelViewMatrix * vec4(pos, 1.0);
         vVista = -mv.xyz;
         gl_Position = projectionMatrix * mv;
       }

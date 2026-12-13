@@ -3,6 +3,7 @@ import { continueRender, delayRender, staticFile } from "remotion";
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MODELO } from "../guion";
+import { aplicarRig, type Rig } from "./rig";
 
 export type Estado = { tipo: "cargando" } | { tipo: "nada" } | { tipo: "ok"; escena: THREE.Group };
 
@@ -58,7 +59,13 @@ function normalizar(escena: THREE.Group): THREE.Group {
 }
 
 /** Pinta el GLB con sus materiales o con el de rayos X (corte seco). */
-export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materialRayos: THREE.Material }> = ({ escena, rayosX, materialRayos }) => {
+export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materialRayos: THREE.Material; rig: Rig; avance: number }> = ({
+  escena,
+  rayosX,
+  materialRayos,
+  rig,
+  avance,
+}) => {
   const originales = useMemo(() => {
     const m = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
     escena.traverse((o) => {
@@ -76,16 +83,22 @@ export const ModeloGLB: React.FC<{ escena: THREE.Group; rayosX: boolean; materia
             std.envMapIntensity = 0.4;
             // tinte verdoso suave: quita el rosa/violeta de la textura de la cabeza
             std.color.set("#cfe6bf");
+            aplicarRig(std, rig);
           }
         }
       }
     });
     return m;
-  }, [escena]);
+  }, [escena, rig]);
   for (const [mesh, mat] of originales) {
     mesh.material = rayosX ? materialRayos : mat;
     mesh.renderOrder = rayosX ? 2 : 0;
     mesh.castShadow = !rayosX;
   }
-  return <primitive object={escena} />;
+  // al caminar, todo el cuerpo avanza hacia +X (las patas dan los pasos en el shader)
+  return (
+    <group position={[avance, 0, 0]}>
+      <primitive object={escena} />
+    </group>
+  );
 };

@@ -14,6 +14,11 @@ export function camaraEn(frame: number): EstadoCamara {
   const p = suave(Math.min(Math.max((frame - t.desde) / t.dur, 0), 1));
   const pos = v(c.desde).lerp(v(c.hasta), p);
   const mira = v(c.mira).lerp(v(c.mira2 ?? c.mira), p);
+  if (c.orbita) {
+    // órbita lineal (sin frenar) alrededor de la vertical que pasa por el punto mirado
+    const lineal = Math.min(Math.max((frame - t.desde) / t.dur, 0), 1);
+    pos.sub(mira).applyAxisAngle(new THREE.Vector3(0, 1, 0), (lineal - 0.5) * c.orbita).add(mira);
+  }
   return { pos, mira, fov: c.fov ?? 38 };
 }
 

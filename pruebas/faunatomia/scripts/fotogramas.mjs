@@ -36,6 +36,12 @@ for (const l of guion) {
   cursor += dur;
 }
 const solo = arg("solo", "");
+// --fotogramas 150,155,160: fotogramas sueltos (para revisar movimiento)
+const sueltos = arg("fotogramas", "");
+if (sueltos) {
+  marcas.length = 0;
+  for (const f of sueltos.split(",")) marcas.push([`f${f.padStart(4, "0")}`, Number(f)]);
+}
 const archivos = [];
 for (const [nombre, frame] of marcas) {
   if (solo && !solo.split(",").some((id) => nombre.startsWith(id))) continue;

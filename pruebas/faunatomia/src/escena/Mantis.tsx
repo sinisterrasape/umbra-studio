@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import * as THREE from "three";
 import { ANATOMIA_CODIGO, ESTILO, MODELO, type Anatomia, type Ancla } from "../guion";
+import type { Rig } from "./rig";
 
 /*
  * Mantis por código (respaldo mientras no haya un GLB con licencia libre en public/modelos/mantis.glb).
@@ -208,7 +209,22 @@ export const MantisProcedural: React.FC<{ rayosX: boolean; materialRayos: THREE.
 };
 
 /** Órganos (opacos, colores planos): solo se ven tras el corte a rayos X. */
-export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolean }> = ({ visible, colores, glb }) => {
+/** Movimiento de los órganos en el vertex shader: el gusano se retuerce y el intestino late (peristalsis). */
+function animarOrgano(mat: THREE.Material, rig: Rig, tipo: "gusano" | "intestino") {
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uT = rig.uT;
+    const mov =
+      tipo === "gusano"
+        ? "transformed += vec3(0.0, 0.010 * sin(uT * 3.1 + position.x * 38.0 + position.z * 21.0), 0.010 * cos(uT * 2.7 + position.x * 31.0));"
+        : "transformed += normal * 0.006 * max(sin(uT * 4.0 - position.x * 26.0), 0.0);";
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nuniform float uT;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n${mov}`);
+  };
+  mat.customProgramCacheKey = () => `organo-${tipo}`;
+}
+
+export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolean; rig: Rig }> = ({ visible, colores, glb, rig }) => {
   const org = useMemo(() => organos(glb ? MODELO.anatomia : ANATOMIA_CODIGO), [glb]);
   const mats = useMemo(
     () => ({
@@ -219,6 +235,10 @@ export const Organos: React.FC<{ visible: boolean; colores: Colores; glb: boolea
     }),
     [colores.intestino, colores.gusano],
   );
+  useMemo(() => {
+    animarOrgano(mats.gusano, rig, "gusano");
+    animarOrgano(mats.intestino, rig, "intestino");
+  }, [mats, rig]);
   return (
     <group visible={visible}>
       <mesh geometry={org.esofago} material={mats.esofago} />

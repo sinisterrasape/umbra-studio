@@ -10,6 +10,7 @@ import { camaraEn } from "./camara";
 import { MantisProcedural, Organos } from "./Mantis";
 import { ModeloGLB, type Estado } from "./ModeloGLB";
 import { crearMaterialRayosX } from "./rayosx";
+import { crearRig, curvaGolpe } from "./rig";
 
 const CamaraRig: React.FC = () => {
   const frame = useCurrentFrame();
@@ -91,9 +92,23 @@ const Agua: React.FC = () => {
 export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
   const frame = useCurrentFrame();
   const { width, height } = useVideoConfig();
-  const beat = tramoEn(frame).beat;
+  const { fps } = useVideoConfig();
+  const tramo = tramoEn(frame);
+  const beat = tramo.beat;
   const rayosX = !!beat.rayosX;
-  const materialRayos = useMemo(() => crearMaterialRayosX(ESTILO.rayosX), []);
+  const rig = useMemo(crearRig, []);
+  const glb = modelo.tipo === "ok";
+  const materialRayos = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 1, glb ? rig : undefined), [glb, rig]);
+
+  // animación del animal: reposo continuo (tiempo global) + acciones del plano (tiempo local)
+  const tLocal = (frame - tramo.desde) / fps;
+  const anim = beat.anim ?? {};
+  rig.uT.value = frame / fps;
+  rig.uGolpe.value = anim.ataque !== undefined ? curvaGolpe(tLocal - anim.ataque) : 0;
+  rig.uPaso.value = anim.caminar ? 1 : 0;
+  const giro = anim.cabeza ?? 0;
+  rig.uCabeza.value = giro * Math.min(tLocal / 0.8, 1);
+  const avance = anim.caminar ? 0.11 * tLocal : 0;
   const materialRayosSuave = useMemo(() => crearMaterialRayosX(ESTILO.rayosX, 0.3), []);
 
   return (
@@ -134,11 +149,11 @@ export const Escena3D: React.FC<{ modelo: Estado }> = ({ modelo }) => {
       <Suelo />
       {beat.agua ? <Agua /> : null}
       {modelo.tipo === "ok" ? (
-        <ModeloGLB escena={modelo.escena} rayosX={rayosX} materialRayos={materialRayos} />
+        <ModeloGLB escena={modelo.escena} rayosX={rayosX} materialRayos={materialRayos} rig={rig} avance={avance} />
       ) : (
         <MantisProcedural rayosX={rayosX} materialRayos={materialRayos} materialRayosSuave={materialRayosSuave} />
       )}
-      <Organos visible={rayosX} glb={modelo.tipo === "ok"} colores={{ intestino: ESTILO.intestino, gusano: ESTILO.gusano }} />
+      <Organos visible={rayosX} glb={glb} rig={rig} colores={{ intestino: ESTILO.intestino, gusano: ESTILO.gusano }} />
     </ThreeCanvas>
   );
 };
