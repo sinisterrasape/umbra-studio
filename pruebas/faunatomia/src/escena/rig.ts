@@ -60,8 +60,8 @@ vec3 rig(vec3 p) {
   float vaiven = 0.035 * sin(uT * 1.7) + 0.02 * sin(uT * 4.1);
   // armado (uGolpe < 0): la pata sube girando; zarpazo (uGolpe > 0): se estira hacia delante (+X) hacia la presa
   float arma = min(uGolpe, 0.0), lanza = max(uGolpe, 0.0);
-  q = mix(q, rotarZ(q, ${v3(Z.raptoras.pivote)}, vaiven - 0.85 * arma - 0.22 * lanza), wRaptor);
-  q += wRaptor * lanza * vec3(0.26, 0.03, 0.0);
+  q = mix(q, rotarZ(q, ${v3(Z.raptoras.pivote)}, vaiven - 0.85 * arma - 0.5 * lanza), wRaptor);
+  q += wRaptor * lanza * vec3(0.26, -0.05, 0.06);
 
   // cabeza: giro (yaw) e inclinación; antenas que ondulan
   float yaw = uCabeza + 0.10 * sin(uT * 0.7) + 0.04 * sin(uT * 2.3);
@@ -75,7 +75,7 @@ vec3 rig(vec3 p) {
   float fase = uT * 5.0 + (p.x > 0.0 ? 0.0 : 3.14159) + (lado > 0.0 ? 0.0 : 3.14159);
   float alza = max(sin(fase), 0.0);
   q.y += wPata * uPaso * 0.13 * alza;
-  q.x += wPata * uPaso * 0.07 * cos(fase);
+  q.x += wPata * uPaso * 0.035 * cos(fase);
 
   return q;
 }
@@ -101,14 +101,14 @@ export function aplicarRig(material: THREE.Material, rig: Rig): void {
 
 /**
  * Curva del golpe de caza (negativo = la pata sube y se arma; positivo = zarpazo hacia delante y abajo):
- * se arma en 0,25 s, golpea en 0,08 s, aguanta 0,15 s y vuelve en 0,5 s.
+ * se arma en 0,25 s, golpea en 0,14 s, aguanta 0,15 s y vuelve en 0,5 s.
  */
 export function curvaGolpe(t: number): number {
   const suave = (x: number) => x * x * (3 - 2 * x);
   if (t < 0) return 0;
   if (t < 0.25) return -0.55 * suave(t / 0.25);
-  if (t < 0.33) return -0.55 + 1.55 * ((t - 0.25) / 0.08);
-  if (t < 0.48) return 1;
-  if (t < 0.98) return 1 - suave((t - 0.48) / 0.5);
+  if (t < 0.39) return -0.55 + 1.55 * Math.sin(((t - 0.25) / 0.14) * Math.PI / 2);
+  if (t < 0.54) return 1;
+  if (t < 1.04) return 1 - suave((t - 0.54) / 0.5);
   return 0;
 }
