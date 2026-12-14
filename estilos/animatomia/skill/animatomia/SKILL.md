@@ -3,7 +3,7 @@ name: animatomia
 description: 'Produce de principio a fin un vídeo «Animatomía»: anatomía animal en 3D narrada en segunda persona («Eres una mantis… y un gusano te obliga a ahogarte»), con estudio azul petróleo, rayos X que dejan ver órganos y parásitos, etiquetas HUD con línea guía, ventana «● IMAGEN REAL», tarjetas de datos, escenarios 3D dinámicos (orilla, fondo del río, bajo el agua…), todo el 3D renderizado en Blender y montado con Remotion, voz neural continua. Úsala cuando el usuario pida un vídeo de Animatomía, «eres un [animal]…», anatomía o parásitos de un animal en 3D, un remake de un vídeo del canal de referencia @faunatomia3d, o «/animatomia», aunque no nombre la skill.'
 ---
 
-# Animatomía · v1.0 · generador de formato
+# Animatomía · v1.1 · generador de formato
 
 > **Arranque: sigue `PROTOCOLO.md`.** El vídeo se hace por fases con pausas para aprobar (análisis · guion ·
 > prueba en baja · entrega). Este archivo y las guías de `references/` son el manual de consulta: búscalos con
@@ -55,7 +55,9 @@ ENCUESTA INICIAL — Animatomía
 5. Escenarios (estudio + 3D: orilla, fondo del río, bajo el agua, hojarasca, cueva, cielo…):
 6. Recursos especiales que pide la historia (mapa, escala, microscopio, mito, pariente, clips reales…):
 7. Duración (por defecto ~3 min) y título:
-8. Voz (por defecto es-MX-JorgeNeural +20 %, narración continua) e idioma (por defecto solo español):
+8. Idioma y voz (por defecto español, es-MX-JorgeNeural +20 %, narración continua), formatos (vídeo largo 16:9,
+   Short vertical 9:16 o ambos) e idiomas adicionales del ZIP, con lo que lleva cada uno (audio doblado del
+   vídeo largo y/o del Short, subtítulos, metadatos). En Umbra Studio ya vienen elegidos en `umbra_opciones.json`:
 9. Nombre del canal en el cierre (por defecto ANIMATOMÍA) y pregunta final al público:
 10. ¿Algo más?
 ```
@@ -68,10 +70,20 @@ ENCUESTA INICIAL — Animatomía
   `escala`, `en`, `dura`, `fin`, `luz`, `grosor`), `etiquetas[]` (ancla en el cuerpo, punto fijo o
   `{actor: n}`), `rotulo`, `tarjeta`, `graficos[]` (`ciclo`, `polarizada`, `energia`, `semanas`, `fuente`,
   `cierre`), `imagenReal`, `lento`. Ejemplo completo: `references/ejemplo-mantis-gordiano/guion.ts`.
+- **Short vertical 9:16:** `export const SHORT: Beat[]` en el mismo guion (`[]` si no hay Short), con planos
+  propios (ids `s01`, `s02`…), 30–60 s, gancho en el primer segundo y texto condensado. Puede partir de planos del
+  vídeo largo (`vertical()` del ejemplo: cámara más lejos, cajas a la izquierda), pero el encuadre vertical es
+  estrecho: mejor de tres cuartos o de frente que de perfil. Cajas de etiqueta en fracción de 1080×1920. Los
+  gráficos `ciclo`, `polarizada`, `energia` y `semanas` están pensados para 16:9: en el Short usa etiquetas,
+  rótulos, tarjetas, `fuente`, `cierre` e IMAGEN REAL. Composición `Short`; Blender lo renderiza en vertical
+  (`npm run blender-baja-short|blender-hd-short`), revisión con `npm run fotogramas -- --short`.
 - `src/guion.ts`: tipos, colores (`ESTILO`), `MOTOR_3D = "blender"` y `MODELO` (archivo GLB, orientación a +X,
   largo, anatomía medida para órganos y anclas, crédito).
 - `src/tiempos.ts`: duración de cada plano = voz + 0,15 s; si existe `public/audio/tramos_fijos.json`, manda
-  (sirve para cambiar la voz sin volver a renderizar Blender).
+  (sirve para cambiar la voz sin volver a renderizar Blender). `TRAMOS_LARGO` / `TRAMOS_SHORT`; la variante activa
+  (`usarVariante`, `--short` en los scripts) decide qué planos leen cámara, animal y etiquetas.
+- `src/sonidos.ts`: efectos y música de cada plano (los usa el vídeo y `scripts/gen_base.py`, que monta la base sin
+  voz de los doblajes sin volver a renderizar).
 - `scripts/gen_voz.py`: edge-tts por beat, recorta silencios y acorta pausas internas a 0,15 s; con duraciones
   fijas ajusta el rate de cada frase (+5 % a +45 %) para llenar su plano.
 - `scripts/exportar_escena.ts` → `out/escena.json`: cámara, animal y actores **por fotograma**, calculados con las
@@ -79,7 +91,12 @@ ENCUESTA INICIAL — Animatomía
 - `blender/planos/video.py` (un plano por llamada), `comun.py` (estudio, luces, DOF, motion blur, AgX, grano,
   cuerpos segmentados), `globo.py`, `regla.py`, `larva_quironomido.py`; `blender/rig_animal.py` + `<animal>.rig.json`
   convierten un GLB estático en uno con esqueleto y clips (`reposo`, `andar`, `zarpazo`, `comer`, `saltar`, `flotar`).
-- `scripts/render_blender.mjs` (`npm run blender-baja|blender-hd`): renderiza todos los planos con caché por plano.
+- `scripts/render_blender.mjs` (`npm run blender-baja|blender-hd`, `--short` para el Short): renderiza todos los
+  planos con caché por plano.
+- **Doblajes y entrega** (`references/guia-localizacion.md`): `localization/<código>.json` por idioma →
+  `npm run check` → `npm run bed` / `bed-short` (base sin voz) → `npm run entrega` (`localizar.py`: doblaje
+  sincronizado con edge-tts, SRT, metadatos con fuentes y créditos, `out/Entrega_Final.zip` con la misma estructura
+  que 100vs100) → `npm run tempos` → `npm run verificar`. Con `umbra_opciones.json`, solo lo elegido.
 
 **Animal nuevo:** descarga el GLB (Sketchfab), `MODELO` con su orientación y largo, mide la anatomía (abdomen,
 recorrido del intestino, anclas) y crea `blender/<animal>.rig.json` (huesos y radios; ver el de la mantis).
@@ -98,3 +115,6 @@ Estudio 0,8–1,4 s/fotograma · orilla 0,9–1,2 · fondo del río 1,6–2,9 ·
 
 ## Historial
 - v1.0 (2026-12-14): primera versión, desde las pruebas de la mantis (three.js → Blender, voz de Jorge continua).
+- v1.1 (2026-12-14): Short vertical 9:16 (`SHORT`, composición `Short`, Blender en vertical, HUD adaptable),
+  doblajes, subtítulos y metadatos por idioma y `Entrega_Final.zip`; idioma, voz, formatos e idiomas elegidos por
+  el usuario (`umbra_opciones.json`).

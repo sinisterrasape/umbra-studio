@@ -7,7 +7,7 @@ y clips, rayos X con órganos, actores (larvas, huevos, gusano, mosquito, trucha
 la voz y los cortes.
 
   blender -b --factory-startup --python blender/planos/video.py -- --beat e05 --res 960x540 --muestras 48
-Opciones: --beat eNN (obligatorio) · --solo-fotogramas 1,60 · --desde/--hasta · --muestras N · --res AxB
+Opciones: --beat eNN (obligatorio) · --solo-fotogramas 1,60 · --desde/--hasta · --muestras N · --res AxB · --escena out/escena_short.json (Short)
 Salida: out/blender/video/<beat>/<beat>.mp4 y copia en public/blender/<beat>.mp4 (fuera de git).
 """
 import json
@@ -913,7 +913,8 @@ def main():
     id_beat = op("beat", None)
     if not id_beat:
         raise SystemExit("Falta --beat eNN")
-    datos = json.load(open(os.path.join(RAIZ, "out", "escena.json"), encoding="utf-8"))
+    # --escena out/escena_short.json para los planos del Short (vertical)
+    datos = json.load(open(os.path.join(RAIZ, op("escena", os.path.join("out", "escena.json"))), encoding="utf-8"))
     beat = next(t for t in datos["tramos"] if t["id"] == id_beat)
     fotos = beat["fotogramas"]
     args["salida"] = op("salida", os.path.join(RAIZ, "out", "blender", "video", id_beat))

@@ -12,9 +12,11 @@ Equivale a la fase C de `PROTOCOLO.md` (léelo por rangos). Lee `ESTADO.md` y ap
    `blender/<animal>.rig.json`; luego `npm run rig -- --animal <animal>`. Pieza nueva del motor → subagente `opus`.
 4. Revisa encuadres con `npm run fotogramas -- --fotogramas <lista>` (uno por plano, los arriesgados primero;
    máximo 3 rondas): etiquetas sobre su punto, nada fuera del cuerpo en rayos X, animales visibles, el HUD no tapa
-   la cabeza. Corrige solo lo necesario.
+   la cabeza. Corrige solo lo necesario. Con Short, también `npm run fotogramas -- --short` (encuadre vertical:
+   el animal entero o la parte que cuenta, cajas dentro de la imagen). Solo los formatos elegidos.
 5. Actualiza `ESTADO.md` (recursos conseguidos, piezas nuevas, incidencias).
 
-**No renderices:** al terminar tú, la plataforma lanza `npm run blender-baja` (Blender, ~1–3 s por fotograma) y
-`npm run prueba` en la GPU y enseña el vídeo al usuario. **Aprobar la prueba lanza el render final en 1080p**
+**No renderices:** al terminar tú, la plataforma lanza en la GPU, según los formatos elegidos, `npm run blender-baja`
+y `npm run prueba` (vídeo largo) y `npm run blender-baja-short` y `npm run prueba-short` (Short) (Blender, ~1–3 s
+por fotograma) y enseña los vídeos al usuario. **Aprobar la prueba lanza el render final en 1080p**
 (3–4 veces más largo): díselo al usuario en tu resumen final.

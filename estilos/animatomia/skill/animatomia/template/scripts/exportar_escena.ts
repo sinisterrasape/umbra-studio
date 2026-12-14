@@ -1,17 +1,19 @@
 // Exporta la escena del guion fotograma a fotograma para que Blender la renderice (blender/planos/video.py).
 // Una sola fuente de verdad: la cámara, la mantis y los actores salen de las mismas funciones que usan las
 // etiquetas de Remotion (camaraEn, estadoMantis, transformActor), así que lo que dibuja Blender casa con el HUD.
-//   npx tsx scripts/exportar_escena.ts            → out/escena.json
+//   npx tsx scripts/exportar_escena.ts            → out/escena.json        (vídeo largo, 1920×1080)
+//   npx tsx scripts/exportar_escena.ts --short    → out/escena_short.json  (Short, 1080×1920)
 // Coordenadas: las de three.js (Y arriba). video.py las pasa a Blender (Z arriba) con (x, y, z) → (x, −z, y).
 import { mkdirSync, writeFileSync } from "node:fs";
 import * as THREE from "three";
 import { MODELO } from "../src/guion";
-import { FPS, TRAMOS } from "../src/tiempos";
+import { FPS, MEDIDAS, TRAMOS, varianteDeArgumentos } from "../src/tiempos";
 import { camaraEn } from "../src/escena/camara";
 import { estadoMantis, matrizMantis } from "../src/escena/estado";
 import { transformActor } from "../src/escena/Animales";
 import { organos } from "../src/escena/Mantis";
 
+const variante = varianteDeArgumentos();
 const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
 const v3 = (v: THREE.Vector3) => [r4(v.x), r4(v.y), r4(v.z)];
 const m16 = (m: THREE.Matrix4) => m.elements.map(r4);
@@ -76,7 +78,8 @@ const tramos = TRAMOS.map((t) => {
 });
 
 mkdirSync(new URL("../out/", import.meta.url), { recursive: true });
-const salida = { fps: FPS, ancho: 1920, alto: 1080, modelo: MODELO.archivo, anatomia, tramos };
-writeFileSync(new URL("../out/escena.json", import.meta.url), JSON.stringify(salida));
+const salida = { fps: FPS, ancho: MEDIDAS[variante].ancho, alto: MEDIDAS[variante].alto, variante, modelo: MODELO.archivo, anatomia, tramos };
+const archivo = variante === "short" ? "escena_short.json" : "escena.json";
+writeFileSync(new URL(`../out/${archivo}`, import.meta.url), JSON.stringify(salida));
 const total = tramos.reduce((s, t) => s + t.dur, 0);
-console.log(`escena.json: ${tramos.length} planos, ${total} fotogramas (${(total / FPS).toFixed(1)} s)`);
+console.log(`${archivo}: ${tramos.length} planos, ${total} fotogramas (${(total / FPS).toFixed(1)} s)`);

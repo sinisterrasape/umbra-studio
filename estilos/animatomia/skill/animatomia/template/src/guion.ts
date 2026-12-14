@@ -98,7 +98,7 @@ export type Etiqueta = {
   /** punto del cuerpo de la mantis o un punto fijo de la escena */
   /** punto del cuerpo de la mantis, punto fijo de la escena o un actor del plano (sigue su recorrido) */
   ancla: Ancla | V3 | { actor: number; desfase?: V3 };
-  /** posición de la caja en pantalla, en fracción de 1920×1080 */
+  /** posición de la caja en pantalla, en fracción del ancho y el alto (1920×1080 en el vídeo largo, 1080×1920 en el Short) */
   caja: [number, number];
   /** segundos desde que empieza el plano */
   en: number;
@@ -159,7 +159,8 @@ export const ESTILO = {
 export const MOTOR_3D: "three" | "blender" = "blender";
 
 // El guion de cada vídeo vive en src/guiones/<id>.ts; aquí se elige cuál se renderiza.
-export { GUION, TITULO, CANAL } from "./guiones/activo";
+// GUION = vídeo largo horizontal 16:9; SHORT = Short vertical 9:16 (sus propios planos, ids «s01»…; [] si no hay).
+export { GUION, SHORT, TITULO, CANAL } from "./guiones/activo";
 
 /**
  * Modelo 3D del animal. Si public/modelos/<archivo> existe se usa; si no, la mantis hecha por código.

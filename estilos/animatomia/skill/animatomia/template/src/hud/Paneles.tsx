@@ -5,7 +5,10 @@ import { CONDENSADA, DIN, SANS } from "./fuentes";
 
 /** Rótulo grande («¿POR QUÉ?»): texto suelto blanco y dorado con brillo, sin caja (como en la referencia). */
 export const Rotulo: React.FC<{ texto: string; t: number }> = ({ texto, t }) => {
-  const { fps } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
+  // en vertical (Short) la letra se ajusta al ancho y el rótulo baja un poco
+  const vertical = height > width;
+  const tam = Math.min(170, Math.round((width - 80) / Math.max(texto.length * 0.56, 1)));
   if (t < 0) return null;
   const s = spring({ frame: t, fps, config: { damping: 11, stiffness: 200 } });
   const brillo = `0 0 18px rgba(255, 197, 72, 0.55), 0 0 60px rgba(255, 197, 72, 0.25), 0 6px 18px rgba(0,0,0,0.6)`;
@@ -16,11 +19,11 @@ export const Rotulo: React.FC<{ texto: string; t: number }> = ({ texto, t }) => 
         position: "absolute",
         left: 0,
         right: 0,
-        top: 150,
+        top: vertical ? 260 : 150,
         textAlign: "center",
         fontFamily: DIN,
         fontWeight: 800,
-        fontSize: 170,
+        fontSize: tam,
         letterSpacing: "0.01em",
         color: "#FFFFFF",
         textShadow: brillo,
@@ -48,7 +51,7 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
   // la cifra cuenta hacia arriba al ritmo de la barra (×1 → ×3)
   const m = cifra.match(/^(\D*)(\d+)(\D*)$/);
   const cifraAnimada = m && Number(m[2]) > 0 ? `${m[1]}${Math.max(1, Math.round(Number(m[2]) * Math.max(barra, 1 / Number(m[2]))))}${m[3]}` : cifra;
-  const w = pantalla ? width - 120 : 620;
+  const w = pantalla ? width - 120 : Math.min(620, width - 120);
   // barras por defecto: mantis 1× frente a gusano 3×; cada barra crece con la animación hasta su fracción
   const filas: [string, number, string][] = (barras ?? [
     ["MANTIS", 1 / 3, "#9BD46A"],
@@ -63,7 +66,7 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
         backgroundImage: `linear-gradient(rgba(128,231,254,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(128,231,254,0.06) 1px, transparent 1px), linear-gradient(160deg, ${ESTILO.tarjetaDe}, ${ESTILO.tarjetaA})`,
         backgroundSize: "60px 60px, 60px 60px, 100% 100%",
       }
-    : { left: width - w - 90 + interpolate(s, [0, 1], [260, 0]), top: 250 };
+    : { left: width - w - (width < height ? 60 : 90) + interpolate(s, [0, 1], [260, 0]), top: width < height ? 330 : 250 };
   return (
     <div
       style={{
@@ -116,7 +119,7 @@ export const ImagenReal: React.FC<{ archivo: string; t: number; zoom?: number; c
   const existe = useExiste(`real/${archivo}`);
   if (t < 0) return null;
   const s = spring({ frame: t, fps, config: { damping: 15, stiffness: 160 } });
-  const w = Math.round(width * 0.32);
+  const w = Math.round(width * (height > width ? 0.62 : 0.32));
   const h = Math.round((w * 9) / 16);
   return (
     <div

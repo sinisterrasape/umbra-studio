@@ -1,7 +1,7 @@
 {
   "id": "animatomia",
   "nombre": "Animatomía",
-  "descripcion": "Anatomía animal en 3D narrada en segunda persona: rayos X con órganos y parásitos, etiquetas HUD, IMAGEN REAL y escenarios 3D. Todo el 3D en Blender, montaje en Remotion, voz neural continua.",
+  "descripcion": "Anatomía animal en 3D narrada en segunda persona: rayos X con órganos y parásitos, etiquetas HUD, IMAGEN REAL y escenarios 3D. Todo el 3D en Blender, montaje en Remotion, voz neural continua. Vídeo largo y/o Short vertical, doblajes y subtítulos en los idiomas que elijas.",
   "miniatura": "miniatura.jpg",
   "skill": "skill/animatomia",
   "plantilla": "skill/animatomia/template",
@@ -38,12 +38,33 @@
       "esfuerzo": "medium",
       "instrucciones": "fases/prueba.md",
       "local": [
-        "npm run blender-baja",
-        "npm run prueba"
+        {
+          "comando": "npm run blender-baja",
+          "si": "horizontal"
+        },
+        {
+          "comando": "npm run prueba",
+          "si": "horizontal"
+        },
+        {
+          "comando": "npm run blender-baja-short",
+          "si": "vertical"
+        },
+        {
+          "comando": "npm run prueba-short",
+          "si": "vertical"
+        }
       ],
       "recurso": "gpu",
       "entregables": [
-        "out/prueba_baja.mp4"
+        {
+          "ruta": "out/prueba_baja.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "out/short_baja.mp4",
+          "si": "vertical"
+        }
       ]
     },
     "entrega": {
@@ -52,16 +73,58 @@
       "esfuerzo": "medium",
       "instrucciones": "fases/entrega.md",
       "local": [
-        "npm run blender-hd",
-        "npm run master",
+        {
+          "comando": "npm run blender-hd",
+          "si": "horizontal"
+        },
+        {
+          "comando": "npm run master",
+          "si": "horizontal"
+        },
+        {
+          "comando": "npm run blender-hd-short",
+          "si": "vertical"
+        },
+        {
+          "comando": "npm run short",
+          "si": "vertical"
+        },
+        "npm run tiempos-audio",
+        {
+          "comando": "npm run bed",
+          "si": [
+            "horizontal",
+            "doblaje"
+          ]
+        },
+        {
+          "comando": "npm run bed-short",
+          "si": [
+            "vertical",
+            "doblaje"
+          ]
+        },
+        "npm run entrega",
+        {
+          "comando": "npm run tempos",
+          "si": "doblaje"
+        },
         "node {estilo}/scripts/mover_renders.mjs"
       ],
       "recurso": "gpu",
       "entregables": [
-        "renders/video_master.mp4",
-        "renders/descripcion.txt"
+        "out/Entrega_Final.zip",
+        {
+          "ruta": "renders/video_master.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "renders/short_01.mp4",
+          "si": "vertical"
+        }
       ],
-      "pausa": false
+      "pausa": false,
+      "verificar": "npm run verificar"
     }
   },
   "herramientas_permitidas": [
@@ -89,5 +152,12 @@
     "Bash(mkdir *)",
     "Bash(cp *)",
     "mcp__blender"
-  ]
+  ],
+  "entrega": {
+    "formatos": [
+      "horizontal",
+      "vertical"
+    ],
+    "bloquear_tras": "prueba"
+  }
 }
