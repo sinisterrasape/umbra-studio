@@ -21,18 +21,20 @@
 - Fiel al workflow de la skill: el proyecto lo crea su `nuevo_video.py` (campo `crear` de estilo.json); subtítulos
   de yt-dlp de UN idioma por petición (`<idioma>-orig`, según info.json); PYTHONIOENCODING=utf-8 en todo.
 
+- **Opciones de entrega por vídeo** (2026-12-14): formatos, idioma, voz (muestras en datos/muestras) e idiomas
+  adicionales; `proyectos/opciones.ts`, `componentes/OpcionesEntrega.tsx`, comandos condicionales en estilo.json y
+  `umbra_opciones.json`. Animatomía ya tiene Short 9:16, doblajes, subtítulos y ZIP (skill v1.1).
+
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
-  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API). `servidor-demo.ts`: demo en :4318 sin gastar uso.
-- Verificado: YouTube, Instagram (post público), Facebook y archivo local descargan; flujo completo en el navegador.
+  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`. `servidor-demo.ts`: demo en :4318. Verificado: YouTube, Instagram, Facebook y archivo local.
 
 ## Pendiente / avisos
-- Arrancar SIEMPRE con iniciar.cmd (ventana propia): si el servidor es hijo de una sesión de Claude, muere al cerrarla
-  («Failed to fetch», 2026-12-04). La web avisa si está caída y se reconecta sola; /api/salud; errores en datos/errores.log.
-- Inicio de sesión integrado: Inicio/Nuevo muestran «Conecta tu cuenta de Claude» (bloquea crear sin sesión); el botón
-  abre una ventana con `claude auth login --claudeai` y la web consulta `/api/claude/sesion` cada 3 s. Una fase
-  parada por «sin sesión» reintenta sola al conectar. Aún sin sesión (2026-12-04): no se ha probado `claude -p` real.
-- TikTok: `curl_cffi` instalado (2026-12-04); descarga OK (algunos posts concretos están bloqueados por región).
-- Whisper no forma parte del workflow (usa subtítulos de yt-dlp). Solo se usaría como respaldo si estuviera instalado.
+- Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta.
+- Inicio de sesión integrado («Conecta tu cuenta de Claude», `claude auth login --claudeai`, sondeo cada 3 s; una fase
+  parada «sin sesión» sigue sola al conectar).
+- TikTok: `curl_cffi` instalado; descarga OK (algunos posts, bloqueados por región). Whisper solo de respaldo.
 - Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).
 - Después del MVP: instalador, Tauri. Animatomía: falta su prueba E2E desde Umbra con otro animal.
+- Sin probar en el PC (2026-12-14): muestras de voz y doblajes reales con edge-tts (aquí no hay red a Bing) y el Short
+  de Animatomía en Blender; cambios de la skill aún no copiados a los repos skill-animatomia / skill-100vs100.
