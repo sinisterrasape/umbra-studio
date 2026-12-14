@@ -1,0 +1,201 @@
+// Animatomía · tipos del guion, colores del estilo y modelo del animal protagonista.
+// El guion de cada vídeo vive en src/guiones/<id>.ts (activo.ts elige cuál). Un beat = un plano.
+// Texto propio (nunca copiado de la referencia). scripts/gen_voz.py lee public/audio/guion.json (`npm run voz`).
+
+export type V3 = [number, number, number];
+
+/** Punto del cuerpo al que apuntan las etiquetas (espacio del modelo normalizado: cabeza en +X). */
+export type Ancla = "cabeza" | "ojo" | "pata" | "torax" | "abdomen" | "gusano" | "intestino" | "ala" | "punta";
+
+export type Camara = {
+  /** posición al empezar y al acabar el plano (push-in / órbita lenta) */
+  desde: V3;
+  hasta: V3;
+  /** punto al que mira (al empezar y al acabar) */
+  mira: V3;
+  mira2?: V3;
+  fov?: number;
+  /** órbita alrededor del punto al que mira, en radianes a lo largo del plano (la cámara nunca está quieta) */
+  orbita?: number;
+};
+
+/** Animación del animal en el plano (además del reposo: respiración, antenas, vaivén). */
+export type Anim = {
+  /** camina hacia +X (pasos alternos y avance lento) */
+  caminar?: boolean;
+  /** segundo del plano en que da el golpe de caza con las patas raptoras */
+  ataque?: number;
+  /** giro de la cabeza en radianes (+ = hacia la cámara si está a la derecha) */
+  cabeza?: number;
+  /** clip de Blender fijo para todo el plano (reposo, andar, zarpazo, comer, saltar, flotar) */
+  clip?: string;
+  /** salto: segundo del plano en que se impulsa, punto de llegada (espacio de la escena) y altura del arco */
+  salto?: { en: number; hasta: V3; altura: number };
+};
+
+/** Escenarios del estilo (todos en 3D salvo el estudio, que es un fondo 2D con bokeh). */
+export type Escenario = "estudio" | "orilla" | "fondo_rio" | "bajo_superficie";
+
+/** La mantis protagonista en el plano: dónde está y cómo está girada (y = suelo del escenario). */
+export type MantisCfg = {
+  pos?: V3;
+  /** giro sobre la vertical (radianes); 0 = cabeza hacia +X */
+  rot?: number;
+  /** inclinación (radianes, + = cabeza arriba), p. ej. trepando por la piedra */
+  inclina?: number;
+  /** recorrido lineal durante el plano (caminar o trepar hasta aquí) */
+  hasta?: V3;
+  oculta?: boolean;
+  /** segundo del plano en que desaparece (se la come un pez) */
+  desaparece?: number;
+};
+
+/** Estado del gusano dentro de la mantis en rayos X. */
+export type GusanoDentro = {
+  fase: "capsula" | "larva" | "enrollado";
+  /** fracción del gusano ya crecido al empezar y al acabar el plano (0-1) */
+  crecer?: [number, number];
+};
+
+/** Otros animales u objetos del plano, hechos por código (o un GLB si existe en public/modelos/). */
+export type Actor = {
+  tipo: "gusano" | "huevos" | "larva_gordiano" | "larva_quironomido" | "pupa" | "mosquito" | "capsula" | "trucha" | "presa";
+  pos: V3;
+  /** recorrido durante el plano (nadar, volar, salir) */
+  hasta?: V3;
+  /** giro sobre la vertical (radianes, 0 = mirando a +X) */
+  rot?: number;
+  escala?: number;
+  /** segundo del plano en que aparece */
+  en?: number;
+  /** gusano saliendo: longitud visible que crece de 0 a 1 entre `en` y `en + dura` */
+  dura?: number;
+  /** segundo del plano en que desaparece */
+  fin?: number;
+  rayosX?: boolean;
+  /** segundo recorrido tras llegar a `hasta` (hasta el final del plano), p. ej. alejarse tras comer */
+  luego?: V3;
+  /** inclina el morro hacia donde se mueve (subir/bajar), p. ej. un pez que ataca hacia arriba */
+  inclinar?: boolean;
+  /** luz de relleno que sigue al actor (intensidad), para que no se pierda en fondos oscuros */
+  luz?: number;
+  /** grosor del gusano (radio del tubo) */
+  grosor?: number;
+};
+
+/** Infografías 2D de pantalla completa o en recuadro. */
+export type Grafico =
+  | { tipo: "ciclo"; en: number }
+  | { tipo: "polarizada"; en: number }
+  | { tipo: "energia"; en: number }
+  | { tipo: "semanas"; en: number; hasta: number }
+  | { tipo: "fuente"; en: number; texto: string }
+  | { tipo: "cierre"; en: number; pregunta: string };
+
+export type Etiqueta = {
+  texto: string;
+  sub?: string;
+  /** punto del cuerpo de la mantis o un punto fijo de la escena */
+  /** punto del cuerpo de la mantis, punto fijo de la escena o un actor del plano (sigue su recorrido) */
+  ancla: Ancla | V3 | { actor: number; desfase?: V3 };
+  /** posición de la caja en pantalla, en fracción de 1920×1080 */
+  caja: [number, number];
+  /** segundos desde que empieza el plano */
+  en: number;
+  color?: string;
+  /** tamaño de letra del título (por defecto 64) */
+  tam?: number;
+};
+
+export type Beat = {
+  id: string;
+  texto: string;
+  camara: Camara;
+  escenario?: Escenario;
+  /** luz del escenario exterior */
+  luz?: "atardecer" | "mediodia";
+  mantis?: MantisCfg;
+  gusano?: GusanoDentro;
+  actores?: Actor[];
+  graficos?: Grafico[];
+  rayosX?: boolean;
+  anim?: Anim;
+  /** decorado extra del plano: agua delante de la mantis */
+  agua?: boolean;
+  /** rótulo grande centrado («¿POR QUÉ?»): texto suelto con brillo, sin caja */
+  rotulo?: { texto: string; en: number };
+  etiquetas?: Etiqueta[];
+  /** ralentí: la animación del animal va a esta velocidad (0.35 = cámara lenta) */
+  lento?: number;
+  tarjeta?: { titulo: string; cifra: string; detalle: string; en: number; pantalla?: boolean; barras?: [string, number, string][] };
+  /** ventana «● IMAGEN REAL»: archivo en public/real/ (si falta, se ve un marcador de posición) */
+  imagenReal?: { archivo: string; en: number; zoom?: number; credito?: string };
+};
+
+export const ESTILO = {
+  /** degradado radial medido en las referencias */
+  fondoCentro: "#133942",
+  fondoBorde: "#000C14",
+  bokeh: "#7FE3FF",
+  /** color de la carcasa en rayos X (cambia por vídeo en las referencias: cian, verde, ámbar…) */
+  rayosX: "#7DFF9A",
+  acento: "#4FE3FF",
+  tarjetaDe: "#08192B",
+  tarjetaA: "#102F48",
+  tarjetaTitulo: "#80E7FE",
+  tarjetaCifra: "#FFC548",
+  imagenRealPunto: "#FF484F",
+  intestino: "#EF5B24",
+  gusano: "#E3CB93",
+  cuerpo: "#557F2A",
+  ojo: "#46702A",
+  ala: "#7FA14A",
+};
+
+/**
+ * Motor del 3D: "blender" usa el vídeo de cada plano renderizado por blender/planos/video.py (public/blender/<id>.mp4)
+ * y Remotion solo pone HUD, voz y cortes; si falta el vídeo de un plano, ese plano se dibuja con three.js.
+ */
+export const MOTOR_3D: "three" | "blender" = "blender";
+
+// El guion de cada vídeo vive en src/guiones/<id>.ts; aquí se elige cuál se renderiza.
+export { GUION, TITULO, CANAL } from "./guiones/activo";
+
+/**
+ * Modelo 3D del animal. Si public/modelos/<archivo> existe se usa; si no, la mantis hecha por código.
+ * El GLB se normaliza: se gira con `rotacion` para que la cabeza mire a +X, se escala a `largo` y se apoya
+ * en la hoja. `ajuste` mueve el modelo para que los órganos (por código) queden dentro del abdomen.
+ */
+export type Anatomia = {
+  /** abdomen: base (junto al tórax), giro en Z (negativo = punta trasera levantada), largo hacia -X y radio */
+  abdomen: { pos: V3; rotZ: number; largo: number; radio: number };
+  /** recorrido del intestino desde la boca hasta la base del abdomen */
+  frente: V3[];
+  /** anclas de las etiquetas fuera del abdomen (las de abdomen, gusano y ala se calculan con el abdomen) */
+  anclas: { cabeza: V3; ojo: V3; pata: V3; torax: V3; intestino: V3 };
+};
+
+/** Medidas de la mantis por código. */
+export const ANATOMIA_CODIGO: Anatomia = {
+  abdomen: { pos: [-0.08, 0.02, 0], rotZ: -0.12, largo: 1.15, radio: 0.2 },
+  frente: [[0.86, 0.44, 0], [0.6, 0.34, 0], [0.3, 0.2, 0], [0.05, 0.06, 0]],
+  anclas: { cabeza: [0.84, 0.56, 0], ojo: [0.86, 0.6, 0.15], pata: [0.93, 0.32, 0.09], torax: [0.35, 0.24, 0], intestino: [0.12, 0.08, 0] },
+};
+
+export const MODELO = {
+  /** GLB con esqueleto y clips hechos en Blender (blender/rig_animal.py); si falta, se usa el estático + rig por shader */
+  archivo: "mantis_anim.glb",
+  normalizado: true,
+  /** el GLB de Sketchfab viene con la mantis a lo largo de Z: un cuarto de vuelta deja la cabeza en +X */
+  rotacion: [0, Math.PI / 2, 0] as V3,
+  largo: 2.3,
+  ajuste: [0, 0, 0] as V3,
+  /** medidas tomadas de la silueta del GLB ya normalizado (abdomen de x -1,15 a -0,05; protórax erguido) */
+  anatomia: {
+    abdomen: { pos: [-0.06, 0.03, 0], rotZ: -0.04, largo: 1.05, radio: 0.145 },
+    frente: [[0.2, 0.76, 0], [0.08, 0.62, 0], [0.03, 0.35, 0], [-0.03, 0.1, 0]],
+    anclas: { cabeza: [0.08, 0.8, 0], ojo: [0.1, 0.82, 0.05], pata: [0.42, 0.62, 0.15], torax: [0.03, 0.45, 0], intestino: [-0.22, 0.03, 0] },
+  } as Anatomia,
+  /** crédito para la descripción del vídeo (CC-BY 4.0) */
+  credito: "«Praying Mantis» de VirReal4 (https://sketchfab.com/3d-models/praying-mantis-ec088115ec8746d79c41f2db69665f15), CC BY 4.0",
+};

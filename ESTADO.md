@@ -15,6 +15,8 @@
   documento, vídeos, Aprobar / Pedir cambios / Reintentar (sigue desde el comando local que falló, etapa `local:N`) / Cancelar, chat en vivo), Ajustes.
 - `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git
   ni `localization/cache`).
+- `estilos/animatomia` (2026-12-14): segundo estilo, anatomía animal 3D (Blender renderiza el 3D, Remotion el HUD/voz).
+  Skill = copia de github.com/sinisterrasape/skill-animatomia; necesita Blender 4.2+ en el PC (variable BLENDER).
 - Las fases se lanzan con `--setting-sources user` para que este CLAUDE.md no entre en ellas.
 - Fiel al workflow de la skill: el proyecto lo crea su `nuevo_video.py` (campo `crear` de estilo.json); subtítulos
   de yt-dlp de UN idioma por petición (`<idioma>-orig`, según info.json); PYTHONIOENCODING=utf-8 en todo.
@@ -33,4 +35,4 @@
 - TikTok: `curl_cffi` instalado (2026-12-04); descarga OK (algunos posts concretos están bloqueados por región).
 - Whisper no forma parte del workflow (usa subtítulos de yt-dlp). Solo se usaría como respaldo si estuviera instalado.
 - Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).
-- Después del MVP: instalador, segundo estilo, Tauri.
+- Después del MVP: instalador, Tauri. Animatomía: falta su prueba E2E desde Umbra con otro animal.

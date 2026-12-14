@@ -1,0 +1,16 @@
+node_modules/
+out/
+public/audio/voz/*.wav
+public/audio/sfx/*.wav
+public/real/*.mp4
+.voces/
+public/modelos/temp/
+blender/temp/
+public/blender/
+blender/planos/__pycache__/
+public/real/
+# modelos descargados para cada vídeo (Sketchfab, Poly Haven, Poly Pizza…): se usan y se borran; nunca a git
+public/modelos/*.glb
+public/modelos/*.gltf
+recursos/
+guion_para_aprobar.md
