@@ -75,8 +75,12 @@ def main():
     if "--sin-npm" not in sys.argv:
         npm = shutil.which("npm") or "npm"
         r = subprocess.run([npm, "ci", "--no-audit", "--no-fund"], cwd=dst, shell=os.name == "nt")
-        if r.returncode != 0:
-            problemas.append("npm ci falló")
+        if r.returncode != 0 or not (dst / "node_modules" / "three").is_dir():
+            # Sin dependencias el proyecto no puede generar voz, escena ni render: se detiene aquí
+            # (antes solo avisaba y el fallo salía mucho después, en «Cannot find module 'three'»).
+            print("ERROR: «npm ci» no instaló las dependencias del proyecto (código "
+                  f"{r.returncode}). Revisa el mensaje de npm de arriba y repite la creación.", file=sys.stderr)
+            sys.exit(1)
 
     if problemas:
         print("Avisos:\n- " + "\n- ".join(problemas))
