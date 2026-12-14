@@ -1,0 +1,93 @@
+{
+  "id": "animatomia",
+  "nombre": "Animatomía",
+  "descripcion": "Anatomía animal en 3D narrada en segunda persona: rayos X con órganos y parásitos, etiquetas HUD, IMAGEN REAL y escenarios 3D. Todo el 3D en Blender, montaje en Remotion, voz neural continua.",
+  "miniatura": "miniatura.jpg",
+  "skill": "skill/animatomia",
+  "plantilla": "skill/animatomia/template",
+  "crear": [
+    "python",
+    "{skill}/scripts/nuevo_video.py",
+    "{trabajo}"
+  ],
+  "fases": {
+    "analisis": {
+      "titulo": "Análisis",
+      "modelo": "opus",
+      "esfuerzo": "high",
+      "instrucciones": "fases/analisis.md",
+      "documento": "analisis.md"
+    },
+    "guion": {
+      "titulo": "Guion",
+      "modelo": "opus",
+      "esfuerzo": "high",
+      "instrucciones": "fases/guion.md",
+      "local": [
+        "npm run preparar"
+      ],
+      "recurso": "cpu",
+      "documento": "guion_para_aprobar.md",
+      "entregables": [
+        "guion_para_aprobar.md"
+      ]
+    },
+    "prueba": {
+      "titulo": "Prueba en baja",
+      "modelo": "sonnet",
+      "esfuerzo": "medium",
+      "instrucciones": "fases/prueba.md",
+      "local": [
+        "npm run blender-baja",
+        "npm run prueba"
+      ],
+      "recurso": "gpu",
+      "entregables": [
+        "out/prueba_baja.mp4"
+      ]
+    },
+    "entrega": {
+      "titulo": "Entrega",
+      "modelo": "sonnet",
+      "esfuerzo": "medium",
+      "instrucciones": "fases/entrega.md",
+      "local": [
+        "npm run blender-hd",
+        "npm run master",
+        "node {estilo}/scripts/mover_renders.mjs"
+      ],
+      "recurso": "gpu",
+      "entregables": [
+        "renders/video_master.mp4",
+        "renders/descripcion.txt"
+      ],
+      "pausa": false
+    }
+  },
+  "herramientas_permitidas": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "TodoWrite",
+    "Agent",
+    "Task",
+    "Bash(npm run *)",
+    "Bash(npx *)",
+    "Bash(node *)",
+    "Bash(python *)",
+    "Bash(edge-tts *)",
+    "Bash(ffmpeg *)",
+    "Bash(ffprobe *)",
+    "Bash(blender *)",
+    "Bash(grep *)",
+    "Bash(tail *)",
+    "Bash(head *)",
+    "Bash(ls *)",
+    "Bash(sed -n *)",
+    "Bash(mkdir *)",
+    "Bash(cp *)",
+    "mcp__blender"
+  ]
+}

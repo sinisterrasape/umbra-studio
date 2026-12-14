@@ -1,6 +1,6 @@
-"""Voz del narrador: edge-tts (por defecto, es-ES-AlvaroNeural, gratis) o Piper (FAUNA_MOTOR=piper). Una pista por beat.
+"""Voz del narrador: edge-tts (por defecto es-MX-JorgeNeural a +20 %, la de 100vs100; gratis) o Piper (ANIMA_MOTOR=piper). Una pista por beat.
 
-Uso (desde pruebas/faunatomia):
+Uso (desde la carpeta del vídeo):
   npm run voz            (exporta public/audio/guion.json y ejecuta este script)
   python scripts/gen_voz.py --sin-voz   (sin Piper: escribe solo duraciones estimadas, 2,6 palabras/s)
 
@@ -19,15 +19,15 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parent.parent
 AUDIO = RAIZ / "public" / "audio"
 VOZ_DIR = AUDIO / "voz"
-MOTOR = os.environ.get("FAUNA_MOTOR", "edge")
-VOZ = os.environ.get("FAUNA_VOZ", "es-MX-JorgeNeural" if MOTOR == "edge" else "es_ES-davefx-medium")
+MOTOR = os.environ.get("ANIMA_MOTOR", "edge")
+VOZ = os.environ.get("ANIMA_VOZ", "es-MX-JorgeNeural" if MOTOR == "edge" else "es_ES-davefx-medium")
 # edge-tts: velocidad relativa (Álvaro a -4% iba a 2,9 palabras/s; -14% ≈ 2,5, como el canal)
-RATE = os.environ.get("FAUNA_RATE", "+20%")  # Jorge a +20 %, como 100vs100
+RATE = os.environ.get("ANIMA_RATE", "+20%")  # Jorge a +20 %, como 100vs100
 # si existe public/audio/tramos_fijos.json, cada frase se ajusta (rate entre +5 % y +45 %) para llenar su plano
 RATE_MIN, RATE_MAX = 5, 45
 HOLGURA = (0.6, 0.1)  # la voz dura entre fotogramas/30 − 0,6 s y fotogramas/30 − 0,1 s
 # las referencias van a ≈2,6 palabras/s; con davefx, 1,3 da ≈2,7 de media (0,92 daba 3,6: demasiado rápido)
-VELOCIDAD = float(os.environ.get("FAUNA_LENGTH_SCALE", "1.3"))
+VELOCIDAD = float(os.environ.get("ANIMA_LENGTH_SCALE", "1.3"))
 PALABRAS_SEG = 2.5
 FFMPEG = os.environ.get("REA_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("REA_FFPROBE", "ffprobe")

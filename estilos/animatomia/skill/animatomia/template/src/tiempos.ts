@@ -3,8 +3,8 @@ import fijosJson from "../public/audio/tramos_fijos.json";
 import { GUION, type Beat } from "./guion";
 
 export const FPS = 30;
-/** aire tras cada frase (las referencias cortan con la voz, casi sin pausas) */
-const AIRE = 0.35;
+/** aire tras cada frase: narración continua (la siguiente frase entra nada más cortar) */
+const AIRE = 0.15;
 const MINIMO = 2.4;
 
 type Voz = { archivo: string | null; duracion: number };

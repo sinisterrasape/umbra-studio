@@ -1,0 +1,9 @@
+node_modules/
+out/
+renders/
+public/audio/voz/
+public/blender/
+public/real/
+public/modelos/temp/
+blender/temp/
+__pycache__/

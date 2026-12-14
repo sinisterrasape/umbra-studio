@@ -1,6 +1,6 @@
-// Guion de la prueba de 30 s: gancho + un paso con rayos X.
-// Texto propio (no copiado de las referencias). Un beat = un plano (≈ 4-5 s, como en las referencias).
-// scripts/gen_voz.py lee este archivo (vía scripts/guion.json, que se exporta con `npm run voz`).
+// Animatomía · tipos del guion, colores del estilo y modelo del animal protagonista.
+// El guion de cada vídeo vive en src/guiones/<id>.ts (activo.ts elige cuál). Un beat = un plano.
+// Texto propio (nunca copiado de la referencia). scripts/gen_voz.py lee public/audio/guion.json (`npm run voz`).
 
 export type V3 = [number, number, number];
 

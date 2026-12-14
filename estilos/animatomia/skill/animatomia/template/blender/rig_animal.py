@@ -1,5 +1,5 @@
 """
-Faunatomía · rig y animación de un animal con Blender (gratis, sin interfaz).
+Animatomía · rig y animación de un animal con Blender (gratis, sin interfaz).
 
 Uso (Blender instalado en el PC, fuera del proyecto):
     blender --background --factory-startup --python blender/rig_animal.py -- <entrada.glb> <rig.json> <salida.glb>
