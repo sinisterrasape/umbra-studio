@@ -251,10 +251,12 @@ def piedra(nombre, escala, semilla, techo=None, sub=5, mat=None):
     off = Vector((semilla * 3.1, semilla * 1.7, semilla * 2.3))
     for v in bm.verts:
         d = v.co.normalized()
-        r = 1.0 + 0.22 * noise.fractal(d * 1.4 + off, 0.6, 2.0, 4) + 0.04 * noise.noise(d * 7 + off)
+        r = 1.0 + 0.3 * noise.fractal(d * 1.4 + off, 0.6, 2.0, 4) + 0.04 * noise.noise(d * 7 + off)
         p = Vector((d.x * escala[0], d.y * escala[1], d.z * escala[2])) * r
         if techo is not None and p.z > techo:
-            p.z = techo + 0.015 * noise.noise(p * 6 + off)
+            # cima comprimida, no cortada: queda redondeada y casi plana donde se apoya la mantis
+            h = 0.22
+            p.z = techo + h * math.tanh((p.z - techo) / h) + 0.02 * noise.noise(p * 5 + off)
         v.co = p
     me = bpy.data.meshes.new(nombre)
     bm.to_mesh(me)
@@ -437,10 +439,11 @@ def escenario_orilla(luz):
         "mediodia": dict(arriba="#2f6fb8", horizonte="#cfe5f2", sol=(0.25, 0.3, 0.92), color_sol="#ffffff", fuerza=4.0, agua="#0b3440", bruma=(0.8, 0.9, 1.0)),
     }[luz]
     mundo_degradado(L["arriba"], L["horizonte"], 1.0)
-    sol(L["sol"], L["color_sol"], L["fuerza"])
+    s_ob = sol(L["sol"], L["color_sol"], L["fuerza"] * 0.8, angulo=6.0)
+    s_ob.visible_glossy = False  # sin destello blanco del sol en el agua: refleja solo el cielo
     roca = material_roca(oscurecer=0.6, escala=0.9)
     # la piedra de la mantis: cima plana en z = -0.4 (el suelo del escenario), base bajo el agua
-    piedra("Piedra grande", (1.9, 1.5, 1.9), 3, techo=0.0, mat=roca).location = (0, 0, -0.4)
+    piedra("Piedra grande", (1.8, 1.5, 1.9), 3, techo=-0.2, mat=roca).location = (0, 0, -0.38)
     # relleno cálido desde el lado de la cámara: la mantis no queda en silueta pura a contraluz
     C.luz_area("Relleno orilla", (1.5, -5.0, 1.5), (0.5, 0, 0.0), (1.0, 0.8, 0.62), 450, 3.0)
     rnd = random.Random(11)
@@ -454,7 +457,7 @@ def escenario_orilla(luz):
     bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, -1.6))
     agua = bpy.context.object
     agua.name = "Agua"
-    C.asignar(agua, material_agua_superficie(L["agua"], 0.03))
+    C.asignar(agua, material_agua_superficie(L["agua"], 0.09))
     # otra orilla en la bruma: lomas oscuras y árboles
     m_orilla = C.material("Otra orilla", "#1c2a22", rugosidad=1.0)
     m_arbol = C.material("Árboles", "#24331f", rugosidad=0.95)
@@ -555,16 +558,33 @@ def escenario_fondo_rio(z=-0.4, densidad=0.06, luz_arriba=5.0):
     C.polvo((0, 1.5, z + 1.0), (6, 5, 2.4), cantidad=90, radio=0.008, fuerza=0.6, color=(0.7, 0.9, 0.85), deriva=(0.03, 0.01, 0.02))
 
 
+def agua_turquesa():
+    """Agua turquesa densa: absorbe más de lo que dispersa (no lechosa) y esconde el horizonte del fondo."""
+    vol = volumen("Agua", (0, 0, -6.003), (200, 200, 12), (0.06, 0.42, 0.42), 0.11, 0.55)
+    pv = next(n for n in vol.active_material.node_tree.nodes if n.type == "PRINCIPLED_VOLUME")
+    pv.inputs["Absorption Color"].default_value = (0.35, 0.85, 0.8, 1)
+    return vol
+
+
 def escenario_bajo_superficie():
-    mundo_degradado("#5d9cc9", "#f6dcb4", 2.2)
-    sol((-0.3, 0.4, 0.86), "#fff2da", 4.0)
+    mundo_degradado("#3f7fb0", "#a9cfd8", 0.7)
+    s_ob = sol((-0.3, 0.4, 0.86), "#fff2da", 3.0, angulo=18.0)
+    # el sol no se ve como disco a través de la superficie: queda la mancha difusa de la ventana de Snell
+    s_ob.visible_transmission = False
+    s_ob.visible_glossy = False
     bpy.ops.mesh.primitive_plane_add(size=120, location=(0, 0, 0))
     sup = bpy.context.object
     sup.name = "Superficie"
     C.asignar(sup, material_agua_superficie("#ffffff", 0.02, desde_abajo=True))
-    volumen("Agua", (0, 0, -4.503), (60, 60, 9), (0.2, 0.55, 0.55), 0.05, 0.6)
-    lecho_rio(-6.0)
+    agua_turquesa()
+    lecho_rio(-6.0, tam=240)
     rayos_luz(-0.05, n=7, energia=1500)
+    # contorno frío desde abajo: la mantis que flota se lee contra la superficie
+    C.luz_area("Contorno mantis", (0.6, 2.4, -0.5), (0, 0, 0.3), (0.6, 0.9, 1.0), 120, 3.0)
+    # bajo el agua la superficie hace de espejo (reflexión total): las lámparas no deben verse reflejadas
+    for o in bpy.context.scene.objects:
+        if o.type == "LIGHT" and o.data.type != "SUN":
+            o.visible_camera = o.visible_glossy = o.visible_transmission = False
     C.polvo((0, 0.5, -1.2), (7, 5, 2.4), cantidad=110, radio=0.009, fuerza=0.6, color=(0.75, 0.92, 0.88), deriva=(0.03, 0.01, 0.0))
 
 
@@ -601,7 +621,38 @@ def mantis(beat, datos, fotos):
     animar_objeto(raiz, [m3(f["mantis"]["m"]) for f in fotos], [f["mantis"]["visible"] for f in fotos])
     if beat["rayosX"]:
         organos(arm, datos["anatomia"], fotos)
+    # si desaparece (se la come la trucha): burbujas y un remolino donde estaba
+    vis = [f["mantis"]["visible"] for f in fotos]
+    corte = next((k for k in range(1, len(vis)) if vis[k - 1] and not vis[k]), None)
+    if corte is not None:
+        c = m3(fotos[corte]["mantis"]["m"]).translation
+        burbujas(Vector((c.x, c.y, -0.3)), corte + 1, len(fotos))
     return raiz
+
+
+def burbujas(centro, f0, f_fin, n=45, dura=50):
+    rnd = random.Random(4)
+    m = C.material("Burbuja", (1, 1, 1), rugosidad=0.0, transmision=1.0)
+    m.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 0.75  # aire dentro del agua
+    for i in range(n):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=rnd.uniform(0.008, 0.04), segments=16, ring_count=8)
+        b = bpy.context.object
+        b.name = f"Burbuja {i}"
+        bpy.ops.object.shade_smooth()
+        C.asignar(b, m)
+        r0, a0, v = rnd.uniform(0.05, 0.5), rnd.uniform(0, 6.28), rnd.uniform(0.6, 1.6)
+        ini = f0 + rnd.randrange(0, 12)
+        for f in range(ini, min(ini + dura, f_fin) + 1, 3):
+            u = (f - ini) / dura
+            ang = a0 + u * 5.0  # remolino
+            r = r0 * (1 - 0.6 * u)
+            b.location = centro + Vector((math.cos(ang) * r, math.sin(ang) * r, min(u * v * 0.3, 0.27)))
+            b.keyframe_insert("location", frame=f)
+        b.hide_render = True
+        b.keyframe_insert("hide_render", frame=1)
+        b.keyframe_insert("hide_render", frame=min(ini + dura, f_fin) + 1)
+        b.hide_render = False
+        b.keyframe_insert("hide_render", frame=ini)
 
 
 def organos(arm, an, fotos):
@@ -615,12 +666,12 @@ def organos(arm, an, fotos):
     ancla.matrix_parent_inverse = (hueso.matrix_local @ Matrix.Translation((0, hueso.length, 0))).inverted()
     m_int = C.material("Intestino", ESTILO["intestino"], rugosidad=0.5, emision=ESTILO["intestino"], fuerza_emision=0.6)
     m_eso = C.material("Esófago", ESTILO["intestino"], rugosidad=0.6, emision=ESTILO["intestino"], fuerza_emision=0.3, alfa=0.35)
-    m_gus = C.material("Gusano dentro", ESTILO["gusano"], rugosidad=0.4, emision=ESTILO["gusano"], fuerza_emision=0.9, sss=0.3)
+    m_gus = C.material("Gusano dentro", ESTILO["gusano"], rugosidad=0.4, emision="#FFE7A8", fuerza_emision=2.2, sss=0.3)
     pts = lambda k: [p3(v) for v in an[k]]  # noqa: E731
     objs = [curva("Esófago", pts("esofago"), 0.012, m_eso), curva("Intestino", pts("intestino"), 0.026, m_int)]
     fase = fotos[0]["dentro"]["fase"]
     if fase == "enrollado":
-        g = curva("Gusano enrollado", pts("gusano"), 0.012, m_gus, res=2)
+        g = curva("Gusano enrollado", pts("gusano"), 0.02, m_gus, res=2)
         escribir(g.data, {("bevel_factor_end", 0): [max(f["dentro"]["fraccion"], 0.004) for f in fotos]}, "crece", "CURVE")
         objs.append(g)
     elif fase == "larva":
@@ -651,17 +702,17 @@ def actor_huevos(raiz):
     ctrl, p, ang = [], Vector((-0.9, 0, -0.2)), 0.0
     for i in range(26):
         ang += (rnd.random() - 0.5) * 1.6
-        p = p + Vector((math.cos(ang) * 0.16, 0.02 + rnd.random() * 0.05 * math.sin(i), math.sin(ang) * 0.16))
+        p = Vector((p.x + math.cos(ang) * 0.16, 0.012 * math.sin(i * 1.3), p.z + math.sin(ang) * 0.16))
         if math.hypot(p.x, p.z) > 0.9:
             ang += math.pi * 0.7
         ctrl.append(p3(p))
-    gel = C.material("Gel", (0.9, 0.97, 0.88), rugosidad=0.06, transmision=1.0)
-    gel.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.05
-    cord = curva("Cordón", ctrl, 0.05, gel, res=4, poly=False)
+    gel = C.material("Gel", (0.93, 0.98, 0.94), rugosidad=0.04, transmision=1.0)
+    gel.node_tree.nodes["Principled BSDF"].inputs["IOR"].default_value = 1.33
+    cord = curva("Cordón", ctrl, 0.06, gel, res=4, poly=False)
     cord.data.splines[0].order_u = 4
     cord.data.splines[0].use_endpoint_u = True
     cord.data.resolution_u = 12
-    cord.location = (0, 0, 0.05)
+    cord.location = (0, 0, 0.055)
     # huevos diminutos dentro del cordón, a lo largo de la curva evaluada
     dg = bpy.context.evaluated_depsgraph_get()
     bpy.context.view_layer.update()
@@ -674,17 +725,17 @@ def actor_huevos(raiz):
     eje = []
     for a, b in zip(ctrl[:-1], ctrl[1:]):
         for k in range(8):
-            eje.append(a.lerp(b, k / 8) + Vector((0, 0, 0.05)))
+            eje.append(a.lerp(b, k / 8) + Vector((0, 0, 0.055)))
     bm = bmesh.new()
-    for _ in range(2200):
+    for _ in range(700):
         c = eje[rnd.randrange(len(eje))]
-        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized() * (math.sqrt(rnd.random()) * 0.04)
+        d = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1))).normalized() * (math.sqrt(rnd.random()) * 0.042)
         bmesh.ops.create_icosphere(bm, subdivisions=1, radius=0.0105 * (0.75 + rnd.random() * 0.5), matrix=Matrix.Translation(c + d))
     me = bpy.data.meshes.new("Huevos")
     bm.to_mesh(me)
     hv = bpy.data.objects.new("Huevos", me)
     bpy.context.collection.objects.link(hv)
-    C.asignar(hv, C.material("Huevo", "#F2E2B0", rugosidad=0.35, sss=0.5, escala_sss=0.004, emision="#F2E2B0", fuerza_emision=0.45))
+    C.asignar(hv, C.material("Huevo", "#FBF6E8", rugosidad=0.3, sss=0.3, escala_sss=0.004, emision="#FFF8E6", fuerza_emision=0.35))
     for o in (cord, hv):
         o.parent = raiz
 
@@ -826,7 +877,7 @@ def actores(beat, fotos):
             bpy.context.collection.objects.link(lz)
             lz.parent = raiz
             lz.location = p3((0.3, 0.8, 0.9))
-            lz.visible_camera = False
+            lz.visible_camera = lz.visible_glossy = lz.visible_transmission = False
         animar_objeto(raiz, [m3(f["actores"][i]["m"]) for f in fotos], [f["actores"][i]["visible"] for f in fotos])
 
 

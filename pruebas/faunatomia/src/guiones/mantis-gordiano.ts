@@ -20,7 +20,7 @@ export const GUION: Beat[] = [
     id: "e01",
     texto: "Eres una mantis religiosa. Mides siete centímetros y eres una de las cazadoras más rápidas del jardín.",
     camara: { desde: [-0.2, 1.1, 5.4], hasta: [-0.25, 0.95, 4.5], mira: [-0.4, 0.32, 0], orbita: 0.22 },
-    anim: { cabeza: 0.35 },
+    anim: { cabeza: 0.8 },
     etiquetas: [{ texto: "TÚ", ancla: "cabeza", caja: [0.66, 0.16], en: 0.35, tam: 96 }],
   },
   {
@@ -185,7 +185,7 @@ export const GUION: Beat[] = [
     actores: [{ tipo: "gusano", pos: [-1.12, 0.38, 0.0], en: 0.6, dura: 6.5 }],
     camara: { desde: [-0.6, -1.5, 2.2], hasta: [-0.7, -1.3, 1.9], mira: [-0.9, -0.1, 0], fov: 50, orbita: 0.15 },
     etiquetas: [{ texto: "EL PARÁSITO SALE", ancla: [-1.3, -0.5, 0.05], caja: [0.58, 0.14], en: 1.8, color: AMARILLO }],
-    imagenReal: { archivo: "gordiano.mp4", en: 3.2, zoom: 1.7, credito: "Traumrune · Wikimedia Commons · CC BY-SA 3.0" },
+    imagenReal: { archivo: "gordiano.mp4", en: 3.2, zoom: 1.0, credito: "Traumrune · Wikimedia Commons · CC BY-SA 3.0" },
   },
   {
     id: "e19",
@@ -212,7 +212,7 @@ export const GUION: Beat[] = [
     texto: "Tú solo eras el camino. Y el ciclo… vuelve a empezar.",
     escenario: "fondo_rio",
     mantis: { oculta: true },
-    actores: [{ tipo: "huevos", pos: [0, -0.35, 0] }],
+    actores: [{ tipo: "huevos", pos: [0, -0.4, 0] }],
     camara: { desde: [1.1, 0.25, 1.9], hasta: [1.8, 0.6, 2.9], mira: [0, -0.15, 0], fov: 40, orbita: -0.25 },
   },
   // ───────────── Cierre
