@@ -11,5 +11,7 @@ primero las «Notas del usuario pendientes».
 3. Si una corrección exige reescribir el guion o tocar el motor, usa un subagente `opus` y avísalo.
 4. Actualiza `ESTADO.md` (fase, incidencias, piezas nuevas del motor).
 
-**No renderices las pruebas:** al terminar tú, la plataforma lanza `npm run prueba` y `npm run prueba-short`
-en la GPU y se las enseña al usuario. Si el usuario pide cambios, corrige y revisa solo lo cambiado.
+Revisa solo los formatos elegidos (`umbra_opciones.json`): si no hay Short, no mires ni corrijas el Short.
+
+**No renderices las pruebas:** al terminar tú, la plataforma lanza en la GPU `npm run prueba` (si se eligió el vídeo
+largo) y `npm run prueba-short` (si se eligió el Short) y se las enseña al usuario. Si el usuario pide cambios, corrige y revisa solo lo cambiado.
