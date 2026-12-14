@@ -58,7 +58,7 @@ const Ciclo: React.FC<{ t: number }> = ({ t }) => {
     ["ADULTO", IconoAdulto],
   ];
   return (
-    <div style={{ ...tarjeta, left: (width - 1180) / 2, top: 60 + interpolate(s, [0, 1], [-60, 0]), width: 1180, padding: "26px 40px", opacity: s }}>
+    <div style={{ ...tarjeta, left: (width - Math.min(1180, width - 60)) / 2, top: 60 + interpolate(s, [0, 1], [-60, 0]), width: Math.min(1180, width - 60), padding: "26px 40px", opacity: s }}>
       <Titulo>CICLO DEL QUIRONÓMIDO · EL PASAJERO VIAJA DENTRO</Titulo>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14 }}>
         {paneles.map(([nombre, Icono], i) => {
@@ -135,12 +135,12 @@ const Polarizada: React.FC<{ t: number }> = ({ t }) => {
 
 // ───────────────────────────── energía
 const Energia: React.FC<{ t: number; dur: number }> = ({ t, dur }) => {
-  const { fps, width } = useVideoConfig();
+  const { fps, width, height } = useVideoConfig();
   const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
   const nivel = interpolate(t, [0.4 * fps, Math.max(dur - 0.5 * fps, 0.5 * fps)], [1, 0.22], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const color = nivel > 0.6 ? "#7CDB5A" : nivel > 0.35 ? ESTILO.tarjetaCifra : "#FF484F";
   return (
-    <div style={{ ...tarjeta, left: width - 620 - 80 + interpolate(s, [0, 1], [200, 0]), top: 90, width: 620, padding: "28px 36px", opacity: s }}>
+    <div style={{ ...tarjeta, left: width - Math.min(620, width - 120) - (width < height ? 60 : 80) + interpolate(s, [0, 1], [200, 0]), top: width < height ? 300 : 90, width: Math.min(620, width - 120), padding: "28px 36px", opacity: s }}>
       <Titulo>TU ENERGÍA</Titulo>
       <div style={{ display: "flex", alignItems: "center", gap: 20, marginTop: 14 }}>
         <div style={{ flex: 1, height: 34, borderRadius: 17, background: "rgba(255,255,255,0.08)", overflow: "hidden" }}>
@@ -171,7 +171,7 @@ const Fuente: React.FC<{ t: number; texto: string }> = ({ t, texto }) => {
   const { fps } = useVideoConfig();
   const s = spring({ frame: t, fps, config: { damping: 18, stiffness: 140 } });
   return (
-    <div style={{ position: "absolute", left: 70, bottom: 70, opacity: s, transform: `translateY(${interpolate(s, [0, 1], [30, 0])}px)`, fontFamily: SANS, display: "flex", alignItems: "center", gap: 16 }}>
+    <div style={{ position: "absolute", left: 70, right: 70, bottom: 70, flexWrap: "wrap", opacity: s, transform: `translateY(${interpolate(s, [0, 1], [30, 0])}px)`, fontFamily: SANS, display: "flex", alignItems: "center", gap: 16 }}>
       <div style={{ background: ESTILO.acento, color: "#04161d", fontWeight: 800, fontSize: 26, padding: "8px 16px", borderRadius: 8, letterSpacing: "0.08em" }}>FUENTE</div>
       <div style={{ background: "rgba(3,14,20,0.82)", color: "#E8F6FA", fontWeight: 600, fontSize: 30, padding: "8px 18px", borderRadius: 8 }}>{texto}</div>
     </div>
@@ -192,13 +192,13 @@ const Cierre: React.FC<{ t: number; pregunta: string }> = ({ t, pregunta }) => {
       <div
         style={{
           position: "absolute",
-          top: 240,
+          top: height > width ? 520 : 240,
           left: 0,
           right: 0,
           textAlign: "center",
           fontFamily: DIN,
           fontWeight: 800,
-          fontSize: 170,
+          fontSize: Math.min(170, Math.round((width - 80) / (CANAL.length * 0.62))),
           letterSpacing: "0.04em",
           color: "#FFFFFF",
           textShadow: `0 0 30px ${ESTILO.acento}, 0 0 90px rgba(79,227,255,0.35)`,
@@ -208,8 +208,8 @@ const Cierre: React.FC<{ t: number; pregunta: string }> = ({ t, pregunta }) => {
       >
         {CANAL}
       </div>
-      <div style={{ position: "absolute", top: 470, left: 0, right: 0, textAlign: "center", fontFamily: SANS, fontWeight: 700, fontSize: 54, color: ESTILO.tarjetaCifra, opacity: preg }}>{pregunta}</div>
-      <div style={{ position: "absolute", top: 560, left: 0, right: 0, textAlign: "center", fontFamily: SANS, fontWeight: 600, fontSize: 36, color: "#CFE9F2", opacity: preg }}>Déjalo en los comentarios</div>
+      <div style={{ position: "absolute", top: height > width ? 760 : 470, left: 40, right: 40, textAlign: "center", fontFamily: SANS, fontWeight: 700, fontSize: 54, color: ESTILO.tarjetaCifra, opacity: preg }}>{pregunta}</div>
+      <div style={{ position: "absolute", top: height > width ? 960 : 560, left: 0, right: 0, textAlign: "center", fontFamily: SANS, fontWeight: 600, fontSize: 36, color: "#CFE9F2", opacity: preg }}>Déjalo en los comentarios</div>
       <div
         style={{
           position: "absolute",

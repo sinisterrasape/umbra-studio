@@ -1,6 +1,7 @@
 // Renderiza en Blender los planos del guion (blender/planos/video.py) y los deja en public/blender/<beat>.mp4,
 // que Remotion monta debajo del HUD. Antes exporta la escena (cámara, animal y actores por fotograma).
 //   node scripts/render_blender.mjs [--res 960x540] [--muestras 48] [--beats e01,e05] [--forzar]
+//   node scripts/render_blender.mjs --short --res 540x960 …   (planos del Short, en vertical)
 //   node scripts/render_blender.mjs --rig      (esqueleto y clips: public/modelos/<animal>.glb → <animal>_anim.glb)
 // Blender: variable BLENDER, `blender` en el PATH o la instalación por defecto de Windows/macOS (cualquier 4.2+).
 // Caché: un plano solo se vuelve a renderizar si cambió su parte de escena.json, la resolución o las muestras.
@@ -45,12 +46,15 @@ if (tiene("rig")) {
 }
 
 const npx = process.platform === "win32" ? "npx.cmd" : "npx";
-const r = spawnSync(npx, ["tsx", "scripts/exportar_escena.ts"], { cwd: RAIZ, stdio: "inherit", shell: process.platform === "win32" });
+const short = tiene("short");
+const r = spawnSync(npx, ["tsx", "scripts/exportar_escena.ts", ...(short ? ["--short"] : [])], { cwd: RAIZ, stdio: "inherit", shell: process.platform === "win32" });
 if (r.status !== 0) process.exit(r.status ?? 1);
 
-const res = arg("res", "960x540");
+const res = arg("res", short ? "540x960" : "960x540");
 const muestras = arg("muestras", "48");
-const escena = JSON.parse(readFileSync(join(RAIZ, "out", "escena.json"), "utf8"));
+const archivoEscena = join("out", short ? "escena_short.json" : "escena.json");
+const escena = JSON.parse(readFileSync(join(RAIZ, archivoEscena), "utf8"));
+if (!escena.tramos.length) { console.log(`[blender] ${archivoEscena}: sin planos, nada que renderizar`); process.exit(0); }
 const lista = arg("beats", "") ? arg("beats", "").split(",") : escena.tramos.map((b) => b.id);
 mkdirSync(join(RAIZ, "public", "blender"), { recursive: true });
 const t0 = Date.now();
@@ -62,7 +66,7 @@ for (const id of lista) {
   const hecho = existsSync(meta) && JSON.parse(readFileSync(meta, "utf8")).firma === firma && existsSync(join(RAIZ, "public", "blender", `${id}.mp4`));
   if (hecho && !tiene("forzar")) { console.log(`[blender] ${id}: sin cambios, se reutiliza`); continue; }
   const t = Date.now();
-  run(blender, ["-b", "--factory-startup", "--python", "blender/planos/video.py", "--", "--beat", id, "--res", res, "--muestras", muestras]);
+  run(blender, ["-b", "--factory-startup", "--python", "blender/planos/video.py", "--", "--beat", id, "--res", res, "--muestras", muestras, "--escena", archivoEscena]);
   writeFileSync(meta, JSON.stringify({ firma, res, muestras, segundos: Math.round((Date.now() - t) / 1000) }));
   console.log(`[blender] ${id}: ${Math.round((Date.now() - t) / 1000)} s`);
 }

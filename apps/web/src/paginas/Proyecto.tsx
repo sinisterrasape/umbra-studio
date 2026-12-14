@@ -3,8 +3,9 @@ import { marked } from 'marked';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
+import { OpcionesEntregaEditor, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { sonar } from '../sonido';
-import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase } from '../tipos';
+import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
 
 const archivo = (id: string, ruta: string, descargar = false) =>
   `/api/proyectos/${encodeURIComponent(id)}/archivo?ruta=${encodeURIComponent(ruta)}${descargar ? '&descargar=1' : ''}`;
@@ -39,7 +40,7 @@ export function PaginaProyecto({ id }: { id: string }) {
       if (ev.id <= ultimo) return;
       ultimo = ev.id;
       setEventos((xs) => [...xs, ev].slice(-800));
-      if (['fase', 'trabajo', 'terminado', 'resultado', 'documento'].includes(ev.tipo)) recargarPronto();
+      if (['fase', 'trabajo', 'terminado', 'resultado', 'documento', 'opciones'].includes(ev.tipo)) recargarPronto();
       // Sonidos de partida: fase superada, espera de aprobación, error y final.
       if (ev.tipo === 'terminado') sonar('fanfarria');
       else if (ev.tipo === 'fase' && ev.datos.estado === 'hecha') sonar('fase');
@@ -81,6 +82,8 @@ export function PaginaProyecto({ id }: { id: string }) {
           </li>
         ))}
       </ol>
+
+      <PanelOpciones d={d} recargar={cargar} />
 
       {d.proyecto.estado === 'terminado' && (
         <div className="panel ok">
@@ -167,6 +170,49 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
   );
 }
 
+/** Idioma, voz, formatos e idiomas adicionales del proyecto: se pueden cambiar hasta aprobar la prueba. */
+function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => void }) {
+  const cat = useCatalogo();
+  const [editando, setEditando] = useState<OpcionesEntrega | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const actual = d.fases.find((f) => f.nombre === d.proyecto.fase_actual);
+  // si la fase actual ya pasó por Claude y espera, se rehace con las nuevas opciones
+  const rehace = actual && actual.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(actual.estado) && actual.rondas > 0 ? actual : null;
+  async function guardar() {
+    if (!editando) return;
+    if (rehace && !confirm(`Al guardar, Claude rehará la fase «${rehace.titulo}» con las nuevas opciones (usa tu suscripción). ¿Seguir?`)) return;
+    setOcupado(true);
+    setError('');
+    try {
+      await api(`/api/proyectos/${d.proyecto.id}/opciones`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(editando) });
+      sonar('ok');
+      setEditando(null);
+      recargar();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); sonar('error'); }
+    setOcupado(false);
+  }
+  return (
+    <div className="panel opciones-panel">
+      <h3>Idioma y formatos <small className="suave">{resumen(d.opciones, cat)}</small></h3>
+      {!editando && (d.opcionesEditables
+        ? <button className="secundario" disabled={d.trabajando} title={d.trabajando ? 'Espera a que termine la fase' : ''} onClick={() => setEditando(d.opciones)}>✎ Cambiar</button>
+        : <p className="suave">{d.opcionesMotivo}</p>)}
+      {editando && (
+        <>
+          <OpcionesEntregaEditor valor={editando} onChange={setEditando} formatos={d.formatos} desactivado={ocupado} />
+          {rehace && <p className="aviso">Al guardar se rehará «{rehace.titulo}» con lo nuevo.</p>}
+          <p className="acciones">
+            <button disabled={ocupado || d.trabajando || (!editando.horizontal && !editando.vertical)} onClick={guardar}>✔ Guardar</button>{' '}
+            <button className="secundario" disabled={ocupado} onClick={() => { setEditando(null); setError(''); }}>Cancelar</button>
+          </p>
+        </>
+      )}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
 function Documento({ id, ruta, clave }: { id: string; ruta: string; clave?: string }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
@@ -219,6 +265,7 @@ function Linea({ e, verHerramientas }: { e: Evento; verHerramientas: boolean }) 
     case 'resultado': return <div className={`msg sis ${x.ok ? '' : 'error'}`}>{hora} · Claude terminó{x.duracionMs ? ` en ${Math.round(x.duracionMs / 1000)} s` : ''}{x.turnos ? `, ${x.turnos} turnos` : ''}{x.ok ? '' : `: ${x.texto}`}</div>;
     case 'terminado': return <div className="msg ok">★ {x.texto}</div>;
     case 'aviso': return <div className="msg sis">{x.texto}</div>;
+    case 'opciones': return <div className="msg usuario"><pre>{x.texto}</pre></div>;
     default: return null;
   }
 }

@@ -1,5 +1,6 @@
 export interface EstiloResumen {
   id: string; nombre: string; descripcion: string; miniatura?: string; errores: string[];
+  entrega?: { formatos?: string[] };
   fases: { id: string; titulo: string; modelo: string; pausa: boolean }[];
 }
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
@@ -12,9 +13,15 @@ export interface Proyecto {
   id: string; titulo: string; estilo: string; origen: string; tipo_origen: string; carpeta: string;
   fase_actual: string | null; estado: string; creado: string;
 }
+export interface Voz { id: string; nombre: string; acento: string; genero: string }
+export interface Idioma { codigo: string; nombre: string; carpeta: string; velocidad: string; voces: Voz[] }
+export interface Extra { horizontal: boolean; vertical: boolean; subtitulos: boolean; metadatos: boolean }
+export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra> }
+export interface Catalogo { idiomas: Idioma[]; porDefecto: OpcionesEntrega }
 export interface Evento { id: number; fase: string | null; tipo: string; datos: Record<string, any>; ts: string }
 export interface DetalleProyecto {
   proyecto: Proyecto; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
+  opciones: OpcionesEntrega; opcionesEditables: boolean; opcionesMotivo: string | null; formatos: string[];
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
 }
 

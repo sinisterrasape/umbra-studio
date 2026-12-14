@@ -1,7 +1,7 @@
 {
   "id": "100vs100",
   "nombre": "100 vs 100",
-  "descripcion": "Simulación voxel de dos grupos de 100 personajes compitiendo por una meta. Narrador neural, Short vertical, doblaje a 10 idiomas y subtítulos.",
+  "descripcion": "Simulación voxel de dos grupos de 100 personajes compitiendo por una meta. Narrador neural, vídeo largo y/o Short vertical, doblaje y subtítulos en los idiomas que elijas.",
   "miniatura": "miniatura.jpg",
   "skill": "skill/100vs100",
   "plantilla": "skill/100vs100/template",
@@ -39,13 +39,25 @@
       "esfuerzo": "medium",
       "instrucciones": "fases/prueba.md",
       "local": [
-        "npm run prueba",
-        "npm run prueba-short"
+        {
+          "comando": "npm run prueba",
+          "si": "horizontal"
+        },
+        {
+          "comando": "npm run prueba-short",
+          "si": "vertical"
+        }
       ],
       "recurso": "gpu",
       "entregables": [
-        "out/prueba_baja.mp4",
-        "out/short_baja.mp4"
+        {
+          "ruta": "out/prueba_baja.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "out/short_baja.mp4",
+          "si": "vertical"
+        }
       ]
     },
     "entrega": {
@@ -55,18 +67,33 @@
       "instrucciones": "fases/entrega.md",
       "pausa": false,
       "local": [
-        "npm run master",
-        "npm run short",
+        {
+          "comando": "npm run master",
+          "si": "horizontal"
+        },
+        {
+          "comando": "npm run short",
+          "si": "vertical"
+        },
         "npm run entrega",
-        "npm run tempos",
+        {
+          "comando": "npm run tempos",
+          "si": "doblaje"
+        },
         "node {estilo}/scripts/limpiar_out.mjs"
       ],
       "recurso": "gpu",
       "verificar": "npm run verificar",
       "entregables": [
         "out/Entrega_Final.zip",
-        "renders/video_master.mp4",
-        "renders/short_01.mp4"
+        {
+          "ruta": "renders/video_master.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "renders/short_01.mp4",
+          "si": "vertical"
+        }
       ]
     }
   },
@@ -92,5 +119,12 @@
     "Bash(sed -n *)",
     "Bash(mkdir *)",
     "Bash(cp *)"
-  ]
+  ],
+  "entrega": {
+    "formatos": [
+      "horizontal",
+      "vertical"
+    ],
+    "bloquear_tras": "prueba"
+  }
 }

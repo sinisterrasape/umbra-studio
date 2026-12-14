@@ -1,13 +1,19 @@
-// Entrega de Animatomía: deja en renders/ el máster y la descripción (con créditos) y vacía out/ de temporales.
-// Se ejecuta en la carpeta de trabajo del vídeo. No borra los recursos descargados: eso se pregunta al usuario
-// (npm run limpiar-recursos).
+// Entrega de Animatomía: en out/ deja solo Entrega_Final.zip; los vídeos (máster, Short) van a renders/ y se borran
+// los temporales (bases sin voz, fotogramas). Se ejecuta en la carpeta de trabajo del vídeo. No borra los recursos
+// descargados: eso se pregunta al usuario (npm run limpiar-recursos).
 import { existsSync, mkdirSync, renameSync, rmSync, readdirSync } from "node:fs";
 
+if (!existsSync("out/Entrega_Final.zip")) {
+  console.error("No existe out/Entrega_Final.zip: no se mueve nada.");
+  process.exit(1);
+}
 mkdirSync("renders", { recursive: true });
-for (const f of ["out/video_master.mp4", "descripcion.txt"]) {
-  if (existsSync(f)) renameSync(f, `renders/${f.split("/").pop()}`);
+for (const f of ["video_master.mp4", "short_01.mp4"]) {
+  if (existsSync(`out/${f}`)) {
+    rmSync(`renders/${f}`, { force: true });
+    renameSync(`out/${f}`, `renders/${f}`);
+  }
 }
-if (existsSync("out")) {
-  for (const f of readdirSync("out")) if (f !== "escena.json") rmSync(`out/${f}`, { recursive: true, force: true });
-}
-console.log("renders/:", existsSync("renders") ? readdirSync("renders").join(", ") : "(vacío)");
+// escena*.json se queda (la caché de Blender la compara); el resto de out/ son temporales
+for (const f of readdirSync("out")) if (f !== "Entrega_Final.zip" && !/^escena(_short)?\.json$/.test(f)) rmSync(`out/${f}`, { recursive: true, force: true });
+console.log("renders/:", readdirSync("renders").join(", ") || "(vacío)");

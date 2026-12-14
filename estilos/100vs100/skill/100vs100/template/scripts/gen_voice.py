@@ -18,6 +18,8 @@ from pathlib import Path
 
 import edge_tts
 
+import opciones  # noqa: E402  (scripts/opciones.py: lo que eligió el usuario en Umbra)
+
 _MAIN = Path(__file__).resolve().parent.parent / "public" / "audio" / "main_language.json"
 _cfg = json.loads(_MAIN.read_text(encoding="utf-8")) if _MAIN.exists() else {}
 # reference voice: es-MX-JorgeNeural; for another main language use a similar male, warm, energetic voice
@@ -57,6 +59,11 @@ def trim(src: Path, dst: Path) -> None:
 
 
 async def main() -> None:
+    # Umbra: si el usuario no eligió este formato, no se genera su voz (timeline con duraciones 0)
+    if not opciones.formato("vertical" if SUFFIX else "horizontal"):
+        (ROOT / f"voz{SUFFIX}.json").write_text("[]", encoding="utf-8")
+        print(f"voz{SUFFIX}: formato no elegido en umbra_opciones.json, se omite")
+        return
     RAW_DIR.mkdir(parents=True, exist_ok=True)
     lines = json.loads((ROOT / f"guion{SUFFIX}.json").read_text(encoding="utf-8"))
     old = {}

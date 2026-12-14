@@ -14,8 +14,9 @@ en la carpeta de entrada el vídeo de referencia, `original.info.json`, los subt
    especiales** (mapa/globo, regla o escala, microscopio, mito, pariente, clips reales…), cortes por minuto,
    ritmo de la voz y cifras con su fuente.
 4. Al final de `analisis.md`, la **ENCUESTA INICIAL** de `SKILL.md` con cada respuesta ya rellenada con tu propuesta
-   (por defecto: misma historia con guion propio, ~3 min, voz `es-MX-JorgeNeural` +20 % continua, solo español,
-   canal ANIMATOMÍA) y la **lista de recursos que pedirá el guion** con su fuente prevista (Sketchfab, Poly Haven,
+   (por defecto: misma historia con guion propio, ~3 min, canal ANIMATOMÍA). **Idioma, voz, formatos e idiomas
+   adicionales ya los eligió el usuario en Umbra** (arriba y en `umbra_opciones.json`): ponlos tal cual, sin
+   proponer otros; con Short, propón también su enfoque (30–60 s, qué momento cuenta y su gancho) y la **lista de recursos que pedirá el guion** con su fuente prevista (Sketchfab, Poly Haven,
    Poly Pizza, código en Blender, Wikimedia) y si hace falta construir algo nuevo en el motor. Marca con **⚠** lo
    que necesite decisión del usuario.
 5. Rellena la cabecera, «Decisiones» y «Recursos del guion» de `ESTADO.md`.

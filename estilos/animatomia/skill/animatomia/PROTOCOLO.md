@@ -1,4 +1,4 @@
-# Protocolo por fases · Animatomía v1.0
+# Protocolo por fases · Animatomía v1.1
 
 **Este archivo manda sobre el flujo.** Cuatro fases con pausa para que el usuario apruebe. Cada fase lee este
 archivo y el `ESTADO.md` del proyecto; `SKILL.md` y `references/` se consultan con `grep -n` y rangos.
@@ -8,7 +8,11 @@ archivo y el `ESTADO.md` del proyecto; `SKILL.md` y `references/` se consultan c
 | A · Análisis | Analiza la referencia y propone la encuesta rellenada | Opus | sí | `analisis.md` aprobado |
 | B · Guion | Guion plano a plano, recursos, voz | Opus | sí | `guion_para_aprobar.md` aprobado |
 | C · Prueba | Modelos, rig, render en Blender en baja y montaje | Sonnet | sí | `out/prueba_baja.mp4` aprobado |
-| D · Entrega | Render 1080p30, máster, descripción con créditos, limpieza | Sonnet | no (pide permiso antes del HD) | `renders/video_master.mp4` |
+| D · Entrega | Render 1080p30 (largo y/o Short), doblajes, subtítulos, metadatos con créditos, ZIP | Sonnet | no (pide permiso antes del HD) | `out/Entrega_Final.zip` |
+
+**Formatos e idiomas:** solo los elegidos (en Umbra, `umbra_opciones.json`): vídeo largo 16:9 (`GUION`), Short
+9:16 (`SHORT`) o ambos; idioma y voz del narrador; idiomas adicionales y, en cada uno, audio doblado, subtítulos y
+metadatos. Nada que no se haya pedido.
 
 ## Reglas de todas las fases
 1. Preguntas con **opciones cerradas y una recomendada**; nada que cambie el objetivo sin preguntar.
@@ -44,7 +48,8 @@ archivo y el `ESTADO.md` del proyecto; `SKILL.md` y `references/` se consultan c
 1. Recursos: descarga lo de la lista (MCP de Blender si está conectado: Sketchfab para animales, Poly Haven para
    HDRI y texturas PBR, Poly Pizza para props). Si el animal es nuevo, `blender/<animal>.rig.json` y `npm run rig`.
 2. Revisa encuadres con `npm run fotogramas` (uno por plano, los arriesgados primero) y corrige.
-3. `npm run blender-baja` (segundo plano, log en `out/blender.log`) y `npm run prueba`.
+3. `npm run blender-baja` (segundo plano, log en `out/blender.log`) y `npm run prueba`; con Short,
+   `npm run blender-baja-short` y `npm run prueba-short` (revisión: `npm run fotogramas -- --short`).
 4. Revisa la hoja de la prueba: etiquetas sobre su punto, nada fuera del cuerpo en rayos X, animales visibles,
    textos que no tapan al animal, narración continua. Corrige solo los planos afectados (la caché de
    `render_blender.mjs` reutiliza el resto). Envía el vídeo. **Pausa.**
@@ -52,9 +57,12 @@ archivo y el `ESTADO.md` del proyecto; `SKILL.md` y `references/` se consultan c
    (`gen_voz.py` ajusta el rate por plano); no hace falta volver a renderizar Blender.
 
 ## D · Entrega (Sonnet, sin pausas salvo el permiso del HD)
-1. Pide permiso para el render en alta. Con el sí: `npm run blender-hd` y `npm run master`.
-2. `descripcion.txt`: título, resumen, capítulos por bloque, fuentes de las cifras y **créditos CC-BY** de modelos,
-   texturas y clips. Mueve los vídeos a `renders/`.
+1. Pide permiso para el render en alta. Con el sí: `npm run blender-hd` y `npm run master` (vídeo largo) y/o
+   `npm run blender-hd-short` y `npm run short` (Short).
+2. Metadatos y doblajes según `references/guia-localizacion.md`: `localization/<código>.json` del idioma principal
+   (título, descripción, capítulos por bloque, **fuentes de las cifras y créditos CC-BY** de modelos, texturas y
+   clips) y de cada idioma adicional; `npm run check`, `npm run bed` / `bed-short`, `npm run entrega`,
+   `npm run tempos` y `npm run verificar`. El ZIP queda en `out/Entrega_Final.zip`; los vídeos, en `renders/`.
 3. `npm run limpiar-recursos` (lista) → pregunta → `npm run limpiar-recursos -- --si`.
 4. Si se añadió algo al motor (recurso, escenario, clip, gráfico), cópialo a la skill (`template/`), documéntalo
    en `SKILL.md` y `references/guia-recursos.md` y sube la versión.
