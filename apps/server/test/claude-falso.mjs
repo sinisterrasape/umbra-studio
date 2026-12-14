@@ -20,6 +20,8 @@ process.stdin.on('end', async () => {
     out({ type: 'result', subtype: 'success', is_error: true, session_id: sesion, result: 'Failed to authenticate: OAuth session expired and could not be refreshed' });
     process.exit(1);
   }
+  // FAKE_PROMPTS=1: guarda cada prompt recibido (para comprobar qué le llega a Claude)
+  if (process.env.FAKE_PROMPTS) (await import('node:fs')).appendFileSync('prompts.log', prompt + '\n=====\n');
   (await import('node:fs')).writeFileSync('analisis.md', `# Documento falso
 
 ${prompt.slice(0, 200)}

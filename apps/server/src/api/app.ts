@@ -11,6 +11,8 @@ import { db } from '../db.js';
 import * as motor from '../proyectos/motor.js';
 import { borrarProyecto, tamanoProyecto } from '../proyectos/borrado.js';
 import { abrirInicioSesion, estadoSesion } from '../claude/sesion.js';
+import { IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
+import { muestraDeVoz } from '../proyectos/muestras.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -43,11 +45,15 @@ function detalleProyecto(id: string) {
   const e = estilo(p.estilo);
   const fases = motor.fases(id).map((f) => {
     const cfg = e?.fases[f.nombre];
-    const entregables = (cfg?.entregables ?? []).map((r) => ({ ruta: r, existe: !!motor.rutaSegura(p, r) }));
+    const entregables = motor.entregablesDe(cfg, leerOpciones(p.opciones)).map((r) => ({ ruta: r, existe: !!motor.rutaSegura(p, r) }));
     return { ...f, titulo: f.nombre === 'entrada' ? 'Entrada' : cfg?.titulo ?? f.nombre, documento: cfg?.documento ?? null, pausa: f.nombre !== 'entrada' && cfg?.pausa !== false, modelo: cfg?.modelo ?? null, entregables };
   });
   const trabajos = db.prepare('SELECT id, fase, nombre, recurso, estado, codigo, creado, inicio, fin FROM trabajos WHERE proyecto_id = ? ORDER BY id DESC LIMIT 50').all(id);
-  return { proyecto: p, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id) };
+  const editable = motor.opcionesEditables(id);
+  return {
+    proyecto: p, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
+    opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
+  };
 }
 
 export function crearApp() {
@@ -61,6 +67,12 @@ export function crearApp() {
     try { abrirInicioSesion(); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 500); }
   });
 
+  // Idiomas y voces para elegir (con la frase de su muestra) y opciones por defecto.
+  app.get('/api/idiomas', (c) => c.json({ idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO }));
+  app.get('/api/voces/:id/muestra', async (c) => {
+    try { return servirArchivo(await muestraDeVoz(c.req.param('id')), c.req.header('range')); } catch (e) { return c.json(error(e), 502); }
+  });
+
   app.get('/api/estilos', (c) => c.json(cargarEstilos().map(({ dir, ...e }) => ({ ...e, fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) }))));
   app.get('/api/estilos/:id/miniatura', (c) => {
     const e = estilo(c.req.param('id'));
@@ -71,7 +83,7 @@ export function crearApp() {
   app.get('/api/proyectos', (c) => c.json(motor.proyectos().map((p) => ({ ...p, fases: motor.fases(p.id).map((f) => ({ nombre: f.nombre, estado: f.estado })) }))));
   app.post('/api/proyectos', async (c) => {
     try {
-      const b = await c.req.json<{ estilo: string; titulo?: string; origen?: string; subida?: boolean }>();
+      const b = await c.req.json<{ estilo: string; titulo?: string; origen?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }>();
       return c.json(motor.crearProyecto(b));
     } catch (e) { return c.json(error(e), 400); }
   });
@@ -99,6 +111,10 @@ export function crearApp() {
   }
   app.post('/api/proyectos/:id/cambios', async (c) => {
     try { motor.pedirCambios(c.req.param('id'), (await c.req.json<{ texto: string }>()).texto ?? ''); return c.json({ ok: true }); }
+    catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/proyectos/:id/opciones', async (c) => {
+    try { return c.json(motor.cambiarOpciones(c.req.param('id'), await c.req.json<Partial<OpcionesEntrega>>())); }
     catch (e) { return c.json(error(e), 400); }
   });
   app.get('/api/proyectos/:id/archivo', (c) => {

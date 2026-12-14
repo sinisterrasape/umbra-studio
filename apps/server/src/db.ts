@@ -28,6 +28,6 @@ CREATE TABLE IF NOT EXISTS trabajos (
 `);
 
 // Migraciones sencillas (columnas añadidas después de crear la tabla).
-for (const sql of ["ALTER TABLE fases ADD COLUMN etapa TEXT"]) {
+for (const sql of ["ALTER TABLE fases ADD COLUMN etapa TEXT", "ALTER TABLE proyectos ADD COLUMN opciones TEXT"]) {
   try { db.exec(sql); } catch { /* ya existe */ }
 }
