@@ -127,6 +127,22 @@ function lanzar(id: string, nombre: string, opciones: { comentario?: string; con
     .finally(() => ocupados.delete(id));
 }
 
+/**
+ * Si el proyecto usa npm y su instalación quedó incompleta (p. ej. el servidor se cerró a mitad de «npm ci»),
+ * la repite antes de ejecutar comandos. npm escribe node_modules/.package-lock.json solo al terminar bien.
+ */
+async function asegurarDependencias(p: Proyecto, fase: string): Promise<{ ok: boolean; mensaje?: string }> {
+  const t = rutas(p).trabajo;
+  if (!fs.existsSync(path.join(t, 'package.json')) || !fs.existsSync(path.join(t, 'package-lock.json'))) return { ok: true };
+  if (fs.existsSync(path.join(t, 'node_modules', '.package-lock.json'))) return { ok: true };
+  const comando = 'npm ci --no-audit --no-fund';
+  emitir(p.id, fase, 'aviso', { texto: 'Las librerías del proyecto están incompletas: se reinstalan (npm ci)…' });
+  emitir(p.id, fase, 'trabajo', { nombre: comando, estado: 'cola' });
+  const r = await encolar({ nombre: comando, comando, cwd: t, recurso: 'cpu', proyectoId: p.id, fase, carpetaLogs: rutas(p).logs });
+  emitir(p.id, fase, 'trabajo', { nombre: comando, estado: r.ok ? 'ok' : r.cancelado ? 'cancelado' : 'error', resumen: r.resumen, log: r.log });
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.cancelado ? 'Cancelado.' : `Falló «${comando}» al reinstalar las librerías del proyecto (código ${r.codigo}).\n\n${r.resumen}\n\nPulsa «Reintentar».` };
+}
+
 async function ejecutarFase(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean }) {
   const p = proyecto(id)!;
   const e = cargarEstilo(p.estilo);
@@ -156,6 +172,10 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   if (etapa === 'claude' || etapa === 'local') {
     const comandos = comandosDe(cfg, elegidas);
     const inicio = etapa === 'local' && desde < comandos.length ? desde : 0;
+    if (inicio < comandos.length) {
+      const dep = await asegurarDependencias(p, nombre);
+      if (!dep.ok) return ponerFase(id, nombre, { estado: 'error', etapa: `local:${inicio}`, mensaje: dep.mensaje! });
+    }
     if (inicio > 0) emitir(id, nombre, 'aviso', { texto: `Se continúa desde «${comandos[inicio]}»: los comandos anteriores ya terminaron bien.` });
     for (let i = inicio; i < comandos.length; i++) {
       const comando = comandos[i];
@@ -276,6 +296,8 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
       emitir(p.id, 'entrada', 'trabajo', { nombre: comando.join(' '), estado: t.ok ? 'ok' : 'error', resumen: t.resumen, log: t.log });
       if (!t.ok) throw new Error(`Falló la creación del proyecto con la skill:\n${t.resumen}`);
     }
+    const dep = await asegurarDependencias(p, 'entrada');
+    if (!dep.ok) throw new Error(dep.mensaje);
     for (const comando of e.preparar ?? []) {
       aviso(`Preparando el proyecto: ${comando}`);
       const t = await encolar({ nombre: comando, comando, cwd: r.trabajo, recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });
