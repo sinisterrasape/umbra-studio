@@ -7,3 +7,5 @@ public/real/*.mp4
 public/modelos/temp/
 blender/temp/
 public/blender/
+blender/planos/__pycache__/
+public/real/
