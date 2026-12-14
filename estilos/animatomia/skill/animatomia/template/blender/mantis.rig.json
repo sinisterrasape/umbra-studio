@@ -1,0 +1,445 @@
+{
+ "_nota": "Rig del GLB «Praying Mantis» (VirReal4). Espacio normalizado en ejes de Blender: X = hacia la cabeza, Y = lateral, Z = arriba; largo 2.3, suelo z = -0.4. Articulaciones medidas con caminos geodésicos sobre la malla (ver README).",
+ "tipo": "insecto",
+ "normalizar": {
+  "rotacion_z": 1.5707963,
+  "largo": 2.3,
+  "suelo": -0.4
+ },
+ "huesos": {
+  "torax": {
+   "padre": null,
+   "de": [
+    0.1,
+    -0.05,
+    -0.03
+   ],
+   "a": [
+    -0.1,
+    -0.05,
+    -0.03
+   ],
+   "radio": 0.16
+  },
+  "abdomen_1": {
+   "padre": "torax",
+   "de": [
+    -0.1,
+    -0.05,
+    -0.03
+   ],
+   "a": [
+    -0.45,
+    -0.05,
+    0.0
+   ],
+   "radio": 0.22
+  },
+  "abdomen_2": {
+   "padre": "abdomen_1",
+   "de": [
+    -0.45,
+    -0.05,
+    0.0
+   ],
+   "a": [
+    -0.8,
+    -0.05,
+    0.04
+   ],
+   "radio": 0.2
+  },
+  "abdomen_3": {
+   "padre": "abdomen_2",
+   "de": [
+    -0.8,
+    -0.05,
+    0.04
+   ],
+   "a": [
+    -1.15,
+    -0.05,
+    0.08
+   ],
+   "radio": 0.16
+  },
+  "protorax": {
+   "padre": "torax",
+   "de": [
+    0.03,
+    -0.05,
+    0.05
+   ],
+   "a": [
+    0.0,
+    -0.05,
+    0.72
+   ],
+   "radio": 0.08
+  },
+  "cabeza": {
+   "padre": "protorax",
+   "de": [
+    0.0,
+    -0.05,
+    0.74
+   ],
+   "a": [
+    0.22,
+    -0.05,
+    0.73
+   ],
+   "radio": 0.12
+  },
+  "coxa_d": {
+   "padre": "protorax",
+   "de": [
+    0.06,
+    0.0,
+    0.52
+   ],
+   "a": [
+    0.31,
+    0.22,
+    0.2
+   ],
+   "radio": 0.06
+  },
+  "femur_d": {
+   "padre": "coxa_d",
+   "de": [
+    0.31,
+    0.22,
+    0.2
+   ],
+   "a": [
+    0.83,
+    0.56,
+    0.53
+   ],
+   "radio": 0.08
+  },
+  "tibia_d": {
+   "padre": "femur_d",
+   "de": [
+    0.83,
+    0.56,
+    0.53
+   ],
+   "a": [
+    1.13,
+    0.77,
+    0.15
+   ],
+   "radio": 0.06
+  },
+  "coxa_i": {
+   "padre": "protorax",
+   "de": [
+    0.06,
+    -0.1,
+    0.52
+   ],
+   "a": [
+    0.28,
+    -0.38,
+    0.2
+   ],
+   "radio": 0.06
+  },
+  "femur_i": {
+   "padre": "coxa_i",
+   "de": [
+    0.28,
+    -0.38,
+    0.2
+   ],
+   "a": [
+    0.38,
+    -0.44,
+    0.9
+   ],
+   "radio": 0.08
+  },
+  "tibia_i": {
+   "padre": "femur_i",
+   "de": [
+    0.38,
+    -0.44,
+    0.9
+   ],
+   "a": [
+    0.95,
+    -0.43,
+    0.77
+   ],
+   "radio": 0.06
+  },
+  "media_fe_d": {
+   "padre": "torax",
+   "de": [
+    0.0,
+    0.06,
+    -0.08
+   ],
+   "a": [
+    0.05,
+    0.38,
+    0.05
+   ],
+   "radio": 0.05
+  },
+  "media_ti_d": {
+   "padre": "media_fe_d",
+   "de": [
+    0.05,
+    0.38,
+    0.05
+   ],
+   "a": [
+    0.33,
+    0.62,
+    -0.25
+   ],
+   "radio": 0.05
+  },
+  "media_ta_d": {
+   "padre": "media_ti_d",
+   "de": [
+    0.33,
+    0.62,
+    -0.25
+   ],
+   "a": [
+    0.42,
+    0.72,
+    -0.28
+   ],
+   "radio": 0.05
+  },
+  "media_fe_i": {
+   "padre": "torax",
+   "de": [
+    0.0,
+    -0.14,
+    -0.1
+   ],
+   "a": [
+    0.04,
+    -0.43,
+    0.03
+   ],
+   "radio": 0.05
+  },
+  "media_ti_i": {
+   "padre": "media_fe_i",
+   "de": [
+    0.04,
+    -0.43,
+    0.03
+   ],
+   "a": [
+    0.2,
+    -0.69,
+    -0.23
+   ],
+   "radio": 0.05
+  },
+  "media_ta_i": {
+   "padre": "media_ti_i",
+   "de": [
+    0.2,
+    -0.69,
+    -0.23
+   ],
+   "a": [
+    0.39,
+    -0.78,
+    -0.26
+   ],
+   "radio": 0.05
+  },
+  "trasera_fe_d": {
+   "padre": "abdomen_1",
+   "de": [
+    -0.35,
+    0.06,
+    -0.1
+   ],
+   "a": [
+    -0.4,
+    0.42,
+    0.02
+   ],
+   "radio": 0.05
+  },
+  "trasera_ti_d": {
+   "padre": "trasera_fe_d",
+   "de": [
+    -0.4,
+    0.42,
+    0.02
+   ],
+   "a": [
+    -0.8,
+    0.48,
+    -0.32
+   ],
+   "radio": 0.05
+  },
+  "trasera_ta_d": {
+   "padre": "trasera_ti_d",
+   "de": [
+    -0.8,
+    0.48,
+    -0.32
+   ],
+   "a": [
+    -0.96,
+    0.52,
+    -0.39
+   ],
+   "radio": 0.05
+  },
+  "trasera_fe_i": {
+   "padre": "abdomen_1",
+   "de": [
+    -0.35,
+    -0.15,
+    -0.12
+   ],
+   "a": [
+    -0.41,
+    -0.55,
+    0.0
+   ],
+   "radio": 0.05
+  },
+  "trasera_ti_i": {
+   "padre": "trasera_fe_i",
+   "de": [
+    -0.41,
+    -0.55,
+    0.0
+   ],
+   "a": [
+    -0.8,
+    -0.61,
+    -0.32
+   ],
+   "radio": 0.05
+  },
+  "trasera_ta_i": {
+   "padre": "trasera_ti_i",
+   "de": [
+    -0.8,
+    -0.61,
+    -0.32
+   ],
+   "a": [
+    -0.95,
+    -0.65,
+    -0.39
+   ],
+   "radio": 0.05
+  }
+ },
+ "patas": {
+  "raptoras": [
+   [
+    "coxa_d",
+    "femur_d",
+    "tibia_d"
+   ],
+   [
+    "coxa_i",
+    "femur_i",
+    "tibia_i"
+   ]
+  ],
+  "grupo_a": [
+   [
+    "media_fe_d",
+    "media_ti_d",
+    "media_ta_d"
+   ],
+   [
+    "trasera_fe_i",
+    "trasera_ti_i",
+    "trasera_ta_i"
+   ]
+  ],
+  "grupo_b": [
+   [
+    "media_fe_i",
+    "media_ti_i",
+    "media_ta_i"
+   ],
+   [
+    "trasera_fe_d",
+    "trasera_ti_d",
+    "trasera_ta_d"
+   ]
+  ]
+ },
+ "abdomen": [
+  "abdomen_1",
+  "abdomen_2",
+  "abdomen_3"
+ ],
+ "cuello": "protorax",
+ "cabeza": "cabeza",
+ "pose_base": {
+  "coxa_d": [
+   {
+    "hacia": [
+     0,
+     -1,
+     0
+    ],
+    "grados": 18
+   }
+  ],
+  "femur_d": [
+   {
+    "hacia": [
+     0,
+     0,
+     1
+    ],
+    "grados": 45
+   }
+  ],
+  "tibia_d": [
+   {
+    "hacia": [
+     0,
+     0,
+     -1
+    ],
+    "grados": 55
+   }
+  ],
+  "media_ti_d": [
+   {
+    "hacia": [
+     0,
+     0,
+     -1
+    ],
+    "grados": 12
+   }
+  ],
+  "media_ti_i": [
+   {
+    "hacia": [
+     0,
+     0,
+     -1
+    ],
+    "grados": 12
+   }
+  ]
+ },
+ "hundir": -0.015
+}

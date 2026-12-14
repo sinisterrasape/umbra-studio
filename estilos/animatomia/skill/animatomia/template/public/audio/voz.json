@@ -1,0 +1,134 @@
+{
+  "e01": {
+    "archivo": "audio/voz/e01.wav",
+    "duracion": 7.35,
+    "clave": "bc07614a5772",
+    "rate": "+41%"
+  },
+  "e02": {
+    "archivo": "audio/voz/e02.wav",
+    "duracion": 7.839,
+    "clave": "2970af589271",
+    "rate": "+35%"
+  },
+  "e03": {
+    "archivo": "audio/voz/e03.wav",
+    "duracion": 6.138,
+    "clave": "aef5a5d7dc5c",
+    "rate": "+38%"
+  },
+  "e04": {
+    "archivo": "audio/voz/e04.wav",
+    "duracion": 5.582,
+    "clave": "cf5db4c421cb",
+    "rate": "+28%"
+  },
+  "e05": {
+    "archivo": "audio/voz/e05.wav",
+    "duracion": 7.365,
+    "clave": "da60603a3524",
+    "rate": "+30%"
+  },
+  "e06": {
+    "archivo": "audio/voz/e06.wav",
+    "duracion": 5.331,
+    "clave": "e753ef6e93bb",
+    "rate": "+33%"
+  },
+  "e07": {
+    "archivo": "audio/voz/e07.wav",
+    "duracion": 4.106,
+    "clave": "23a4675faef6",
+    "rate": "+40%"
+  },
+  "e08": {
+    "archivo": "audio/voz/e08.wav",
+    "duracion": 4.133,
+    "clave": "17960f269ee5",
+    "rate": "+40%"
+  },
+  "e09": {
+    "archivo": "audio/voz/e09.wav",
+    "duracion": 5.561,
+    "clave": "37551275f9ce",
+    "rate": "+27%"
+  },
+  "e10": {
+    "archivo": "audio/voz/e10.wav",
+    "duracion": 7.251,
+    "clave": "a17dadd9e635",
+    "rate": "+43%"
+  },
+  "e11": {
+    "archivo": "audio/voz/e11.wav",
+    "duracion": 6.209,
+    "clave": "e4808554af23",
+    "rate": "+45%"
+  },
+  "e12": {
+    "archivo": "audio/voz/e12.wav",
+    "duracion": 6.697,
+    "clave": "c6970657f767",
+    "rate": "+38%"
+  },
+  "e13": {
+    "archivo": "audio/voz/e13.wav",
+    "duracion": 4.145,
+    "clave": "7cf8ed54050e",
+    "rate": "+20%"
+  },
+  "e14": {
+    "archivo": "audio/voz/e14.wav",
+    "duracion": 8.587,
+    "clave": "c3d3c552bfa2",
+    "rate": "+45%"
+  },
+  "e15": {
+    "archivo": "audio/voz/e15.wav",
+    "duracion": 8.836,
+    "clave": "7bb56072b0e0",
+    "rate": "+45%"
+  },
+  "e16": {
+    "archivo": "audio/voz/e16.wav",
+    "duracion": 5.403,
+    "clave": "8380c17cba4c",
+    "rate": "+27%"
+  },
+  "e17": {
+    "archivo": "audio/voz/e17.wav",
+    "duracion": 2.171,
+    "clave": "0f187567f0cb",
+    "rate": "+45%"
+  },
+  "e18": {
+    "archivo": "audio/voz/e18.wav",
+    "duracion": 8.331,
+    "clave": "62360af8a5c2",
+    "rate": "+37%"
+  },
+  "e19": {
+    "archivo": "audio/voz/e19.wav",
+    "duracion": 6.856,
+    "clave": "497ee24154f9",
+    "rate": "+44%"
+  },
+  "e20": {
+    "archivo": "audio/voz/e20.wav",
+    "duracion": 11.049,
+    "clave": "bd104952c172",
+    "rate": "+25%"
+  },
+  "e21": {
+    "archivo": "audio/voz/e21.wav",
+    "duracion": 4.706,
+    "clave": "2c76f29e97fd",
+    "rate": "+30%"
+  },
+  "e22": {
+    "archivo": "audio/voz/e22.wav",
+    "duracion": 5.66,
+    "clave": "8c995cf750e6",
+    "rate": "+20%"
+  }
+}
