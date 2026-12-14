@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
-import type { EstiloResumen, Proyecto } from '../tipos';
+import { OpcionesEntregaEditor, useCatalogo } from '../componentes/OpcionesEntrega';
+import type { EstiloResumen, OpcionesEntrega, Proyecto } from '../tipos';
 
 const PLATAFORMAS = [/youtube\.com|youtu\.be/, /instagram\.com/, /facebook\.com|fb\.watch/, /tiktok\.com/];
 
@@ -14,6 +15,10 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   const [enviando, setEnviando] = useState('');
   const [error, setError] = useState('');
   const input = useRef<HTMLInputElement>(null);
+  const catalogo = useCatalogo();
+  const [opciones, setOpciones] = useState<OpcionesEntrega | null>(null);
+  useEffect(() => { if (catalogo && !opciones) setOpciones(catalogo.porDefecto); }, [catalogo]);
+  const opcionesOk = !!opciones && (opciones.horizontal || opciones.vertical);
   const sesion = useSesionClaude();
   const conectado = !!sesion.estado?.sesion;
 
@@ -29,14 +34,14 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
     try {
       if (archivo) {
         setEnviando('Creando el proyecto…');
-        const p = await postJson<Proyecto>('/api/proyectos', { estilo: estiloId, titulo: titulo || archivo.name.replace(/\.[^.]+$/, ''), subida: true });
+        const p = await postJson<Proyecto>('/api/proyectos', { estilo: estiloId, titulo: titulo || archivo.name.replace(/\.[^.]+$/, ''), subida: true, opciones });
         setEnviando(`Subiendo ${archivo.name} (${(archivo.size / 1e6).toFixed(1)} MB)…`);
         const r = await fetch(`/api/proyectos/${p.id}/archivo`, { method: 'PUT', body: archivo, headers: { 'x-nombre': encodeURIComponent(archivo.name) } });
         if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? 'Error al subir');
         location.hash = `#/p/${p.id}`;
       } else {
         setEnviando('Creando el proyecto…');
-        const p = await postJson<Proyecto>('/api/proyectos', { estilo: estiloId, titulo, origen });
+        const p = await postJson<Proyecto>('/api/proyectos', { estilo: estiloId, titulo, origen, opciones });
         location.hash = `#/p/${p.id}`;
       }
     } catch (e) {
@@ -67,9 +72,12 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       </div>
       <label>Título (opcional)</label>
       <input value={titulo} placeholder="Se toma del vídeo si lo dejas vacío" onChange={(e) => setTitulo(e.target.value)} />
+      <h2>Qué quieres que fabrique</h2>
+      <p className="suave">Solo se hace lo que marques. Puedes cambiarlo hasta que apruebes la prueba.</p>
+      {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} />}
       {error && <p className="error">{error}</p>}
       <p>
-        <button disabled={!!enviando || (!archivo && !origen.trim()) || !estilo || !conectado} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
+        <button disabled={!!enviando || (!archivo && !origen.trim()) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
       </p>
       {estilo && (
         <p className="suave">Fases: {['Entrada (local)', ...estilo.fases.map((f) => `${f.titulo} (${f.modelo}${f.pausa ? ', con pausa' : ''})`)].join(' → ')}</p>

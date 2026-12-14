@@ -28,11 +28,11 @@ export function muestraDeVoz(id: string): Promise<string> {
         fs.renameSync(tmp, destino);
         return destino;
       }
-      ultimo = (r.error || r.salida).trim().split(/\r?\n/).slice(-2).join(' ');
+      ultimo = ((r.error || r.salida).trim().split(/\r?\n/).at(-1) ?? '').replace(/^[\w.]+(Error|Exception):\s*/, '').slice(0, 160);
       fs.rmSync(tmp, { force: true });
       await new Promise((ok) => setTimeout(ok, 1500));
     }
-    throw new Error(/No module named/i.test(ultimo) ? 'Falta edge-tts: python -m pip install edge-tts' : `No se pudo generar la muestra de ${v.nombre} (¿sin internet o voz no disponible?): ${ultimo}`);
+    throw new Error(/No module named/i.test(ultimo) ? 'Falta edge-tts: python -m pip install edge-tts' : `No se pudo generar la muestra de ${v.nombre}: ¿sin internet o voz no disponible en edge-tts? (${ultimo})`);
   })().finally(() => enCurso.delete(v.id));
   enCurso.set(v.id, trabajo);
   return trabajo;

@@ -224,3 +224,27 @@ span.e-pendiente { color: #3d4454; }
 /* Pie */
 .pie { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 24px 30px; border-top: 3px solid var(--borde); color: var(--suave); font-family: var(--pixel); font-size: 8px; text-transform: uppercase; letter-spacing: .06em; }
 .pie-logo { width: 130px; height: auto; mix-blend-mode: lighten; }
+
+/* Opciones de entrega: formatos, idioma y voz, idiomas adicionales */
+.opciones { border: 0; padding: 0; margin: 0; min-width: 0; }
+.opciones h3 { margin: 22px 0 10px; color: var(--acento); }
+.formatos { display: flex; gap: 14px; flex-wrap: wrap; }
+button.formato { display: inline-flex; align-items: center; gap: 14px; background: var(--panel); color: var(--suave); border: 3px solid var(--borde); box-shadow: none; padding: 12px 16px; text-align: left; line-height: 1.8; }
+button.formato small { font-family: var(--pantalla); font-size: 18px; text-transform: none; }
+button.formato.sel { color: var(--acento); border-color: var(--acento); box-shadow: 0 0 10px rgba(34,230,255,.35); }
+button.formato:active:not(:disabled) { top: 0; box-shadow: none; }
+.marco { display: inline-block; border: 3px solid currentColor; }
+.marco.h { width: 48px; height: 27px; }
+.marco.v { width: 22px; height: 39px; }
+.voces { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; margin-top: 12px; }
+.voz { background: var(--panel); border: 3px solid var(--borde); padding: 10px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; }
+.voz.sel { border-color: var(--acento); box-shadow: 0 0 10px rgba(34,230,255,.35); }
+.voz-nombre { font-family: var(--pixel); font-size: 10px; text-transform: uppercase; color: var(--texto); }
+.voz.sel .voz-nombre { color: var(--acento); }
+.voz button { padding: 7px 10px 6px; font-size: 9px; align-self: flex-start; }
+.tabla-scroll { overflow-x: auto; }
+.tabla.extras td, .tabla.extras th { text-align: center; }
+.tabla.extras td:first-child, .tabla.extras th:first-child { text-align: left; }
+.tabla.extras tr.activo td:first-child { color: var(--acento); }
+.tabla.extras input[type=checkbox] { transform: scale(1.4); }
+.opciones-panel h3 { margin-top: 0; }
