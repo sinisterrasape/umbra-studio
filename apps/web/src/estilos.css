@@ -1,8 +1,16 @@
+/* Press Start 2P dibuja mal las mayúsculas con tilde (la «Í» parece «±»): estas, rehechas con la letra y el acento
+   de la propia fuente (apps/web/src/fuentes/press-start-2p-tildes.woff2), tienen prioridad por unicode-range. */
+@font-face {
+  font-family: 'Press Start 2P Tildes';
+  src: url('./fuentes/press-start-2p-tildes.woff2') format('woff2');
+  font-weight: 400;
+  unicode-range: U+00C0-00C1, U+00C8-00C9, U+00CC-00CD, U+00D1-00D3, U+00D9-00DA, U+00DC;
+}
 /* Umbra Studio by ShadowYield Networks · tema «arcade CRT de los 80» (pixel art, negro y cian). */
 :root {
   --fondo: #000; --panel: #07090d; --panel2: #0c1016; --borde: #3a3f4d; --texto: #d4d8e2; --suave: #7d8496;
   --acento: #22e6ff; --acento-osc: #0a7f8f; --ok: #4dff8a; --aviso: #ffd23f; --mal: #ff4d6a;
-  --pixel: 'Press Start 2P', monospace; --pantalla: 'VT323', monospace;
+  --pixel: 'Press Start 2P Tildes', 'Press Start 2P', monospace; --pantalla: 'VT323', monospace;
   color-scheme: dark;
   font-family: var(--pantalla);
   font-size: 20px;
