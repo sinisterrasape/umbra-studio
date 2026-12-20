@@ -16,7 +16,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import localize as L  # noqa: E402
 
 LIMIT = 1.10
-codes = sys.argv[1:] or [c for c in L.ORDER]
+# solo los idiomas y formatos con audio doblado (lo elegido en Umbra; sin umbra_opciones.json, todos)
+codes = sys.argv[1:] or [c for c in L.ORDER if c != L.MAIN and (L.needs(c)["main_audio"] or L.needs(c)["short_audio"])]
 worst = 0.0
 for code in codes:
     d = json.loads((L.LOC / f"{code}.json").read_text(encoding="utf-8"))
@@ -24,6 +25,8 @@ for code in codes:
         continue  # idioma principal
     base = int(d["rate"].rstrip("%"))
     for kind, texts, tlf in (("main", d["lines"], "timeline.json"), ("short", d["short"], "timeline_short.json")):
+        if not L.needs(code)["main_audio" if kind == "main" else "short_audio"]:
+            continue
         tl = json.loads((L.AUDIO / tlf).read_text(encoding="utf-8"))
         st = [b["voiceStart"] / L.FPS for b in tl["beats"]]
         total = tl["total"] / tl.get("fps", L.FPS)

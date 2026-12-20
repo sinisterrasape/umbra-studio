@@ -85,13 +85,21 @@ lanza la plataforma.
 }
 ```
 
+**Opciones de entrega (2026-12-14):** en cada vídeo el usuario elige formatos (vídeo largo 16:9 y/o Short 9:16),
+idioma y voz del narrador (11 idiomas, 2–5 voces con muestra) e idiomas adicionales con lo que lleva cada uno
+(audio del largo, audio del Short, subtítulos, metadatos). Se pueden cambiar hasta aprobar la prueba
+(`entrega.bloquear_tras`). La plataforma se lo pasa a Claude, lo escribe en `<trabajo>/umbra_opciones.json` para
+los scripts de la skill, y en `local` y `entregables` un elemento puede ser `{ "comando"|"ruta": …, "si": … }` con
+`horizontal`, `vertical`, `doblaje` o `extras` (`!` niega; lista = todas): solo se fabrica lo elegido.
+
 **Añadir un estilo** = copiar su skill en `estilos/<id>/skill/`, escribir `estilo.json`, una miniatura y las
 instrucciones breves de cada fase. La plataforma lo muestra solo en la galería del inicio.
 
 ## Interfaz (web local en `http://localhost:4317`, en español)
 
 1. **Inicio:** galería de estilos con miniatura y descripción, y la lista de proyectos.
-2. **Nuevo vídeo:** pegar un link o arrastrar un archivo; título opcional.
+2. **Nuevo vídeo:** pegar un link o arrastrar un archivo; título opcional; «Qué quieres que fabrique» (formatos,
+   idioma y voz con muestras, idiomas adicionales del ZIP con «Escoger todo»).
 3. **Proyecto:** línea de fases con su estado; panel de la fase actual (progreso de Claude, documentos para aprobar,
    reproductores de la prueba); botones **Aprobar** y **Pedir cambios** (con cuadro de texto); al final, descarga
    del ZIP.

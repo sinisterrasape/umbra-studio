@@ -15,6 +15,9 @@ from pathlib import Path
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import opciones  # noqa: E402
+
 SR = 44100
 ROOT = Path(__file__).resolve().parent.parent / "public" / "audio"
 rng = np.random.default_rng(4417)
@@ -337,6 +340,9 @@ SFX_FN = {"pop": (pop, 0.5), "ding": (ding, 0.45), "whoosh": (whoosh, 0.4), "pan
 def main():
     # "python scripts/gen_audio.py short" builds the bed of the vertical Short
     suffix = "_short" if len(sys.argv) > 1 and sys.argv[1] == "short" else ""
+    if not opciones.formato("vertical" if suffix else "horizontal"):
+        print(f"bed{suffix}: formato no elegido en umbra_opciones.json, se omite")
+        return
     tl = json.loads((ROOT / f"timeline{suffix}.json").read_text(encoding="utf-8"))
     fps = tl["fps"]
     total = tl["total"] / fps + 0.5

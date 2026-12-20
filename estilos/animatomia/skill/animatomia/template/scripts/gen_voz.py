@@ -1,5 +1,8 @@
 """Voz del narrador: edge-tts (por defecto es-MX-JorgeNeural a +20 %, la de 100vs100; gratis) o Piper (ANIMA_MOTOR=piper). Una pista por beat.
 
+Lee public/audio/guion.json (vídeo largo) y guion_short.json (Short). Umbra Studio: la voz y la velocidad que eligió
+el usuario (umbra_opciones.json) mandan sobre las de por defecto.
+
 Uso (desde la carpeta del vídeo):
   npm run voz            (exporta public/audio/guion.json y ejecuta este script)
   python scripts/gen_voz.py --sin-voz   (sin Piper: escribe solo duraciones estimadas, 2,6 palabras/s)
@@ -20,9 +23,11 @@ RAIZ = Path(__file__).resolve().parent.parent
 AUDIO = RAIZ / "public" / "audio"
 VOZ_DIR = AUDIO / "voz"
 MOTOR = os.environ.get("ANIMA_MOTOR", "edge")
-VOZ = os.environ.get("ANIMA_VOZ", "es-MX-JorgeNeural" if MOTOR == "edge" else "es_ES-davefx-medium")
+_UMBRA = RAIZ / "umbra_opciones.json"
+_OPC = json.loads(_UMBRA.read_text(encoding="utf-8")) if _UMBRA.exists() else {}
+VOZ = os.environ.get("ANIMA_VOZ", _OPC.get("voz") or ("es-MX-JorgeNeural" if MOTOR == "edge" else "es_ES-davefx-medium"))
 # edge-tts: velocidad relativa (Álvaro a -4% iba a 2,9 palabras/s; -14% ≈ 2,5, como el canal)
-RATE = os.environ.get("ANIMA_RATE", "+20%")  # Jorge a +20 %, como 100vs100
+RATE = os.environ.get("ANIMA_RATE", _OPC.get("velocidad") or "+20%")  # Jorge a +20 %, como 100vs100
 # si existe public/audio/tramos_fijos.json, cada frase se ajusta (rate entre +5 % y +45 %) para llenar su plano
 RATE_MIN, RATE_MAX = 5, 45
 HOLGURA = (0.6, 0.1)  # la voz dura entre fotogramas/30 − 0,6 s y fotogramas/30 − 0,1 s
@@ -107,6 +112,8 @@ def ajustar(l: dict, destino: Path, plano: float) -> str:
 
 def main() -> None:
     lineas = json.loads((AUDIO / "guion.json").read_text(encoding="utf-8"))
+    if (AUDIO / "guion_short.json").exists():
+        lineas += json.loads((AUDIO / "guion_short.json").read_text(encoding="utf-8"))
     indice_ruta = AUDIO / "voz.json"
     indice = json.loads(indice_ruta.read_text(encoding="utf-8")) if indice_ruta.exists() else {}
     VOZ_DIR.mkdir(parents=True, exist_ok=True)

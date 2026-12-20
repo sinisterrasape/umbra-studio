@@ -1,0 +1,172 @@
+// Qué se fabrica en cada vídeo: formatos (vídeo largo 16:9 / Short 9:16), idioma y voz del narrador (con
+// muestras de ~10 s) e idiomas adicionales para el ZIP, eligiendo en cada uno qué lleva.
+import { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
+import { sonar } from '../sonido';
+import type { Catalogo, Extra, Idioma, OpcionesEntrega } from '../tipos';
+
+let catalogo: Promise<Catalogo> | null = null;
+export const cargarCatalogo = () => (catalogo ??= api<Catalogo>('/api/idiomas'));
+export function useCatalogo() {
+  const [c, setC] = useState<Catalogo | null>(null);
+  useEffect(() => { cargarCatalogo().then(setC, () => (catalogo = null)); }, []);
+  return c;
+}
+
+const COLUMNAS: { clave: keyof Extra; titulo: string; ayuda: string; formato?: 'horizontal' | 'vertical' }[] = [
+  { clave: 'horizontal', titulo: 'Audio vídeo largo', ayuda: 'Pista de audio doblada del vídeo largo (16:9)', formato: 'horizontal' },
+  { clave: 'vertical', titulo: 'Audio Short', ayuda: 'Pista de audio doblada del Short (9:16)', formato: 'vertical' },
+  { clave: 'subtitulos', titulo: 'Subtítulos', ayuda: 'Subtítulos .srt de los formatos elegidos' },
+  { clave: 'metadatos', titulo: 'Metadatos', ayuda: 'Título, descripción, capítulos, hashtags y tags' },
+];
+const NADA: Extra = { horizontal: false, vertical: false, subtitulos: false, metadatos: false };
+
+/** Texto corto de lo que se va a fabricar (para la cabecera del proyecto y la confirmación). */
+export function resumen(o: OpcionesEntrega, cat: Catalogo | null): string {
+  const nombre = (c: string) => cat?.idiomas.find((i) => i.codigo === c)?.nombre ?? c;
+  const voz = cat?.idiomas.flatMap((i) => i.voces).find((v) => v.id === o.voz);
+  const formatos = [o.horizontal && 'vídeo largo 16:9', o.vertical && 'Short 9:16'].filter(Boolean).join(' + ');
+  const extras = Object.keys(o.extras).map(nombre);
+  return `${formatos} · ${nombre(o.idioma)}, voz ${voz?.nombre ?? o.voz} · ${extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'}`;
+}
+
+export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal', 'vertical'], desactivado }: {
+  valor: OpcionesEntrega; onChange: (o: OpcionesEntrega) => void; formatos?: string[]; desactivado?: boolean;
+}) {
+  const cat = useCatalogo();
+  if (!cat) return <p className="suave">Cargando idiomas y voces…</p>;
+  const principal = cat.idiomas.find((i) => i.codigo === valor.idioma) ?? cat.idiomas[0];
+  const otros = cat.idiomas.filter((i) => i.codigo !== principal.codigo);
+  const cambiar = (o: Partial<OpcionesEntrega>) => onChange(limpiar({ ...valor, ...o }));
+
+  const ponerIdioma = (codigo: string) => {
+    const i = cat.idiomas.find((x) => x.codigo === codigo)!;
+    const { [codigo]: _, ...extras } = valor.extras;
+    cambiar({ idioma: codigo, voz: i.voces[0].id, extras });
+  };
+  const ponerExtra = (codigo: string, clave: keyof Extra, v: boolean) =>
+    cambiar({ extras: { ...valor.extras, [codigo]: { ...(valor.extras[codigo] ?? NADA), [clave]: v } } });
+  const todoUno = (codigo: string, v: boolean) =>
+    cambiar({ extras: { ...valor.extras, [codigo]: { horizontal: v && valor.horizontal, vertical: v && valor.vertical, subtitulos: v, metadatos: v } } });
+  const todo = (v: boolean) =>
+    cambiar({ extras: v ? Object.fromEntries(otros.map((i) => [i.codigo, { horizontal: valor.horizontal, vertical: valor.vertical, subtitulos: true, metadatos: true }])) : {} });
+  const lleno = (e?: Extra) => !!e && e.subtitulos && e.metadatos && (!valor.horizontal || e.horizontal) && (!valor.vertical || e.vertical);
+  const todoMarcado = otros.every((i) => lleno(valor.extras[i.codigo]));
+
+  return (
+    <fieldset className="opciones" disabled={desactivado}>
+      <h3>1 · Formatos a fabricar</h3>
+      <div className="formatos">
+        {formatos.includes('horizontal') && (
+          <button type="button" className={`formato ${valor.horizontal ? 'sel' : ''}`} aria-pressed={valor.horizontal} onClick={() => cambiar({ horizontal: !valor.horizontal })}>
+            <span className="marco h" /> <span>{valor.horizontal ? '■' : '□'} Vídeo largo<br /><small>horizontal 16:9</small></span>
+          </button>
+        )}
+        {formatos.includes('vertical') && (
+          <button type="button" className={`formato ${valor.vertical ? 'sel' : ''}`} aria-pressed={valor.vertical} onClick={() => cambiar({ vertical: !valor.vertical })}>
+            <span className="marco v" /> <span>{valor.vertical ? '■' : '□'} Short<br /><small>vertical 9:16</small></span>
+          </button>
+        )}
+      </div>
+      {!valor.horizontal && !valor.vertical && <p className="error">Elige al menos un formato.</p>}
+
+      <h3>2 · Idioma y voz del narrador</h3>
+      <select value={principal.codigo} onChange={(e) => ponerIdioma(e.target.value)}>
+        {cat.idiomas.map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}
+      </select>
+      <Voces idioma={principal} voz={valor.voz} onVoz={(voz) => cambiar({ voz })} />
+
+      <h3>3 · Idiomas adicionales en el ZIP</h3>
+      <p className="suave">Marca solo lo que necesites: cada doblaje suma tiempo de trabajo. Los textos dentro del vídeo quedan en el idioma principal.</p>
+      <p>
+        <button type="button" className="secundario" onClick={() => todo(!todoMarcado)}>{todoMarcado ? '□ Quitar todo' : '■ Escoger todo'}</button>
+      </p>
+      <div className="tabla-scroll">
+        <table className="tabla extras">
+          <thead>
+            <tr><th>Idioma</th>{COLUMNAS.map((c) => <th key={c.clave} title={c.ayuda}>{c.titulo}</th>)}<th>Todo</th></tr>
+          </thead>
+          <tbody>
+            {otros.map((i) => {
+              const e = valor.extras[i.codigo] ?? NADA;
+              return (
+                <tr key={i.codigo} className={valor.extras[i.codigo] ? 'activo' : ''}>
+                  <td>{i.nombre}</td>
+                  {COLUMNAS.map((c) => {
+                    const off = !!c.formato && !valor[c.formato];
+                    return (
+                      <td key={c.clave} title={off ? `No eliges ${c.formato === 'horizontal' ? 'vídeo largo' : 'Short'}` : c.ayuda}>
+                        <input type="checkbox" aria-label={`${i.nombre}: ${c.titulo}`} disabled={off} checked={!off && e[c.clave]} onChange={(x) => ponerExtra(i.codigo, c.clave, x.target.checked)} />
+                      </td>
+                    );
+                  })}
+                  <td><input type="checkbox" aria-label={`${i.nombre}: todo`} checked={lleno(valor.extras[i.codigo])} onChange={(x) => todoUno(i.codigo, x.target.checked)} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="suave">Se fabricará: <b>{resumen(valor, cat)}</b></p>
+    </fieldset>
+  );
+}
+
+/** Quita lo que ya no aplica (audio de un formato no elegido, idiomas sin nada marcado). */
+function limpiar(o: OpcionesEntrega): OpcionesEntrega {
+  const extras: Record<string, Extra> = {};
+  for (const [c, e] of Object.entries(o.extras)) {
+    if (c === o.idioma) continue;
+    const x = { ...e, horizontal: e.horizontal && o.horizontal, vertical: e.vertical && o.vertical };
+    if (x.horizontal || x.vertical || x.subtitulos || x.metadatos) extras[c] = x;
+  }
+  return { ...o, extras };
+}
+
+function Voces({ idioma, voz, onVoz }: { idioma: Idioma; voz: string; onVoz: (v: string) => void }) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  const [sonando, setSonando] = useState<string | null>(null);
+  const [cargando, setCargando] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => () => audio.current?.pause(), []);
+
+  async function escuchar(id: string) {
+    setError('');
+    if (sonando === id) { audio.current?.pause(); setSonando(null); return; }
+    audio.current?.pause();
+    setCargando(id);
+    try {
+      // la primera vez el servidor genera la muestra (unos segundos); después sale de la caché
+      const r = await fetch(`/api/voces/${encodeURIComponent(id)}/muestra`);
+      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Error ${r.status}`);
+      const url = URL.createObjectURL(await r.blob());
+      const a = new Audio(url);
+      audio.current = a;
+      a.onended = () => { setSonando(null); URL.revokeObjectURL(url); };
+      await a.play();
+      setSonando(id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      sonar('error');
+    }
+    setCargando(null);
+  }
+
+  return (
+    <>
+      <div className="voces" role="radiogroup" aria-label={`Voces en ${idioma.nombre}`}>
+        {idioma.voces.map((v) => (
+          <div key={v.id} className={`voz ${voz === v.id ? 'sel' : ''}`} role="radio" aria-checked={voz === v.id} tabIndex={0}
+            onClick={() => onVoz(v.id)} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), onVoz(v.id))}>
+            <span className="voz-nombre">{voz === v.id ? '◉' : '○'} {v.nombre}</span>
+            <small className="suave">{v.genero} · {v.acento}</small>
+            <button type="button" className="secundario" disabled={!!cargando && cargando !== v.id} onClick={(e) => { e.stopPropagation(); escuchar(v.id); }}>
+              {cargando === v.id ? '… generando' : sonando === v.id ? '■ Parar' : '▶ Escuchar'}
+            </button>
+          </div>
+        ))}
+      </div>
+      {error && <p className="error">{error}</p>}
+    </>
+  );
+}

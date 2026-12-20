@@ -8,7 +8,8 @@ import { useModelosTemp } from "./escena/ModelosTemp";
 import { Etiqueta } from "./hud/Etiqueta";
 import { ImagenReal, Rotulo, Tarjeta } from "./hud/Paneles";
 import { GraficoBeat } from "./hud/Graficos";
-import { FPS, TOTAL, TRAMOS, tramoEn, type Tramo } from "./tiempos";
+import { TOTAL, TRAMOS, tramoEn, usarVariante, type Tramo, type Variante } from "./tiempos";
+import { MUSICA, sonidosDe, volumenMusica } from "./sonidos";
 
 const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
   const local = useCurrentFrame();
@@ -63,46 +64,28 @@ const FondoSiEstudio: React.FC<{ capa: "fondo" | "delante" }> = ({ capa }) => {
   return capa === "fondo" ? <Fondo /> : <BokehDelante />;
 };
 
-/** Sonido del beat: voz, «pop» por etiqueta, «ding» en rótulos/tarjetas y golpe en el corte a rayos X. */
-const AudioBeat: React.FC<{ tramo: Tramo; anterior?: Tramo }> = ({ tramo, anterior }) => {
-  const b = tramo.beat;
-  const f = (s: number) => Math.round(s * FPS);
-  return (
-    <>
-      {tramo.voz?.archivo ? <Audio src={staticFile(tramo.voz.archivo)} /> : null}
-      {b.etiquetas?.map((e, i) => (
-        <Sequence key={`pop${i}`} from={f(e.en)} layout="none">
-          <Audio src={staticFile("audio/sfx/pop.wav")} volume={0.55} />
-        </Sequence>
-      ))}
-      {b.rotulo ? (
-        <Sequence from={f(b.rotulo.en)} layout="none">
-          <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.45} />
-        </Sequence>
-      ) : null}
-      {b.tarjeta ? (
-        <Sequence from={f(b.tarjeta.en)} layout="none">
-          <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.35} />
-        </Sequence>
-      ) : null}
-      {b.graficos?.map((g, i) =>
-        g.tipo === "fuente" ? null : (
-          <Sequence key={`gd${i}`} from={f(g.en)} layout="none">
-            <Audio src={staticFile("audio/sfx/ding.wav")} volume={0.3} />
-          </Sequence>
-        ),
-      )}
-      {b.imagenReal ? (
-        <Sequence from={f(b.imagenReal.en)} layout="none">
-          <Audio src={staticFile("audio/sfx/pop.wav")} volume={0.45} />
-        </Sequence>
-      ) : null}
-      {b.rayosX && !anterior?.beat.rayosX ? <Audio src={staticFile("audio/sfx/rayos.wav")} volume={0.6} /> : null}
-    </>
-  );
-};
+/** Sonido del beat: voz y efectos (src/sonidos.ts). `sinVoz`: solo efectos (base de los doblajes). */
+const AudioBeat: React.FC<{ tramo: Tramo; anterior?: Tramo; sinVoz?: boolean }> = ({ tramo, anterior, sinVoz }) => (
+  <>
+    {tramo.voz?.archivo && !sinVoz ? <Audio src={staticFile(tramo.voz.archivo)} /> : null}
+    {sonidosDe(tramo, anterior).map((x, i) => (
+      <Sequence key={`sfx${i}`} from={x.en} layout="none">
+        <Audio src={staticFile(x.archivo)} volume={x.volumen} />
+      </Sequence>
+    ))}
+  </>
+);
 
-export const Prueba: React.FC = () => {
+type Props = { sinVoz?: boolean };
+
+/** Vídeo largo horizontal 16:9 (GUION). */
+export const Prueba: React.FC<Props> = (p) => <Video variante="largo" {...p} />;
+/** Short vertical 9:16 (SHORT): sus planos de Blender se renderizan en vertical (npm run blender-*-short). */
+export const Short: React.FC<Props> = (p) => <Video variante="short" {...p} />;
+
+const Video: React.FC<Props & { variante: Variante }> = ({ variante, sinVoz }) => {
+  // la variante va antes que nada: cámara, estado del animal y etiquetas leen sus planos
+  usarVariante(variante);
   // se decide primero qué mantis usar (GLB o por código): el lienzo 3D y las anclas de las etiquetas dependen
   // de ello, y ThreeCanvas solo repinta al cambiar de fotograma
   const modelo = useModeloGLB();
@@ -126,13 +109,10 @@ export const Prueba: React.FC = () => {
       {TRAMOS.map((t, i) => (
         <Sequence key={t.beat.id} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · ${t.beat.texto.slice(0, 30)}`}>
           <HudBeat tramo={t} glb={glb} />
-          <AudioBeat tramo={t} anterior={TRAMOS[i - 1]} />
+          <AudioBeat tramo={t} anterior={TRAMOS[i - 1]} sinVoz={sinVoz} />
         </Sequence>
       ))}
-      <Audio
-        src={staticFile("audio/sfx/musica.wav")}
-        volume={(f) => 0.16 * Math.min(f / 20, 1) * Math.min((TOTAL - f) / 25, 1)}
-      />
+      <Audio src={staticFile(MUSICA.archivo)} volume={(f) => volumenMusica(f, TOTAL)} />
     </AbsoluteFill>
   );
 };

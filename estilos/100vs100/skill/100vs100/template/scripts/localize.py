@@ -12,6 +12,9 @@ Qué hace, por idioma (localization/<code>.json):
      fija la longitud a la cantidad EXACTA de muestras del vídeo máster (duración medida con ffprobe).
   5. Escribe subtítulos .srt con los tiempos reales de cada frase y los metadatos .txt.
 Luego crea la estructura de entrega y Entrega_Final.zip.
+
+Umbra Studio: si existe umbra_opciones.json (scripts/opciones.py), solo se fabrica lo elegido: los formatos
+(vídeo largo y/o Short), los idiomas marcados y, en cada uno, su audio doblado, subtítulos y metadatos.
 """
 import asyncio
 import hashlib
@@ -27,6 +30,9 @@ from pathlib import Path
 
 import edge_tts
 import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import opciones as O  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AUDIO = ROOT / "public" / "audio"
@@ -50,6 +56,28 @@ ORDER = ["en", "es", "hi", "pt", "ar", "id", "ru", "fr", "ja", "de"]
 MAIN = json.loads((AUDIO / "main_language.json").read_text(encoding="utf-8"))["code"] if (AUDIO / "main_language.json").exists() else "es"
 if MAIN not in ORDER:
     ORDER = [MAIN] + ORDER
+# Umbra: idioma principal e idiomas adicionales elegidos por el usuario (en el orden de la entrega)
+if O.OPC is not None:
+    MAIN = O.OPC["idioma"]
+    _sel = list(O.OPC["idiomas"].keys())
+    ORDER = [c for c in ORDER if c in _sel] + [c for c in _sel if c not in ORDER]
+H, V = O.formato("horizontal"), O.formato("vertical")
+
+
+def needs(code: str) -> dict:
+    """Qué lleva cada idioma: audio del vídeo largo / del Short, subtítulos y metadatos."""
+    if code == MAIN:
+        return {"main_audio": H, "short_audio": V, "subs": True, "meta": True}
+    return {"main_audio": O.lleva(code, "horizontal"), "short_audio": O.lleva(code, "vertical"),
+            "subs": O.lleva(code, "subtitulos"), "meta": O.lleva(code, "metadatos")}
+
+
+def needs_lines(code: str):
+    """(necesita lines, necesita short): traducciones de cada frase para doblar o subtitular."""
+    n = needs(code)
+    if code == MAIN:
+        return False, False
+    return n["main_audio"] or (n["subs"] and H), n["short_audio"] or (n["subs"] and V)
 # chapter = first beat of each part of the story (>= 10 s apart for YouTube), from localization/chapters.json
 CHAPTER_BEATS = json.loads((LOC / "chapters.json").read_text(encoding="utf-8"))["beats"]
 MAX_RATE = 60  # never push edge-tts beyond +60 %
@@ -313,21 +341,26 @@ def shorts_txt(locs: list[dict]) -> str:
     return "\n".join(out)
 
 
-def summary_txt(locs: dict, report: dict, master_ms: int, short_ms: int) -> str:
+def summary_txt(locs: dict, report: dict, master_ms, short_ms) -> str:
     """Short, useful summary for the zip: what was made and anything worth knowing. Not an inventory."""
     title = locs[MAIN]["title"]
+    partes = ([f"Vídeo {master_ms / 1000:.0f} s (1920x1080)"] if H else []) + ([f"Short {short_ms / 1000:.0f} s (1080x1920)"] if V else [])
+    dubs = [c for c in ORDER if c != MAIN and (needs(c)["main_audio"] or needs(c)["short_audio"])]
+    solo = [c for c in ORDER if c != MAIN and c not in dubs]
     lines = [
         f"ENTREGA · {title}",
-        f"Vídeo {master_ms / 1000:.0f} s (1920x1080) · Short {short_ms / 1000:.0f} s (1080x1920) · idioma principal: {MAIN}",
-        f"Doblajes: {', '.join(c for c in ORDER if c != MAIN)}. Cada pista dura exactamente lo mismo que su vídeo.",
+        f"{' · '.join(partes)} · idioma principal: {MAIN}",
+        (f"Doblajes: {', '.join(dubs)}. Cada pista dura exactamente lo mismo que su vídeo." if dubs else "Sin doblajes."),
     ]
+    if solo:
+        lines.append(f"Solo subtítulos y/o metadatos: {', '.join(solo)}.")
     notes = []
     for c, r in report.items():
-        if c == MAIN:
+        if c == MAIN or "voice" not in r:
             continue
         if r["voice"].startswith("piper:"):
             notes.append(f"{c}: voz local Piper ({r['voice'][6:]}) porque edge-tts no respondió en este idioma.")
-        worst = max(r["main"]["max_atempo"], r["short"]["max_atempo"])
+        worst = max([x["max_atempo"] for x in (r.get("main"), r.get("short")) if x] or [1.0])
         if worst > 1.06:
             notes.append(f"{c}: algunas frases aceleradas hasta x{worst:.2f} para caber en su tiempo.")
     notes.append("Los textos dentro del vídeo están en el idioma principal; los demás idiomas van en audio y subtítulos.")
@@ -349,26 +382,45 @@ def check() -> bool:
             continue
         d = json.loads(p.read_text(encoding="utf-8"))
         errs = []
-        if code != MAIN:
-            if len(d["lines"] or []) != n_main:
-                errs.append(f"lines {len(d['lines'])} != {n_main}")
-            if len(d["short"] or []) != n_short:
-                errs.append(f"short {len(d['short'])} != {n_short}")
-        if len(d["title"]) > 60:
-            errs.append(f"título de {len(d['title'])} caracteres (máx. 60)")
-        if len(d["tags"]) != 25 or len({t.lower() for t in d["tags"]}) != 25:
-            errs.append(f"tags: {len(d['tags'])} (deben ser 25 distintos)")
-        if not 3 <= len(d["hashtags"]) <= 5:
-            errs.append(f"hashtags: {len(d['hashtags'])} (3 a 5)")
-        if len(d["chapters"]) != len(CHAPTER_BEATS):
-            errs.append(f"capítulos {len(d['chapters'])} != {len(CHAPTER_BEATS)} (chapters.json)")
-        try:
-            chapters_block(d, tl_main)
-        except (AssertionError, IndexError) as e:
-            errs.append(f"capítulos: {e}")
+        need_main, need_short = needs_lines(code)
+        if need_main and len(d.get("lines") or []) != n_main:
+            errs.append(f"lines {len(d.get('lines') or [])} != {n_main}")
+        if need_short and len(d.get("short") or []) != n_short:
+            errs.append(f"short {len(d.get('short') or [])} != {n_short}")
+        if code != MAIN and (needs(code)["main_audio"] or needs(code)["short_audio"]):
+            if not d.get("voice") or not d.get("rate"):
+                errs.append("falta voice o rate")
+        if not d.get("folder"):
+            errs.append("falta folder")
+        if needs(code)["meta"]:
+            if len(d["title"]) > 60:
+                errs.append(f"título de {len(d['title'])} caracteres (máx. 60)")
+            if len(d["tags"]) != 25 or len({t.lower() for t in d["tags"]}) != 25:
+                errs.append(f"tags: {len(d['tags'])} (deben ser 25 distintos)")
+            if not 3 <= len(d["hashtags"]) <= 5:
+                errs.append(f"hashtags: {len(d['hashtags'])} (3 a 5)")
+            if V and not d.get("short_meta"):
+                errs.append("falta short_meta")
+            if H:
+                if len(d["chapters"]) != len(CHAPTER_BEATS):
+                    errs.append(f"capítulos {len(d['chapters'])} != {len(CHAPTER_BEATS)} (chapters.json)")
+                try:
+                    chapters_block(d, tl_main)
+                except (AssertionError, IndexError) as e:
+                    errs.append(f"capítulos: {e}")
         print(f"[{code}] " + ("OK" if not errs else "; ".join(errs)))
         ok = ok and not errs
     return ok
+
+
+def ffmpeg_wav(src: Path, dst: Path, n: int):
+    run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn", "-af", f"aresample={SR},apad,atrim=end_sample={n}", "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(dst)])
+    assert wav_samples(dst) == n
+
+
+def timed(tl: dict, texts: list[str]) -> list[tuple[float, float, str]]:
+    """Tiempos de cada frase según la voz del idioma principal (subtítulos sin doblaje)."""
+    return [(b["voiceStart"] / FPS, (b["voiceStart"] + b["voiceFrames"]) / FPS, t) for b, t in zip(tl["beats"], texts)]
 
 
 async def main():
@@ -377,71 +429,102 @@ async def main():
     assert check(), "corrige los archivos de localization/ antes de continuar"
     master = OUT / "video_master.mp4"
     short = OUT / "short_01.mp4"
-    for p in (master, short):
-        assert p.exists(), f"falta {p}"
+    for p, ok in ((master, H), (short, V)):
+        assert not ok or p.exists(), f"falta {p}"
     tl_main = json.loads((AUDIO / "timeline.json").read_text(encoding="utf-8"))
     tl_short = json.loads((AUDIO / "timeline_short.json").read_text(encoding="utf-8"))
     guion = [l["text"] for l in json.loads((AUDIO / "guion.json").read_text(encoding="utf-8"))]
     guion_s = [l["text"] for l in json.loads((AUDIO / "guion_short.json").read_text(encoding="utf-8"))]
     locs = {c: json.loads((LOC / f"{c}.json").read_text(encoding="utf-8")) for c in ORDER}
+    for c, d in locs.items():
+        d.setdefault("code", c)
 
-    master_ms, short_ms = probe_ms(master), probe_ms(short)
-    n_main, n_short = round(master_ms * SR / 1000), round(short_ms * SR / 1000)
-    print(f"máster {master_ms} ms ({n_main} muestras) · short {short_ms} ms ({n_short} muestras)")
+    master_ms = probe_ms(master) if H else None
+    short_ms = probe_ms(short) if V else None
+    n_main = round(master_ms * SR / 1000) if H else 0
+    n_short = round(short_ms * SR / 1000) if V else 0
+    print(f"formatos: {'vídeo largo ' + str(master_ms) + ' ms' if H else 'sin vídeo largo'} · {'Short ' + str(short_ms) + ' ms' if V else 'sin Short'} · idiomas: {', '.join(ORDER)}")
 
     if DELIVERY.exists():
         shutil.rmtree(DELIVERY)
     d1, d2, d3 = DELIVERY / "01_MASTER_VIDEO", DELIVERY / "02_IDIOMAS", DELIVERY / "03_SHORTS"
-    for d in (d1, d2, d3 / "audios_shorts"):
-        d.mkdir(parents=True)
+    DELIVERY.mkdir(parents=True)
+    main_items = timed(tl_main, guion)
+    short_items = timed(tl_short, guion_s)
 
-    # 01 master
-    shutil.copy2(master, d1 / "video_master.mp4")
-    es_items = [(b["voiceStart"] / FPS, (b["voiceStart"] + b["voiceFrames"]) / FPS, t) for b, t in zip(tl_main["beats"], guion)]
-    write_srt(d1 / "subtitulos_master.srt", es_items, MAIN)
-    (d1 / "guion_final.txt").write_text(
-        "GUION FINAL (vídeo completo)\n\n"
-        + "\n".join(f"[{fmt_ts(s, '.')}] {t}" for s, _, t in es_items)
-        + "\n\nGUION · SHORT 01\n\n"
-        + "\n".join(f"[{fmt_ts(b['voiceStart'] / FPS, '.')}] {t}" for b, t in zip(tl_short["beats"], guion_s)),
-        encoding="utf-8",
-    )
+    # 01 máster (solo si se eligió el vídeo largo)
+    if H:
+        d1.mkdir()
+        shutil.copy2(master, d1 / "video_master.mp4")
+        write_srt(d1 / "subtitulos_master.srt", main_items, MAIN)
+    guion_txt = []
+    if H:
+        guion_txt += ["GUION FINAL (vídeo completo)", ""] + [f"[{fmt_ts(s, '.')}] {t}" for s, _, t in main_items] + [""]
+    if V:
+        guion_txt += ["GUION · SHORT 01", ""] + [f"[{fmt_ts(s, '.')}] {t}" for s, _, t in short_items]
+    (d1 if H else DELIVERY).joinpath("guion_final.txt").write_text("\n".join(guion_txt), encoding="utf-8")
+    if V:
+        (d3 / "audios_shorts").mkdir(parents=True)
+        shutil.copy2(short, d3 / "short_01.mp4")
+        write_srt(d3 / f"subtitulos_short_{MAIN}.srt", short_items, MAIN)
 
-    # Spanish = the master's own mix, extracted sample-exact
-    lufs_main = loudness(master)
-    lufs_short = loudness(short)
+    lufs_main = loudness(master) if H else None
+    lufs_short = loudness(short) if V else None
     report = {}
     for code in ORDER:
-        d = locs[code]
+        d, nd = locs[code], needs(code)
         folder = d2 / d["folder"]
-        folder.mkdir()
         sfold = d3 / "audios_shorts" / d["folder"]
-        sfold.mkdir()
+        rep = rep_s = None
+        items = items_s = None
         if code == MAIN:
-            for src, dst, n in ((master, folder / f"audio_{code}.wav", n_main), (short, sfold / f"audio_short_{code}.wav", n_short)):
-                run(["ffmpeg", "-v", "error", "-y", "-i", str(src), "-vn", "-af", f"aresample={SR},apad,atrim=end_sample={n}", "-ar", str(SR), "-ac", "2", "-c:a", "pcm_s16le", str(dst)])
-                assert wav_samples(dst) == n
-            shutil.copy2(d1 / "subtitulos_master.srt", folder / f"subtitulos_{code}.srt")
-            info = f"Voz: {d['voice']} (original del máster) · duración {master_ms} ms"
+            folder.mkdir(parents=True)
+            if H:
+                ffmpeg_wav(master, folder / f"audio_{code}.wav", n_main)
+                shutil.copy2(d1 / "subtitulos_master.srt", folder / f"subtitulos_{code}.srt")
+            if V:
+                sfold.mkdir(parents=True)
+                ffmpeg_wav(short, sfold / f"audio_short_{code}.wav", n_short)
+            info = f"Voz: {d.get('voice', '')} (original del máster) · duración {master_ms} ms"
             report[code] = {"ms": master_ms, "samples": n_main, "source": "master"}
         else:
-            print(f"[{code}] doblando vídeo completo…", flush=True)
-            items, rep = await dub(code, d["voice"], int(d["rate"].rstrip("%")), d["lines"], tl_main, AUDIO / "bed.wav", n_main, lufs_main, folder / f"audio_{code}.wav", "main")
-            write_srt(folder / f"subtitulos_{code}.srt", items, code)
-            print(f"[{code}] doblando Short…", flush=True)
-            _, rep_s = await dub(code, d["voice"], int(d["rate"].rstrip("%")), d["short"], tl_short, AUDIO / "bed_short.wav", n_short, lufs_short, sfold / f"audio_short_{code}.wav", "short")
-            engine = "Piper, local/offline" if d["voice"].startswith("piper:") else "edge-tts"
-            info = (f"Voz: {d['voice'].replace('piper:', '')} ({engine}, base {d['rate']}) · duración {rep['ms']} ms = máster · "
-                    f"{rep['re_voiced']} frases regeneradas con más --rate (máx. {rep['max_rate']:+d}%) · "
-                    f"{rep['atempo_lines']} con atempo (máx. ×{rep['max_atempo']}), tono intacto")
-            if d.get("voice_note"):
-                info += " · Nota: " + d["voice_note"]
-            report[code] = {"voice": d["voice"], "main": rep, "short": rep_s}
-        (folder / f"metadatos_{code}.txt").write_text(metadata_txt(d, tl_main, info), encoding="utf-8")
+            folder.mkdir(parents=True)
+            rate = int(str(d.get("rate", "+0%")).rstrip("%"))
+            if nd["main_audio"]:
+                print(f"[{code}] doblando vídeo completo…", flush=True)
+                items, rep = await dub(code, d["voice"], rate, d["lines"], tl_main, AUDIO / "bed.wav", n_main, lufs_main, folder / f"audio_{code}.wav", "main")
+            if nd["short_audio"]:
+                print(f"[{code}] doblando Short…", flush=True)
+                sfold.mkdir(parents=True)
+                items_s, rep_s = await dub(code, d["voice"], rate, d["short"], tl_short, AUDIO / "bed_short.wav", n_short, lufs_short, sfold / f"audio_short_{code}.wav", "short")
+            if nd["subs"]:
+                # con doblaje: tiempos reales de cada frase doblada; sin doblaje: los de la voz principal
+                if H:
+                    write_srt(folder / f"subtitulos_{code}.srt", items or timed(tl_main, d["lines"]), code)
+                if V:
+                    write_srt(folder / f"subtitulos_short_{code}.srt", items_s or timed(tl_short, d["short"]), code)
+            if rep or rep_s:
+                engine = "Piper, local/offline" if d["voice"].startswith("piper:") else "edge-tts"
+                r0 = rep or rep_s
+                info = (f"Voz: {d['voice'].replace('piper:', '')} ({engine}, base {d['rate']}) · duración {r0['ms']} ms = vídeo · "
+                        f"{r0['re_voiced']} frases regeneradas con más --rate (máx. {r0['max_rate']:+d}%) · "
+                        f"{r0['atempo_lines']} con atempo (máx. ×{r0['max_atempo']}), tono intacto")
+                if d.get("voice_note"):
+                    info += " · Nota: " + d["voice_note"]
+                report[code] = {"voice": d["voice"], "main": rep, "short": rep_s}
+            else:
+                info = "Sin doblaje (solo subtítulos y/o metadatos)."
+        if nd["meta"] and H:
+            (folder / f"metadatos_{code}.txt").write_text(metadata_txt(d, tl_main, info), encoding="utf-8")
+        if not any(folder.iterdir()):
+            folder.rmdir()
         print(f"[{code}] ok", flush=True)
 
-    shutil.copy2(short, d3 / "short_01.mp4")
-    (d3 / "metadatos_shorts.txt").write_text(shorts_txt([locs[c] for c in ORDER]), encoding="utf-8")
+    if V:
+        con_meta = [locs[c] for c in ORDER if needs(c)["meta"] and locs[c].get("short_meta")]
+        (d3 / "metadatos_shorts.txt").write_text(shorts_txt(con_meta), encoding="utf-8")
+    if d2.exists() and not any(d2.iterdir()):
+        d2.rmdir()
     (DELIVERY / "RESUMEN.txt").write_text(summary_txt(locs, report, master_ms, short_ms), encoding="utf-8")
 
     zip_base = OUT / "Entrega_Final"

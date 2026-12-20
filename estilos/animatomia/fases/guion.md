@@ -12,8 +12,12 @@ Equivale a la fase B de `PROTOCOLO.md` (léelo por rangos). Parte de `analisis.m
    Si hace falta una pieza nueva del motor (otro escenario, otro tipo de animal, mapa, diorama…), anótala.
 4. Si el animal es nuevo, rellena `MODELO` en `src/guion.ts` con lo previsto (archivo, orientación, crédito); la
    anatomía y el rig se miden en la prueba.
-5. Comprueba con `npx tsc --noEmit` (filtra con `tail`).
+5. **Formatos elegidos** (`umbra_opciones.json`): con vídeo largo, `GUION`; con Short, `SHORT` en el mismo archivo
+   (planos propios `s01`…, 30–60 s, gancho en el primer segundo; ver «Short vertical» en `SKILL.md`). Lo que no se
+   eligió se queda vacío (`export const SHORT: Beat[] = []`, o un `GUION` mínimo si solo hay Short). Todo en el
+   idioma elegido (narración y textos en pantalla); la voz la pone la plataforma.
+6. Comprueba con `npx tsc --noEmit` (filtra con `tail`).
 
 **No ejecutes `npm run preparar`:** al terminar tú, la plataforma genera la voz real y `guion_para_aprobar.md`
-(duración, palabras/s y silencio al final de cada plano), que es lo que verá el usuario. Termina con un resumen de
+(duración, palabras/s y silencio al final de cada plano, del vídeo largo y del Short), que es lo que verá el usuario. Termina con un resumen de
 5 líneas: duración prevista, planos, escenarios, recursos y piezas nuevas del motor.

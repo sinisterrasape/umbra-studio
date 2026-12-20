@@ -223,3 +223,34 @@ export const GUION: Beat[] = [
     graficos: [{ tipo: "cierre", en: 0.0, pregunta: "¿Qué animal quieres ser en el próximo vídeo?" }],
   },
 ];
+
+// ───────────── Short vertical 9:16 (≈ 40 s): planos propios (ids «s…»), texto condensado y gancho en el primer segundo.
+// En vertical el encuadre es más estrecho: `vertical()` aleja la cámara del punto al que mira y recoloca las cajas.
+const base = (id: string) => GUION.find((b) => b.id === id)!;
+export const SHORT: Beat[] = [
+  // en vertical, mejor de tres cuartos: el cuerpo largo del animal se acorta en la imagen
+  vertical(base("e02"), "s01", "Dentro de esta mantis vive un gusano tres veces más largo que ella. Y tiene un plan: obligarla a ahogarse.", {
+    camara: { desde: [2.9, 1.25, 3.6], hasta: [2.6, 1.1, 3.2], mira: [-0.3, 0.3, 0], fov: 40, orbita: 0.15 },
+  }),
+  vertical(base("e10"), "s02", "No tiene boca. Se alimenta de su sangre a través de la piel. Ella come, pero quien crece es él."),
+  vertical(base("e15"), "s03", "Cuando está listo, le cambia el cerebro: el brillo del agua la atrae como un imán."),
+  vertical(base("e17"), "s04", "Trepa, se asoma… y salta."),
+  vertical(base("e18"), "s05", "Al tocar el agua, el gusano sale por la punta de su abdomen. Y sigue saliendo.", { imagenReal: undefined }),
+  vertical(base("e22"), "s06", "¿Qué animal quieres ser en el próximo vídeo? Déjalo en los comentarios."),
+];
+
+/** Copia un plano del vídeo largo para el Short: id y texto propios, cámara más lejos (×1,7) y cajas a la izquierda.
+ *  `cambios.camara` sustituye a la cámara alejada. */
+function vertical(b: Beat, id: string, texto: string, cambios: Partial<Beat> = {}): Beat {
+  const lejos = (p: [number, number, number], m: [number, number, number]) => p.map((v, i) => m[i] + (v - m[i]) * 1.7) as [number, number, number];
+  const c = b.camara;
+  return {
+    ...b,
+    id,
+    texto,
+    etiquetas: b.etiquetas?.map((e, i) => ({ ...e, caja: [0.07, 0.62 + i * 0.12] as [number, number], tam: Math.min(e.tam ?? 64, 72) })),
+    graficos: b.graficos?.filter((g) => g.tipo === "fuente" || g.tipo === "cierre"),
+    ...cambios,
+    camara: cambios.camara ?? { ...c, desde: lejos(c.desde, c.mira), hasta: lejos(c.hasta, c.mira2 ?? c.mira) },
+  };
+}

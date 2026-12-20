@@ -5,7 +5,8 @@ import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
 import { emitir } from '../eventos.js';
 import { ahora } from '../util.js';
-import { estilo as cargarEstilo, fasesDe, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
 import { prepararEntrada, esLink } from '../ingest/entrada.js';
@@ -15,6 +16,8 @@ export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'err
 export interface Proyecto {
   id: string; titulo: string; estilo: string; origen: string; tipo_origen: 'link' | 'archivo' | 'subida';
   carpeta: string; fase_actual: string | null; estado: string; creado: string;
+  /** OpcionesEntrega en JSON (idioma, voz, formatos e idiomas adicionales). */
+  opciones: string | null;
 }
 export interface Fase {
   proyecto_id: string; nombre: string; orden: number; estado: EstadoFase; sesion_id: string | null;
@@ -62,10 +65,11 @@ function slug(s: string) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'video';
 }
 
-export function crearProyecto(datos: { estilo: string; titulo?: string; origen?: string; subida?: boolean }): Proyecto {
+export function crearProyecto(datos: { estilo: string; titulo?: string; origen?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }): Proyecto {
   const e = cargarEstilo(datos.estilo);
   if (!e) throw new Error(`No existe el estilo «${datos.estilo}»`);
   if (e.errores.length) throw new Error(`El estilo tiene errores: ${e.errores.join('; ')}`);
+  const opciones = normalizarOpciones(datos.opciones, e.entrega);
   const origen = (datos.origen ?? '').trim().replace(/^"|"$/g, '');
   if (!datos.subida) {
     if (!origen) throw new Error('Pega un link o la ruta de un vídeo');
@@ -77,7 +81,7 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   const carpeta = path.join(PROYECTOS_DIR, id);
   const p: Proyecto = {
     id, titulo, estilo: e.id, origen: datos.subida ? '' : origen, tipo_origen: datos.subida ? 'subida' : esLink(origen) ? 'link' : 'archivo',
-    carpeta, fase_actual: 'entrada', estado: 'pendiente', creado: fecha.toISOString(),
+    carpeta, fase_actual: 'entrada', estado: 'pendiente', creado: fecha.toISOString(), opciones: JSON.stringify(opciones),
   };
   const r = rutas(p);
   for (const d of [r.entrada, r.logs]) fs.mkdirSync(d, { recursive: true });
@@ -89,8 +93,8 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
     });
   } else fs.mkdirSync(r.trabajo, { recursive: true });
   db.transaction(() => {
-    db.prepare('INSERT INTO proyectos (id, titulo, estilo, origen, tipo_origen, carpeta, fase_actual, estado, creado) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(p.id, p.titulo, p.estilo, p.origen, p.tipo_origen, p.carpeta, p.fase_actual, p.estado, p.creado);
+    db.prepare('INSERT INTO proyectos (id, titulo, estilo, origen, tipo_origen, carpeta, fase_actual, estado, creado, opciones) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.id, p.titulo, p.estilo, p.origen, p.tipo_origen, p.carpeta, p.fase_actual, p.estado, p.creado, p.opciones);
     fasesDe(e).forEach((n, i) => db.prepare('INSERT INTO fases (proyecto_id, nombre, orden) VALUES (?, ?, ?)').run(id, n, i));
   })();
   emitir(id, null, 'aviso', { texto: `Proyecto creado con el estilo ${e.nombre}.` });
@@ -123,12 +127,30 @@ function lanzar(id: string, nombre: string, opciones: { comentario?: string; con
     .finally(() => ocupados.delete(id));
 }
 
+/**
+ * Si el proyecto usa npm y su instalación quedó incompleta (p. ej. el servidor se cerró a mitad de «npm ci»),
+ * la repite antes de ejecutar comandos. npm escribe node_modules/.package-lock.json solo al terminar bien.
+ */
+async function asegurarDependencias(p: Proyecto, fase: string): Promise<{ ok: boolean; mensaje?: string }> {
+  const t = rutas(p).trabajo;
+  if (!fs.existsSync(path.join(t, 'package.json')) || !fs.existsSync(path.join(t, 'package-lock.json'))) return { ok: true };
+  if (fs.existsSync(path.join(t, 'node_modules', '.package-lock.json'))) return { ok: true };
+  const comando = 'npm ci --no-audit --no-fund';
+  emitir(p.id, fase, 'aviso', { texto: 'Las librerías del proyecto están incompletas: se reinstalan (npm ci)…' });
+  emitir(p.id, fase, 'trabajo', { nombre: comando, estado: 'cola' });
+  const r = await encolar({ nombre: comando, comando, cwd: t, recurso: 'cpu', proyectoId: p.id, fase, carpetaLogs: rutas(p).logs });
+  emitir(p.id, fase, 'trabajo', { nombre: comando, estado: r.ok ? 'ok' : r.cancelado ? 'cancelado' : 'error', resumen: r.resumen, log: r.log });
+  return r.ok ? { ok: true } : { ok: false, mensaje: r.cancelado ? 'Cancelado.' : `Falló «${comando}» al reinstalar las librerías del proyecto (código ${r.codigo}).\n\n${r.resumen}\n\nPulsa «Reintentar».` };
+}
+
 async function ejecutarFase(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean }) {
   const p = proyecto(id)!;
   const e = cargarEstilo(p.estilo);
   if (!e) throw new Error(`El estilo «${p.estilo}» ya no existe`);
   if (nombre === 'entrada') return faseEntrada(p, e);
   const cfg = e.fases[nombre];
+  const elegidas = leerOpciones(p.opciones);
+  escribirOpciones(rutas(p).trabajo, elegidas);
   const f = fase(id, nombre);
   let etapa = f.etapa ?? 'claude';
   // Reintentar tras un fallo local sigue desde el comando que falló («local:N»); un comentario del usuario siempre vuelve a Claude.
@@ -148,8 +170,12 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
     }
   }
   if (etapa === 'claude' || etapa === 'local') {
-    const comandos = [...(cfg.local ?? []), ...(cfg.verificar ? [cfg.verificar] : [])];
+    const comandos = comandosDe(cfg, elegidas);
     const inicio = etapa === 'local' && desde < comandos.length ? desde : 0;
+    if (inicio < comandos.length) {
+      const dep = await asegurarDependencias(p, nombre);
+      if (!dep.ok) return ponerFase(id, nombre, { estado: 'error', etapa: `local:${inicio}`, mensaje: dep.mensaje! });
+    }
     if (inicio > 0) emitir(id, nombre, 'aviso', { texto: `Se continúa desde «${comandos[inicio]}»: los comandos anteriores ya terminaron bien.` });
     for (let i = inicio; i < comandos.length; i++) {
       const comando = comandos[i];
@@ -172,7 +198,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
       }
     }
   }
-  const faltan = (cfg.entregables ?? []).filter((r) => !fs.existsSync(path.join(rutas(p).trabajo, r)));
+  const faltan = entregablesDe(cfg, elegidas).filter((r) => !fs.existsSync(path.join(rutas(p).trabajo, r)));
   if (faltan.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'local', mensaje: `Faltan entregables: ${faltan.join(', ')}` });
 
   if (cfg.pausa === false) {
@@ -182,9 +208,17 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   ponerFase(id, nombre, { estado: 'esperando', etapa: 'aprobar', mensaje: 'Revisa y aprueba, o pide cambios.' });
 }
 
+/** Comandos locales de la fase que tocan con lo elegido (más el de verificar, que va siempre al final). */
+export function comandosDe(cfg: FaseEstilo, o: OpcionesEntrega): string[] {
+  return [...(cfg.local ?? []).filter((c) => cumple(condicionDe(c), o)).map(textoDe), ...(cfg.verificar ? [cfg.verificar] : [])];
+}
+export function entregablesDe(cfg: FaseEstilo | undefined, o: OpcionesEntrega): string[] {
+  return (cfg?.entregables ?? []).filter((c) => cumple(condicionDe(c), o)).map(textoDe);
+}
+
 function instruccionInicial(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo): string {
   const r = rutas(p);
-  const extra = [...(cfg.local ?? []), ...(cfg.verificar ? [cfg.verificar] : [])];
+  const extra = comandosDe(cfg, leerOpciones(p.opciones));
   return `Trabajas dentro de Umbra Studio (by ShadowYield Networks): estilo «${e.nombre}», fase «${cfg.titulo ?? nombre}», proyecto «${p.titulo}».
 
 Modo no interactivo: nadie puede contestarte durante esta ejecución. Si necesitas una decisión del usuario, termina y
@@ -198,6 +232,10 @@ Rutas:
 - ESTADO.md de la carpeta de trabajo es lo único que pasa a la fase siguiente: léelo al empezar y déjalo al día al terminar (máximo 40 líneas).
 ${extra.length ? `- Al terminar tú, la plataforma ejecutará en su cola local, en este orden: ${extra.join(' → ')}. No los lances tú.\n` : ''}${cfg.documento ? `- El usuario aprobará leyendo ${cfg.documento}.\n` : ''}
 Respuesta final corta (máximo 10 líneas), en español.
+
+--- Lo que el usuario eligió para este vídeo (fabrica solo esto) ---
+
+${resumenOpciones(leerOpciones(p.opciones))}
 
 --- Instrucciones de la fase ---
 
@@ -214,6 +252,7 @@ async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEsti
     prompt = o.comentario
       ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.`
       : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
+    prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones))}`;
   } else {
     prompt = instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');
   }
@@ -257,6 +296,8 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
       emitir(p.id, 'entrada', 'trabajo', { nombre: comando.join(' '), estado: t.ok ? 'ok' : 'error', resumen: t.resumen, log: t.log });
       if (!t.ok) throw new Error(`Falló la creación del proyecto con la skill:\n${t.resumen}`);
     }
+    const dep = await asegurarDependencias(p, 'entrada');
+    if (!dep.ok) throw new Error(dep.mensaje);
     for (const comando of e.preparar ?? []) {
       aviso(`Preparando el proyecto: ${comando}`);
       const t = await encolar({ nombre: comando, comando, cwd: r.trabajo, recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });
@@ -269,6 +310,7 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
     preparar,
   ]);
   if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
+  escribirOpciones(r.trabajo, leerOpciones(p.opciones));
   emitir(p.id, 'entrada', 'documento', { ruta: 'entrada/RESUMEN.md' });
   ponerFase(p.id, 'entrada', { estado: 'hecha', etapa: 'hecha', mensaje: `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.` });
   avanzar(p.id, e, 'entrada');
@@ -315,6 +357,45 @@ export function reintentar(id: string) {
   const f = faseActual(id);
   if (!['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('No hay nada que reintentar');
   lanzar(id, f.nombre, { continuar: f.nombre !== 'entrada' });
+}
+
+/** ¿Se pueden cambiar aún las opciones? Hasta que se aprueba la prueba (o la fase de estilo.json → entrega.bloquear_tras). */
+export function opcionesEditables(id: string): { editable: boolean; motivo?: string } {
+  const p = proyecto(id);
+  if (!p) return { editable: false, motivo: 'No existe el proyecto' };
+  const e = cargarEstilo(p.estilo);
+  if (!e) return { editable: false, motivo: 'El estilo ya no existe' };
+  const orden = fasesDe(e);
+  const tope = e.entrega?.bloquear_tras ?? (e.fases.prueba ? 'prueba' : orden[orden.length - 1]);
+  const lista = fases(id);
+  const i = lista.findIndex((f) => f.nombre === tope);
+  const cerrada = i >= 0 && (lista[i].estado === 'hecha' || lista.slice(i + 1).some((f) => f.estado !== 'pendiente'));
+  return cerrada ? { editable: false, motivo: `Ya se aprobó «${e.fases[tope]?.titulo ?? tope}»: la entrega se fabrica con lo elegido entonces.` } : { editable: true };
+}
+
+/**
+ * Cambia las opciones de un proyecto. Si una fase ya hecha por Claude espera aprobación, se rehace con las
+ * nuevas opciones (como «Pedir cambios»); las fases que aún no empezaron las recibirán al empezar.
+ */
+export function cambiarOpciones(id: string, nuevas: Partial<OpcionesEntrega>): { opciones: OpcionesEntrega; rehecha: string | null } {
+  const p = proyecto(id);
+  if (!p) throw new Error('No existe el proyecto');
+  const ed = opcionesEditables(id);
+  if (!ed.editable) throw new Error(ed.motivo);
+  const e = cargarEstilo(p.estilo)!;
+  const antes = leerOpciones(p.opciones);
+  const o = normalizarOpciones(nuevas, e.entrega);
+  if (JSON.stringify(o) === JSON.stringify(antes)) return { opciones: o, rehecha: null };
+  const f = faseActual(id);
+  if (f.estado === 'en_curso' || ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine la fase o cancélala para cambiar las opciones');
+  db.prepare('UPDATE proyectos SET opciones = ? WHERE id = ?').run(JSON.stringify(o), id);
+  escribirOpciones(rutas(p).trabajo, o);
+  emitir(id, f.nombre, 'opciones', { texto: `Opciones de entrega cambiadas:\n${resumenOpciones(o)}` });
+  const rehacer = f.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(f.estado) && f.rondas > 0;
+  if (rehacer) {
+    lanzar(id, f.nombre, { comentario: `He cambiado las opciones de entrega del vídeo. Antes:\n${resumenOpciones(antes)}\n\nAhora:\n${resumenOpciones(o)}\n\nRehaz lo necesario de esta fase para que cumpla las nuevas opciones (y quita lo que ya no se pide).` });
+  }
+  return { opciones: o, rehecha: rehacer ? f.nombre : null };
 }
 
 export function cancelar(id: string) {
