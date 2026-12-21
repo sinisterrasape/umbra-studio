@@ -9,6 +9,8 @@ const ROOT = path.resolve(ESTILO, '..', '..');
 /** Biblioteca de sonidos: la misma carpeta que usa la plataforma (variables de entorno incluidas). */
 export const SONIDOS = process.env.PLATAFORMA_SONIDOS ?? path.join(process.env.PLATAFORMA_DATOS ?? path.join(ROOT, 'datos'), 'sonidos');
 export const ENTRADA = path.resolve('..', 'entrada');
+/** ACE-Step 1.5 (generador de música local, fuera de git): datos/ace-step con su entorno .venv. */
+export const ACE = process.env.PLATAFORMA_ACE ?? path.join(process.env.PLATAFORMA_DATOS ?? path.join(ROOT, 'datos'), 'ace-step');
 
 /** Constantes del formato. */
 export const VIDEO = { ancho: 1920, alto: 1080, fps: 30, bucleImagen: 5 };
@@ -16,7 +18,9 @@ export const AUDIO = { tasa: 48000, bloque: 180, union: 8 };
 
 export function opciones() {
   const o = JSON.parse(fs.readFileSync('umbra_opciones.json', 'utf8')).estilo ?? {};
-  return { duracion: Number(o.duracion ?? 90), audio: o.audio ?? 'musica_naturaleza', objetivo: o.objetivo ?? 'dormir', idioma: o.idioma ?? 'en', clip: o.clip ?? 'listo' };
+  // musica: % de música en el reparto música / naturaleza (0 = 100 % naturaleza, sin generar música).
+  const musica = Math.max(0, Math.min(100, Number(o.musica ?? (o.audio === 'naturaleza' ? 0 : 25))));
+  return { duracion: Number(o.duracion ?? 90), musica, objetivo: o.objetivo ?? 'dormir', idioma: o.idioma ?? 'en', clip: o.clip ?? 'listo' };
 }
 
 export function catalogo() {

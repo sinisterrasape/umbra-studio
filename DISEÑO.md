@@ -174,12 +174,12 @@ cualquier estilo futuro y no cambian 100 vs 100 ni Animatomía):
 3. Opciones propias del estilo: `"narrador": false` oculta idioma, voz e idiomas extra, y `"opciones"` declara campos
    simples (selección o número) que la web muestra en «Qué quieres que fabrique» y que se guardan en
    `umbra_opciones.json` → `estilo`. Para Positive Music: `duracion` (1 h, 1 h 30, 2 h, 3 h, 8 h o minutos a medida),
-   `audio` (`musica_naturaleza` | `naturaleza`) y `objetivo` (dormir, estudiar, meditar, spa).
+   `musica` (reparto música / naturaleza en %, ver paso 4) y `objetivo` (dormir, estudiar, meditar, spa).
 4. Ajustes: campo «Clave de la API de Freesound». La escribe el usuario y se guarda en `datos/` (fuera de git).
 
 **Biblioteca de sonidos** `datos/sonidos/<categoría>/` + `catalogo.json` (id, categoría, duración, licencia, autor,
-url, sonoridad). Categorías: lluvia, tormenta suave, fuente, bambú, río, olas, viento, bosque, pájaros, fuego, piano,
-pads y cuencos. `estilos/positive-music/scripts/freesound.mjs` busca por categoría con el filtro `license:"Creative Commons 0"`
+url, sonoridad). Categorías (solo naturaleza desde el paso 4): lluvia, arroyo, río, cascada, fuente, bambú, olas, tormenta suave,
+pájaros, bosque, viento y fuego. `estilos/positive-music/scripts/freesound.mjs` busca por categoría con el filtro `license:"Creative Commons 0"`
 y descarga la vista previa HQ (mp3 128 kbps de la API con clave simple; el original exigiría OAuth). También cataloga los
 archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se amplía cuando haga falta.
 
@@ -219,4 +219,18 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
    (ya en bucle / fundir 1 s). Imagen: bucle de 5 s con zoom de ida y vuelta del 3 %. Entrega con nombre fijo
    `out/video.mp4` + `out/miniatura.jpg` + `out/metadatos.txt` (con los créditos de Freesound). Los comandos
    `preparar` del estilo admiten `{estilo}`. Prueba real con ffmpeg: `test/positive-music.test.ts` (4 min en 2 s).
-4. Prueba de punta a punta desde Umbra con una imagen tuya. La de 1 h, con tu permiso.
+4. ✔ Primer ajuste tras la prueba del usuario (2026-12-21). La prueba sonó mal: las categorías de música de
+   Freesound (piano, pads, cuencos) son grabaciones de aficionado y la mezcla quedó como «un aire sin sentido».
+   Decisiones del usuario: **naturaleza al frente, el agua primero**; música generada en local con **ACE-Step 1.5**
+   (MIT, en `datos/ace-step`, fuera de git; RTX 5050 de 8 GB con `offload_to_cpu`); se **quitan** las categorías de
+   música de Freesound y se añaden **Arroyo** y **Cascada**; el % de música lo elige el usuario en cada vídeo con un
+   campo genérico nuevo **`"tipo": "reparto"`** (deslizador 0–100 + barra partida animada, opción A elegida; 0 % =
+   100 % naturaleza, no se genera música). La opción `audio` desaparece (`musica` la sustituye; los proyectos viejos
+   con `audio: naturaleza` cuentan como 0 %).
+   - `scripts/musica.mjs` (+ `musica_ace.py`): haiku escribe `mezcla.json → musica.texto` (en inglés); se generan
+     270 s (ACE-Step compone como una canción: intro suave, cuerpo, final) y se recorta la ventana de 190 s más estable
+     del cuerpo. ~3 min por vídeo (carga 30 s + generación ~140 s). Se reutiliza si la descripción no cambia.
+   - `bucle_audio.mjs`: bus de naturaleza y bus de música igualados en sonoridad y repartidos con el % (25 % → la
+     música ~9,5 dB por debajo). Preparar pasa a `recurso: gpu`. `metadatos.txt` añade «Música generada con IA (ACE-Step)».
+   - El clip del usuario (10,5 s) funciona tal cual; el proyecto de la prueba fallida se borró y no se pudo ver la causa.
+5. Prueba de punta a punta desde Umbra con el clip del usuario (repetir). La de 1 h, con su permiso.

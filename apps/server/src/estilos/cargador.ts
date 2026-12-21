@@ -93,7 +93,10 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
     } else if (c.tipo === 'numero') {
       if (typeof c.por_defecto !== 'number') err.push(`opciones.${c.id}: «por_defecto» debe ser un número`);
       else if ((c.min !== undefined && c.por_defecto < c.min) || (c.max !== undefined && c.por_defecto > c.max)) err.push(`opciones.${c.id}: «por_defecto» fuera de min–max`);
-    } else err.push(`opciones.${c.id}: tipo «${(c as any).tipo}» no válido (seleccion, numero)`);
+    } else if (c.tipo === 'reparto') {
+      if (typeof c.por_defecto !== 'number' || c.por_defecto < 0 || c.por_defecto > 100) err.push(`opciones.${c.id}: «por_defecto» debe ser un número de 0 a 100`);
+      if (!Array.isArray(c.partes) || c.partes.length !== 2 || !c.partes.every((x) => typeof x === 'string' && x)) err.push(`opciones.${c.id}: un reparto necesita «partes» con dos nombres`);
+    } else err.push(`opciones.${c.id}: tipo «${(c as any).tipo}» no válido (seleccion, numero, reparto)`);
   }
   for (const [n, f] of Object.entries(e.fases ?? {})) {
     if (n === 'entrada') err.push('«entrada» es una fase común de la plataforma: no la declares');

@@ -16,7 +16,7 @@ if (real) {
   const k: string = claves.freesound;
   ok('hay clave guardada', !!k);
   const { CATEGORIAS, busquedaDe, descarte } = await import('../src/sonidos/biblioteca.js');
-  // Muestra de lo que elegiría en cada categoría (solo búsquedas, sin descargar): 13 peticiones.
+  // Muestra de lo que elegiría en cada categoría (solo búsquedas, sin descargar): 12 peticiones.
   let primero: any;
   for (const cat of CATEGORIAS) {
     const res: any[] = [];
@@ -89,7 +89,7 @@ async function terminar() {
 }
 
 let d = (await pedir('/api/sonidos')).json;
-ok('biblioteca vacía, sin clave, 13 categorías', d.total === 0 && d.hayClave === false && d.categorias.length === 13);
+ok('biblioteca vacía, sin clave, 12 categorías (solo naturaleza)', d.total === 0 && d.hayClave === false && d.categorias.length === 12 && d.categorias.every((c: any) => c.tipo === 'naturaleza'));
 ok('descargar sin clave → 400', (await pedir('/api/sonidos/descargar', json('POST', {}))).status === 400);
 ok('clave con formato malo → 400', (await pedir('/api/sonidos/clave', json('PUT', { clave: 'hola mundo' }))).status === 400);
 ok('clave rechazada por Freesound → 400', (await pedir('/api/sonidos/clave', json('PUT', { clave: 'b'.repeat(32) }))).status === 400);
@@ -97,7 +97,7 @@ ok('clave buena → 200', (await pedir('/api/sonidos/clave', json('PUT', { clave
 const resp = await pedir('/api/sonidos');
 ok('hayClave y la clave nunca sale en la respuesta', resp.json.hayClave === true && !resp.texto.includes(CLAVE));
 
-ok('descargar 2 de lluvia y piano → 200', (await pedir('/api/sonidos/descargar', json('POST', { porCategoria: 2, categorias: ['lluvia', 'piano'] }))).status === 200);
+ok('descargar 2 de lluvia y cascada → 200', (await pedir('/api/sonidos/descargar', json('POST', { porCategoria: 2, categorias: ['lluvia', 'cascada'] }))).status === 200);
 ok('segunda descarga a la vez → 400', (await pedir('/api/sonidos/descargar', json('POST', { porCategoria: 2 }))).status === 400);
 d = await terminar();
 const cat = JSON.parse(fs.readFileSync(path.join(tmp, 'datos/sonidos/catalogo.json'), 'utf8'));
@@ -105,7 +105,7 @@ ok(`4 sonidos (${d.descarga.mensaje})`, d.total === 4 && d.descarga.hechos === 4
 ok('solo CC0 (se saltó el de licencia BY)', cat.sonidos.every((s: any) => s.licencia === 'CC0 1.0' && !String(s.id).endsWith('1')));
 ok('se saltó «Heavy Thunder Strike - no Rain» (exclusiones)', cat.sonidos.every((s: any) => !String(s.id).endsWith('3')));
 ok('archivos en su carpeta y con autor y url', cat.sonidos.every((s: any) => fs.existsSync(path.join(tmp, 'datos/sonidos', s.archivo)) && s.autor && s.url));
-ok('por categoría: lluvia 2, piano 2', d.categorias.find((c: any) => c.id === 'lluvia').cantidad === 2 && d.categorias.find((c: any) => c.id === 'piano').cantidad === 2);
+ok('por categoría: lluvia 2, cascada 2', d.categorias.find((c: any) => c.id === 'lluvia').cantidad === 2 && d.categorias.find((c: any) => c.id === 'cascada').cantidad === 2);
 
 await pedir('/api/sonidos/descargar', json('POST', { porCategoria: 2, categorias: ['lluvia'] }));
 d = await terminar();
@@ -116,12 +116,12 @@ ok('ampliar añade 2 nuevos sin repetir (pasa a la página 2)', d.categorias.fin
 // Archivo dejado a mano y archivo borrado
 fs.mkdirSync(path.join(tmp, 'datos/sonidos/viento'), { recursive: true });
 fs.copyFileSync(muestra, path.join(tmp, 'datos/sonidos/viento/mi-viento.mp3'));
-fs.rmSync(path.join(tmp, 'datos/sonidos', cat2.sonidos.find((s: any) => s.categoria === 'piano').archivo));
+fs.rmSync(path.join(tmp, 'datos/sonidos', cat2.sonidos.find((s: any) => s.categoria === 'cascada').archivo));
 d = (await pedir('/api/sonidos')).json;
 const cat3 = JSON.parse(fs.readFileSync(path.join(tmp, 'datos/sonidos/catalogo.json'), 'utf8'));
 const manual = cat3.sonidos.find((s: any) => s.fuente === 'manual');
 ok(`archivo a mano catalogado (${manual?.duracion} s, «${manual?.licencia}»)`, !!manual && manual.categoria === 'viento' && manual.duracion > 1);
-ok('archivo borrado sale del catálogo', d.categorias.find((c: any) => c.id === 'piano').cantidad === 1);
+ok('archivo borrado sale del catálogo', d.categorias.find((c: any) => c.id === 'cascada').cantidad === 1);
 ok(`Freesound recibió ${peticiones} peticiones (búsquedas con token)`, peticiones > 0);
 
 ok('quitar clave', (await pedir('/api/sonidos/clave', { method: 'DELETE' })).status === 200 && (await pedir('/api/sonidos')).json.hayClave === false);

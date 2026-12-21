@@ -17,6 +17,7 @@ const EXT_AUDIO = /\.(mp3|wav|flac|ogg|m4a|aac)$/i;
 export const DURACION = { min: 60, max: 900 };
 
 export interface Categoria {
+  /** Solo naturaleza: la música la genera ACE-Step (las categorías de música de Freesound sonaban mal y se quitaron). */
   id: string; nombre: string; tipo: 'naturaleza' | 'musica';
   /** Búsquedas en Freesound, en orden: si la primera no da bastantes sonidos, se sigue con la siguiente. */
   busquedas: string[];
@@ -30,14 +31,13 @@ export const CATEGORIAS: Categoria[] = [
   { id: 'bambu', nombre: 'Bambú', tipo: 'naturaleza', busquedas: ['bamboo water', 'zen garden water', 'japanese garden water', 'shishi odoshi', 'water trickle'],
     excluir: ['toilet', 'sink', 'faucet', 'shower', 'stick', 'rainstick', 'tap', 'bathroom', 'drain', 'pipe', 'sewer', 'basement', 'concrete', 'gutter', 'kitchen', 'bucket'] },
   { id: 'rio', nombre: 'Río', tipo: 'naturaleza', busquedas: ['river stream'], excluir: ['boat', 'engine', 'motor', 'bridge'] },
+  { id: 'arroyo', nombre: 'Arroyo', tipo: 'naturaleza', busquedas: ['creek', 'brook', 'babbling stream'], excluir: ['boat', 'engine', 'motor', 'bridge', 'road'] },
+  { id: 'cascada', nombre: 'Cascada', tipo: 'naturaleza', busquedas: ['waterfall', 'cascade water'], excluir: ['boat', 'engine', 'motor', 'dam', 'turbine', 'pool', 'indoor'] },
   { id: 'olas', nombre: 'Olas', tipo: 'naturaleza', busquedas: ['ocean waves'], excluir: ['boat', 'engine', 'motor', 'radio', 'sine'] },
   { id: 'viento', nombre: 'Viento', tipo: 'naturaleza', busquedas: ['wind ambience'], excluir: ['chimes', 'chime', 'instrument', 'turbine', 'microphone', 'urban', 'city', 'parking', 'outhouse', 'shit', 'rooster', 'chicken', 'crow', 'garage', 'village'] },
   { id: 'bosque', nombre: 'Bosque', tipo: 'naturaleza', busquedas: ['forest ambience'], excluir: ['chainsaw', 'axe', 'footsteps', 'footstep', 'steps', 'step', 'walking', 'gunshot'] },
   { id: 'pajaros', nombre: 'Pájaros', tipo: 'naturaleza', busquedas: ['birds singing'], excluir: ['chicken', 'rooster', 'crow', 'parrot', 'seagull', 'gull', 'road', 'plane', 'airplane', 'city', 'cow', 'motor', 'farm'] },
   { id: 'fuego', nombre: 'Fuego', tipo: 'naturaleza', busquedas: ['fireplace crackling'], excluir: ['gas', 'burner', 'match', 'lighter', 'torch', 'flamethrower'] },
-  { id: 'piano', nombre: 'Piano', tipo: 'musica', busquedas: ['piano ambient'], excluir: ['noise', 'glitch', 'detuned', 'prepared', 'jazz', 'loop'] },
-  { id: 'pads', nombre: 'Pads', tipo: 'musica', busquedas: ['ambient pad drone'], excluir: ['noise', 'glitch', 'industrial', 'distorted'] },
-  { id: 'cuencos', nombre: 'Cuencos', tipo: 'musica', busquedas: ['singing bowl'] },
 ];
 
 /** Descartes comunes: golpes sueltos, voces, ciudad y todo lo que asusta o no deja dormir. */

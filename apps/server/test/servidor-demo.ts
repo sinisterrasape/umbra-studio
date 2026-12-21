@@ -33,7 +33,8 @@ fs.writeFileSync(path.join(bucle, 'estilo.json'), JSON.stringify({
   opciones: [
     { id: 'duracion', titulo: 'Duración', tipo: 'numero', unidad: 'min', min: 1, max: 600, por_defecto: 90,
       sugerencias: [{ valor: 60, texto: '1 h' }, { valor: 90, texto: '1 h 30' }, { valor: 120, texto: '2 h' }, { valor: 180, texto: '3 h' }, { valor: 480, texto: '8 h' }] },
-    { id: 'audio', titulo: 'Audio', tipo: 'seleccion', por_defecto: 'musica_naturaleza', valores: [{ valor: 'musica_naturaleza', texto: 'Música + naturaleza' }, { valor: 'naturaleza', texto: 'Solo naturaleza' }] },
+    { id: 'musica', titulo: 'Música / naturaleza', tipo: 'reparto', por_defecto: 25, partes: ['Música', 'Naturaleza'],
+      frases: [{ hasta: 0, texto: 'solo naturaleza, sin música' }, { hasta: 15, texto: 'muy suave' }, { hasta: 35, texto: 'suave' }, { hasta: 100, texto: 'presente' }] },
   ],
   fases: {
     preparar: { titulo: 'Preparar', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/a.md', documento: 'analisis.md' },

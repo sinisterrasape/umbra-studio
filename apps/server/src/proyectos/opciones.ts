@@ -78,11 +78,14 @@ export interface OpcionesEntrega {
   estilo?: Record<string, string | number>;
 }
 
-/** Campo propio de un estilo: una selección entre valores o un número (p. ej. la duración en minutos). */
+/**
+ * Campo propio de un estilo: una selección entre valores, un número (p. ej. la duración en minutos) o un reparto
+ * (porcentaje 0–100 entre dos partes, p. ej. música / naturaleza, que la interfaz dibuja como una barra partida).
+ */
 export interface CampoOpcion {
   id: string;
   titulo: string;
-  tipo: 'seleccion' | 'numero';
+  tipo: 'seleccion' | 'numero' | 'reparto';
   ayuda?: string;
   por_defecto: string | number;
   /** seleccion: los valores posibles con su texto */
@@ -92,6 +95,10 @@ export interface CampoOpcion {
   max?: number;
   unidad?: string;
   sugerencias?: { valor: number; texto: string }[];
+  /** reparto: nombre de la parte que mide el valor y de la que se queda el resto, p. ej. ["Música", "Naturaleza"] */
+  partes?: [string, string];
+  /** reparto: frase que explica el valor (la primera con valor ≤ «hasta») */
+  frases?: { hasta: number; texto: string }[];
 }
 /** Lo que el estilo aporta a las opciones de entrega. */
 export interface InfoOpciones {
@@ -117,6 +124,7 @@ function valoresEstilo(dados: Record<string, unknown> | undefined, campos: Campo
     } else {
       const n = Number(v);
       if (!Number.isFinite(n)) throw new Error(`${c.titulo}: debe ser un número`);
+      if (c.tipo === 'reparto' && (n < 0 || n > 100)) throw new Error(`${c.titulo}: debe estar entre 0 y 100 %`);
       if (c.min !== undefined && n < c.min) throw new Error(`${c.titulo}: mínimo ${c.min}${c.unidad ? ` ${c.unidad}` : ''}`);
       if (c.max !== undefined && n > c.max) throw new Error(`${c.titulo}: máximo ${c.max}${c.unidad ? ` ${c.unidad}` : ''}`);
       r[c.id] = n;
@@ -206,6 +214,12 @@ const lista = (xs: string[]) => (xs.length ? xs.join(', ') : 'ninguno');
 /** Texto de un valor de un campo propio del estilo («90 minutos», «Solo naturaleza»…). */
 export function textoValor(c: CampoOpcion, v: string | number | undefined): string {
   if (c.tipo === 'seleccion') return c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—');
+  if (c.tipo === 'reparto') {
+    const n = Math.round(Number(v ?? 0));
+    const [a, b] = c.partes ?? ['A', 'B'];
+    const frase = c.frases?.find((f) => n <= f.hasta)?.texto;
+    return `${n} % ${a.toLowerCase()} · ${100 - n} % ${b.toLowerCase()}${frase ? ` (${frase})` : ''}`;
+  }
   return `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
 }
 

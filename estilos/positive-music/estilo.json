@@ -1,7 +1,7 @@
 {
   "id": "positive-music",
   "nombre": "Positive Music",
-  "descripcion": "Vídeos de 1 a 8 horas de música relajante y sonidos de la naturaleza (lluvia, fuentes, bambú, olas, viento…) para dormir, estudiar, meditar o spa. Subes una imagen o un clip en bucle; Umbra mezcla un bucle de audio de 3 min que empalma consigo mismo y arma las horas sin volver a renderizar. Sin narrador.",
+  "descripcion": "Vídeos de 1 a 8 horas de sonidos de agua (lluvia, arroyos, cascadas, fuentes…) con música suave opcional generada en tu PC (ACE-Step), para dormir, estudiar, meditar o spa. Subes una imagen o un clip en bucle; Umbra mezcla un bucle de audio de 3 min que empalma consigo mismo y arma las horas sin volver a renderizar. Sin narrador.",
   "miniatura": "miniatura.jpg",
   "skill": "skill/positive-music",
   "plantilla": "plantilla",
@@ -19,10 +19,12 @@
       ]
     },
     {
-      "id": "audio", "titulo": "Audio", "tipo": "seleccion", "por_defecto": "musica_naturaleza",
-      "valores": [
-        { "valor": "musica_naturaleza", "texto": "Música suave + naturaleza" },
-        { "valor": "naturaleza", "texto": "Solo sonidos naturales" }
+      "id": "musica", "titulo": "Música / naturaleza", "tipo": "reparto", "por_defecto": 25, "partes": ["Música", "Naturaleza"],
+      "ayuda": "Cuánta música lleva bajo los sonidos del agua. 0 % = 100 % naturaleza (no se genera música). La música la crea ACE-Step en tu PC.",
+      "frases": [
+        { "hasta": 0, "texto": "solo naturaleza, sin música" }, { "hasta": 15, "texto": "muy suave, casi una sensación" },
+        { "hasta": 35, "texto": "suave, una melodía tranquila de fondo" }, { "hasta": 60, "texto": "presente, se oye clara" },
+        { "hasta": 99, "texto": "la música manda" }, { "hasta": 100, "texto": "solo música" }
       ]
     },
     {
@@ -57,8 +59,8 @@
       "esfuerzo": "low",
       "instrucciones": "fases/preparar.md",
       "documento": "metadatos.md",
-      "local": ["node {estilo}/scripts/bucle_video.mjs", "node {estilo}/scripts/bucle_audio.mjs"],
-      "recurso": "cpu",
+      "local": ["node {estilo}/scripts/musica.mjs", "node {estilo}/scripts/bucle_video.mjs", "node {estilo}/scripts/bucle_audio.mjs"],
+      "recurso": "gpu",
       "entregables": ["mezcla.json", "metadatos.md", "bucle.mp4", "bucle.wav", "miniatura.jpg"]
     },
     "prueba": {

@@ -25,6 +25,7 @@ const NADA: Extra = { horizontal: false, vertical: false, subtitulos: false, met
 /** Texto de un valor de una opción propia del estilo. */
 export const textoValor = (c: CampoOpcion, v: string | number | undefined) =>
   c.tipo === 'seleccion' ? c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—')
+    : c.tipo === 'reparto' ? `${Math.round(Number(v ?? 0))} % ${(c.partes?.[0] ?? '').toLowerCase()} · ${100 - Math.round(Number(v ?? 0))} % ${(c.partes?.[1] ?? '').toLowerCase()}`
     : c.sugerencias?.find((x) => x.valor === v)?.texto ?? `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
 
 /** Opciones por defecto para un estilo: las del catálogo más los valores por defecto de sus campos. */
@@ -136,6 +137,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
 
 /** Una opción propia del estilo: botones para una selección; número con botones rápidos para un número. */
 function Campo({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpcion; valor: string | number; onChange: (v: string | number) => void }) {
+  if (c.tipo === 'reparto') return <Reparto n={n} campo={c} valor={Number(valor)} onChange={onChange} />;
   const fuera = c.tipo === 'numero' && (!Number.isFinite(Number(valor)) || (c.min !== undefined && Number(valor) < c.min) || (c.max !== undefined && Number(valor) > c.max));
   return (
     <>
@@ -160,11 +162,37 @@ function Campo({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpcion
   );
 }
 
+/**
+ * Reparto: un deslizador 0–100 % y una barra partida en dos colores que se mueve en vivo (p. ej. 25 % música ·
+ * 75 % naturaleza), con una frase que explica el valor elegido. A 0 % o 100 % una de las partes desaparece.
+ */
+function Reparto({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpcion; valor: number; onChange: (v: number) => void }) {
+  const v = Number.isFinite(valor) ? Math.max(0, Math.min(100, Math.round(valor))) : 0;
+  const [a, b] = c.partes ?? ['A', 'B'];
+  const frase = c.frases?.find((f) => v <= f.hasta)?.texto;
+  return (
+    <>
+      <h3>{n} · {c.titulo}</h3>
+      {c.ayuda && <p className="suave">{c.ayuda}</p>}
+      <div className="reparto">
+        <input type="range" min={0} max={100} step={1} value={v} aria-label={`${c.titulo}: ${a}`} aria-valuetext={`${v} % ${a}, ${100 - v} % ${b}`}
+          onChange={(e) => onChange(Number(e.target.value))} />
+        <div className="barra-reparto" aria-hidden="true">
+          <div className="parte-a" style={{ width: `${v}%` }}>{v >= 12 && <span>♪ {v} %</span>}</div>
+          <div className="parte-b" style={{ width: `${100 - v}%` }}>{100 - v >= 12 && <span>{100 - v} % {b.toLowerCase()}</span>}</div>
+        </div>
+        <p className="suave">{v} % {a.toLowerCase()} · {100 - v} % {b.toLowerCase()}{frase ? ` — ${frase}` : ''}</p>
+      </div>
+    </>
+  );
+}
+
 /** ¿Los valores de las opciones propias son válidos? (para desactivar el botón de crear o guardar) */
 export const camposOk = (o: OpcionesEntrega, campos: CampoOpcion[] = []) => campos.every((c) => {
   const v = o.estilo?.[c.id] ?? c.por_defecto;
   if (c.tipo === 'seleccion') return !!c.valores?.some((x) => x.valor === v);
   const x = Number(v);
+  if (c.tipo === 'reparto') return Number.isFinite(x) && x >= 0 && x <= 100;
   return v !== '' && Number.isFinite(x) && (c.min === undefined || x >= c.min) && (c.max === undefined || x <= c.max);
 });
 

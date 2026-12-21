@@ -251,3 +251,16 @@ button.formato:active:not(:disabled) { top: 0; box-shadow: none; }
 input.numero { width: 140px; display: inline-block; }
 input.clave { width: 360px; display: inline-block; }
 progress { width: 100%; height: 14px; accent-color: var(--acento); }
+/* Reparto (p. ej. música / naturaleza): deslizador + barra partida que se mueve en vivo. */
+.reparto { max-width: 640px; }
+.reparto input[type=range] { width: 100%; accent-color: #c77dff; margin: 4px 0 8px; }
+.barra-reparto { display: flex; height: 34px; border: 2px solid var(--borde); overflow: hidden; }
+.barra-reparto > div { display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden;
+  transition: width .35s cubic-bezier(.2, .8, .2, 1); }
+.barra-reparto .parte-a { background: #c77dff; color: #1a0630; }
+.barra-reparto .parte-b { background: var(--ok); color: #03240f;
+  background-image: repeating-linear-gradient(90deg, rgba(0,0,0,.08) 0 6px, transparent 6px 12px); }
+@media (prefers-reduced-motion: no-preference) {
+  .barra-reparto .parte-b { animation: corriente 1.6s linear infinite; }
+}
+@keyframes corriente { to { background-position: 12px 0; } }
