@@ -309,7 +309,7 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
     if (!dep.ok) throw new Error(dep.mensaje);
     for (const comando of e.preparar ?? []) {
       aviso(`Preparando el proyecto: ${comando}`);
-      const t = await encolar({ nombre: comando, comando, cwd: r.trabajo, recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });
+      const t = await encolar({ nombre: comando, comando: comando.replaceAll('{estilo}', `"${e.dir}"`), cwd: r.trabajo, recurso: 'cpu', proyectoId: p.id, fase: 'entrada', carpetaLogs: r.logs });
       emitir(p.id, 'entrada', 'trabajo', { nombre: comando, estado: t.ok ? 'ok' : 'error', resumen: t.resumen, log: t.log });
       if (!t.ok) throw new Error(`Falló «${comando}» al preparar el proyecto:\n${t.resumen}`);
     }

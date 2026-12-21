@@ -212,6 +212,11 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
    nombre y las etiquetas (comunes: golpes, voces, tráfico, terror, fx; en naturaleza, nada musical; y propias de cada
    categoría). Una categoría puede tener varias búsquedas: Bambú usa también «zen garden water», «japanese garden water»,
    «shishi odoshi» y «water trickle». Prueba real: las 13 categorías dan ≥ 8 sonidos válidos.
-3. Estilo: `estilo.json`, miniatura, `fases/preparar.md`, `skill/` mínima y los scripts de bucle, prueba y montaje;
-   prueba real con ffmpeg y una duración de 2 min.
+3. ✔ Estilo (`estilos/positive-music/`): `estilo.json`, miniatura, `fases/preparar.md`, `skill/positive-music/SKILL.md`
+   (reglas de mezcla y metadatos) y `scripts/` (`sonidos.mjs` → `sonidos_disponibles.md` al crear el proyecto;
+   `bucle_video.mjs`, `bucle_audio.mjs`, `prueba.mjs`, `montar.mjs`, `verificar.mjs`). Opciones añadidas a petición
+   del usuario: **idioma del título y la descripción** (en, es, pt, fr, de, it, hi, ja) y **«Si subes un clip»**
+   (ya en bucle / fundir 1 s). Imagen: bucle de 5 s con zoom de ida y vuelta del 3 %. Entrega con nombre fijo
+   `out/video.mp4` + `out/miniatura.jpg` + `out/metadatos.txt` (con los créditos de Freesound). Los comandos
+   `preparar` del estilo admiten `{estilo}`. Prueba real con ffmpeg: `test/positive-music.test.ts` (4 min en 2 s).
 4. Prueba de punta a punta desde Umbra con una imagen tuya. La de 1 h, con tu permiso.

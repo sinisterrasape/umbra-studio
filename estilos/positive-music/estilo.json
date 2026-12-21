@@ -1,0 +1,80 @@
+{
+  "id": "positive-music",
+  "nombre": "Positive Music",
+  "descripcion": "Vídeos de 1 a 8 horas de música relajante y sonidos de la naturaleza (lluvia, fuentes, bambú, olas, viento…) para dormir, estudiar, meditar o spa. Subes una imagen o un clip en bucle; Umbra mezcla un bucle de audio de 3 min que empalma consigo mismo y arma las horas sin volver a renderizar. Sin narrador.",
+  "miniatura": "miniatura.jpg",
+  "skill": "skill/positive-music",
+  "plantilla": "plantilla",
+  "entrada": "medio",
+  "narrador": false,
+  "entrega": { "formatos": ["horizontal"], "bloquear_tras": "prueba" },
+  "preparar": ["node {estilo}/scripts/sonidos.mjs"],
+  "opciones": [
+    {
+      "id": "duracion", "titulo": "Duración", "tipo": "numero", "unidad": "min", "min": 1, "max": 600, "por_defecto": 90,
+      "ayuda": "Lo que dura el vídeo final. El montaje tarda minutos aunque sean horas.",
+      "sugerencias": [
+        { "valor": 60, "texto": "1 h" }, { "valor": 90, "texto": "1 h 30" }, { "valor": 120, "texto": "2 h" },
+        { "valor": 180, "texto": "3 h" }, { "valor": 480, "texto": "8 h" }
+      ]
+    },
+    {
+      "id": "audio", "titulo": "Audio", "tipo": "seleccion", "por_defecto": "musica_naturaleza",
+      "valores": [
+        { "valor": "musica_naturaleza", "texto": "Música suave + naturaleza" },
+        { "valor": "naturaleza", "texto": "Solo sonidos naturales" }
+      ]
+    },
+    {
+      "id": "objetivo", "titulo": "Para qué es", "tipo": "seleccion", "por_defecto": "dormir",
+      "ayuda": "Cambia la mezcla y el volumen (para dormir, más suave) y el enfoque del título.",
+      "valores": [
+        { "valor": "dormir", "texto": "Dormir" }, { "valor": "estudiar", "texto": "Estudiar / concentrarse" },
+        { "valor": "meditar", "texto": "Meditar" }, { "valor": "spa", "texto": "Spa / relajarse" }
+      ]
+    },
+    {
+      "id": "idioma", "titulo": "Idioma del título y la descripción", "tipo": "seleccion", "por_defecto": "en",
+      "valores": [
+        { "valor": "en", "texto": "Inglés" }, { "valor": "es", "texto": "Español" }, { "valor": "pt", "texto": "Portugués" },
+        { "valor": "fr", "texto": "Francés" }, { "valor": "de", "texto": "Alemán" }, { "valor": "it", "texto": "Italiano" },
+        { "valor": "hi", "texto": "Hindi" }, { "valor": "ja", "texto": "Japonés" }
+      ]
+    },
+    {
+      "id": "clip", "titulo": "Si subes un clip", "tipo": "seleccion", "por_defecto": "listo",
+      "ayuda": "Solo cuenta con un clip (con una imagen se anima sola con un zoom lento de ida y vuelta).",
+      "valores": [
+        { "valor": "listo", "texto": "Ya está en bucle: usarlo tal cual" },
+        { "valor": "fundir", "texto": "Fundir el final con el inicio (1 s)" }
+      ]
+    }
+  ],
+  "fases": {
+    "preparar": {
+      "titulo": "Preparar",
+      "modelo": "haiku",
+      "esfuerzo": "low",
+      "instrucciones": "fases/preparar.md",
+      "documento": "metadatos.md",
+      "local": ["node {estilo}/scripts/bucle_video.mjs", "node {estilo}/scripts/bucle_audio.mjs"],
+      "recurso": "cpu",
+      "entregables": ["mezcla.json", "metadatos.md", "bucle.mp4", "bucle.wav", "miniatura.jpg"]
+    },
+    "prueba": {
+      "titulo": "Prueba 1 min",
+      "local": ["node {estilo}/scripts/prueba.mjs"],
+      "recurso": "cpu",
+      "entregables": ["out/prueba_1min.mp4"]
+    },
+    "entrega": {
+      "titulo": "Entrega",
+      "pausa": false,
+      "local": ["node {estilo}/scripts/montar.mjs"],
+      "recurso": "cpu",
+      "verificar": "node {estilo}/scripts/verificar.mjs",
+      "entregables": ["out/video.mp4", "out/miniatura.jpg", "out/metadatos.txt"]
+    }
+  },
+  "herramientas_permitidas": ["Read", "Write", "Edit"]
+}
