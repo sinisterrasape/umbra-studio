@@ -147,3 +147,59 @@ PLATAFORMA/
 ## Fuera del MVP
 
 Ollama u otros modelos locales, Mac y Linux, varios usuarios en la misma PC, publicación automática en redes.
+
+## Estilo «Positive Music» (diseño 2026-12-20, pendiente de aprobar)
+
+Vídeos de 1 a 8 h de música relajante y sonidos de la naturaleza para dormir, estudiar, meditar o spa, sobre un
+bucle de imagen de ≤ 5 s. Referencia: canal @positivehealingmusic-s8w (≈ 1 h 30, piano + fuentes de bambú).
+Principio: **el trabajo largo nunca se renderiza**. Se codifica una vez un bucle de vídeo de 5 s y un bucle de audio
+de ~3 min; las horas se arman repitiéndolos. Claude interviene una sola vez, con haiku. Sin Blender ni Remotion.
+
+**Decisiones del usuario:** id `positive-music`, solo vídeo largo 16:9, sin narración; música + naturaleza o solo
+naturaleza (se elige en cada vídeo); biblioteca local libre llenada con Freesound CC0; el usuario sube la imagen
+o el clip; duración elegida en cada vídeo; haiku elige la mezcla y escribe el SEO; fases Preparar → Prueba 1 min → Entrega.
+
+**Cambios genéricos en la plataforma** (excepción aprobada a «añadir un estilo no toca el código»; sirven para
+cualquier estilo futuro y no cambian 100 vs 100 ni Animatomía):
+1. `"entrada": "medio"` en estilo.json: Nuevo acepta una imagen (jpg/png/webp) o un clip (mp4/mov/webm ≤ 10 s) en
+   lugar de un link; la entrada común solo copia el archivo y hace `ffprobe` (sin audio, fotogramas ni transcripción).
+2. Fases solo locales: una fase sin `modelo` ni `instrucciones` ejecuta únicamente sus comandos `local`. Si en ella
+   se pide un cambio, el comentario va a la última fase con Claude y se repite desde ahí.
+3. Opciones propias del estilo: `"narrador": false` oculta idioma, voz e idiomas extra, y `"opciones"` declara campos
+   simples (selección o número) que la web muestra en «Qué quieres que fabrique» y que se guardan en
+   `umbra_opciones.json` → `estilo`. Para Positive Music: `duracion` (1 h, 1 h 30, 2 h, 3 h, 8 h o minutos a medida),
+   `audio` (`musica_naturaleza` | `naturaleza`) y `objetivo` (dormir, estudiar, meditar, spa).
+4. Ajustes: campo «Clave de la API de Freesound». La escribe el usuario y se guarda en `datos/` (fuera de git).
+
+**Biblioteca de sonidos** `datos/sonidos/<categoría>/` + `catalogo.json` (id, categoría, duración, licencia, autor,
+url, sonoridad). Categorías: lluvia, tormenta suave, fuente, bambú, río, olas, viento, bosque, pájaros, fuego, piano,
+pads y cuencos. `estilos/positive-music/scripts/freesound.mjs` busca por categoría con el filtro `license:"Creative Commons 0"`
+y descarga la vista previa HQ (mp3 128 kbps de la API con clave simple; el original exigiría OAuth). También cataloga los
+archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se amplía cuando haga falta.
+
+**Fases**
+| Fase | Quién | Qué hace | Pausa |
+|---|---|---|---|
+| Entrada | local | copia la imagen o el clip y hace `ffprobe` | — |
+| Preparar | haiku (esfuerzo bajo) + local | haiku lee las opciones, un resumen del catálogo y la imagen a 480 px → `mezcla.json` (pistas, volúmenes) y `metadatos.md` (título, descripción, etiquetas). Luego, en local: `bucle_video.mjs` y `bucle_audio.mjs` | aprobar `metadatos.md` |
+| Prueba 1 min | local (CPU) | `prueba.mjs` → `out/prueba_1min.mp4`, que incluye las uniones de los dos bucles | ver y aprobar |
+| Entrega | local (CPU) | `montar.mjs` → `out/<título>.mp4` + `miniatura.jpg` + `metadatos.txt`; verifica la duración con `ffprobe` (±1 s) | — |
+
+**Técnica**
+- Bucle de vídeo: se normaliza a 1920×1080 y 30 fps. Una imagen se anima por código (zoom lento de ida y vuelta,
+  brillo suave). Un clip que no empalma se funde con un fundido de 1 s del final sobre el inicio. Se codifica una vez
+  en H.264 (CRF 20, GOP = duración del bucle) → `bucle.mp4`.
+- Bucle de audio: se mezclan las pistas de `mezcla.json` en un bloque de 3 min + 10 s. Los últimos 10 s se funden
+  sobre el inicio (`acrossfade`) para que el final empalme con el principio. Se normaliza la sonoridad
+  (-18 LUFS; -22 si el objetivo es dormir) → `bucle.wav`.
+- Montaje: el vídeo se repite **sin recodificar** (concat demuxer, `-c copy`). El audio se repite a nivel de PCM y se
+  codifica una vez en AAC de 192 kbps: así no hay clics en las uniones, y una hora tarda unos segundos. Se usa
+  `+faststart`. Tamaño aproximado: unos 1,5–2 GB por hora a 3–4 Mbps.
+- Coste en tokens: una llamada de haiku por vídeo (unos miles de tokens), más una por cada «Pedir cambios».
+
+**Pasos de implementación** (un commit por paso):
+1. Plataforma: entrada `medio`, fases solo locales, opciones del estilo y `narrador: false`, con pruebas.
+2. Biblioteca: clave en Ajustes, `freesound.mjs` y catálogo; prueba real descargando 1 sonido corto.
+3. Estilo: `estilo.json`, miniatura, `fases/preparar.md`, `skill/` mínima y los scripts de bucle, prueba y montaje;
+   prueba real con ffmpeg y una duración de 2 min.
+4. Prueba de punta a punta desde Umbra con una imagen tuya. La de 1 h, con tu permiso.
