@@ -16,22 +16,56 @@ const EXT_AUDIO = /\.(mp3|wav|flac|ogg|m4a|aac)$/i;
 /** Duración admitida (s): ≥ 60 s, como eligió el usuario; el tope evita descargas enormes. */
 export const DURACION = { min: 60, max: 900 };
 
-export interface Categoria { id: string; nombre: string; tipo: 'naturaleza' | 'musica'; busqueda: string }
+export interface Categoria {
+  id: string; nombre: string; tipo: 'naturaleza' | 'musica';
+  /** Búsquedas en Freesound, en orden: si la primera no da bastantes sonidos, se sigue con la siguiente. */
+  busquedas: string[];
+  /** Palabras que, en el nombre o en las etiquetas, descartan un sonido de esta categoría. */
+  excluir?: string[];
+}
 export const CATEGORIAS: Categoria[] = [
-  { id: 'lluvia', nombre: 'Lluvia', tipo: 'naturaleza', busqueda: 'rain' },
-  { id: 'tormenta', nombre: 'Tormenta suave', tipo: 'naturaleza', busqueda: 'thunderstorm rain' },
-  { id: 'fuente', nombre: 'Fuente', tipo: 'naturaleza', busqueda: 'water fountain' },
-  { id: 'bambu', nombre: 'Bambú', tipo: 'naturaleza', busqueda: 'bamboo water' },
-  { id: 'rio', nombre: 'Río', tipo: 'naturaleza', busqueda: 'river stream' },
-  { id: 'olas', nombre: 'Olas', tipo: 'naturaleza', busqueda: 'ocean waves' },
-  { id: 'viento', nombre: 'Viento', tipo: 'naturaleza', busqueda: 'wind ambience' },
-  { id: 'bosque', nombre: 'Bosque', tipo: 'naturaleza', busqueda: 'forest ambience' },
-  { id: 'pajaros', nombre: 'Pájaros', tipo: 'naturaleza', busqueda: 'birds singing' },
-  { id: 'fuego', nombre: 'Fuego', tipo: 'naturaleza', busqueda: 'fireplace crackling' },
-  { id: 'piano', nombre: 'Piano', tipo: 'musica', busqueda: 'piano ambient' },
-  { id: 'pads', nombre: 'Pads', tipo: 'musica', busqueda: 'ambient pad drone' },
-  { id: 'cuencos', nombre: 'Cuencos', tipo: 'musica', busqueda: 'singing bowl' },
+  { id: 'lluvia', nombre: 'Lluvia', tipo: 'naturaleza', busquedas: ['rain'], excluir: ['thunder', 'thunderstorm', 'thunderclap', 'lightning', 'umbrella'] },
+  { id: 'tormenta', nombre: 'Tormenta suave', tipo: 'naturaleza', busquedas: ['thunderstorm rain'] },
+  { id: 'fuente', nombre: 'Fuente', tipo: 'naturaleza', busquedas: ['water fountain'], excluir: ['toilet', 'sink', 'faucet', 'tap', 'shower', 'bathroom', 'drinking'] },
+  { id: 'bambu', nombre: 'Bambú', tipo: 'naturaleza', busquedas: ['bamboo water', 'zen garden water', 'japanese garden water', 'shishi odoshi', 'water trickle'],
+    excluir: ['toilet', 'sink', 'faucet', 'shower', 'stick', 'rainstick', 'tap', 'bathroom', 'drain', 'pipe', 'sewer', 'basement', 'concrete', 'gutter', 'kitchen', 'bucket'] },
+  { id: 'rio', nombre: 'Río', tipo: 'naturaleza', busquedas: ['river stream'], excluir: ['boat', 'engine', 'motor', 'bridge'] },
+  { id: 'olas', nombre: 'Olas', tipo: 'naturaleza', busquedas: ['ocean waves'], excluir: ['boat', 'engine', 'motor', 'radio', 'sine'] },
+  { id: 'viento', nombre: 'Viento', tipo: 'naturaleza', busquedas: ['wind ambience'], excluir: ['chimes', 'chime', 'instrument', 'turbine', 'microphone', 'urban', 'city', 'parking', 'outhouse', 'shit', 'rooster', 'chicken', 'crow', 'garage', 'village'] },
+  { id: 'bosque', nombre: 'Bosque', tipo: 'naturaleza', busquedas: ['forest ambience'], excluir: ['chainsaw', 'axe', 'footsteps', 'footstep', 'steps', 'step', 'walking', 'gunshot'] },
+  { id: 'pajaros', nombre: 'Pájaros', tipo: 'naturaleza', busquedas: ['birds singing'], excluir: ['chicken', 'rooster', 'crow', 'parrot', 'seagull', 'gull', 'road', 'plane', 'airplane', 'city', 'cow', 'motor', 'farm'] },
+  { id: 'fuego', nombre: 'Fuego', tipo: 'naturaleza', busquedas: ['fireplace crackling'], excluir: ['gas', 'burner', 'match', 'lighter', 'torch', 'flamethrower'] },
+  { id: 'piano', nombre: 'Piano', tipo: 'musica', busquedas: ['piano ambient'], excluir: ['noise', 'glitch', 'detuned', 'prepared', 'jazz', 'loop'] },
+  { id: 'pads', nombre: 'Pads', tipo: 'musica', busquedas: ['ambient pad drone'], excluir: ['noise', 'glitch', 'industrial', 'distorted'] },
+  { id: 'cuencos', nombre: 'Cuencos', tipo: 'musica', busquedas: ['singing bowl'] },
 ];
+
+/** Descartes comunes: golpes sueltos, voces, ciudad y todo lo que asusta o no deja dormir. */
+const EXCLUIR_SIEMPRE = ['impact', 'hit', 'strike', 'explosion', 'gun', 'gunshot', 'voice', 'voices', 'speech', 'talking',
+  'crowd', 'people', 'traffic', 'car', 'siren', 'alarm', 'scream', 'horror', 'scary', 'creepy', 'zombie', 'monster', 'fx', 'sfx', 'whoosh'];
+/** En las categorías de naturaleza, además, nada musical. */
+const EXCLUIR_NATURALEZA = ['music', 'song', 'melody', 'piano', 'guitar', 'synth', 'drum', 'beat', 'singing'];
+
+const palabras = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+
+/** Motivo por el que un resultado de Freesound no sirve para la categoría (o null si sirve). */
+export function descarte(s: { name?: string; tags?: string[]; license?: string; previews?: Record<string, string> }, cat: Categoria): string | null {
+  if (!s.previews?.['preview-hq-mp3']) return 'sin vista previa';
+  if (!/publicdomain\/zero|Creative Commons 0/i.test(String(s.license))) return 'no es CC0';
+  const excluir = new Set([...EXCLUIR_SIEMPRE, ...(cat.tipo === 'naturaleza' ? EXCLUIR_NATURALEZA : []), ...(cat.excluir ?? [])]);
+  // «singing» descarta música en naturaleza, salvo que sea la propia búsqueda (pájaros que cantan).
+  for (const w of cat.busquedas.flatMap(palabras)) excluir.delete(w);
+  const hay = [...palabras(s.name ?? ''), ...(s.tags ?? []).flatMap(palabras)].find((w) => excluir.has(w));
+  return hay ? `contiene «${hay}»` : null;
+}
+
+/** Parámetros de búsqueda: CC0, 60–900 s, ordenados por relevancia (sort=score). */
+export function busquedaDe(cat: Categoria, pagina: number, consulta = cat.busquedas[0]) {
+  return new URLSearchParams({
+    query: consulta, filter: `license:"Creative Commons 0" duration:[${DURACION.min} TO ${DURACION.max}]`,
+    sort: 'score', fields: 'id,name,username,license,duration,previews,url,tags', page_size: '50', page: String(pagina),
+  });
+}
 
 export interface Sonido {
   id: string; categoria: string; archivo: string; nombre: string; autor: string; licencia: string;
@@ -156,8 +190,8 @@ async function bajar(url: string, k: string, destino: string) {
 }
 
 /**
- * Descarga en segundo plano hasta «porCategoria» sonidos NUEVOS por categoría (CC0, 60–900 s, los más
- * descargados primero). Pulsarlo otra vez amplía la biblioteca sin repetir sonidos.
+ * Descarga en segundo plano hasta «porCategoria» sonidos NUEVOS por categoría (CC0, 60–900 s, por relevancia y
+ * sin los que contienen palabras excluidas). Pulsarlo otra vez amplía la biblioteca sin repetir sonidos.
  */
 export function descargar(porCategoria: number, categorias?: string[]) {
   if (estado.activa) throw new Error('Ya hay una descarga en marcha');
@@ -176,10 +210,11 @@ export function descargar(porCategoria: number, categorias?: string[]) {
         estado.categoria = cat.nombre;
         estado.mensaje = `Buscando «${cat.nombre}»…`;
         const ya = new Set(c.sonidos.filter((s) => s.fuente === 'freesound').map((s) => s.id));
-        const filtro = `license:"Creative Commons 0" duration:[${DURACION.min} TO ${DURACION.max}]`;
-        let pagina = 1, puestos = 0;
+        let puestos = 0;
+        for (const consulta of cat.busquedas) {
+        let pagina = 1;
         while (puestos < n && pagina <= 5 && !parar) {
-          const q = new URLSearchParams({ query: cat.busqueda, filter: filtro, sort: 'downloads_desc', fields: 'id,name,username,license,duration,previews,url,tags', page_size: '50', page: String(pagina) });
+          const q = busquedaDe(cat, pagina, consulta);
           let datos: any;
           try { datos = await pedirJson(`${API()}/apiv2/search/?${q}`, k); } catch (e) {
             if (String(e).includes('404') && pagina > 1) break; // no hay más páginas
@@ -190,7 +225,7 @@ export function descargar(porCategoria: number, categorias?: string[]) {
             if (puestos >= n || parar) break;
             const id = `freesound-${s.id}`;
             const mp3 = s.previews?.['preview-hq-mp3'];
-            if (ya.has(id) || !mp3 || s.license?.includes('creativecommons.org/licenses/by') || (!/publicdomain\/zero|Creative Commons 0/i.test(String(s.license)))) continue;
+            if (ya.has(id) || !mp3 || descarte(s, cat)) continue;
             const archivo = `${cat.id}/${s.id}-${slug(s.name)}.mp3`;
             estado.mensaje = `${cat.nombre}: ${s.name}`;
             try {
@@ -212,6 +247,8 @@ export function descargar(porCategoria: number, categorias?: string[]) {
           }
           if (!datos.next) break;
           pagina++;
+        }
+        if (puestos >= n || parar) break;
         }
         // Si la categoría no tenía bastantes, el total se ajusta a lo que hay.
         estado.total -= n - puestos;

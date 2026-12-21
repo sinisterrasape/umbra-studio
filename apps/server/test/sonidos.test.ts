@@ -15,10 +15,28 @@ if (real) {
   const claves = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../../datos/claves.json'), 'utf8'));
   const k: string = claves.freesound;
   ok('hay clave guardada', !!k);
-  const q = new URLSearchParams({ query: 'rain', filter: 'license:"Creative Commons 0" duration:[60 TO 900]', sort: 'downloads_desc', fields: 'id,name,username,license,duration,previews,url', page_size: '1' });
-  const r = await fetch(`https://freesound.org/apiv2/search/?${q}`, { headers: { Authorization: `Token ${k}` } });
-  ok(`búsqueda real → ${r.status}`, r.ok);
-  const s = (await r.json()).results?.[0];
+  const { CATEGORIAS, busquedaDe, descarte } = await import('../src/sonidos/biblioteca.js');
+  // Muestra de lo que elegiría en cada categoría (solo búsquedas, sin descargar): 13 peticiones.
+  let primero: any;
+  for (const cat of CATEGORIAS) {
+    const res: any[] = [];
+    for (const consulta of cat.busquedas) {
+      const r = await fetch(`https://freesound.org/apiv2/search/?${busquedaDe(cat, 1, consulta)}`, { headers: { Authorization: `Token ${k}` } });
+      if (!r.ok) { ok(`búsqueda real ${cat.nombre} «${consulta}» → ${r.status}`, false); continue; }
+      for (const x of (await r.json()).results ?? []) if (!res.some((y) => y.id === x.id)) res.push(x);
+      if (res.filter((x) => !descarte(x, cat)).length >= 8) break;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    const buenos = res.filter((x) => !descarte(x, cat));
+    primero ??= buenos[0];
+    console.log(`\n▸ ${cat.nombre}: ${buenos.length}/${res.length} sirven; primeros 8:`);
+    for (const x of buenos.slice(0, 8)) console.log(`   · ${x.name} (${Math.round(x.duration)} s)`);
+    const fuera = res.filter((x) => descarte(x, cat)).slice(0, 3);
+    if (fuera.length) console.log(`   descartados, p. ej.: ${fuera.map((x) => `${x.name} [${descarte(x, cat)}]`).join(' | ')}`);
+    ok(`${cat.nombre}: al menos 8 válidos`, buenos.length >= 8);
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  const s = primero;
   ok(`resultado CC0 de ${s?.duration?.toFixed?.(0)} s: «${s?.name}» (licencia ${s?.license})`, /publicdomain\/zero|Creative Commons 0/i.test(String(s?.license)) && s.duration >= 60);
   const mp3 = await fetch(s.previews['preview-hq-mp3']);
   ok(`vista previa sin token → ${mp3.status}`, mp3.ok);
@@ -43,13 +61,14 @@ const servidor = http.createServer((req, res) => {
   if (req.headers.authorization !== `Token ${CLAVE}`) { res.writeHead(401); return res.end('{}'); }
   if (u.pathname !== '/apiv2/search/') { res.writeHead(404); return res.end('{}'); }
   const filtro = u.searchParams.get('filter') ?? '';
+  if (filtro && u.searchParams.get('sort') !== 'score') { res.writeHead(400); return res.end('{}'); }
   if (filtro && (!filtro.includes('license:"Creative Commons 0"') || !filtro.includes('duration:[60 TO 900]'))) { res.writeHead(400); return res.end('{}'); }
   const base = (u.searchParams.get('query') ?? '').length * 1000 + Number(u.searchParams.get('page') ?? 1) * 10;
   const port = (servidor.address() as any).port;
-  const results = [0, 1, 2].map((i) => ({
-    id: base + i, name: `Sonido ${base + i}`, username: 'autor', duration: 120.5,
+  const results = [0, 1, 2, 3].map((i) => ({
+    id: base + i, name: i === 3 ? 'Heavy Thunder Strike - no Rain' : `Sonido ${base + i}`, username: 'autor', duration: 120.5,
     license: i === 1 ? 'http://creativecommons.org/licenses/by/4.0/' : 'http://creativecommons.org/publicdomain/zero/1.0/',
-    url: `https://freesound.org/s/${base + i}/`, tags: ['calm'], previews: { 'preview-hq-mp3': `http://127.0.0.1:${port}/previews/${base + i}.mp3` },
+    url: `https://freesound.org/s/${base + i}/`, tags: i === 3 ? ['thunder'] : ['calm'], previews: { 'preview-hq-mp3': `http://127.0.0.1:${port}/previews/${base + i}.mp3` },
   }));
   res.writeHead(200, { 'content-type': 'application/json' });
   res.end(JSON.stringify({ count: 30, next: Number(u.searchParams.get('page') ?? 1) < 3 ? 'mas' : null, results }));
@@ -84,6 +103,7 @@ d = await terminar();
 const cat = JSON.parse(fs.readFileSync(path.join(tmp, 'datos/sonidos/catalogo.json'), 'utf8'));
 ok(`4 sonidos (${d.descarga.mensaje})`, d.total === 4 && d.descarga.hechos === 4 && d.descarga.errores.length === 0);
 ok('solo CC0 (se saltó el de licencia BY)', cat.sonidos.every((s: any) => s.licencia === 'CC0 1.0' && !String(s.id).endsWith('1')));
+ok('se saltó «Heavy Thunder Strike - no Rain» (exclusiones)', cat.sonidos.every((s: any) => !String(s.id).endsWith('3')));
 ok('archivos en su carpeta y con autor y url', cat.sonidos.every((s: any) => fs.existsSync(path.join(tmp, 'datos/sonidos', s.archivo)) && s.autor && s.url));
 ok('por categoría: lluvia 2, piano 2', d.categorias.find((c: any) => c.id === 'lluvia').cantidad === 2 && d.categorias.find((c: any) => c.id === 'piano').cantidad === 2);
 
