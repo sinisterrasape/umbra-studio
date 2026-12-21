@@ -205,7 +205,9 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
 
 **Pasos de implementación** (un commit por paso):
 1. ✔ Plataforma: entrada `medio`, fases solo locales, opciones del estilo y `narrador: false`, con pruebas (`test/medio.test.ts`).
-2. Biblioteca: clave en Ajustes, `freesound.mjs` y catálogo; prueba real descargando 1 sonido corto.
+2. ✔ Biblioteca: clave y botón «Descargar / Ampliar» en Ajustes (8 por categoría, CC0, ≥ 60 s, vista previa HQ),
+   módulo de plataforma `apps/server/src/sonidos/biblioteca.ts` (no un script del estilo) y `catalogo.json`;
+   `test/sonidos.test.ts` con un Freesound falso, y `--real` para 1 búsqueda + 1 descarga con la clave del usuario.
 3. Estilo: `estilo.json`, miniatura, `fases/preparar.md`, `skill/` mínima y los scripts de bucle, prueba y montaje;
    prueba real con ffmpeg y una duración de 2 min.
 4. Prueba de punta a punta desde Umbra con una imagen tuya. La de 1 h, con tu permiso.

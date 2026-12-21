@@ -1,6 +1,6 @@
 # ESTADO del MVP
 
-**Paso actual:** 3.er estilo «Positive Music» (`DISEÑO.md`): paso 1 hecho (entrada «medio», fases solo locales, opciones propias, `narrador: false`). Siguiente: paso 2, biblioteca Freesound. Sigue pendiente la E2E de 100 vs 100.
+**Paso actual:** 3.er estilo «Positive Music» (`DISEÑO.md`): pasos 1 (plataforma) y 2 (biblioteca de sonidos de Freesound en Ajustes) hechos; falta la prueba real del paso 2 con la clave del usuario (`npx tsx test/sonidos.test.ts --real`). Siguiente: paso 3, el estilo. Sigue pendiente la E2E de 100 vs 100.
 **Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
 - **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (privado) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
 
@@ -27,7 +27,7 @@
 
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
-  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `medio.test.ts`. `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
+  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
 
 ## Pendiente / avisos
 - Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta.

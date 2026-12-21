@@ -5,6 +5,7 @@ import { streamSSE } from 'hono/streaming';
 import { comprobarHerramientas } from '../herramientas.js';
 import { PROYECTOS_DIR, WEB_DIST } from '../config.js';
 import { cargarEstilos, estilo } from '../estilos/cargador.js';
+import * as sonidos from '../sonidos/biblioteca.js';
 import { bus, eventosDe, type Evento } from '../eventos.js';
 import { estadoCola } from '../jobs/cola.js';
 import { db } from '../db.js';
@@ -73,6 +74,20 @@ export function crearApp() {
   app.get('/api/voces/:id/muestra', async (c) => {
     try { return servirArchivo(await muestraDeVoz(c.req.param('id')), c.req.header('range')); } catch (e) { return c.json(error(e), 502); }
   });
+
+  // Biblioteca de sonidos (Freesound CC0 + archivos a mano). La clave nunca sale del servidor.
+  app.get('/api/sonidos', async (c) => c.json(await sonidos.resumenBiblioteca()));
+  app.put('/api/sonidos/clave', async (c) => {
+    try { await sonidos.guardarClave((await c.req.json<{ clave: string }>()).clave ?? ''); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/sonidos/clave', (c) => { sonidos.borrarClave(); return c.json({ ok: true }); });
+  app.post('/api/sonidos/descargar', async (c) => {
+    try {
+      const b = await c.req.json<{ porCategoria?: number; categorias?: string[] }>().catch(() => ({} as { porCategoria?: number; categorias?: string[] }));
+      return c.json(sonidos.descargar(b.porCategoria ?? 8, b.categorias));
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/sonidos/cancelar', (c) => { sonidos.cancelarDescarga(); return c.json({ ok: true }); });
 
   app.get('/api/estilos', (c) => c.json(cargarEstilos().map(({ dir, ...e }) => ({ ...e, fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) }))));
   app.get('/api/estilos/:id/miniatura', (c) => {
