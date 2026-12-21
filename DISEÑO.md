@@ -92,6 +92,12 @@ idioma y voz del narrador (11 idiomas, 2–5 voces con muestra) e idiomas adicio
 los scripts de la skill, y en `local` y `entregables` un elemento puede ser `{ "comando"|"ruta": …, "si": … }` con
 `horizontal`, `vertical`, `doblaje` o `extras` (`!` niega; lista = todas): solo se fabrica lo elegido.
 
+**Campos genéricos (2026-12-20):** `"entrada": "medio"` (imagen o clip ≤ 10 s en lugar de un vídeo de referencia;
+solo copia, `ffprobe` y `vista.jpg`), `"narrador": false` (sin idioma, voz ni idiomas adicionales), `"opciones"`
+(campos `seleccion` o `numero` con `por_defecto`, `valores` / `min`, `max`, `unidad`, `sugerencias`; van a
+`umbra_opciones.json` → `estilo`, y `si` admite `"<opción>=<valor>"`) y fases sin `modelo` = solo locales (su
+«Pedir cambios» vuelve a la última fase con Claude y se repite desde ahí).
+
 **Añadir un estilo** = copiar su skill en `estilos/<id>/skill/`, escribir `estilo.json`, una miniatura y las
 instrucciones breves de cada fase. La plataforma lo muestra solo en la galería del inicio.
 
@@ -148,7 +154,7 @@ PLATAFORMA/
 
 Ollama u otros modelos locales, Mac y Linux, varios usuarios en la misma PC, publicación automática en redes.
 
-## Estilo «Positive Music» (diseño 2026-12-20, pendiente de aprobar)
+## Estilo «Positive Music» (diseño aprobado 2026-12-20)
 
 Vídeos de 1 a 8 h de música relajante y sonidos de la naturaleza para dormir, estudiar, meditar o spa, sobre un
 bucle de imagen de ≤ 5 s. Referencia: canal @positivehealingmusic-s8w (≈ 1 h 30, piano + fuentes de bambú).
@@ -198,7 +204,7 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
 - Coste en tokens: una llamada de haiku por vídeo (unos miles de tokens), más una por cada «Pedir cambios».
 
 **Pasos de implementación** (un commit por paso):
-1. Plataforma: entrada `medio`, fases solo locales, opciones del estilo y `narrador: false`, con pruebas.
+1. ✔ Plataforma: entrada `medio`, fases solo locales, opciones del estilo y `narrador: false`, con pruebas (`test/medio.test.ts`).
 2. Biblioteca: clave en Ajustes, `freesound.mjs` y catálogo; prueba real descargando 1 sonido corto.
 3. Estilo: `estilo.json`, miniatura, `fases/preparar.md`, `skill/` mínima y los scripts de bucle, prueba y montaje;
    prueba real con ffmpeg y una duración de 2 min.

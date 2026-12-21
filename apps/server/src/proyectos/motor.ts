@@ -5,11 +5,11 @@ import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
 import { emitir } from '../eventos.js';
 import { ahora } from '../util.js';
-import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, usaClaude, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
-import { prepararEntrada, esLink } from '../ingest/entrada.js';
+import { prepararEntrada, prepararMedio, esLink, EXT_CLIP, EXT_IMAGEN } from '../ingest/entrada.js';
 
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
 
@@ -69,9 +69,13 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   const e = cargarEstilo(datos.estilo);
   if (!e) throw new Error(`No existe el estilo «${datos.estilo}»`);
   if (e.errores.length) throw new Error(`El estilo tiene errores: ${e.errores.join('; ')}`);
-  const opciones = normalizarOpciones(datos.opciones, e.entrega);
+  const opciones = normalizarOpciones(datos.opciones, infoOpciones(e));
   const origen = (datos.origen ?? '').trim().replace(/^"|"$/g, '');
   if (!datos.subida) {
+    if (e.entrada === 'medio') {
+      if (!origen || esLink(origen)) throw new Error('Este estilo no usa links: sube una imagen o un clip corto, o pega su ruta');
+      if (!EXT_IMAGEN.test(path.extname(origen)) && !EXT_CLIP.test(path.extname(origen))) throw new Error('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM');
+    }
     if (!origen) throw new Error('Pega un link o la ruta de un vídeo');
     if (!esLink(origen) && !fs.existsSync(origen)) throw new Error(`No existe el archivo: ${origen}`);
   }
@@ -107,7 +111,10 @@ export async function recibirSubida(id: string, nombre: string, cuerpo: Readable
   const p = proyecto(id);
   if (!p) throw new Error('No existe el proyecto');
   if (p.tipo_origen !== 'subida' || p.origen) throw new Error('Este proyecto no espera un archivo');
-  const ext = (path.extname(nombre).toLowerCase().match(/^\.(mp4|mov|mkv|webm|avi|m4v)$/) ?? ['.mp4'])[0];
+  const medio = cargarEstilo(p.estilo)?.entrada === 'medio';
+  const original = path.extname(nombre).toLowerCase();
+  if (medio && !EXT_IMAGEN.test(original) && !EXT_CLIP.test(original)) throw new Error('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM');
+  const ext = medio ? original : (original.match(/^\.(mp4|mov|mkv|webm|avi|m4v)$/) ?? ['.mp4'])[0];
   const destino = path.join(rutas(p).entrada, `subida${ext}`);
   const { Readable } = await import('node:stream');
   const { pipeline } = await import('node:stream/promises');
@@ -155,6 +162,8 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   let etapa = f.etapa ?? 'claude';
   // Reintentar tras un fallo local sigue desde el comando que falló («local:N»); un comentario del usuario siempre vuelve a Claude.
   if (opciones.comentario || !opciones.continuar || etapa === 'claude') etapa = 'claude';
+  // Fase solo local (sin «modelo»): nunca llama a Claude.
+  if (!usaClaude(cfg)) etapa = etapa === 'claude' ? 'local:0' : etapa;
   const desde = etapa.startsWith('local:') ? Number(etapa.slice(6)) || 0 : 0;
   if (etapa.startsWith('local')) etapa = 'local';
 
@@ -235,11 +244,11 @@ Respuesta final corta (máximo 10 líneas), en español.
 
 --- Lo que el usuario eligió para este vídeo (fabrica solo esto) ---
 
-${resumenOpciones(leerOpciones(p.opciones))}
+${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}
 
 --- Instrucciones de la fase ---
 
-${fs.readFileSync(path.join(e.dir, cfg.instrucciones), 'utf8')}`;
+${fs.readFileSync(path.join(e.dir, cfg.instrucciones!), 'utf8')}`;
 }
 
 async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean }): Promise<ResultadoClaude> {
@@ -252,14 +261,14 @@ async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEsti
     prompt = o.comentario
       ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.`
       : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
-    prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones))}`;
+    prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
   } else {
     prompt = instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');
   }
   if (o.comentario) emitir(p.id, nombre, 'usuario', { texto: o.comentario });
   const correr = (prompt: string, resume?: string) => {
     const { proceso, resultado } = lanzarClaude({
-      cwd: r.trabajo, prompt, resume, modelo: cfg.modelo, esfuerzo: cfg.esfuerzo,
+      cwd: r.trabajo, prompt, resume, modelo: cfg.modelo!, esfuerzo: cfg.esfuerzo!,
       herramientas: e.herramientas_permitidas, carpetasExtra: [r.entrada, path.join(e.dir, e.skill)],
       logFile: path.join(r.logs, `claude-${nombre}.jsonl`),
       onEvento: (ev) => {
@@ -305,14 +314,19 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
       if (!t.ok) throw new Error(`Falló «${comando}» al preparar el proyecto:\n${t.resumen}`);
     }
   })();
-  const [datos] = await Promise.all([
-    prepararEntrada({ origen: p.origen, carpeta: r.entrada, proyectoId: p.id, carpetaLogs: r.logs, aviso }),
-    preparar,
-  ]);
-  if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
+  const base = { origen: p.origen, carpeta: r.entrada, proyectoId: p.id, carpetaLogs: r.logs, aviso };
+  let mensaje: string;
+  if (e.entrada === 'medio') {
+    const [m] = await Promise.all([prepararMedio(base), preparar]);
+    mensaje = m.tipo === 'imagen' ? `Imagen de ${m.ancho}×${m.alto}.` : `Clip de ${m.duracion.toFixed(1)} s, ${m.ancho}×${m.alto}, ${m.fps} fps.`;
+  } else {
+    const [datos] = await Promise.all([prepararEntrada(base), preparar]);
+    if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
+    mensaje = `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.`;
+  }
   escribirOpciones(r.trabajo, leerOpciones(p.opciones));
   emitir(p.id, 'entrada', 'documento', { ruta: 'entrada/RESUMEN.md' });
-  ponerFase(p.id, 'entrada', { estado: 'hecha', etapa: 'hecha', mensaje: `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.` });
+  ponerFase(p.id, 'entrada', { estado: 'hecha', etapa: 'hecha', mensaje });
   avanzar(p.id, e, 'entrada');
 }
 
@@ -350,7 +364,19 @@ export function pedirCambios(id: string, texto: string) {
   const f = faseActual(id);
   if (f.nombre === 'entrada') throw new Error('La fase de entrada no usa a Claude: pulsa Reintentar');
   if (!['esperando', 'error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('Espera a que termine la fase');
-  lanzar(id, f.nombre, { comentario: texto.trim() });
+  const e = cargarEstilo(proyecto(id)!.estilo)!;
+  if (usaClaude(e.fases[f.nombre])) return lanzar(id, f.nombre, { comentario: texto.trim() });
+  // Fase solo local: el cambio lo hace la última fase anterior con Claude; desde ahí se repite todo.
+  const orden = fasesDe(e);
+  const destino = orden.slice(1, orden.indexOf(f.nombre)).reverse().find((n) => usaClaude(e.fases[n]));
+  if (!destino) throw new Error('Esta fase no usa a Claude y no hay ninguna anterior que lo haga: pulsa Reintentar');
+  if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
+  for (const n of orden.slice(orden.indexOf(destino) + 1)) {
+    db.prepare("UPDATE fases SET estado = 'pendiente', mensaje = NULL, etapa = NULL WHERE proyecto_id = ? AND nombre = ?").run(id, n);
+  }
+  emitir(id, f.nombre, 'aviso', { texto: `«${e.fases[f.nombre].titulo ?? f.nombre}» no usa a Claude: el cambio lo hace «${e.fases[destino].titulo ?? destino}» y se repite desde ahí.` });
+  const error = f.estado === 'error' && f.mensaje ? `\n\nÚltimo error de «${e.fases[f.nombre].titulo ?? f.nombre}»:\n${f.mensaje}` : '';
+  lanzar(id, destino, { comentario: texto.trim() + error });
 }
 
 export function reintentar(id: string) {
@@ -384,16 +410,19 @@ export function cambiarOpciones(id: string, nuevas: Partial<OpcionesEntrega>): {
   if (!ed.editable) throw new Error(ed.motivo);
   const e = cargarEstilo(p.estilo)!;
   const antes = leerOpciones(p.opciones);
-  const o = normalizarOpciones(nuevas, e.entrega);
+  const o = normalizarOpciones(nuevas, infoOpciones(e));
   if (JSON.stringify(o) === JSON.stringify(antes)) return { opciones: o, rehecha: null };
   const f = faseActual(id);
   if (f.estado === 'en_curso' || ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine la fase o cancélala para cambiar las opciones');
   db.prepare('UPDATE proyectos SET opciones = ? WHERE id = ?').run(JSON.stringify(o), id);
   escribirOpciones(rutas(p).trabajo, o);
-  emitir(id, f.nombre, 'opciones', { texto: `Opciones de entrega cambiadas:\n${resumenOpciones(o)}` });
-  const rehacer = f.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(f.estado) && f.rondas > 0;
-  if (rehacer) {
-    lanzar(id, f.nombre, { comentario: `He cambiado las opciones de entrega del vídeo. Antes:\n${resumenOpciones(antes)}\n\nAhora:\n${resumenOpciones(o)}\n\nRehaz lo necesario de esta fase para que cumpla las nuevas opciones (y quita lo que ya no se pide).` });
+  const info = infoOpciones(e);
+  emitir(id, f.nombre, 'opciones', { texto: `Opciones de entrega cambiadas:\n${resumenOpciones(o, info)}` });
+  const local = f.nombre !== 'entrada' && !usaClaude(e.fases[f.nombre]);
+  const rehacer = f.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(f.estado) && (local || f.rondas > 0);
+  if (rehacer && local) lanzar(id, f.nombre); // fase solo local: se repiten sus comandos con las nuevas opciones
+  else if (rehacer) {
+    lanzar(id, f.nombre, { comentario: `He cambiado las opciones de entrega del vídeo. Antes:\n${resumenOpciones(antes, info)}\n\nAhora:\n${resumenOpciones(o, info)}\n\nRehaz lo necesario de esta fase para que cumpla las nuevas opciones (y quita lo que ya no se pide).` });
   }
   return { opciones: o, rehecha: rehacer ? f.nombre : null };
 }

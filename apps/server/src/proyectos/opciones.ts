@@ -74,6 +74,31 @@ export interface OpcionesEntrega {
   horizontal: boolean;
   vertical: boolean;
   extras: Record<string, Extra>;
+  /** Opciones propias del estilo (estilo.json → «opciones»), por id. */
+  estilo?: Record<string, string | number>;
+}
+
+/** Campo propio de un estilo: una selección entre valores o un número (p. ej. la duración en minutos). */
+export interface CampoOpcion {
+  id: string;
+  titulo: string;
+  tipo: 'seleccion' | 'numero';
+  ayuda?: string;
+  por_defecto: string | number;
+  /** seleccion: los valores posibles con su texto */
+  valores?: { valor: string; texto: string }[];
+  /** numero: límites, unidad que se muestra y valores rápidos (botones) */
+  min?: number;
+  max?: number;
+  unidad?: string;
+  sugerencias?: { valor: number; texto: string }[];
+}
+/** Lo que el estilo aporta a las opciones de entrega. */
+export interface InfoOpciones {
+  formatos?: ('horizontal' | 'vertical')[];
+  /** false = sin narrador (sin idioma, voz ni idiomas adicionales) */
+  narrador?: boolean;
+  campos?: CampoOpcion[];
 }
 
 export const OPCIONES_POR_DEFECTO: OpcionesEntrega = { idioma: 'es', voz: 'es-MX-JorgeNeural', horizontal: true, vertical: false, extras: {} };
@@ -81,8 +106,27 @@ export const OPCIONES_POR_DEFECTO: OpcionesEntrega = { idioma: 'es', voz: 'es-MX
 /** Formatos que admite un estilo (estilo.json → "entrega"). */
 export interface EntregaEstilo { formatos?: ('horizontal' | 'vertical')[] }
 
+/** Valores de los campos propios del estilo: los que faltan toman su valor por defecto. Lanza si alguno no vale. */
+function valoresEstilo(dados: Record<string, unknown> | undefined, campos: CampoOpcion[]): Record<string, string | number> {
+  const r: Record<string, string | number> = {};
+  for (const c of campos) {
+    const v = dados?.[c.id] ?? c.por_defecto;
+    if (c.tipo === 'seleccion') {
+      if (!c.valores?.some((x) => x.valor === v)) throw new Error(`${c.titulo}: «${v}» no es una opción válida`);
+      r[c.id] = String(v);
+    } else {
+      const n = Number(v);
+      if (!Number.isFinite(n)) throw new Error(`${c.titulo}: debe ser un número`);
+      if (c.min !== undefined && n < c.min) throw new Error(`${c.titulo}: mínimo ${c.min}${c.unidad ? ` ${c.unidad}` : ''}`);
+      if (c.max !== undefined && n > c.max) throw new Error(`${c.titulo}: máximo ${c.max}${c.unidad ? ` ${c.unidad}` : ''}`);
+      r[c.id] = n;
+    }
+  }
+  return r;
+}
+
 /** Comprueba y limpia lo que llega de la interfaz. Lanza un error con un mensaje para el usuario. */
-export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, estilo?: EntregaEstilo): OpcionesEntrega {
+export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, estilo?: InfoOpciones): OpcionesEntrega {
   const base = { ...OPCIONES_POR_DEFECTO, ...(o ?? {}) };
   const i = idioma(base.idioma);
   if (!i) throw new Error(`Idioma no disponible: ${base.idioma}`);
@@ -98,7 +142,11 @@ export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, esti
     const e: Extra = { horizontal: !!x?.horizontal && horizontal, vertical: !!x?.vertical && vertical, subtitulos: !!x?.subtitulos, metadatos: !!x?.metadatos };
     if (e.horizontal || e.vertical || e.subtitulos || e.metadatos) extras[codigo] = e;
   }
-  return { idioma: i.codigo, voz: base.voz, horizontal, vertical, extras };
+  const r: OpcionesEntrega = { idioma: i.codigo, voz: base.voz, horizontal, vertical, extras: estilo?.narrador === false ? {} : extras };
+  // Sin la lista de campos (p. ej. al leer de la base de datos) se conservan los valores ya validados al guardar.
+  const propios = estilo?.campos?.length ? valoresEstilo(base.estilo, estilo.campos) : base.estilo && Object.keys(base.estilo).length ? { ...base.estilo } : undefined;
+  if (propios) r.estilo = propios;
+  return r;
 }
 
 export function leerOpciones(json: string | null | undefined): OpcionesEntrega {
@@ -111,14 +159,16 @@ export const hayDoblaje = (o: OpcionesEntrega) => Object.values(o.extras).some((
 
 /**
  * Condición de un comando local o de un entregable en estilo.json: "horizontal", "vertical", "doblaje"
- * (algún idioma adicional con audio), "extras" (algún idioma adicional); "!" delante la niega. Una lista = todas.
+ * (algún idioma adicional con audio), "extras" (algún idioma adicional) u "<opción>=<valor>" (opción propia del
+ * estilo); "!" delante la niega. Una lista = todas.
  */
 export function cumple(si: string | string[] | undefined, o: OpcionesEntrega): boolean {
   if (!si) return true;
   return (Array.isArray(si) ? si : [si]).every((c) => {
     const no = c.startsWith('!');
     const n = no ? c.slice(1) : c;
-    const valor = n === 'horizontal' ? o.horizontal : n === 'vertical' ? o.vertical : n === 'doblaje' ? hayDoblaje(o)
+    const igual = n.indexOf('=');
+    const valor = igual > 0 ? String(o.estilo?.[n.slice(0, igual)] ?? '') === n.slice(igual + 1) : n === 'horizontal' ? o.horizontal : n === 'vertical' ? o.vertical : n === 'doblaje' ? hayDoblaje(o)
       : n === 'extras' ? Object.keys(o.extras).length > 0 : (() => { throw new Error(`Condición desconocida en estilo.json: «${c}»`); })();
     return no ? !valor : valor;
   });
@@ -142,6 +192,7 @@ export function archivoOpciones(o: OpcionesEntrega) {
     idioma: o.idioma, voz: o.voz, velocidad: principal.velocidad,
     formatos: { horizontal: o.horizontal, vertical: o.vertical },
     idiomas,
+    estilo: o.estilo ?? {},
   };
 }
 
@@ -152,11 +203,22 @@ export function escribirOpciones(trabajo: string, o: OpcionesEntrega) {
 
 const lista = (xs: string[]) => (xs.length ? xs.join(', ') : 'ninguno');
 
+/** Texto de un valor de un campo propio del estilo («90 minutos», «Solo naturaleza»…). */
+export function textoValor(c: CampoOpcion, v: string | number | undefined): string {
+  if (c.tipo === 'seleccion') return c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—');
+  return `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
+}
+
 /** Resumen en español para Claude (y para el historial del proyecto). */
-export function resumenOpciones(o: OpcionesEntrega): string {
+export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): string {
   const i = idioma(o.idioma)!;
   const voz = vozDe(o.voz)!;
   const formatos = [o.horizontal && 'vídeo largo horizontal 16:9', o.vertical && 'Short vertical 9:16'].filter(Boolean) as string[];
+  const propias = (estilo?.campos ?? []).map((c) => `- ${c.titulo}: ${textoValor(c, o.estilo?.[c.id])} (umbra_opciones.json → estilo.${c.id} = ${JSON.stringify(o.estilo?.[c.id] ?? null)}).`);
+  if (estilo?.narrador === false) {
+    return [`- Formatos a fabricar: ${lista(formatos)}.`, '- Sin narrador: no hay voz, doblajes ni subtítulos.', ...propias,
+      '- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts del estilo.'].join('\n');
+  }
   const lineas = [
     `- Idioma principal: ${i.nombre} (${i.codigo}). Voz del narrador: ${o.voz} (${voz.nombre}, ${voz.acento}), velocidad base ${i.velocidad}.`,
     `- Formatos a fabricar: ${lista(formatos)}.${!o.horizontal ? ' NO hay vídeo largo: no escribas ni renderices el guion largo más allá de lo imprescindible.' : ''}${!o.vertical ? ' NO hay Short: no escribas ni renderices el Short.' : ''}`,
@@ -170,6 +232,7 @@ export function resumenOpciones(o: OpcionesEntrega): string {
       lineas.push(`  - ${idioma(c)!.nombre} (${c}): ${lista(lleva)}.`);
     }
   }
+  lineas.push(...propias);
   lineas.push('- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts de entrega.');
   return lineas.join('\n');
 }

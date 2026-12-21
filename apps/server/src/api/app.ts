@@ -53,6 +53,7 @@ function detalleProyecto(id: string) {
   return {
     proyecto: p, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
+    narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video',
   };
 }
 

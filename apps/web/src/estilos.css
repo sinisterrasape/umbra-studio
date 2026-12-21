@@ -248,3 +248,4 @@ button.formato:active:not(:disabled) { top: 0; box-shadow: none; }
 .tabla.extras tr.activo td:first-child { color: var(--acento); }
 .tabla.extras input[type=checkbox] { transform: scale(1.4); }
 .opciones-panel h3 { margin-top: 0; }
+input.numero { width: 140px; display: inline-block; }

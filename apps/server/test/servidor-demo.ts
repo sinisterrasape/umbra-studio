@@ -21,6 +21,25 @@ fs.writeFileSync(path.join(est, 'estilo.json'), JSON.stringify({
     prueba: { titulo: 'Prueba', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/a.md', local: [render], recurso: 'gpu', entregables: ['out/prueba.mp4'] },
   },
 }, null, 2));
+// Segundo estilo: entrada «medio» (imagen o clip), sin narrador, opciones propias y fases solo locales.
+const bucle = path.join(tmp, 'estilos/demo-bucle');
+for (const d of ['skill', 'plantilla', 'fases']) fs.mkdirSync(path.join(bucle, d), { recursive: true });
+fs.copyFileSync(path.join(dir, '../../../estilos/100vs100/miniatura.jpg'), path.join(bucle, 'miniatura.jpg'));
+fs.writeFileSync(path.join(bucle, 'plantilla/ESTADO.md'), '# ESTADO\n');
+fs.writeFileSync(path.join(bucle, 'fases/a.md'), 'Escribe analisis.md');
+fs.writeFileSync(path.join(bucle, 'estilo.json'), JSON.stringify({
+  id: 'demo-bucle', nombre: 'Demo bucle (simulador)', descripcion: 'Imagen o clip en bucle, sin narrador.', miniatura: 'miniatura.jpg', skill: 'skill', plantilla: 'plantilla',
+  entrada: 'medio', narrador: false, entrega: { formatos: ['horizontal'] }, preparar: ['mkdir out'],
+  opciones: [
+    { id: 'duracion', titulo: 'Duración', tipo: 'numero', unidad: 'min', min: 1, max: 600, por_defecto: 90,
+      sugerencias: [{ valor: 60, texto: '1 h' }, { valor: 90, texto: '1 h 30' }, { valor: 120, texto: '2 h' }, { valor: 180, texto: '3 h' }, { valor: 480, texto: '8 h' }] },
+    { id: 'audio', titulo: 'Audio', tipo: 'seleccion', por_defecto: 'musica_naturaleza', valores: [{ valor: 'musica_naturaleza', texto: 'Música + naturaleza' }, { valor: 'naturaleza', texto: 'Solo naturaleza' }] },
+  ],
+  fases: {
+    preparar: { titulo: 'Preparar', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/a.md', documento: 'analisis.md' },
+    prueba: { titulo: 'Prueba 1 min', local: [render], recurso: 'cpu', entregables: ['out/prueba.mp4'] },
+  },
+}, null, 2));
 Object.assign(process.env, {
   PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'),
   PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_PORT: '4318',

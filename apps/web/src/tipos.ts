@@ -1,7 +1,16 @@
 export interface EstiloResumen {
   id: string; nombre: string; descripcion: string; miniatura?: string; errores: string[];
   entrega?: { formatos?: string[] };
-  fases: { id: string; titulo: string; modelo: string; pausa: boolean }[];
+  /** "medio" = el estilo recibe una imagen o un clip corto en vez de un vídeo de referencia */
+  entrada?: 'video' | 'medio';
+  narrador?: boolean;
+  opciones?: CampoOpcion[];
+  fases: { id: string; titulo: string; modelo?: string; pausa: boolean }[];
+}
+export interface CampoOpcion {
+  id: string; titulo: string; tipo: 'seleccion' | 'numero'; ayuda?: string; por_defecto: string | number;
+  valores?: { valor: string; texto: string }[];
+  min?: number; max?: number; unidad?: string; sugerencias?: { valor: number; texto: string }[];
 }
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
 export interface Fase {
@@ -16,12 +25,13 @@ export interface Proyecto {
 export interface Voz { id: string; nombre: string; acento: string; genero: string }
 export interface Idioma { codigo: string; nombre: string; carpeta: string; velocidad: string; voces: Voz[] }
 export interface Extra { horizontal: boolean; vertical: boolean; subtitulos: boolean; metadatos: boolean }
-export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra> }
+export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; estilo?: Record<string, string | number> }
 export interface Catalogo { idiomas: Idioma[]; porDefecto: OpcionesEntrega }
 export interface Evento { id: number; fase: string | null; tipo: string; datos: Record<string, any>; ts: string }
 export interface DetalleProyecto {
   proyecto: Proyecto; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
   opciones: OpcionesEntrega; opcionesEditables: boolean; opcionesMotivo: string | null; formatos: string[];
+  narrador: boolean; campos: CampoOpcion[]; entrada: 'video' | 'medio';
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
 }
 

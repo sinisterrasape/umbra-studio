@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
-import { OpcionesEntregaEditor, useCatalogo } from '../componentes/OpcionesEntrega';
+import { OpcionesEntregaEditor, camposOk, porDefectoDe, useCatalogo } from '../componentes/OpcionesEntrega';
 import type { EstiloResumen, OpcionesEntrega, Proyecto } from '../tipos';
 
 const PLATAFORMAS = [/youtube\.com|youtu\.be/, /instagram\.com/, /facebook\.com|fb\.watch/, /tiktok\.com/];
@@ -17,16 +17,22 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   const input = useRef<HTMLInputElement>(null);
   const catalogo = useCatalogo();
   const [opciones, setOpciones] = useState<OpcionesEntrega | null>(null);
-  useEffect(() => { if (catalogo && !opciones) setOpciones(catalogo.porDefecto); }, [catalogo]);
-  const opcionesOk = !!opciones && (opciones.horizontal || opciones.vertical);
+  useEffect(() => { if (catalogo && estilo && !opciones) setOpciones(porDefectoDe(catalogo, estilo)); }, [catalogo, estilo]);
+  const opcionesOk = !!opciones && (opciones.horizontal || opciones.vertical) && camposOk(opciones, estilo?.opciones);
   const sesion = useSesionClaude();
-  const conectado = !!sesion.estado?.sesion;
+  // Un estilo sin ninguna fase con Claude no necesita la sesión.
+  const conectado = !!sesion.estado?.sesion || (!!estilo && !estilo.fases.some((f) => f.modelo));
+  const medio = estilo?.entrada === 'medio';
 
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then((es) => setEstilo(es.find((e) => e.id === estiloId) ?? null));
   }, [estiloId]);
 
   const esLink = /^https?:\/\//i.test(origen.trim());
+  const elegir = (f: File) => {
+    if (medio && !/^(image|video)\//.test(f.type)) { setError('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM'); return; }
+    setError(''); setArchivo(f); setOrigen('');
+  };
   const aviso = esLink && !PLATAFORMAS.some((r) => r.test(origen)) ? 'No es YouTube, Instagram, Facebook ni TikTok: se intentará igualmente con yt-dlp.' : '';
 
   async function crear() {
@@ -56,31 +62,32 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <h1>Nuevo vídeo · {estilo?.nombre ?? estiloId}</h1>
       {estilo && <p className="suave">{estilo.descripcion}</p>}
       <PasoSesion sesion={sesion} siempre />
-      <label>Link del vídeo de referencia o ruta de un archivo local</label>
-      <input value={origen} disabled={!!archivo} placeholder="https://www.youtube.com/watch?v=…  ·  C:\Videos\referencia.mp4" onChange={(e) => setOrigen(e.target.value)} />
-      {aviso && <p className="aviso">{aviso}</p>}
+      <label>{medio ? 'Ruta de la imagen o del clip del bucle (máx. 10 s)' : 'Link del vídeo de referencia o ruta de un archivo local'}</label>
+      <input value={origen} disabled={!!archivo} placeholder={medio ? 'C:\\Imagenes\\fuente.jpg  ·  C:\\Videos\\bucle.mp4' : 'https://www.youtube.com/watch?v=…  ·  C:\\Videos\\referencia.mp4'} onChange={(e) => setOrigen(e.target.value)} />
+      {medio && esLink && <p className="error">Este estilo no usa links: sube la imagen o el clip.</p>}
+      {!medio && aviso && <p className="aviso">{aviso}</p>}
       <div
         className={`zona ${arrastrando ? 'activa' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}
         onDragLeave={() => setArrastrando(false)}
-        onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files[0]; if (f) { setArchivo(f); setOrigen(''); } }}
+        onDrop={(e) => { e.preventDefault(); setArrastrando(false); const f = e.dataTransfer.files[0]; if (f) elegir(f); }}
         onClick={() => input.current?.click()}
       >
-        {archivo ? <>🎬 <b>{archivo.name}</b> · {(archivo.size / 1e6).toFixed(1)} MB <button className="secundario" onClick={(e) => { e.stopPropagation(); setArchivo(null); }}>Quitar</button></>
-          : <>…o arrastra aquí un vídeo (o haz clic para elegirlo)</>}
-        <input ref={input} type="file" accept="video/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) { setArchivo(f); setOrigen(''); } }} />
+        {archivo ? <>{archivo.type.startsWith('image/') ? '🖼' : '🎬'} <b>{archivo.name}</b> · {(archivo.size / 1e6).toFixed(1)} MB <button className="secundario" onClick={(e) => { e.stopPropagation(); setArchivo(null); }}>Quitar</button></>
+          : medio ? <>…o arrastra aquí la imagen o el clip (o haz clic para elegirlo)</> : <>…o arrastra aquí un vídeo (o haz clic para elegirlo)</>}
+        <input ref={input} type="file" accept={medio ? 'image/jpeg,image/png,image/webp,video/*' : 'video/*'} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) elegir(f); }} />
       </div>
       <label>Título (opcional)</label>
-      <input value={titulo} placeholder="Se toma del vídeo si lo dejas vacío" onChange={(e) => setTitulo(e.target.value)} />
+      <input value={titulo} placeholder={medio ? 'Se toma del nombre del archivo si lo dejas vacío' : 'Se toma del vídeo si lo dejas vacío'} onChange={(e) => setTitulo(e.target.value)} />
       <h2>Qué quieres que fabrique</h2>
       <p className="suave">Solo se hace lo que marques. Puedes cambiarlo hasta que apruebes la prueba.</p>
-      {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} />}
+      {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}
       {error && <p className="error">{error}</p>}
       <p>
-        <button disabled={!!enviando || (!archivo && !origen.trim()) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
+        <button disabled={!!enviando || (!archivo && !origen.trim()) || (medio && esLink) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
       </p>
       {estilo && (
-        <p className="suave">Fases: {['Entrada (local)', ...estilo.fases.map((f) => `${f.titulo} (${f.modelo}${f.pausa ? ', con pausa' : ''})`)].join(' → ')}</p>
+        <p className="suave">Fases: {['Entrada (local)', ...estilo.fases.map((f) => `${f.titulo} (${f.modelo ?? 'local'}${f.pausa ? ', con pausa' : ''})`)].join(' → ')}</p>
       )}
     </section>
   );

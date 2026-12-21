@@ -3,7 +3,7 @@ import { marked } from 'marked';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
-import { OpcionesEntregaEditor, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
+import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { sonar } from '../sonido';
 import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
 
@@ -135,7 +135,9 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
 
       {f.nombre === 'entrada' && f.estado === 'hecha' && (
         <>
-          <img className="hoja" src={archivo(id, 'entrada/hoja_fotogramas.jpg')} alt="Fotogramas del vídeo de referencia" />
+          {d.entrada === 'medio'
+            ? <img className="hoja" src={archivo(id, 'entrada/vista.jpg')} alt="Imagen o primer fotograma del clip" />
+            : <img className="hoja" src={archivo(id, 'entrada/hoja_fotogramas.jpg')} alt="Fotogramas del vídeo de referencia" />}
           <Documento id={id} ruta="entrada/RESUMEN.md" />
         </>
       )}
@@ -177,11 +179,11 @@ function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => vo
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const actual = d.fases.find((f) => f.nombre === d.proyecto.fase_actual);
-  // si la fase actual ya pasó por Claude y espera, se rehace con las nuevas opciones
-  const rehace = actual && actual.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(actual.estado) && actual.rondas > 0 ? actual : null;
+  // si la fase actual ya pasó por Claude (o es solo local) y espera, se rehace con las nuevas opciones
+  const rehace = actual && actual.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(actual.estado) && (!actual.modelo || actual.rondas > 0) ? actual : null;
   async function guardar() {
     if (!editando) return;
-    if (rehace && !confirm(`Al guardar, Claude rehará la fase «${rehace.titulo}» con las nuevas opciones (usa tu suscripción). ¿Seguir?`)) return;
+    if (rehace && !confirm(rehace.modelo ? `Al guardar, Claude rehará la fase «${rehace.titulo}» con las nuevas opciones (usa tu suscripción). ¿Seguir?` : `Al guardar se repetirá «${rehace.titulo}» con las nuevas opciones. ¿Seguir?`)) return;
     setOcupado(true);
     setError('');
     try {
@@ -194,16 +196,16 @@ function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => vo
   }
   return (
     <div className="panel opciones-panel">
-      <h3>Idioma y formatos <small className="suave">{resumen(d.opciones, cat)}</small></h3>
+      <h3>{d.narrador ? 'Idioma y formatos' : 'Opciones del vídeo'} <small className="suave">{resumen(d.opciones, cat, d.narrador, d.campos)}</small></h3>
       {!editando && (d.opcionesEditables
         ? <button className="secundario" disabled={d.trabajando} title={d.trabajando ? 'Espera a que termine la fase' : ''} onClick={() => setEditando(d.opciones)}>✎ Cambiar</button>
         : <p className="suave">{d.opcionesMotivo}</p>)}
       {editando && (
         <>
-          <OpcionesEntregaEditor valor={editando} onChange={setEditando} formatos={d.formatos} desactivado={ocupado} />
+          <OpcionesEntregaEditor valor={editando} onChange={setEditando} formatos={d.formatos} desactivado={ocupado} narrador={d.narrador} campos={d.campos} />
           {rehace && <p className="aviso">Al guardar se rehará «{rehace.titulo}» con lo nuevo.</p>}
           <p className="acciones">
-            <button disabled={ocupado || d.trabajando || (!editando.horizontal && !editando.vertical)} onClick={guardar}>✔ Guardar</button>{' '}
+            <button disabled={ocupado || d.trabajando || (!editando.horizontal && !editando.vertical) || !camposOk(editando, d.campos)} onClick={guardar}>✔ Guardar</button>{' '}
             <button className="secundario" disabled={ocupado} onClick={() => { setEditando(null); setError(''); }}>Cancelar</button>
           </p>
         </>

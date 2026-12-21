@@ -199,3 +199,54 @@ function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: st
 - \`transcripcion.txt\`, \`ffprobe.json\`${esLink(origen) ? ', `original.info.json`' : ''}
 ${descripcion ? `\n## Descripción original\n${descripcion.slice(0, 1500)}\n` : ''}`;
 }
+
+/** Extensiones que admite la entrada «medio» (estilo.json → "entrada": "medio"). */
+export const EXT_IMAGEN = /^\.(jpe?g|png|webp)$/i;
+export const EXT_CLIP = /^\.(mp4|mov|webm|mkv|m4v)$/i;
+/** Duración máxima de un clip en la entrada «medio» (segundos). */
+export const MAX_CLIP = 10;
+
+export interface DatosMedio { archivo: string; tipo: 'imagen' | 'clip'; ancho: number; alto: number; duracion: number; fps: number }
+
+/**
+ * Entrada «medio»: el estilo usa tal cual una imagen o un clip corto (p. ej. el bucle de un vídeo de horas).
+ * Solo se copia, se mide con ffprobe y se deja una vista de 480 px (vista.jpg) para que Claude la mire barata.
+ */
+export async function prepararMedio(o: OpcionesEntrada): Promise<DatosMedio> {
+  const aviso = o.aviso ?? (() => {});
+  const ruta = o.origen.trim().replace(/^"|"$/g, '');
+  if (esLink(ruta)) throw new Error('Este estilo no usa links: sube una imagen o un clip corto');
+  if (!fs.existsSync(ruta)) throw new Error(`No existe el archivo: ${ruta}`);
+  const ext = path.extname(ruta).toLowerCase();
+  const tipo = EXT_IMAGEN.test(ext) ? 'imagen' : EXT_CLIP.test(ext) ? 'clip' : null;
+  if (!tipo) throw new Error(`Formato no admitido (${ext || 'sin extensión'}): usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM`);
+  fs.mkdirSync(o.carpeta, { recursive: true });
+  const archivo = `medio${ext === '.jpeg' ? '.jpg' : ext}`;
+  if (path.resolve(ruta) !== path.resolve(o.carpeta, archivo)) {
+    aviso(`Copiando ${tipo === 'imagen' ? 'la imagen' : 'el clip'}…`);
+    await fs.promises.copyFile(ruta, path.join(o.carpeta, archivo));
+  }
+  aviso('Leyendo datos (ffprobe)…');
+  const pr = await ejecutar('ffprobe', ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', archivo], { cwd: o.carpeta });
+  if (pr.codigo !== 0) throw new Error(`ffprobe no reconoce el archivo:\n${pr.error.slice(-1500)}`);
+  fs.writeFileSync(path.join(o.carpeta, 'ffprobe.json'), pr.salida);
+  const probe = JSON.parse(pr.salida);
+  const v = probe.streams.find((s: any) => s.codec_type === 'video');
+  if (!v) throw new Error('El archivo no tiene imagen');
+  const [num, den] = String(v.avg_frame_rate ?? '0/1').split('/').map(Number);
+  const d: DatosMedio = {
+    archivo, tipo, ancho: v.width, alto: v.height,
+    duracion: tipo === 'imagen' ? 0 : Number(probe.format?.duration ?? v.duration ?? 0),
+    fps: tipo === 'imagen' || !den ? 0 : Math.round((num / den) * 100) / 100,
+  };
+  if (tipo === 'clip' && d.duracion > MAX_CLIP + 0.5) throw new Error(`El clip dura ${d.duracion.toFixed(1)} s: el máximo es ${MAX_CLIP} s (es el bucle que se repite)`);
+  const vista = await paso(o, 'vista', ['ffmpeg', '-y', '-hide_banner', '-i', archivo, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '4', 'vista.jpg']);
+  if (!vista.ok) throw new Error(`No se pudo crear la vista:\n${vista.resumen}`);
+  fs.writeFileSync(path.join(o.carpeta, 'RESUMEN.md'), `# Material de entrada
+
+- ${tipo === 'imagen' ? 'Imagen' : 'Clip'}: \`${archivo}\` · ${d.ancho}×${d.alto}${tipo === 'clip' ? ` · ${d.duracion.toFixed(2)} s · ${d.fps} fps` : ''} · ${d.alto > d.ancho ? 'vertical' : 'horizontal'}
+- \`vista.jpg\`: ${tipo === 'imagen' ? 'la imagen' : 'el primer fotograma'} a 480 px (mírala a ella, no al original)
+- \`ffprobe.json\`
+`, 'utf8');
+  return d;
+}

@@ -1,23 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { ESTILOS_DIR } from '../config.js';
-import type { EntregaEstilo } from '../proyectos/opciones.js';
+import type { CampoOpcion, EntregaEstilo, InfoOpciones } from '../proyectos/opciones.js';
 
 /**
  * Comando local o entregable que depende de lo que eligió el usuario: «si» = "horizontal", "vertical",
- * "doblaje" o "extras" ("!" delante la niega; una lista exige todas). Sin «si», siempre.
+ * "doblaje", "extras" u "<opción>=<valor>" (opción propia del estilo, p. ej. "audio=naturaleza"); "!" delante la
+ * niega; una lista exige todas. Sin «si», siempre.
  */
 export type Condicional = string | { comando?: string; ruta?: string; si?: string | string[] };
 export const textoDe = (c: Condicional) => (typeof c === 'string' ? c : c.comando ?? c.ruta ?? '');
 export const condicionDe = (c: Condicional) => (typeof c === 'string' ? undefined : c.si);
-const CONDICIONES = /^!?(horizontal|vertical|doblaje|extras)$/;
+const CONDICIONES = /^!?((horizontal|vertical|doblaje|extras)|[\w-]+=[\w.-]+)$/;
 
 export interface FaseEstilo {
   titulo?: string;
-  modelo: string;
-  esfuerzo: string;
+  /** Sin «modelo» la fase es solo local: no llama a Claude y ejecuta únicamente sus comandos «local». */
+  modelo?: string;
+  esfuerzo?: string;
   /** Instrucciones de la fase para Claude (ruta relativa a la carpeta del estilo). */
-  instrucciones: string;
+  instrucciones?: string;
   /** Si es false, la fase no se detiene para aprobar (por defecto true). */
   pausa?: boolean;
   /** Documento (relativo a la carpeta de trabajo) que se muestra para aprobar. */
@@ -48,6 +50,15 @@ export interface Estilo {
   herramientas_permitidas?: string[];
   /** Formatos que admite el estilo (por defecto los dos) y fase tras cuya aprobación ya no se cambian las opciones. */
   entrega?: EntregaEstilo & { bloquear_tras?: string };
+  /**
+   * Qué recibe la entrada común: "video" (por defecto: link o vídeo de referencia, con audio, fotogramas y
+   * transcripción) o "medio" (una imagen o un clip corto que el estilo usa tal cual; solo se copia y se mide).
+   */
+  entrada?: 'video' | 'medio';
+  /** false = el estilo no tiene narrador: la web no pide idioma, voz ni idiomas adicionales. */
+  narrador?: boolean;
+  /** Opciones propias del estilo que el usuario elige en cada vídeo (van a umbra_opciones.json → estilo). */
+  opciones?: CampoOpcion[];
   /** Rutas absolutas resueltas por el cargador. */
   dir: string;
   errores: string[];
@@ -68,16 +79,41 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
   if (!e.fases || !Object.keys(e.fases).length) err.push('«fases» está vacío');
   for (const f of e.entrega?.formatos ?? []) if (!['horizontal', 'vertical'].includes(f)) err.push(`entrega.formatos: «${f}» no válido (horizontal, vertical)`);
   if (e.entrega?.bloquear_tras && !e.fases?.[e.entrega.bloquear_tras]) err.push(`entrega.bloquear_tras: no existe la fase «${e.entrega.bloquear_tras}»`);
+  if (e.entrada && !['video', 'medio'].includes(e.entrada)) err.push(`«entrada» debe ser video o medio`);
+  if (e.narrador !== undefined && typeof e.narrador !== 'boolean') err.push('«narrador» debe ser true o false');
+  const ids = new Set<string>();
+  for (const c of e.opciones ?? []) {
+    if (!c?.id || !/^[\w-]+$/.test(c.id)) { err.push(`opciones: id «${c?.id}» no válido`); continue; }
+    if (ids.has(c.id)) err.push(`opciones: id «${c.id}» repetido`);
+    ids.add(c.id);
+    if (!c.titulo) err.push(`opciones.${c.id}: falta «titulo»`);
+    if (c.tipo === 'seleccion') {
+      if (!c.valores?.length) err.push(`opciones.${c.id}: una selección necesita «valores»`);
+      else if (!c.valores.some((v) => v.valor === c.por_defecto)) err.push(`opciones.${c.id}: «por_defecto» no está en «valores»`);
+    } else if (c.tipo === 'numero') {
+      if (typeof c.por_defecto !== 'number') err.push(`opciones.${c.id}: «por_defecto» debe ser un número`);
+      else if ((c.min !== undefined && c.por_defecto < c.min) || (c.max !== undefined && c.por_defecto > c.max)) err.push(`opciones.${c.id}: «por_defecto» fuera de min–max`);
+    } else err.push(`opciones.${c.id}: tipo «${(c as any).tipo}» no válido (seleccion, numero)`);
+  }
   for (const [n, f] of Object.entries(e.fases ?? {})) {
     if (n === 'entrada') err.push('«entrada» es una fase común de la plataforma: no la declares');
-    if (!MODELOS.test(f.modelo ?? '')) err.push(`fase ${n}: modelo «${f.modelo}» no válido`);
-    if (!ESFUERZOS.includes(f.esfuerzo)) err.push(`fase ${n}: esfuerzo «${f.esfuerzo}» no válido (${ESFUERZOS.join(', ')})`);
-    if (!existe(f.instrucciones)) err.push(`fase ${n}: no existe «${f.instrucciones}»`);
+    if (f.modelo === undefined) {
+      // Fase solo local: sin Claude, con al menos un comando.
+      if (f.esfuerzo || f.instrucciones) err.push(`fase ${n}: sin «modelo» es solo local; quita «esfuerzo» e «instrucciones»`);
+      if (!f.local?.length && !f.verificar) err.push(`fase ${n}: una fase solo local necesita comandos «local»`);
+    } else {
+      if (!MODELOS.test(f.modelo)) err.push(`fase ${n}: modelo «${f.modelo}» no válido`);
+      if (!ESFUERZOS.includes(f.esfuerzo ?? '')) err.push(`fase ${n}: esfuerzo «${f.esfuerzo}» no válido (${ESFUERZOS.join(', ')})`);
+      if (!existe(f.instrucciones)) err.push(`fase ${n}: no existe «${f.instrucciones}»`);
+    }
     if (f.recurso && !['gpu', 'cpu'].includes(f.recurso)) err.push(`fase ${n}: recurso debe ser gpu o cpu`);
     for (const c of [...(f.local ?? []), ...(f.entregables ?? [])]) {
       if (!textoDe(c)) err.push(`fase ${n}: comando o entregable vacío`);
       const si = condicionDe(c);
-      for (const x of si === undefined ? [] : Array.isArray(si) ? si : [si]) if (!CONDICIONES.test(x)) err.push(`fase ${n}: condición «${x}» no válida (horizontal, vertical, doblaje, extras; ! la niega)`);
+      for (const x of si === undefined ? [] : Array.isArray(si) ? si : [si]) {
+        if (!CONDICIONES.test(x)) err.push(`fase ${n}: condición «${x}» no válida (horizontal, vertical, doblaje, extras u opción=valor; ! la niega)`);
+        else if (x.includes('=') && !ids.has(x.replace(/^!/, '').split('=')[0])) err.push(`fase ${n}: la condición «${x}» usa una opción que el estilo no declara`);
+      }
     }
   }
   return err;
@@ -97,6 +133,11 @@ export function cargarEstilos(): Estilo[] {
       }
     });
 }
+
+/** Lo que necesitan las opciones de entrega de un estilo (formatos, narrador y campos propios). */
+export const infoOpciones = (e?: Estilo): InfoOpciones => ({ formatos: e?.entrega?.formatos, narrador: e?.narrador, campos: e?.opciones });
+/** ¿La fase llama a Claude? */
+export const usaClaude = (f?: FaseEstilo) => !!f?.modelo;
 
 export function estilo(id: string): Estilo | undefined {
   return cargarEstilos().find((e) => e.id === id);

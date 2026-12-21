@@ -1,9 +1,10 @@
 // Qué se fabrica en cada vídeo: formatos (vídeo largo 16:9 / Short 9:16), idioma y voz del narrador (con
-// muestras de ~10 s) e idiomas adicionales para el ZIP, eligiendo en cada uno qué lleva.
+// muestras de ~10 s) e idiomas adicionales para el ZIP, eligiendo en cada uno qué lleva. Un estilo sin narrador
+// (estilo.json → "narrador": false) no muestra idioma ni voces; sus opciones propias («opciones») van al final.
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { sonar } from '../sonido';
-import type { Catalogo, Extra, Idioma, OpcionesEntrega } from '../tipos';
+import type { CampoOpcion, Catalogo, EstiloResumen, Extra, Idioma, OpcionesEntrega } from '../tipos';
 
 let catalogo: Promise<Catalogo> | null = null;
 export const cargarCatalogo = () => (catalogo ??= api<Catalogo>('/api/idiomas'));
@@ -21,17 +22,32 @@ const COLUMNAS: { clave: keyof Extra; titulo: string; ayuda: string; formato?: '
 ];
 const NADA: Extra = { horizontal: false, vertical: false, subtitulos: false, metadatos: false };
 
+/** Texto de un valor de una opción propia del estilo. */
+export const textoValor = (c: CampoOpcion, v: string | number | undefined) =>
+  c.tipo === 'seleccion' ? c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—')
+    : c.sugerencias?.find((x) => x.valor === v)?.texto ?? `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
+
+/** Opciones por defecto para un estilo: las del catálogo más los valores por defecto de sus campos. */
+export function porDefectoDe(cat: Catalogo, e?: Pick<EstiloResumen, 'entrega' | 'opciones'> | null): OpcionesEntrega {
+  const formatos = e?.entrega?.formatos ?? ['horizontal', 'vertical'];
+  const o = { ...cat.porDefecto, horizontal: cat.porDefecto.horizontal && formatos.includes('horizontal'), vertical: formatos.includes('vertical') && (cat.porDefecto.vertical || !formatos.includes('horizontal')) };
+  return e?.opciones?.length ? { ...o, estilo: Object.fromEntries(e.opciones.map((c) => [c.id, c.por_defecto])) } : o;
+}
+
 /** Texto corto de lo que se va a fabricar (para la cabecera del proyecto y la confirmación). */
-export function resumen(o: OpcionesEntrega, cat: Catalogo | null): string {
+export function resumen(o: OpcionesEntrega, cat: Catalogo | null, narrador = true, campos: CampoOpcion[] = []): string {
   const nombre = (c: string) => cat?.idiomas.find((i) => i.codigo === c)?.nombre ?? c;
   const voz = cat?.idiomas.flatMap((i) => i.voces).find((v) => v.id === o.voz);
   const formatos = [o.horizontal && 'vídeo largo 16:9', o.vertical && 'Short 9:16'].filter(Boolean).join(' + ');
   const extras = Object.keys(o.extras).map(nombre);
-  return `${formatos} · ${nombre(o.idioma)}, voz ${voz?.nombre ?? o.voz} · ${extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'}`;
+  const propias = campos.map((c) => textoValor(c, o.estilo?.[c.id]));
+  const partes = narrador ? [formatos, `${nombre(o.idioma)}, voz ${voz?.nombre ?? o.voz}`, extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'] : [formatos, 'sin narrador'];
+  return [...partes, ...propias].join(' · ');
 }
 
-export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal', 'vertical'], desactivado }: {
+export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal', 'vertical'], desactivado, narrador = true, campos = [] }: {
   valor: OpcionesEntrega; onChange: (o: OpcionesEntrega) => void; formatos?: string[]; desactivado?: boolean;
+  narrador?: boolean; campos?: CampoOpcion[];
 }) {
   const cat = useCatalogo();
   if (!cat) return <p className="suave">Cargando idiomas y voces…</p>;
@@ -70,6 +86,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
       </div>
       {!valor.horizontal && !valor.vertical && <p className="error">Elige al menos un formato.</p>}
 
+      {narrador ? <>
       <h3>2 · Idioma y voz del narrador</h3>
       <select value={principal.codigo} onChange={(e) => ponerIdioma(e.target.value)}>
         {cat.idiomas.map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}
@@ -107,10 +124,49 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
           </tbody>
         </table>
       </div>
-      <p className="suave">Se fabricará: <b>{resumen(valor, cat)}</b></p>
+      </> : null}
+      {campos.map((c, n) => (
+        <Campo key={c.id} n={n + (narrador ? 4 : 2)} campo={c} valor={valor.estilo?.[c.id] ?? c.por_defecto}
+          onChange={(v) => onChange({ ...valor, estilo: { ...(valor.estilo ?? {}), [c.id]: v } })} />
+      ))}
+      <p className="suave">Se fabricará: <b>{resumen(valor, cat, narrador, campos)}</b></p>
     </fieldset>
   );
 }
+
+/** Una opción propia del estilo: botones para una selección; número con botones rápidos para un número. */
+function Campo({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpcion; valor: string | number; onChange: (v: string | number) => void }) {
+  const fuera = c.tipo === 'numero' && (!Number.isFinite(Number(valor)) || (c.min !== undefined && Number(valor) < c.min) || (c.max !== undefined && Number(valor) > c.max));
+  return (
+    <>
+      <h3>{n} · {c.titulo}</h3>
+      {c.ayuda && <p className="suave">{c.ayuda}</p>}
+      <div className="formatos" role={c.tipo === 'seleccion' ? 'radiogroup' : undefined} aria-label={c.titulo}>
+        {(c.tipo === 'seleccion' ? c.valores ?? [] : c.sugerencias ?? []).map((x) => (
+          <button key={x.valor} type="button" className={`formato ${valor === x.valor ? 'sel' : ''}`} aria-pressed={valor === x.valor} onClick={() => onChange(x.valor)}>
+            {valor === x.valor ? '■' : '□'} {x.texto}
+          </button>
+        ))}
+      </div>
+      {c.tipo === 'numero' && (
+        <p>
+          <label>A medida{c.unidad ? ` (${c.unidad})` : ''}{' '}
+            <input type="number" className="numero" min={c.min} max={c.max} value={valor} onChange={(e) => onChange(e.target.value === '' ? '' : Number(e.target.value))} />
+          </label>
+          {fuera && <span className="error"> Entre {c.min ?? '—'} y {c.max ?? '—'}{c.unidad ? ` ${c.unidad}` : ''}.</span>}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** ¿Los valores de las opciones propias son válidos? (para desactivar el botón de crear o guardar) */
+export const camposOk = (o: OpcionesEntrega, campos: CampoOpcion[] = []) => campos.every((c) => {
+  const v = o.estilo?.[c.id] ?? c.por_defecto;
+  if (c.tipo === 'seleccion') return !!c.valores?.some((x) => x.valor === v);
+  const x = Number(v);
+  return v !== '' && Number.isFinite(x) && (c.min === undefined || x >= c.min) && (c.max === undefined || x <= c.max);
+});
 
 /** Quita lo que ya no aplica (audio de un formato no elegido, idiomas sin nada marcado). */
 function limpiar(o: OpcionesEntrega): OpcionesEntrega {
