@@ -1,0 +1,33 @@
+# Fase · Guion (Stickman)
+
+Convierte la idea del usuario en un guion listo para animar. Lee `ESTILO.md` (cómo es este estilo), `umbra_opciones.json` (idioma, formatos,
+duración, narración…), la carpeta de entrada (`RESUMEN.md` y lo que indique) y `recursos.md` (música). No leas la skill entera ni su `SKILL.md`.
+La plataforma sustituye el flujo de la skill: no uses sus scripts de voz, su `autopilot` ni servicios de pago.
+
+1. Entiende el material. **Si el usuario pegó un guion o pide usar su texto tal cual, respétalo palabra por palabra** y solo divídelo en líneas.
+   Si es un tema, escribe tú. Si es un vídeo de referencia, toma la idea y la estructura, no sus frases ni sus personajes.
+2. Escribe `guion.json`:
+
+   ```json
+   {
+     "titulo": "…",
+     "resumen": "una o dos frases: qué cuenta y por qué engancha",
+     "musica": "id de recursos.md",
+     "horizontal": { "lineas": [ { "texto": "lo que se dice", "dibujo": "qué se ve y qué cambia", "pausa": 0.4, "destacar": ["palabra"] } ] },
+     "vertical":   { "lineas": [ … ] },
+     "fuentes": ["solo si das datos: dato y URL o fuente"],
+     "dudas": ["solo si algo cambia de verdad el vídeo"]
+   }
+   ```
+
+   Solo los formatos elegidos. El vertical es una pieza propia y corta (`duracion_short`), con el gancho en la primera línea, no un recorte.
+3. Extensión: con narrador, unas **2,6 palabras por segundo** en español (algo más en inglés); sin narrador (`narracion: no`) cada línea es un
+   texto en pantalla de 2 a 8 palabras y una cada 2–3 s. Los objetivos son `duracion` (horizontal) y `duracion_short` (vertical).
+4. Una idea por línea, frases naturales para decir en voz alta, en el idioma elegido. Primer segundo con gancho; final con una imagen clara.
+   Escribe los números como deban leerse. `pausa` es el silencio después de la línea (más largo donde la acción se vea sola).
+5. `dibujo`: acción concreta con principio y consecuencia, posible con el kit del estilo. Nada de «aparece un icono».
+6. Datos y cifras: solo si puedes respaldarlos con el material o con una fuente que hayas consultado. Si no, no los des como hechos.
+7. Actualiza `ESTADO.md` en pocas líneas.
+
+**No ejecutes la voz:** al terminar tú, la plataforma genera la voz real, mide los tiempos y crea `guion_para_aprobar.md`, que es lo que verá el
+usuario. Termina con un resumen de 3 líneas.

@@ -1,0 +1,418 @@
+"""Voz, tiempos, render, mezcla, doblaje y entrega comunes a los estilos Stickman. Se llama desde motor.py."""
+import argparse, asyncio, hashlib, importlib, json, math, os, re, shutil, subprocess, sys, zipfile
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+MOTOR = Path(__file__).resolve().parent; TRABAJO = MOTOR.parent
+for p in (TRABAJO, MOTOR): sys.path.insert(0, str(p))
+FORMATOS = ('horizontal', 'vertical'); FPS = 30
+TAM = {'horizontal': (1920, 1080), 'vertical': (1080, 1920)}
+COLA = 1.2       # segundos de cierre tras la última palabra
+RITMO = {'tranquilo': 0, 'normal': 8, 'rapido': 18}
+SIN_ESPACIOS = ('ja',)
+
+
+def leer(rel): return json.loads((TRABAJO / rel).read_text(encoding='utf8'))
+def guardar(rel, x):
+    f = TRABAJO / rel; f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(x, ensure_ascii=False, indent=1), encoding='utf8')
+def config(): return leer('motor/config.json')
+def opciones(): return leer('umbra_opciones.json')
+def elegidos(): return [f for f in FORMATOS if opciones()['formatos'][f]]
+def narrado(): return opciones()['estilo'].get('narracion', 'si') == 'si'
+def objetivo(f): return float(opciones()['estilo']['duracion' if f == 'horizontal' else 'duracion_short'])
+def skill(): return Path(config()['skill'])
+def fallo(m): sys.exit(f'ERROR: {m}')
+def ff(*a, entrada=None):
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostdin', '-v', 'error', '-y', *map(str, a)], capture_output=True, text=True, encoding='utf8', errors='replace')
+    if r.returncode: fallo(f'ffmpeg: {r.stderr[-1500:]}')
+def medir(f):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', str(f)], capture_output=True, text=True)
+    if r.returncode: fallo(f'ffprobe no lee {f}')
+    return float(r.stdout.strip())
+
+
+# ---------- preparar ----------
+def preparar(o):
+    estilo = Path(o.estilo).resolve(); datos = Path(os.environ['STICKMAN_DATOS']); sk = datos / 'skills/stickman/directing-stickman-videos'
+    if not (sk / 'SKILL.md').exists(): fallo('falta la skill: python scripts/instalar_stickman.py')
+    guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name})
+    for f in ('kit.py', 'ESTILO.md', 'ejemplo_escenas.py'): shutil.copy2(estilo / f, (MOTOR if f == 'kit.py' else TRABAJO) / f)
+    cat = json.loads((sk / 'assets/b-audio-library/catalog.json').read_text(encoding='utf8'))['assets']
+    l = ['# Música y efectos disponibles', '', 'Todo con licencia CC0 o CC-BY; los créditos los escribe el motor.', '', '## Música (`musica` en guion.json)', '']
+    ok = lambda a: a['license'].get('commercial_use') and a['license'].get('modifications_allowed') and (sk / 'assets/b-audio-library' / a['path']).exists()
+    etq = lambda a: ', '.join(t for t in a.get('tags', []) if t.isascii())[:90]
+    l += [f"- `{a['id']}` · {a['title']} · {a['duration']:.0f} s · {etq(a)}" for a in cat if a['id'].startswith('bgm-') and ok(a)]
+    l += ['', '## Efectos (`EFECTOS` en escenas.py)', '']; por = {}
+    for a in cat:
+        if not a['id'].startswith('bgm-') and ok(a) and a['duration'] <= 12: por.setdefault(a['category'], []).append(a)
+    for c, v in sorted(por.items()): l.append(f'- **{c}**: ' + ', '.join(f"`{a['id']}` ({a['duration']:.1f} s)" for a in v[:24]))
+    (TRABAJO / 'recursos.md').write_text('\n'.join(l) + '\n', encoding='utf8')
+    print('Proyecto preparado con', estilo.name)
+
+
+# ---------- guion y voz ----------
+def guion():
+    if not (TRABAJO / 'guion.json').exists(): fallo('falta guion.json')
+    g = leer('guion.json')
+    if not g.get('titulo'): fallo('guion.json: falta «titulo»')
+    for f in elegidos():
+        ls = (g.get(f) or {}).get('lineas')
+        if not ls: fallo(f'guion.json: falta «{f}.lineas»')
+        for i, x in enumerate(ls):
+            if not str(x.get('texto', '')).strip(): fallo(f'guion.json: {f}, línea {i} sin texto')
+    return g
+
+
+async def _tts(texto, voz, ritmo, mp3):
+    import edge_tts
+    for n in range(3):
+        try:
+            palabras = []; audio = bytearray()
+            async for m in edge_tts.Communicate(texto, voz, rate=f'{ritmo:+d}%', boundary='WordBoundary').stream():
+                if m['type'] == 'audio': audio += m['data']
+                elif m['type'] == 'WordBoundary': palabras.append([m['offset'] / 1e7, (m['offset'] + m['duration']) / 1e7, m['text']])
+            if not audio: raise RuntimeError('sin audio')
+            mp3.write_bytes(audio); return palabras
+        except Exception as x:
+            if n == 2: raise RuntimeError(f'No se pudo generar la voz {voz}: {x}')
+            await asyncio.sleep(2 * (n + 1))
+
+
+def hablar(frases, voz, ritmo):
+    """[(wav, duración, palabras)] de cada frase, sin silencios en los extremos. Se guarda en caché por texto, voz y ritmo."""
+    cache = TRABAJO / 'voz/cache'; cache.mkdir(parents=True, exist_ok=True)
+    claves = [hashlib.sha1(f'2|{voz}|{ritmo}|{t}'.encode()).hexdigest()[:16] for t in frases]
+    async def todo():
+        turno = asyncio.Semaphore(4)
+        async def una(t, k):
+            async with turno:
+                w = await _tts(t, voz, ritmo, cache / f'{k}.mp3')
+                (cache / f'{k}.json').write_text(json.dumps(w, ensure_ascii=False), encoding='utf8')
+        await asyncio.gather(*[una(t, k) for t, k in dict(zip(frases, claves)).items() if not (cache / f'{k}.json').exists()])
+    asyncio.run(todo()); r = []
+    for t, k in zip(frases, claves):
+        w = json.loads((cache / f'{k}.json').read_text(encoding='utf8')); wav = cache / f'{k}.wav'
+        total = medir(cache / f'{k}.mp3')
+        a = max(0, (w[0][0] if w else 0) - .02); b = min(total, (w[-1][1] if w else total) + .22)
+        if not wav.exists(): ff('-i', cache / f'{k}.mp3', '-ss', f'{a:.3f}', '-t', f'{b - a:.3f}', '-ar', 48000, '-ac', 1, wav)
+        r.append((wav, b - a, [[round(x - a, 3), round(y - a, 3), z] for x, y, z in w]))
+    return r
+
+
+def lectura(texto):
+    """Sin narrador: tiempo de lectura de cada línea, repartido entre sus palabras."""
+    d = max(1.5, len(texto) / 15); return None, d, repartir(texto, 0, d)
+
+
+def repartir(texto, a, b):
+    ps = texto.split(); n = sum(len(p) + 1 for p in ps); w = []
+    for p in ps: e = (b - a) * (len(p) + 1) / n; w.append([round(a, 3), round(a + e, 3), p]); a += e
+    return w
+
+
+def trocear(l, maximo, idioma):
+    """Subtítulos de una línea: grupos de palabras que caben en «maximo», cortando antes en la puntuación."""
+    ps = l['texto'].split()
+    if idioma in SIN_ESPACIOS or len(ps) == 1 and len(l['texto']) > maximo:
+        ps = [x for x in re.findall(rf'.{{1,{maximo}}}', l['texto'])]; juntar = ''
+    else: juntar = ' '
+    grupos = [[]]
+    for p in ps:
+        ya = juntar.join(grupos[-1])
+        if grupos[-1] and (len(ya) + len(p) + len(juntar) > maximo or (len(ya) > maximo * .45 and ya[-1] in '.,;:!?…。、！？')): grupos.append([])
+        grupos[-1].append(p)
+    # Sin una palabra suelta al final, si cabe repartir.
+    if len(grupos) > 1 and len(grupos[-1]) == 1 and len(grupos[-2]) > 2 and len(juntar.join(grupos[-2][-1:] + grupos[-1])) <= maximo: grupos[-1].insert(0, grupos[-2].pop())
+    w = l['palabras']; n = sum(len(p) for g in grupos for p in g); hechos = 0; r = []
+    for g in grupos:
+        a = w[min(len(w) - 1, round(hechos / n * len(w)))][0] if w and hechos else l['inicio']
+        hechos += sum(len(p) for p in g); r.append({'inicio': round(a, 3), 'fin': 0, 'texto': juntar.join(g), 'destacar': l.get('destacar', [])})
+    for a, b in zip(r, r[1:]): a['fin'] = b['inicio']
+    r[-1]['fin'] = round(l['fin'] + .3, 3); return r
+
+
+def subtitular(lineas, f, idioma):
+    import kit
+    maximo = round(kit.MAX_SUB[f] * (.45 if idioma in SIN_ESPACIOS else 1)); subs = [s for l in lineas for s in trocear(l, maximo, idioma)]
+    for a, b in zip(subs, subs[1:]): a['fin'] = b['inicio'] if b['inicio'] - a['fin'] < 1 else a['fin']   # sin parpadeo en pausas cortas
+    return subs
+
+
+def montar_voz(lineas, trozos, destino, dur):
+    """Coloca cada frase en su inicio: una pista WAV de la duración del vídeo."""
+    import numpy as np, wave
+    pista = np.zeros(int(dur * 48000) + 1, dtype=np.float32)
+    for ini, wav in trozos:
+        with wave.open(str(wav)) as h: x = np.frombuffer(h.readframes(h.getnframes()), dtype=np.int16).astype(np.float32)
+        a = int(ini * 48000); x = x[:max(0, len(pista) - a)]; pista[a:a + len(x)] += x
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    with wave.open(str(destino), 'wb') as h: h.setnchannels(1); h.setsampwidth(2); h.setframerate(48000); h.writeframes(np.clip(pista, -32768, 32767).astype(np.int16).tobytes())
+
+
+def voz(o):
+    g, op = guion(), opciones(); doc = [f"# {g['titulo']}", '']; avisos = []
+    if g.get('resumen'): doc += [g['resumen'], '']
+    for f in elegidos():
+        ls, meta = g[f]['lineas'], objetivo(f); base = RITMO[op['estilo'].get('ritmo', 'normal')]
+        pausas = [max(0, float(x.get('pausa', .4))) for x in ls]
+        def intentar(r):
+            h = hablar([x['texto'] for x in ls], op['voz'], r) if narrado() else [lectura(x['texto']) for x in ls]
+            return h, sum(d for _, d, _ in h) + .4 + COLA
+        h, hablado = intentar(base); total = hablado + sum(pausas[:-1])
+        if narrado() and abs(total / meta - 1) > .06:
+            # Un ajuste pequeño del ritmo (±8 %) para acercarse a la duración elegida.
+            aj = max(-8, min(8, round((hablado / max(5, meta - sum(pausas[:-1])) - 1) * 100)))
+            if aj: h, hablado = intentar(base + aj)
+        libre = meta - hablado; suma = sum(pausas[:-1])
+        if suma: k = max(.4, min(2.2 if narrado() else 4, libre / suma)); pausas = [p * k for p in pausas]
+        t = .4; out = []; trozos = []
+        for x, (wav, d, w), p in zip(ls, h, pausas):
+            l = {'texto': x['texto'], 'inicio': round(t, 3), 'fin': round(t + d - (.2 if wav else 0), 3), 'palabras': [[round(a + t, 3), round(b + t, 3), z] for a, b, z in w], 'destacar': x.get('destacar', [])}
+            out.append(l); trozos.append((t, wav)); t += d + p
+        dur = math.ceil((t - pausas[-1] + COLA) * FPS) / FPS
+        subs = subtitular(out, f, op['idioma'])
+        guardar(f'voz/tiempos_{f}.json', {'duracion': dur, 'lineas': out, 'subtitulos': subs})
+        pista = TRABAJO / f'voz/voz_{f}.wav'
+        if narrado(): montar_voz(out, trozos, pista, dur)
+        elif pista.exists(): pista.unlink()
+        desvio = dur / meta - 1
+        doc += [f"## {'Vídeo horizontal 16:9' if f == 'horizontal' else 'Short vertical 9:16'} · {dur:.1f} s (pediste {meta:.0f} s)", '', '| Tiempo | Se dice | Se ve |' if narrado() else '| Tiempo | Texto en pantalla | Se ve |', '|---|---|---|']
+        cel = lambda s: str(s or '').replace('|', '/').replace('\n', ' ')
+        doc += [f"| {l['inicio']:.1f}–{l['fin']:.1f} s | {cel(l['texto'])} | {cel(x.get('dibujo'))} |" for l, x in zip(out, ls)] + ['']
+        print(f'{f}: {dur:.1f} s (objetivo {meta:.0f} s, {desvio:+.0%})')
+        if abs(desvio) > .12: avisos.append(f"{f}: dura {dur:.1f} s y pediste {meta:.0f} s. {'Recorta' if desvio > 0 else 'Alarga'} el texto un {abs(desvio):.0%}.")
+    if g.get('fuentes'): doc += ['## Fuentes de los datos', ''] + [f'- {x}' for x in g['fuentes']] + ['']
+    if g.get('dudas'): doc += ['## Preguntas para ti', ''] + [f'- {x}' for x in g['dudas']] + ['']
+    if avisos: doc += ['## Avisos', ''] + [f'- {x}' for x in avisos] + ['']; print('AVISO:', *avisos, sep='\n  ')
+    (TRABAJO / 'guion_para_aprobar.md').write_text('\n'.join(doc), encoding='utf8')
+
+
+# ---------- imagen ----------
+def cargar_escenas():
+    if not (TRABAJO / 'escenas.py').exists(): fallo('falta escenas.py')
+    kit, esc = importlib.import_module('kit'), importlib.import_module('escenas')
+    if not callable(getattr(esc, 'dibujar', None)): fallo('escenas.py debe definir dibujar(im, t, formato)')
+    return kit, esc
+
+
+def fotograma(kit, esc, t, f, tam):
+    from tiempos import cargar
+    T = cargar(f); im = kit.lienzo(f, tam); r = esc.dibujar(im, t, f); im = r if r is not None else im
+    otro = en_idioma(f); s = (T if otro is None else otro).subtitulo(t) if opciones()['estilo'].get('subtitulos', 'si') == 'si' or not narrado() else None
+    im = kit.acabar(im, t, f, tam, s)
+    if im.size != tam or im.mode != 'RGB': raise ValueError(f'el fotograma mide {im.size} {im.mode}; se esperaba {tam} RGB')
+    return im
+
+
+def en_idioma(f):
+    """Sin narrador, cada idioma adicional tiene su propio vídeo: los subtítulos traducidos sustituyen a los originales."""
+    c = os.environ.get('STICKMAN_IDIOMA')
+    if not c: return None
+    from tiempos import Tiempos
+    if (c, f) not in _IDIOMA: _IDIOMA[c, f] = Tiempos({'duracion': 0, 'lineas': [], 'subtitulos': leer(f'voz/subtitulos_{f}_{c}.json')})
+    return _IDIOMA[c, f]
+_IDIOMA = {}
+
+
+def tam_de(f, calidad): w, h = TAM[f]; return (w, h) if calidad == 'alta' else (w // 2, h // 2)
+
+
+def tramo(a):
+    f, calidad, ini, fin, destino = a; tam = tam_de(f, calidad); kit, esc = cargar_escenas()
+    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{tam[0]}x{tam[1]}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-threads', '2',
+                          '-crf', '16' if calidad == 'alta' else '22', '-preset', 'medium' if calidad == 'alta' else 'veryfast', '-pix_fmt', 'yuv420p', destino], stdin=subprocess.PIPE)
+    n = ini
+    try:
+        for n in range(ini, fin): p.stdin.write(fotograma(kit, esc, n / FPS, f, tam).tobytes())
+    except Exception as x:
+        import traceback
+        p.kill(); raise RuntimeError(f'escenas.py falla en el segundo {n / FPS:.2f} ({f}): {x}\n{traceback.format_exc()[-1500:]}') from None
+    p.stdin.close()
+    if p.wait(): raise RuntimeError('ffmpeg no pudo codificar un tramo')
+    return fin - ini
+
+
+def hoja(o):
+    from PIL import Image, ImageDraw
+    from tiempos import cargar
+    f = o.formato or elegidos()[0]; T = cargar(f); kit, esc = cargar_escenas(); tam = tam_de(f, 'baja')
+    ts = [float(x) for x in o.t.split(',')] if o.t else [T.duracion * (i + .5) / 12 for i in range(12)]
+    w = 480 if f == 'horizontal' else 270; h = w * tam[1] // tam[0]; col = 3 if f == 'horizontal' else 6
+    out = Image.new('RGB', (col * w, math.ceil(len(ts) / col) * h), 'gray')
+    for i, t in enumerate(ts):
+        if not 0 <= t <= T.duracion: fallo(f'--t {t}: el vídeo dura {T.duracion:.1f} s')
+        m = fotograma(kit, esc, t, f, tam).resize((w, h), Image.Resampling.LANCZOS); d = ImageDraw.Draw(m)
+        d.rectangle((0, 0, 52, 13), fill='black'); d.text((3, 1), f'{t:.2f} s', fill='yellow'); out.paste(m, (i % col * w, i // col * h))
+    d = TRABAJO / 'revision'; d.mkdir(exist_ok=True); out.save(d / f'hoja_{f}.png'); print(f'revision/hoja_{f}.png')
+
+
+# ---------- sonido ----------
+def catalogo(): return {a['id']: a for a in json.loads((skill() / 'assets/b-audio-library/catalog.json').read_text(encoding='utf8'))['assets']}
+
+
+def recurso(cat, i):
+    a = cat.get(i)
+    if not a: fallo(f'«{i}» no está en recursos.md')
+    return skill() / 'assets/b-audio-library' / a['path']
+
+
+def mezclar(f, pista_voz, destino, dur):
+    """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py."""
+    g, op, cat = guion(), opciones(), catalogo(); _, esc = cargar_escenas(); ent = []; fil = []; suma = []
+    def entrada(*a): ent.extend(map(str, a)); return sum(1 for x in ent if x == '-i') - 1
+    if pista_voz:
+        n = entrada('-i', pista_voz); fil.append(f'[{n}:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,pan=stereo|c0=c0|c1=c0,apad=whole_dur={dur},asplit[v][vk]'); suma.append('[v]')
+    nivel = {'suave': -30, 'presente': -25}.get(op['estilo'].get('musica', 'suave'))
+    if nivel is not None:
+        if not g.get('musica'): fallo('guion.json: falta «musica» (un id de recursos.md)')
+        n = entrada('-stream_loop', -1, '-i', recurso(cat, g['musica'])); fin = '[mk]' if pista_voz else '[m]'
+        fil.append(f'[{n}:a]atrim=0:{dur},aformat=channel_layouts=stereo,loudnorm=I={nivel if pista_voz else nivel + 8}:TP=-4,aresample=48000,afade=t=in:d=0.6,afade=t=out:st={max(0, dur - 1.8):.3f}:d=1.8{fin}')
+        if pista_voz: fil.append('[mk][vk]sidechaincompress=threshold=0.03:ratio=3:attack=30:release=500[m]')
+        suma.append('[m]')
+    elif pista_voz: fil.append('[vk]anullsink')
+    ef = getattr(esc, 'EFECTOS', {}); ef = ef.get(f, []) if isinstance(ef, dict) else ef
+    for k, (t, i, vol) in enumerate(ef):
+        if not 0 <= t < dur: fallo(f'EFECTOS: {i} en {t:.2f} s queda fuera del vídeo ({dur:.1f} s)')
+        n = entrada('-i', recurso(cat, i)); fil.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={max(0, min(1, vol))},adelay={round(t * 1000)}:all=1[e{k}]'); suma.append(f'[e{k}]')
+    if not suma: entrada('-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo'); fil.append('[0:a]anull[z]'); suma.append('[z]')
+    fil.append(f"{''.join(suma)}amix=inputs={len(suma)}:normalize=0:duration=longest,apad=whole_dur={dur},atrim=0:{dur},alimiter=limit=0.89:level=0[a]")
+    destino.parent.mkdir(parents=True, exist_ok=True)
+    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino)
+
+
+def nombre_video(f, calidad): return f"out/{'video' if f == 'horizontal' else 'short'}{'_baja' if calidad == 'baja' else ''}.mp4"
+
+
+def render(o): hacer_video(o.formato, o.calidad, nombre_video(o.formato, o.calidad))
+
+
+def hacer_video(f, cal, salida):
+    from tiempos import cargar
+    cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS)
+    tmp = TRABAJO / f'out/tmp_{f}_{cal}'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
+    hilos = max(1, min(8, (os.cpu_count() or 2) // 3)); paso = max(FPS * 2, math.ceil(n / (hilos * 2)))
+    tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4')) for a in range(0, n, paso)]; hechos = 0
+    try:
+        with ProcessPoolExecutor(hilos) as ex:
+            for r in ex.map(tramo, tareas): hechos += r; print(f'{f} {cal}: {hechos}/{n} fotogramas', flush=True)
+    except RuntimeError as x: fallo(x)
+    lista = tmp / 'lista.txt'; lista.write_text(''.join(f"file '{Path(t[4]).name}'\n" for t in tareas), encoding='utf8')
+    ff('-f', 'concat', '-safe', 0, '-i', lista, '-c', 'copy', tmp / 'imagen.mp4')
+    pista = TRABAJO / f'voz/voz_{f}.wav'; mezclar(f, pista if narrado() else None, tmp / 'sonido.m4a', dur)
+    (TRABAJO / salida).parent.mkdir(parents=True, exist_ok=True)
+    ff('-i', tmp / 'imagen.mp4', '-i', tmp / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', dur, '-movflags', '+faststart', TRABAJO / salida)
+    shutil.rmtree(tmp); print(salida, f'{dur:.1f} s')
+
+
+# ---------- idiomas y entrega ----------
+def srt(ls):
+    def ts(t): ms = round(t * 1000); return f'{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}'
+    return '\n'.join(f"{i + 1}\n{ts(l['inicio'])} --> {ts(l['fin'])}\n{l['texto']}\n" for i, l in enumerate(ls))
+
+
+def traduccion(c):
+    f = TRABAJO / f'traducciones/{c}.json'
+    if not f.exists(): fallo(f'falta traducciones/{c}.json')
+    return leer(f'traducciones/{c}.json')
+
+
+def lineas_de(c, f):
+    n = len(leer(f'voz/tiempos_{f}.json')['lineas']); ls = traduccion(c).get(f) or []
+    if len(ls) != n or not all(isinstance(x, str) and x.strip() for x in ls): fallo(f'traducciones/{c}.json: «{f}» debe tener {n} frases, una por línea del guion (tiene {len(ls)})')
+    return ls
+
+
+def doblar(o):
+    for c, i in opciones()['idiomas'].items():
+        if i['principal']: continue
+        for f in elegidos():
+            if not (i[f] or i['subtitulos']): continue
+            T = leer(f'voz/tiempos_{f}.json'); ls = lineas_de(c, f); orig = T['lineas']
+            sub = [{'inicio': a['inicio'], 'fin': a['fin'], 'texto': t} for a, t in zip(orig, ls)]
+            if i[f] and narrado():
+                ritmo = RITMO[opciones()['estilo'].get('ritmo', 'normal')]; h = hablar(ls, i['voz'], ritmo); trozos = []
+                for k, (wav, d, _) in enumerate(h):
+                    hueco = (orig[k + 1]['inicio'] if k + 1 < len(orig) else T['duracion'] - .1) - orig[k]['inicio'] - .05
+                    if d > hueco:
+                        x = d / hueco
+                        if x > 1.45: fallo(f'{c}, {f}, línea {k}: la traducción es demasiado larga ({d:.1f} s para {hueco:.1f} s). Acórtala: «{ls[k]}»')
+                        rap = wav.with_name(f'{wav.stem}_{round(x * 1000)}.wav'); ff('-i', wav, '-af', f'atempo={x:.4f}', rap); wav, d = rap, d / x
+                    trozos.append((orig[k]['inicio'], wav)); sub[k]['fin'] = round(orig[k]['inicio'] + d, 3)
+                pista = TRABAJO / f'voz/voz_{f}_{c}.wav'; montar_voz(sub, trozos, pista, T['duracion'])
+                mezclar(f, pista, TRABAJO / f"out/doblajes/{c}_{'video' if f == 'horizontal' else 'short'}.m4a", T['duracion']); print(f'Doblaje {c} {f} listo')
+            if not narrado():
+                for l in sub: l['palabras'] = repartir(l['texto'], l['inicio'], l['fin'])
+                sub = subtitular(sub, f, c)
+            guardar(f'voz/subtitulos_{f}_{c}.json', sub)
+            if i[f] and not narrado():
+                os.environ['STICKMAN_IDIOMA'] = c; _IDIOMA.clear()
+                try: hacer_video(f, 'alta', f"out/idiomas/{c}_{'video' if f == 'horizontal' else 'short'}.mp4")
+                finally: del os.environ['STICKMAN_IDIOMA']
+
+
+def metadatos_txt(m, creditos):
+    for k in ('titulo', 'descripcion', 'etiquetas'):
+        if not m.get(k): fallo(f'metadatos: falta «{k}»')
+    return f"TÍTULO\n{m['titulo']}\n\nDESCRIPCIÓN\n{m['descripcion']}\n\n{' '.join(m.get('hashtags', []))}\n\n{creditos}\n\nETIQUETAS\n{', '.join(m['etiquetas'])}\n"
+
+
+def creditos():
+    g, cat = guion(), catalogo(); _, esc = cargar_escenas(); ids = [g['musica']] if g.get('musica') and opciones()['estilo'].get('musica') != 'no' else []
+    ef = getattr(esc, 'EFECTOS', {})
+    for f in elegidos(): ids += [x[1] for x in (ef.get(f, []) if isinstance(ef, dict) else ef)]
+    r = [cat[i]['license']['attribution'].split('\nLibrary copy')[0] for i in dict.fromkeys(ids) if cat[i]['license'].get('attribution_required')]
+    return '\n\n'.join((['Música y efectos (recortados y mezclados):'] + r) if r else [])
+
+
+def empaquetar(o):
+    op = opciones(); z = TRABAJO / 'out/Entrega_Final.zip'; cred = creditos(); m = leer('metadatos.json')
+    with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as h:
+        for c, i in op['idiomas'].items():
+            for f in elegidos():
+                n = 'video' if f == 'horizontal' else 'short'
+                if i['principal']:
+                    h.write(TRABAJO / nombre_video(f, 'alta'), f"{i['carpeta']}/{n}.mp4", zipfile.ZIP_STORED)
+                    h.writestr(f"{i['carpeta']}/{n}.srt", srt(leer(f'voz/tiempos_{f}.json')['subtitulos']))
+                else:
+                    if i[f] and narrado(): h.write(TRABAJO / f'out/doblajes/{c}_{n}.m4a', f"{i['carpeta']}/{n}_audio.m4a", zipfile.ZIP_STORED)
+                    if i[f] and not narrado(): h.write(TRABAJO / f'out/idiomas/{c}_{n}.mp4', f"{i['carpeta']}/{n}.mp4", zipfile.ZIP_STORED)
+                    if i['subtitulos']: h.writestr(f"{i['carpeta']}/{n}.srt", srt(leer(f'voz/subtitulos_{f}_{c}.json')))
+            if i['metadatos']: h.writestr(f"{i['carpeta']}/metadatos.txt", metadatos_txt(m if i['principal'] else traduccion(c)['metadatos'], cred))
+    print('out/Entrega_Final.zip', f'{z.stat().st_size / 1e6:.1f} MB')
+
+
+def verificar(o):
+    op = opciones(); mal = []; esperado = []
+    for f in elegidos():
+        v = TRABAJO / nombre_video(f, 'alta'); dur = leer(f'voz/tiempos_{f}.json')['duracion']
+        r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration', '-of', 'json', str(v)], capture_output=True, text=True)
+        ss = {s['codec_type']: s for s in json.loads(r.stdout or '{}').get('streams', [])}
+        if 'video' not in ss or 'audio' not in ss: mal.append(f'{v.name}: falta imagen o sonido'); continue
+        if (ss['video']['width'], ss['video']['height']) != TAM[f]: mal.append(f'{v.name}: tamaño incorrecto')
+        for k in ('video', 'audio'):
+            if abs(float(ss[k]['duration']) - dur) > .15: mal.append(f"{v.name}: {k} dura {ss[k]['duration']} s y debía durar {dur:.2f}")
+        d = subprocess.run(['ffmpeg', '-v', 'error', '-i', str(v), '-f', 'null', '-'], capture_output=True, text=True)
+        if d.returncode or d.stderr.strip(): mal.append(f'{v.name}: errores al decodificar: {d.stderr[-300:]}')
+        n = 'video' if f == 'horizontal' else 'short'
+        for c, i in op['idiomas'].items():
+            if i['principal']: esperado += [f"{i['carpeta']}/{n}.mp4", f"{i['carpeta']}/{n}.srt"]
+            else: esperado += [f"{i['carpeta']}/{n}{'_audio.m4a' if narrado() else '.mp4'}"] * bool(i[f]) + [f"{i['carpeta']}/{n}.srt"] * bool(i['subtitulos'])
+    esperado += [f"{i['carpeta']}/metadatos.txt" for i in op['idiomas'].values() if i['metadatos']]
+    with zipfile.ZipFile(TRABAJO / 'out/Entrega_Final.zip') as h:
+        if h.testzip(): mal.append('el ZIP está dañado')
+        mal += [f'falta en el ZIP: {x}' for x in esperado if x not in h.namelist()]
+    if mal: fallo('la entrega no está bien:\n- ' + '\n- '.join(mal))
+    print(f'Entrega verificada: {len(esperado)} archivos')
+
+
+def main():
+    ap = argparse.ArgumentParser(); s = ap.add_subparsers(dest='orden', required=True)
+    s.add_parser('preparar').add_argument('--estilo', required=True); s.add_parser('voz')
+    h = s.add_parser('hoja'); h.add_argument('--formato', choices=FORMATOS); h.add_argument('--t')
+    r = s.add_parser('render'); r.add_argument('--formato', choices=FORMATOS, required=True); r.add_argument('--calidad', choices=('baja', 'alta'), default='baja')
+    for x in ('doblar', 'empaquetar', 'verificar'): s.add_parser(x)
+    o = ap.parse_args(); globals()[o.orden](o)
+
+
+if __name__ == '__main__': main()

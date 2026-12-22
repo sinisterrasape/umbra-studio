@@ -240,3 +240,27 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
      música ~9,5 dB por debajo). Preparar pasa a `recurso: gpu`. `metadatos.txt` añade «Música generada con IA (ACE-Step)».
    - El clip del usuario (10,5 s) funciona tal cual; el proyecto de la prueba fallida se borró y no se pudo ver la causa.
 5. Prueba de punta a punta desde Umbra con el clip del usuario (repetir). La de 1 h, con su permiso.
+
+## Estilos «Stickman» (diseño aprobado 2026-12-22)
+
+Integra la skill MIT `doorlessai/stickman-video-director` (commit fijado en `scripts/instalar_stickman.py`). El usuario
+prueba cada estilo desde Umbra, no desde el chat.
+
+**Decisiones del usuario:** por tandas; una sola tarjeta «Stickman» en la galería; imágenes de la tanda 2 con un generador
+local; los estilos A los hace todo Umbra y entregan el vídeo final, sin pasos manuales; cada estilo se configura como los
+demás (duración, idioma, voz, formatos, idiomas adicionales).
+
+1. ✔ **Tanda 1:** base común + B9 (pizarra), B7 (píxeles), B3 (televisión antigua) y B10 (escenas de la vida). Se dibujan con
+   código, sin servicios de imagen.
+2. **Tanda 2:** B1, B2, B4, B5, B6 y B8. Falta elegir el generador local y comprobar que mantiene estilo y personajes en 8 GB.
+3. **Tanda 3:** A1–A10. Necesitan clips de vídeo: decidir con el usuario entre modelo local y servicio de pago.
+
+**Plataforma (genérico):** `"entrada": "idea"` (tema, guion, link o vídeo); `"grupo"` + `estilos/grupos.json`; `"skill": "{datos}/…"`
+con `"instalar"` (la orden que se muestra si falta). Las rutas de plantilla y fases pueden apuntar a `../_comun/…`.
+
+**Fases:** Guion (Claude escribe `guion.json`; la voz real mide los tiempos) → Prueba en baja (Claude escribe `escenas.py` y
+mira hojas de fotogramas) → Entrega. Cada estilo aporta `kit.py`, `ESTILO.md` y `ejemplo_escenas.py`; el resto está en
+`_comun/stickman/plantilla/motor` (voz edge-tts, render en paralelo, mezcla, doblaje, ZIP y verificación).
+
+**Idiomas:** con narrador, cada idioma adicional lleva audio doblado y .srt, encajados en los tiempos del original. Sin narrador
+(B10 por defecto) lleva su propio vídeo con el texto traducido. Los rótulos dibujados en las escenas no se traducen.
