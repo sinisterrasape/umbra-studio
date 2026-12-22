@@ -28,7 +28,7 @@ if (real) {
       await new Promise((r) => setTimeout(r, 300));
     }
     const buenos = res.filter((x) => !descarte(x, cat));
-    primero ??= buenos[0];
+    for (const x of buenos) if (!primero || x.duration < primero.duration) primero = x; // la más corta: baja antes
     console.log(`\n▸ ${cat.nombre}: ${buenos.length}/${res.length} sirven; primeros 8:`);
     for (const x of buenos.slice(0, 8)) console.log(`   · ${x.name} (${Math.round(x.duration)} s)`);
     const fuera = res.filter((x) => descarte(x, cat)).slice(0, 3);
@@ -61,12 +61,12 @@ const servidor = http.createServer((req, res) => {
   if (req.headers.authorization !== `Token ${CLAVE}`) { res.writeHead(401); return res.end('{}'); }
   if (u.pathname !== '/apiv2/search/') { res.writeHead(404); return res.end('{}'); }
   const filtro = u.searchParams.get('filter') ?? '';
-  if (filtro && u.searchParams.get('sort') !== 'score') { res.writeHead(400); return res.end('{}'); }
-  if (filtro && (!filtro.includes('license:"Creative Commons 0"') || !filtro.includes('duration:[60 TO 900]'))) { res.writeHead(400); return res.end('{}'); }
+  if (filtro && u.searchParams.get('sort') !== 'downloads_desc') { res.writeHead(400); return res.end('{}'); }
+  if (filtro && (!filtro.includes('license:"Creative Commons 0"') || !filtro.includes('duration:[60 TO 600]') || !filtro.includes('avg_rating:[8 TO 10]') || !filtro.includes('num_ratings:[10 TO *]'))) { res.writeHead(400); return res.end('{}'); }
   const base = (u.searchParams.get('query') ?? '').length * 1000 + Number(u.searchParams.get('page') ?? 1) * 10;
   const port = (servidor.address() as any).port;
-  const results = [0, 1, 2, 3].map((i) => ({
-    id: base + i, name: i === 3 ? 'Heavy Thunder Strike - no Rain' : `Sonido ${base + i}`, username: 'autor', duration: 120.5,
+  const results = [0, 1, 2, 3, 4, 5, 6].map((i) => ({
+    id: base + i, name: i === 3 ? 'Heavy Thunder Strike - no Rain' : i === 6 ? 'Otra cosa' : `Rain waterfall ${base + i}`, username: 'autor', duration: 120.5, channels: 2, avg_rating: i === 4 ? 3.1 : 4.6, num_ratings: i === 5 ? 2 : 40,
     license: i === 1 ? 'http://creativecommons.org/licenses/by/4.0/' : 'http://creativecommons.org/publicdomain/zero/1.0/',
     url: `https://freesound.org/s/${base + i}/`, tags: i === 3 ? ['thunder'] : ['calm'], previews: { 'preview-hq-mp3': `http://127.0.0.1:${port}/previews/${base + i}.mp3` },
   }));
@@ -104,6 +104,7 @@ const cat = JSON.parse(fs.readFileSync(path.join(tmp, 'datos/sonidos/catalogo.js
 ok(`4 sonidos (${d.descarga.mensaje})`, d.total === 4 && d.descarga.hechos === 4 && d.descarga.errores.length === 0);
 ok('solo CC0 (se saltó el de licencia BY)', cat.sonidos.every((s: any) => s.licencia === 'CC0 1.0' && !String(s.id).endsWith('1')));
 ok('se saltó «Heavy Thunder Strike - no Rain» (exclusiones)', cat.sonidos.every((s: any) => !String(s.id).endsWith('3')));
+ok('se saltó los mal valorados, con pocos votos o con otro nombre', cat.sonidos.every((s: any) => !/[456]$/.test(s.id) && s.valoracion === 4.6 && s.votos === 40));
 ok('archivos en su carpeta y con autor y url', cat.sonidos.every((s: any) => fs.existsSync(path.join(tmp, 'datos/sonidos', s.archivo)) && s.autor && s.url));
 ok('por categoría: lluvia 2, cascada 2', d.categorias.find((c: any) => c.id === 'lluvia').cantidad === 2 && d.categorias.find((c: any) => c.id === 'cascada').cantidad === 2);
 

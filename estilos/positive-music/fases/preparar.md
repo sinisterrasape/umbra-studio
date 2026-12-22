@@ -6,7 +6,7 @@ audio, la prueba y el montaje los hacen scripts locales después de ti. Gasta lo
 1. Lee `SKILL.md` de la skill (reglas de la mezcla y de los metadatos), `sonidos_disponibles.md` (carpeta de
    trabajo) y mira `vista.jpg` de la carpeta de entrada (la imagen o el primer fotograma del clip, 480 px).
 2. Escribe `mezcla.json` en la carpeta de trabajo según la duración, el % de música y el objetivo elegidos (arriba):
-   el agua primero; con música > 0 %, añade `musica.texto` (en inglés) para ACE-Step. Solo
+   UNA grabación de agua y, como mucho, un detalle suave; con música > 0 %, añade `musica.texto` (en inglés) para ACE-Step. Solo
    ids que estén en `sonidos_disponibles.md`. Si la biblioteca está vacía o falta lo necesario, no inventes: escribe
    `mezcla.json` con `"pistas": []` y explica en `metadatos.md`, con ⚠, qué falta.
 3. Escribe `metadatos.md` en el idioma del título y la descripción elegido (arriba): título, descripción y etiquetas.

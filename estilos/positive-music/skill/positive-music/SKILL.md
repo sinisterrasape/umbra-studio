@@ -7,13 +7,15 @@ lo hacen scripts locales (`scripts/` del estilo); Claude solo decide la **mezcla
 La NATURALEZA va al frente y el **agua tiene prioridad**. La música no sale de la biblioteca: la genera ACE-Step
 en local a partir de tu descripción, y su volumen lo fija el usuario (opción «Música / naturaleza», en %).
 
-- `pistas`: 2–4 sonidos de `sonidos_disponibles.md`, por su `id` exacto (sin inventar ids):
-  - **base** (1, volumen 0.9–1.0): agua continua → lluvia, arroyo, río, cascada, fuente o bambú.
-  - **capa** (0–1, volumen 0.4–0.7): otra agua que complemente (lluvia + arroyo, cascada + lluvia…) o una
-    tormenta suave con truenos lejanos (también vale para dormir si es suave).
-  - **detalle** (0–1, volumen 0.15–0.3): pájaros, bosque o viento suave. Nada brusco.
-  - Que encaje con la imagen (bambú en la imagen → bambú/fuente; cascada → cascada; lluvia → lluvia…).
-  - Prefiere pistas largas (≥ 180 s): se repiten menos dentro del bloque de 3 min.
+- `pistas`: **1 o 2** sonidos de `sonidos_disponibles.md`, por su `id` exacto (sin inventar ids). Lo que da calidad es
+  UNA buena grabación real; sumar aguas distintas suena a ruido, así que nunca pongas dos aguas:
+  - **base** (obligatoria): agua → lluvia, arroyo, río, cascada, fuente, bambú, olas o tormenta suave.
+  - **detalle** (opcional, volumen 0.2–0.4): pájaros, bosque, viento o una tormenta lejana. Solo si aporta: si la base ya
+    trae pájaros o ambiente en su nombre, no pongas detalle. Para dormir, mejor sin pájaros.
+  - Que encaje con la imagen (bambú o pila de agua → bambú/fuente/arroyo; cascada → cascada; lluvia → lluvia; de día →
+    pájaros; de noche → sin pájaros).
+  - Elige entre las primeras de cada lista (las mejor valoradas). A igualdad, las de ≥ 180 s: se repiten menos.
+  - El montaje iguala el volumen de cada grabación: el `volumen` del detalle es respecto a la base (0.3 ≈ 10 dB por debajo).
 - `musica`: SOLO si la opción «Música» es mayor que 0 %. `texto` en **inglés** (≤ 300 caracteres) para ACE-Step:
   instrumentos suaves + ánimo + tempo lento + «no drums, no vocals». Según el objetivo:
   dormir → «very slow ambient, soft pads, gentle felt piano, 50 bpm»; meditar → «singing bowls, warm drones,
@@ -23,8 +25,7 @@ en local a partir de tu descripción, y su volumen lo fija el usuario (opción �
 Formato:
 ```json
 { "pistas": [ { "id": "freesound-123", "volumen": 1.0, "papel": "base" },
-              { "id": "freesound-456", "volumen": 0.5, "papel": "capa" },
-              { "id": "freesound-789", "volumen": 0.2, "papel": "detalle" } ],
+              { "id": "freesound-789", "volumen": 0.3, "papel": "detalle" } ],
   "musica": { "texto": "calm meditation music, soft felt piano, warm ambient pads, slow 60 bpm, peaceful, no drums, no vocals" },
   "nota": "por qué esta mezcla (1 línea)" }
 ```

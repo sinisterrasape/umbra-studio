@@ -39,7 +39,7 @@ export function BibliotecaSonidos() {
     <div className="panel">
       <h2>Biblioteca de sonidos</h2>
       <p className="suave">
-        Sonidos de la naturaleza y música libres de derechos (Freesound, solo licencia CC0) para los estilos sin narrador.
+        Grabaciones reales de la naturaleza, libres de derechos (Freesound, solo licencia CC0) para los estilos sin narrador.
         Puedes dejar más archivos a mano en <code>{r.carpeta}\&lt;categoría&gt;</code>: se catalogan solos.
       </p>
 
@@ -87,7 +87,7 @@ export function BibliotecaSonidos() {
           <button disabled={!r.hayClave || !!ocupado} title={r.hayClave ? '' : 'Primero guarda tu clave'} onClick={() => hacer('Empezando…', () => postJson('/api/sonidos/descargar', { porCategoria: POR_CATEGORIA }))}>
             {vacia ? `⬇ Descargar biblioteca (${POR_CATEGORIA} por categoría)` : `⬇ Ampliar (+${POR_CATEGORIA} por categoría)`}
           </button>
-          <p className="suave">Solo CC0, de 60 s a 15 min, vista previa MP3 de 128 kbps. Unos 300 MB la primera vez; ampliar no repite sonidos.</p>
+          <p className="suave">Solo CC0, estéreo, de 60 s a 10 min y bien valorados (4 estrellas o más y al menos 10 votos), en MP3 de alta calidad. Unos 300 MB la primera vez; ampliar no repite sonidos.</p>
         </>
       )}
       {error && <p className="error">{error}</p>}

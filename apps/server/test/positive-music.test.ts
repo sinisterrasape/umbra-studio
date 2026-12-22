@@ -90,9 +90,11 @@ ok('miniatura.jpg 1280×720', probe(path.join(t1, 'miniatura.jpg'), '-show_entri
 const salida = script(t1, 'bucle_audio');
 ok('ignora el id inexistente', salida.includes('freesound-999 no está'));
 ok('quita la música antigua de Freesound', salida.includes('se quita Prueba piano'));
+ok('solo una grabación y un detalle: quita la segunda agua', salida.includes('Se quita Prueba cascada'));
 ok('mezcla la música de ACE-Step al 25 %', salida.includes('Música de ACE-Step al 25 %'));
 const info = JSON.parse(fs.readFileSync(path.join(t1, 'bucle_audio.json'), 'utf8'));
 ok(`bucle_audio.json: 25 % de música y sin piano (${info.pistas.map((p: any) => p.categoria).join(', ')})`, info.musica_pct === 25 && info.musica?.texto === MUSICA_TEXTO && !info.pistas.some((p: any) => p.categoria === 'piano'));
+ok('base a volumen 1 y detalle entre 0,1 y 0,4', info.pistas.length === 2 && info.pistas[0].categoria === 'lluvia' && info.pistas[0].volumen === 1 && info.pistas[1].categoria === 'pajaros' && info.pistas[1].volumen === 0.2);
 ok(`bucle.wav de 180 s (${probe(path.join(t1, 'bucle.wav'), '-show_entries', 'format=duration', '-of', 'csv=p=0')})`, Math.abs(Number(probe(path.join(t1, 'bucle.wav'), '-show_entries', 'format=duration', '-of', 'csv=p=0')) - 180) < 0.01);
 ok(`sonoridad para dormir ≈ −22 LUFS o menos (${info.lufs}, pico ${info.pico_dbfs} dBFS)`, info.lufs <= -21.5 && info.pico_dbfs <= -0.9);
 ok('la pista corta se repite empalmada', salida.includes('se repite empalmada'));
@@ -116,6 +118,14 @@ ok('música al 0 %: musica.mjs no genera y borra la anterior', script(t2, 'music
 const s2 = script(t2, 'bucle_audio');
 const i2 = JSON.parse(fs.readFileSync(path.join(t2, 'bucle_audio.json'), 'utf8'));
 ok(`100 % naturaleza: sin música, sin piano y objetivo −18 (${i2.lufs})`, s2.includes('100 % naturaleza') && i2.musica === null && !i2.pistas.some((p: any) => p.categoria === 'piano') && i2.objetivo_lufs === -18);
+
+// --- Agua con picos altos (gotas): llega al volumen objetivo sin saturar ni romper la unión ---
+ff('-f', 'lavfi', '-i', 'anoisesrc=color=pink:amplitude=0.02:d=200', '-f', 'lavfi', '-i', "aevalsrc='0.8*sin(2*PI*900*t)*exp(-60*mod(t,1.7))':d=200:s=48000", '-filter_complex', 'amix=inputs=2:normalize=0', '-ac', '2', '-c:a', 'libmp3lame', '-b:a', '128k', path.join(sonidos, 'lluvia/1-lluvia.mp3'));
+fs.writeFileSync(path.join(t2, 'mezcla.json'), JSON.stringify({ pistas: [{ id: 'freesound-1', papel: 'base' }] }));
+const sP = script(t2, 'bucle_audio');
+const iP = JSON.parse(fs.readFileSync(path.join(t2, 'bucle_audio.json'), 'utf8'));
+const uP = saltoEn(path.join(t2, 'bucle.wav'), 0);
+ok(`picos: se suavizan, ${iP.lufs} LUFS, pico ${iP.pico_dbfs} dBFS, unión ×${uP.ratio.toFixed(1)}`, sP.includes('Se suavizan los picos') && iP.lufs > -20 && iP.pico_dbfs <= -0.9 && uP.ratio < 8);
 
 // --- Música > 0 % sin descripción: error claro ---
 const t5 = proyecto('sin-texto', { musica: 40 }, (entrada) => ff('-f', 'lavfi', '-i', 'testsrc2=size=1280x720', '-frames:v', '1', path.join(entrada, 'medio.jpg')));

@@ -9,13 +9,13 @@ const NOMBRES = { lluvia: 'Lluvia', arroyo: 'Arroyo', rio: 'Río', cascada: 'Cas
 const sonidos = catalogo().filter((s) => s.categoria in NOMBRES);
 const lineas = [
   '# Sonidos disponibles', '',
-  `Biblioteca local (${sonidos.length} sonidos). Usa el id exacto en mezcla.json. Formato: id · duración · nombre · etiquetas.`,
+  `Biblioteca local (${sonidos.length} sonidos). Usa el id exacto en mezcla.json. Los mejor valorados van primero. Formato: id · duración · estrellas (votos) · nombre · etiquetas.`,
 ];
 for (const [cat, nombre] of Object.entries(NOMBRES)) {
-  const de = sonidos.filter((s) => s.categoria === cat).sort((a, b) => b.duracion - a.duracion);
+  const de = sonidos.filter((s) => s.categoria === cat).sort((a, b) => (b.votos ?? 0) - (a.votos ?? 0));
   if (!de.length) continue;
   lineas.push('', `## ${nombre}`);
-  for (const s of de) lineas.push(`- ${s.id} · ${Math.round(s.duracion)} s · ${s.nombre.slice(0, 60)} · ${(s.etiquetas ?? []).slice(0, 5).join(', ')}`);
+  for (const s of de) lineas.push(`- ${s.id} · ${Math.round(s.duracion)} s · ${s.votos ? `★${s.valoracion} (${s.votos})` : 'propio'} · ${s.nombre.slice(0, 60)} · ${(s.etiquetas ?? []).slice(0, 5).join(', ')}`);
 }
 if (!sonidos.length) lineas.push('', `⚠ La biblioteca está vacía (${SONIDOS}). Descárgala en Ajustes → Biblioteca de sonidos.`);
 fs.writeFileSync('sonidos_disponibles.md', lineas.join('\n') + '\n', 'utf8');

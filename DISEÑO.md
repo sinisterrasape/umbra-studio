@@ -208,7 +208,13 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
 2. ✔ Biblioteca: clave y botón «Descargar / Ampliar» en Ajustes (8 por categoría, CC0, ≥ 60 s, vista previa HQ),
    módulo de plataforma `apps/server/src/sonidos/biblioteca.ts` (no un script del estilo) y `catalogo.json`;
    `test/sonidos.test.ts` con un Freesound falso, y `--real` para 1 búsqueda + 1 descarga con la clave del usuario.
-   Criterio (elegido por el usuario, 2026-12-20): **relevancia** (`sort=score`) + **exclusiones** por palabras en el
+   **Criterio vigente (2026-12-22):** estéreo, ≥ 4 estrellas, ≥ 10 votos, 60–600 s, los más descargados primero y con una
+   palabra de la categoría en el nombre (`requerir`), más las exclusiones. Si una categoría no llega, se avisa. Los sonidos
+   que no cumplían están en `datos/sonidos_anteriores/`. Motivo: el criterio anterior no miraba la valoración.
+   **Mezcla vigente (2026-12-22):** una grabación de base + un detalle suave como mucho; cada una sin zumbido grave
+   (80 Hz; tormenta, 35 Hz) e igualada en sonoridad antes de sumar; limitador de picos (≤ 8 dB). Antes se sumaban tres sin
+   igualar y la más fuerte tapaba a las demás («suena horrible»).
+   Criterio anterior (2026-12-20): **relevancia** (`sort=score`) + **exclusiones** por palabras en el
    nombre y las etiquetas (comunes: golpes, voces, tráfico, terror, fx; en naturaleza, nada musical; y propias de cada
    categoría). Una categoría puede tener varias búsquedas: Bambú usa también «zen garden water», «japanese garden water»,
    «shishi odoshi» y «water trickle». Prueba real: las 13 categorías dan ≥ 8 sonidos válidos.
