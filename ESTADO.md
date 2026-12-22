@@ -1,12 +1,12 @@
 # ESTADO del MVP
 
-**Paso actual:** estilos **Stickman** (`DISEÑO.md`). Tanda 1 hecha (el usuario dio por buena B9; B7, B3 y B10 sin probar con Claude real). Tanda 2: **B8 Mitología griega** con la fase «Imágenes» (prompts para Google Flow, a mano), probado con Claude simulado. Siguiente: el usuario prueba B8 desde Umbra; después B1, B2, B4, B5 y B6.
+**Paso actual:** estilos **Stickman** (`DISEÑO.md`). El usuario probó B8: las imágenes quietas no parecen un vídeo. Decidió **pasar B8 a personajes 3D animados** (Blender, automático); muestra de 10 s en `datos/pruebas/b8-3d` (`muestra.py`, fuera de git). Siguiente: su visto bueno a la muestra y convertirla en el estilo; B1, B2, B4, B5 y B6, después. Sin probar con Claude real: B7, B3 y B10.
 **También pendiente:** Positive Music, paso 5 (E2E con el clip del usuario; la de 1 h, con permiso) y la E2E de 100 vs 100.
 **Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
 - **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
 ## Qué hay
 - `apps/server/src`: `claude/lanzador.ts` (claude -p, stream-json, --resume, límite y sin sesión), `jobs/cola.ts`
-  (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (yt-dlp/archivo, ffprobe, audio, 24 fotogramas
+  (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (links: ficha, y a la vez subtítulos y copia ligera ~360p; ffprobe, audio, 24 fotogramas
   + hoja, subtítulos o Whisper), `estilos/cargador.ts`, `proyectos/motor.ts` (fases, pausas, aprobar/cambios,
   comandos locales, verificar, entregables), `api/app.ts` (REST + SSE + vídeo con Range).
 - Marca: «Umbra Studio by ShadowYield Networks» (logo en `marca/` y `apps/web/public/marca/`). Tema arcade CRT pixel (`estilos.css`, fuentes @fontsource Press Start 2P y VT323), barras por bloques (`componentes/Bloques.tsx`) y sonidos 8 bits silenciables (`sonido.ts`).

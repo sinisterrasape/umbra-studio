@@ -25,6 +25,9 @@ export interface DatosEntrada {
   transcripcion: 'subtitulos' | 'whisper' | 'ninguna';
 }
 
+/** YouTube necesita un motor de JavaScript para dar todos los formatos: se usa el mismo Node de la plataforma. */
+const YTDLP = ['yt-dlp', '--no-playlist', '--no-progress', '--js-runtimes', `node:${process.execPath}`];
+
 export const esLink = (s: string) => /^https?:\/\//i.test(s.trim());
 
 export function plataformaDe(link: string): string {
@@ -49,12 +52,9 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
   let autor = '';
 
   if (esLink(o.origen)) {
-    aviso(`Descargando de ${plataformaDe(o.origen)} con yt-dlp…`);
-    const r = await paso(o, 'descarga', ['yt-dlp', '--no-playlist', '--no-progress', '-f', 'bv*[height<=1080]+ba/b[height<=1080]/bv*+ba/b',
-      '--merge-output-format', 'mp4', '--write-info-json', '-o', 'original.%(ext)s', o.origen]);
-    if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}${pistaDescarga(o.origen, r.resumen)}`);
-    video = buscar(o.carpeta, /^original\.(mp4|mkv|webm|mov)$/) ?? '';
-    if (!video) throw new Error('yt-dlp terminó pero no aparece el vídeo descargado');
+    aviso(`Leyendo la ficha del vídeo en ${plataformaDe(o.origen)}…`);
+    const ficha = await paso(o, 'ficha', [...YTDLP, '--skip-download', '--write-info-json', '-o', 'original.%(ext)s', o.origen]);
+    if (!ficha.ok) throw new Error(`No se pudo leer el vídeo:\n${ficha.resumen}${pistaDescarga(o.origen, ficha.resumen)}`);
     let info: any = {};
     try {
       info = JSON.parse(fs.readFileSync(path.join(o.carpeta, 'original.info.json'), 'utf8'));
@@ -62,14 +62,28 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
       descripcion = info.description ?? '';
       autor = info.uploader ?? info.channel ?? '';
     } catch { /* sin info.json */ }
-    // Subtítulos como en el workflow de la skill: UN solo idioma por petición, el original (`<idioma>-orig`);
-    // pedir varios da HTTP 429. Si fallan, la descarga sigue siendo válida.
-    for (const idioma of idiomasSubtitulos(info)) {
-      aviso(`Descargando subtítulos (${idioma})…`);
-      await paso(o, `subtitulos-${idioma}`, ['yt-dlp', '--no-playlist', '--skip-download', '--write-subs', '--write-auto-subs',
-        '--sub-langs', idioma, '--sub-format', 'vtt', '-o', 'subs.%(ext)s', o.origen]);
-      if (fs.readdirSync(o.carpeta).some((f) => f.endsWith('.vtt'))) break;
-    }
+    // El vídeo de referencia solo se mira (24 fotogramas a 480 px) y se escucha: basta una copia ligera. La ficha ya
+    // leída se reutiliza para bajar a la vez el vídeo y los subtítulos sin volver a preguntar a la página.
+    const conFicha = ['--load-info-json', 'original.info.json'];
+    const bajar = (nombre: string, origen: string[]) => paso(o, nombre, [...YTDLP, '-S', 'lang,res:360,+size,+br', '-N', '4',
+      '--merge-output-format', 'mp4', '-o', 'original.%(ext)s', ...origen]);
+    aviso('Descargando el texto y una copia ligera del vídeo…');
+    const [r] = await Promise.all([
+      // A veces la dirección de la ficha caduca o la página la rechaza (HTTP 403): segundo intento desde el link.
+      bajar('descarga', conFicha).then((x) => (x.ok ? x : bajar('descarga-2', [o.origen]))),
+      // Subtítulos: UN solo idioma por petición, el original (`<idioma>-orig`); pedir varios da HTTP 429.
+      // Si fallan, la descarga sigue siendo válida.
+      (async () => {
+        for (const idioma of idiomasSubtitulos(info)) {
+          await paso(o, `subtitulos-${idioma}`, [...YTDLP, '--skip-download', '--write-subs', '--write-auto-subs',
+            '--sub-langs', idioma, '--sub-format', 'vtt', '-o', 'subs.%(ext)s', ...conFicha]);
+          if (fs.readdirSync(o.carpeta).some((f) => f.endsWith('.vtt'))) break;
+        }
+      })(),
+    ]);
+    if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}${pistaDescarga(o.origen, r.resumen)}`);
+    video = buscar(o.carpeta, /^original\.(mp4|mkv|webm|mov)$/) ?? '';
+    if (!video) throw new Error('yt-dlp terminó pero no aparece el vídeo descargado');
   } else {
     const ruta = o.origen.trim().replace(/^"|"$/g, '');
     if (!fs.existsSync(ruta)) throw new Error(`No existe el archivo: ${ruta}`);
@@ -115,11 +129,12 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
       aviso('Transcribiendo con Whisper…');
       const t = await paso(o, 'whisper', ['python', SCRIPT_WHISPER, 'audio.wav', 'transcripcion.txt'], 'gpu');
       if (t.ok) datos.transcripcion = 'whisper';
+      else aviso('No se pudo transcribir la voz (sigo con el audio y los fotogramas).');
     }
   }
   if (datos.transcripcion === 'ninguna') {
     fs.writeFileSync(path.join(o.carpeta, 'transcripcion.txt'), tieneAudio
-      ? '(Sin transcripción: el vídeo no trae subtítulos y Whisper no está instalado. Usa el audio y los fotogramas.)\n'
+      ? '(Sin transcripción: el vídeo no trae subtítulos y Whisper no está instalado o ha fallado. Usa el audio y los fotogramas.)\n'
       : '(El vídeo no tiene audio.)\n');
   }
 
@@ -132,6 +147,7 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
 export function pistaDescarga(link: string, log: string): string {
   if (/impersonat|IP address is blocked/i.test(log) && plataformaDe(link) === 'TikTok')
     return '\n\nTikTok exige suplantación de navegador: instala `python -m pip install curl_cffi` y reintenta.';
+  if (/no such option.*js-runtimes/i.test(log)) return '\n\nyt-dlp está anticuado: actualízalo con `python -m pip install -U "yt-dlp[default]"` y reintenta.';
   if (/cookies|login|logged-in|empty media/i.test(log))
     return '\n\nEl vídeo parece privado o requiere iniciar sesión: descárgalo tú y súbelo como archivo.';
   return '';
@@ -193,7 +209,7 @@ function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: st
 - Transcripción: ${d.transcripcion} → transcripcion.txt
 
 ## Archivos
-- \`${d.video}\`: vídeo original
+- \`${d.video}\`: ${esLink(origen) ? 'copia ligera del vídeo (unos 360p): sirve para ver qué pasa, no para juzgar su nitidez' : 'vídeo original'}
 - \`hoja_fotogramas.jpg\`: 24 fotogramas repartidos por todo el vídeo en una sola imagen (6×4, en orden)
 - \`fotogramas/001.jpg … 024.jpg\`: los mismos fotogramas sueltos (480 px)
 - \`transcripcion.txt\`, \`ffprobe.json\`${esLink(origen) ? ', `original.info.json`' : ''}

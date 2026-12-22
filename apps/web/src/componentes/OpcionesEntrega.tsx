@@ -28,6 +28,14 @@ export const textoValor = (c: CampoOpcion, v: string | number | undefined) =>
     : c.tipo === 'reparto' ? `${Math.round(Number(v ?? 0))} % ${(c.partes?.[0] ?? '').toLowerCase()} · ${100 - Math.round(Number(v ?? 0))} % ${(c.partes?.[1] ?? '').toLowerCase()}`
     : c.sugerencias?.find((x) => x.valor === v)?.texto ?? `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
 
+/** Cuántas unidades salen con un campo «segundos por unidad» (igual que totalDe en el servidor). */
+function totalDe(c: CampoOpcion, o: OpcionesEntrega): number | null {
+  if (!c.total) return null;
+  const seg = (['horizontal', 'vertical'] as const).reduce((n, f) => n + (o[f] && c.total!.de[f] ? Number(o.estilo?.[c.total!.de[f]!] ?? 0) : 0), 0);
+  const cada = Number(o.estilo?.[c.id]);
+  return cada > 0 && seg > 0 ? Math.max(1, Math.round(seg / cada)) : null;
+}
+
 /** Opciones por defecto para un estilo: las del catálogo más los valores por defecto de sus campos. */
 export function porDefectoDe(cat: Catalogo, e?: Pick<EstiloResumen, 'entrega' | 'opciones'> | null): OpcionesEntrega {
   const formatos = e?.entrega?.formatos ?? ['horizontal', 'vertical'];
@@ -41,7 +49,7 @@ export function resumen(o: OpcionesEntrega, cat: Catalogo | null, narrador = tru
   const voz = cat?.idiomas.flatMap((i) => i.voces).find((v) => v.id === o.voz);
   const formatos = [o.horizontal && 'vídeo largo 16:9', o.vertical && 'Short 9:16'].filter(Boolean).join(' + ');
   const extras = Object.keys(o.extras).map(nombre);
-  const propias = campos.map((c) => textoValor(c, o.estilo?.[c.id]));
+  const propias = campos.map((c) => { const n = totalDe(c, o); return n ? `${n} ${c.total!.nombre}` : textoValor(c, o.estilo?.[c.id]); });
   const partes = narrador ? [formatos, `${nombre(o.idioma)}, voz ${voz?.nombre ?? o.voz}`, extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'] : [formatos, 'sin narrador'];
   return [...partes, ...propias].join(' · ');
 }
@@ -127,7 +135,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
       </div>
       </> : null}
       {campos.map((c, n) => (
-        <Campo key={c.id} n={n + (narrador ? 4 : 2)} campo={c} valor={valor.estilo?.[c.id] ?? c.por_defecto}
+        <Campo key={c.id} n={n + (narrador ? 4 : 2)} campo={c} valor={valor.estilo?.[c.id] ?? c.por_defecto} total={totalDe(c, valor)}
           onChange={(v) => onChange({ ...valor, estilo: { ...(valor.estilo ?? {}), [c.id]: v } })} />
       ))}
       <p className="suave">Se fabricará: <b>{resumen(valor, cat, narrador, campos)}</b></p>
@@ -136,7 +144,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
 }
 
 /** Una opción propia del estilo: botones para una selección; número con botones rápidos para un número. */
-function Campo({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpcion; valor: string | number; onChange: (v: string | number) => void }) {
+function Campo({ n, campo: c, valor, total, onChange }: { n: number; campo: CampoOpcion; valor: string | number; total: number | null; onChange: (v: string | number) => void }) {
   if (c.tipo === 'reparto') return <Reparto n={n} campo={c} valor={Number(valor)} onChange={onChange} />;
   const fuera = c.tipo === 'numero' && (!Number.isFinite(Number(valor)) || (c.min !== undefined && Number(valor) < c.min) || (c.max !== undefined && Number(valor) > c.max));
   return (
@@ -157,6 +165,11 @@ function Campo({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpcion
           </label>
           {fuera && <span className="error"> Entre {c.min ?? '—'} y {c.max ?? '—'}{c.unidad ? ` ${c.unidad}` : ''}.</span>}
         </p>
+      )}
+      {c.total && total !== null && !fuera && (
+        <p><b>Total: {total} {c.total.nombre}</b>
+          <span className="suave"> · {Math.round(600 / Number(valor)) / 10} por minuto, unos {valor} s cada una
+            {c.total.al_dia ? ` · gratis: ${total <= c.total.al_dia ? 'caben en un día' : `unos ${Math.ceil(total / c.total.al_dia)} días (${c.total.al_dia} al día)`}` : ''}</span></p>
       )}
     </>
   );

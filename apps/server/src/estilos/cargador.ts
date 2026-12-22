@@ -118,6 +118,7 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
     } else if (c.tipo === 'numero') {
       if (typeof c.por_defecto !== 'number') err.push(`opciones.${c.id}: «por_defecto» debe ser un número`);
       else if ((c.min !== undefined && c.por_defecto < c.min) || (c.max !== undefined && c.por_defecto > c.max)) err.push(`opciones.${c.id}: «por_defecto» fuera de min–max`);
+      if (c.total && (!c.total.nombre || !(c.min! > 0) || !Object.values(c.total.de ?? {}).length || !Object.values(c.total.de).every((x) => e.opciones!.some((y) => y?.id === x && y.tipo === 'numero')))) err.push(`opciones.${c.id}: «total» necesita «nombre», «de» con campos numéricos del estilo y un «min» mayor que 0`);
     } else if (c.tipo === 'reparto') {
       if (typeof c.por_defecto !== 'number' || c.por_defecto < 0 || c.por_defecto > 100) err.push(`opciones.${c.id}: «por_defecto» debe ser un número de 0 a 100`);
       if (!Array.isArray(c.partes) || c.partes.length !== 2 || !c.partes.every((x) => typeof x === 'string' && x)) err.push(`opciones.${c.id}: un reparto necesita «partes» con dos nombres`);

@@ -75,7 +75,7 @@ ok('entrega verificada: ZIP, vídeo y Short finales', fase(d, 'entrega').entrega
 ok('doblaje al inglés solo del formato pedido', fs.existsSync(path.join(trabajo, 'out/doblajes/en_video.m4a')) && !fs.existsSync(path.join(trabajo, 'out/doblajes/en_short.m4a')));
 
 // --- Imágenes que genera el usuario (B8) ---
-const q = (await post('/api/proyectos', { estilo: 'stickman-b8', origen: 'Zeus y el secreto del templo', opciones: { idioma: 'es', voz: 'es-MX-JorgeNeural', horizontal: true, vertical: true, estilo: { duracion: 10, duracion_short: 10, imagenes: '5' } } })).json;
+const q = (await post('/api/proyectos', { estilo: 'stickman-b8', origen: 'Zeus y el secreto del templo', opciones: { idioma: 'es', voz: 'es-MX-JorgeNeural', horizontal: true, vertical: true, estilo: { duracion: 10, duracion_short: 10, segundos_imagen: 7 } } })).json;
 const enQ = (cond: (d: any) => boolean) => esperar(cond, 120000, q.id);
 const url = `/api/proyectos/${q.id}`, tq = path.join(tmp, 'proyectos', q.id, 'trabajo');
 await enQ((d) => fase(d, 'guion').estado === 'esperando');

@@ -95,6 +95,11 @@ export interface CampoOpcion {
   max?: number;
   unidad?: string;
   sugerencias?: { valor: number; texto: string }[];
+  /**
+   * numero en segundos por unidad (p. ej. segundos por imagen): la interfaz y Claude ven cuántas salen en total. «de» =
+   * campos con la duración de cada formato; «al_dia» = las que se pueden hacer gratis en un día.
+   */
+  total?: { de: { horizontal?: string; vertical?: string }; nombre: string; al_dia?: number };
   /** reparto: nombre de la parte que mide el valor y de la que se queda el resto, p. ej. ["Música", "Naturaleza"] */
   partes?: [string, string];
   /** reparto: frase que explica el valor (la primera con valor ≤ «hasta») */
@@ -223,12 +228,20 @@ export function textoValor(c: CampoOpcion, v: string | number | undefined): stri
   return `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
 }
 
+/** Cuántas unidades salen con un campo «segundos por unidad» (ver CampoOpcion.total), o null si no aplica. */
+export function totalDe(c: CampoOpcion, o: OpcionesEntrega): number | null {
+  if (!c.total) return null;
+  const seg = (['horizontal', 'vertical'] as const).reduce((n, f) => n + (o[f] && c.total!.de[f] ? Number(o.estilo?.[c.total!.de[f]!] ?? 0) : 0), 0);
+  const cada = Number(o.estilo?.[c.id]);
+  return cada > 0 ? Math.max(1, Math.round(seg / cada)) : null;
+}
+
 /** Resumen en español para Claude (y para el historial del proyecto). */
 export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): string {
   const i = idioma(o.idioma)!;
   const voz = vozDe(o.voz)!;
   const formatos = [o.horizontal && 'vídeo largo horizontal 16:9', o.vertical && 'Short vertical 9:16'].filter(Boolean) as string[];
-  const propias = (estilo?.campos ?? []).map((c) => `- ${c.titulo}: ${textoValor(c, o.estilo?.[c.id])} (umbra_opciones.json → estilo.${c.id} = ${JSON.stringify(o.estilo?.[c.id] ?? null)}).`);
+  const propias = (estilo?.campos ?? []).map((c) => `- ${c.titulo}: ${textoValor(c, o.estilo?.[c.id])}${totalDe(c, o) ? ` → ${totalDe(c, o)} ${c.total!.nombre} en total` : ''} (umbra_opciones.json → estilo.${c.id} = ${JSON.stringify(o.estilo?.[c.id] ?? null)}).`);
   if (estilo?.narrador === false) {
     return [`- Formatos a fabricar: ${lista(formatos)}.`, '- Sin narrador: no hay voz, doblajes ni subtítulos.', ...propias,
       '- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts del estilo.'].join('\n');

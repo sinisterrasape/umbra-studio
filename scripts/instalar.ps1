@@ -52,7 +52,7 @@ $programas = @(
 )
 # Módulo de Python => paquete de pip
 $modulos = [ordered]@{
-  yt_dlp = 'yt-dlp'; edge_tts = 'edge-tts'; numpy = 'numpy'; curl_cffi = 'curl_cffi'
+  yt_dlp = 'yt-dlp[default]'; edge_tts = 'edge-tts'; numpy = 'numpy'; curl_cffi = 'curl_cffi'
   faster_whisper = 'faster-whisper'; piper = 'piper-tts'
 }
 $vozDir = if ($env:PIPER_VOICES) { $env:PIPER_VOICES } else { Join-Path $env:USERPROFILE 'tools\piper-voices' }

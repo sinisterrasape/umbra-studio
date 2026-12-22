@@ -80,29 +80,44 @@
    ]
   },
   {
-   "id": "imagenes",
-   "titulo": "Imágenes que harás a mano",
-   "ayuda": "Es el máximo. Umbra te da cada prompt listo para copiar en Google Flow (gratis: 20 al día con Nano Banana 3). Más imágenes = más variedad y más trabajo tuyo.",
-   "tipo": "seleccion",
-   "por_defecto": "8",
-   "valores": [
+   "id": "segundos_imagen",
+   "titulo": "Segundos por imagen",
+   "ayuda": "Cada cuánto cambia la imagen. Menos segundos = más ritmo y más imágenes que harás en Google Flow (Umbra te da cada prompt listo para copiar).",
+   "tipo": "numero",
+   "unidad": "s",
+   "min": 2,
+   "max": 10,
+   "por_defecto": 3,
+   "sugerencias": [
     {
-     "valor": "5",
-     "texto": "Hasta 5"
+     "valor": 2,
+     "texto": "2 s · muy rápido"
     },
     {
-     "valor": "8",
-     "texto": "Hasta 8"
+     "valor": 3,
+     "texto": "3 s"
     },
     {
-     "valor": "12",
-     "texto": "Hasta 12"
+     "valor": 4,
+     "texto": "4 s"
     },
     {
-     "valor": "18",
-     "texto": "Hasta 18"
+     "valor": 6,
+     "texto": "6 s"
+    },
+    {
+     "valor": 10,
+     "texto": "10 s · pocas"
     }
-   ]
+   ],
+   "total": {
+    "de": {
+     "horizontal": "duracion",
+     "vertical": "duracion_short"
+    },
+    "nombre": "imágenes",
+    "al_dia": 20
+   }
   },
   {
    "id": "narracion",

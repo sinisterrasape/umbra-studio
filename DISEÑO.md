@@ -40,7 +40,7 @@ claude -p "<instrucción de la fase>" --model <opus|sonnet|haiku> --effort <nive
 
 Lo que no necesita razonar lo ejecuta la plataforma directamente, sin gastar mensajes de Claude:
 
-- descarga de links con `yt-dlp`, o copia del archivo local; datos con `ffprobe`;
+- links con `yt-dlp`: la ficha y, a la vez, los subtítulos y una copia ligera (~360p; solo se mira y se escucha); o copia del archivo local; datos con `ffprobe`;
 - extracción de audio y de fotogramas clave con `ffmpeg`; transcripción con Whisper en la GPU si el vídeo no trae
   subtítulos;
 - renders (Remotion, three.js), codificación, normalización de volumen, ZIP y verificación.
@@ -272,3 +272,9 @@ los textos y las láminas de referencia. En B8 las opciones se cierran al aproba
 
 **Idiomas:** con narrador, cada idioma adicional lleva audio doblado y .srt, encajados en los tiempos del original. Sin narrador
 (B10 por defecto) lleva su propio vídeo con el texto traducido. Los rótulos dibujados en las escenas no se traducen.
+
+### Ajustes tras probar B8 (2026-12-22)
+- **Ritmo de imágenes:** en los estilos con imágenes a mano se eligen los *segundos por imagen* (2–10, por defecto 3) y Umbra enseña el total
+  y los días de Flow gratis. En `estilo.json`, un campo `numero` con `total` (`de`, `nombre`, `al_dia`). El motor exige entre el 85 % y el 100 %.
+- **Movimiento real:** el usuario descarta las imágenes quietas para B8 y elige **personajes 3D animados** hechos en Blender (esqueleto por
+  código, contorno negro y color plano, cámara y luces reales), sin trabajo a mano. Primero una muestra; con su visto bueno se hace el estilo.

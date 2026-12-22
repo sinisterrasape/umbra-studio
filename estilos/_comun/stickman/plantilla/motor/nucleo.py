@@ -312,7 +312,7 @@ def _imagenes(hacer):
     import imagenes
     try: hacer(imagenes)
     except imagenes.Mal as x: fallo(x)
-def lista(o): _imagenes(lambda m: m.lista(skill(), elegidos(), int(opciones()['estilo'].get('imagenes', 10))))
+def lista(o): _imagenes(lambda m: m.lista(skill(), elegidos(), max(1, int(sum(map(objetivo, elegidos())) / float(opciones()['estilo']['segundos_imagen']) + .5))))
 def imagen(o): _imagenes(lambda m: m.imagen(o.id, o.archivo))
 def muestrario(o): _imagenes(lambda m: m.muestrario())
 

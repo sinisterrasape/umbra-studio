@@ -1,11 +1,12 @@
 # Fase · Imágenes (Stickman)
 
 El guion está aprobado y la voz medida. Decide qué imágenes necesita el vídeo y escribe `imagenes.json`. **El usuario las genera a mano**, una por
-una, en Google Flow: pide las justas y que salgan bien a la primera. Lee `ESTILO.md`, `guion.json`, `voz/tiempos_*.json`, `umbra_opciones.json`
-(`estilo.imagenes` = máximo de imágenes) y `motor/estilo_imagenes.json` (referencias disponibles).
+una, en Google Flow: que salgan bien a la primera. Lee `ESTILO.md`, `guion.json`, `voz/tiempos_*.json`, `umbra_opciones.json`
+(`estilo.segundos_imagen`; arriba tienes el total de imágenes que sale) y `motor/estilo_imagenes.json` (referencias disponibles).
 
-1. Planifica los planos de principio a fin (uno cada 2,5–5 s, con cámara y poses distintas) y de ahí saca la lista mínima. Reutiliza cada fondo en
-   varios planos con otro encuadre, y junta en **una sola imagen** todas las poses de un personaje.
+1. Planifica los planos de principio a fin: **uno cada `segundos_imagen` segundos, y cada plano estrena algo** (otro lugar, otro ángulo del mismo
+   lugar, un gesto nuevo, un primer plano, un objeto). De ahí sale la lista: usa el total elegido (el motor admite hasta un 15 % menos, nunca más).
+   Reparte: hacia un 40–50 % fondos y ángulos, el resto personajes en acción, bustos y objetos. No rellenes con imágenes casi iguales.
 2. Escribe `imagenes.json`:
 
    ```json

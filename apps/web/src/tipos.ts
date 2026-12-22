@@ -14,6 +14,7 @@ export interface CampoOpcion {
   id: string; titulo: string; tipo: 'seleccion' | 'numero' | 'reparto'; ayuda?: string; por_defecto: string | number;
   valores?: { valor: string; texto: string }[];
   min?: number; max?: number; unidad?: string; sugerencias?: { valor: number; texto: string }[];
+  total?: { de: { horizontal?: string; vertical?: string }; nombre: string; al_dia?: number };
   partes?: [string, string]; frases?: { hasta: number; texto: string }[];
 }
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';

@@ -26,12 +26,14 @@ def huella(x): return hashlib.sha1(x['prompt'].encode()).hexdigest()[:12]
 
 
 # ---------- lista de prompts ----------
-def lista(skill, elegidos, maximo):
+def lista(skill, elegidos, total):
     est = leer(TRABAJO / 'motor/estilo_imagenes.json'); cat = est['referencias']
     if not (TRABAJO / 'imagenes.json').exists(): raise Mal('falta imagenes.json')
     xs = leer(TRABAJO / 'imagenes.json').get('imagenes') or []; mal = []; out = []; ids = [x.get('id') for x in xs]
     if not xs: raise Mal('imagenes.json: «imagenes» está vacío')
-    if len(xs) > maximo: mal.append(f'pide {len(xs)} imágenes y el máximo elegido es {maximo}: junta poses en una lámina o reutiliza fondos')
+    minimo = math.ceil(total * .85)
+    if len(xs) > total: mal.append(f'pide {len(xs)} imágenes y el usuario eligió {total}: junta poses en una lámina o reutiliza fondos')
+    if len(xs) < minimo: mal.append(f'pide {len(xs)} imágenes y el usuario eligió {total} (mínimo {minimo}): añade lugares, encuadres, poses u objetos que den planos nuevos')
     for i, x in enumerate(xs):
         n = x.get('id') or f'imagen {i + 1}'; e = lambda m: mal.append(f'{n}: {m}')
         if not re.fullmatch(r'[a-z][a-z0-9]*(-[a-z0-9]+)*', str(x.get('id'))): e('«id» en minúsculas, sin tildes y con guiones (p. ej. zeus-furioso)')
