@@ -8,6 +8,15 @@ if (fs.existsSync('ejemplo_escenas.py')) {
   const musica = /^- `(bgm-[^`]+)`/m.exec(fs.readFileSync('recursos.md', 'utf8'))[1];
   escribir('guion.json', { titulo: 'Prueba', musica, horizontal: { lineas }, vertical: { lineas } });
   fs.copyFileSync('ejemplo_escenas.py', 'escenas.py');
+  if (fs.existsSync('motor/estilo_imagenes.json')) {
+    // Segunda vuelta («Pedir cambios»): cambia solo el prompt de Zeus.
+    const cambio = fs.existsSync('imagenes.json') && process.argv.includes('--resume') ? ' with a red cape' : '';
+    escribir('imagenes.json', { imagenes: [
+      { id: 'templo', tipo: 'fondo', formato: '16:9', titulo: 'Templo al atardecer', descripcion: 'Temple terrace at sunset, distant hills', uso: 'todo el vídeo' },
+      { id: 'templo-v', tipo: 'fondo', formato: '9:16', titulo: 'Templo, vertical', descripcion: 'The same terrace, tall composition', referencias: ['@templo'], uso: 'todo el Short' },
+      { id: 'zeus', tipo: 'personaje', titulo: 'Zeus', referencias: ['zeus'], descripcion: `Zeus, king of the gods${cambio}`, poses: ['standing calm', 'suspicious, looking left', 'raising a lightning bolt, shouting'], uso: 'todo' },
+    ] });
+  }
   escribir('metadatos.json', meta('Prueba'));
   fs.mkdirSync('traducciones', { recursive: true });
   const en = ['Starting tomorrow?', 'Try this: five minutes.', 'Done!'];

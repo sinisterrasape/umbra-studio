@@ -13,6 +13,7 @@ import * as motor from '../proyectos/motor.js';
 import { borrarProyecto, tamanoProyecto } from '../proyectos/borrado.js';
 import { abrirInicioSesion, estadoSesion } from '../claude/sesion.js';
 import { IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
+import { imagenesDe } from '../proyectos/imagenes.js';
 import { muestraDeVoz } from '../proyectos/muestras.js';
 
 const MIME: Record<string, string> = {
@@ -47,7 +48,8 @@ function detalleProyecto(id: string) {
   const fases = motor.fases(id).map((f) => {
     const cfg = e?.fases[f.nombre];
     const entregables = motor.entregablesDe(cfg, leerOpciones(p.opciones)).map((r) => ({ ruta: r, existe: !!motor.rutaSegura(p, r) }));
-    return { ...f, titulo: f.nombre === 'entrada' ? 'Entrada' : cfg?.titulo ?? f.nombre, documento: cfg?.documento ?? null, pausa: f.nombre !== 'entrada' && cfg?.pausa !== false, modelo: cfg?.modelo ?? null, entregables };
+    return { ...f, titulo: f.nombre === 'entrada' ? 'Entrada' : cfg?.titulo ?? f.nombre, documento: cfg?.documento ?? null, pausa: f.nombre !== 'entrada' && cfg?.pausa !== false, modelo: cfg?.modelo ?? null, entregables,
+      imagenes: f.estado === 'pendiente' ? null : imagenesDe(cfg?.imagenes, motor.rutas(p).trabajo), imagenesEditables: !!cfg?.imagenes && motor.imagenesEditables(id, f.nombre) };
   });
   const trabajos = db.prepare('SELECT id, fase, nombre, recurso, estado, codigo, creado, inicio, fin FROM trabajos WHERE proyecto_id = ? ORDER BY id DESC LIMIT 50').all(id);
   const editable = motor.opcionesEditables(id);
@@ -122,6 +124,16 @@ export function crearApp() {
       return c.json(await motor.cambiarMedio(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body));
     } catch (e) { return c.json(error(e), 400); }
   });
+  // Imágenes que el usuario genera fuera: PUT sube una; POST vuelve a dar por buena la que ya estaba.
+  app.put('/api/proyectos/:id/fases/:fase/imagenes/:imagen', async (c) => {
+    try {
+      if (!c.req.raw.body) throw new Error('Falta el archivo');
+      return c.json(await motor.subirImagen(c.req.param('id'), c.req.param('fase'), c.req.param('imagen'), { nombre: decodeURIComponent(c.req.header('x-nombre') ?? ''), cuerpo: c.req.raw.body }));
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/proyectos/:id/fases/:fase/imagenes/:imagen', async (c) => {
+    try { return c.json(await motor.subirImagen(c.req.param('id'), c.req.param('fase'), c.req.param('imagen'))); } catch (e) { return c.json(error(e), 400); }
+  });
   app.get('/api/proyectos/:id/tamano', async (c) => {
     try { return c.json(await tamanoProyecto(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); }
   });
@@ -132,7 +144,7 @@ export function crearApp() {
     const d = detalleProyecto(c.req.param('id'));
     return d ? c.json(d) : c.json({ error: 'No existe el proyecto' }, 404);
   });
-  for (const [ruta, accion] of [['aprobar', motor.aprobar], ['reintentar', motor.reintentar], ['cancelar', motor.cancelar]] as const) {
+  for (const [ruta, accion] of [['aprobar', motor.aprobar], ['reintentar', motor.reintentar], ['cancelar', motor.cancelar], ['repetir', motor.repetirLocal]] as const) {
     app.post(`/api/proyectos/:id/${ruta}`, (c) => {
       try { accion(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
     });

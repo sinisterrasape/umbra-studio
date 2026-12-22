@@ -1,0 +1,22 @@
+{
+ "referencias": {
+  "zeus": { "ruta": "assets/b8/olympian-pantheon-v1/zeus-action-sheet.jpg", "titulo": "Zeus", "identidad": true },
+  "poseidon": { "ruta": "assets/b8/olympian-pantheon-v1/poseidon-states-sheet.jpg", "titulo": "Poseidón", "identidad": true },
+  "hades": { "ruta": "assets/b8/olympian-pantheon-v1/hades-turnaround-3view.jpg", "titulo": "Hades", "identidad": true },
+  "atenea": { "ruta": "assets/b8/olympian-pantheon-v1/athena-palace-sheet.jpg", "titulo": "Atenea", "identidad": true },
+  "prometeo": { "ruta": "assets/b8/olympian-pantheon-v1/prometheus-turnaround-3view.jpg", "titulo": "Prometeo", "identidad": true },
+  "dibujo": { "ruta": "assets/b8/olympian-pantheon-v1/olympian-pantheon-board.jpg", "titulo": "Estilo de dibujo (personajes)" },
+  "lugar": { "ruta": "assets/b8/midas-replay-v1/backgrounds/court.png", "titulo": "Estilo de dibujo (fondos)" }
+ },
+ "siempre": { "fondo": ["lugar"], "personaje": ["dibujo"], "objeto": ["dibujo"] },
+ "textos": {
+  "personaje": "Use the attached image as the exact design sheet of this character. Keep the same face, hair, beard, costume, colors, line weight and head-to-body proportions. 2D cartoon cel illustration of a clothed stick figure: bold near-black outlines, two or three flat cel-shadow tones, simple pale ivory face, sculpted hair, bare thin single-line black arms and legs, small round white hands.",
+  "personaje_nuevo": "Use the attached image only as the drawing style; do not copy any of its characters. Design a new character in that same style: 2D cartoon cel illustration of a clothed stick figure, bold near-black outlines, two or three flat cel-shadow tones, simple pale ivory face, sculpted hair, bare thin single-line black arms and legs, small round white hands, head and hair about 37% of the total height.",
+  "objeto": "Use the attached image only as the drawing style; do not copy its characters. 2D cartoon cel illustration: bold near-black outlines, two or three flat cel-shadow tones, simple readable shape.",
+  "fondo": "Use the attached image only as the painting style; do not copy its place. Empty mythological background painted as a 2D cartoon: clear dark outlines, grouped cel shadows, a few broad planes of architecture and clouds, atmospheric depth, readable pools of light, rich colors.",
+  "fondo_igual": "The attached image shows this same place. Keep its architecture, landscape, colors, light and drawing style, and paint a new view of it as described. Empty mythological background painted as a 2D cartoon: clear dark outlines, grouped cel shadows, a few broad planes.",
+  "objeto_igual": "The attached image shows this same object or its owner. Keep its design, colors, line weight and drawing style exactly. 2D cartoon cel illustration: bold near-black outlines, two or three flat cel-shadow tones. Draw only the object, no characters.",
+  "fondo_final": "No people, no animals, no statues of people, no text. Keep open, unobstructed flat ground across the lower third, where characters will stand later. Wide establishing view at eye level, {formato} image filling the whole frame, no border.",
+  "recorte": "Background: one perfectly flat, solid, pure magenta color (#FF00FF) everywhere, with no gradient, no floor, no cast shadow and no scenery. Every outline closed and crisp. Leave a magenta margin on all sides. No text, no labels, no frame, no panels. Do not use magenta, pink or bright violet in the drawing itself."
+ }
+}

@@ -194,6 +194,29 @@ span.e-pendiente { color: #3d4454; }
 .acciones { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
 .cambios { width: 100%; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
 
+/* Imágenes que genera el usuario */
+.img-cab { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 12px 0; }
+.img-cab > b { margin-right: auto; color: var(--acento); }
+.img-pasos { margin: 6px 0; padding-left: 24px; line-height: 1.25; }
+.img-tarjeta { border: 3px solid var(--borde); border-left-color: var(--aviso); background: #04060a; padding: 10px 14px; margin: 12px 0; }
+.img-tarjeta.i-lista { border-left-color: var(--ok); }
+.img-tarjeta header { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.img-datos { color: var(--suave); }
+.img-datos b { color: var(--acento); }
+.img-estado { margin-left: auto; color: var(--aviso); }
+.i-lista .img-estado { color: var(--ok); }
+.img-tarjeta p { margin: 6px 0; }
+.img-cuerpo { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.img-refs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.img-refs a { display: flex; flex-direction: column; align-items: center; max-width: 130px; text-align: center; line-height: 1; }
+.img-refs img { height: 60px; max-width: 120px; object-fit: contain; border: 2px solid var(--borde); background: #f4f1e9; }
+.img-prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; margin: 6px 0; font-family: var(--pantalla); font-size: 17px; }
+.img-prompt summary { cursor: pointer; font-family: var(--pantalla); font-size: 18px; }
+.imagenes button { white-space: normal; max-width: 100%; }
+.img-tarjeta .zona { padding: 14px; margin-top: 6px; }
+.img-vista { display: flex; gap: 6px; padding: 6px; background: repeating-conic-gradient(#5a616d 0 25%, #6d7582 0 50%) 0 0 / 20px 20px; }
+.img-vista img { flex: 1 1 0; min-width: 0; height: 150px; object-fit: contain; }
+
 /* Registro de progreso como consola */
 .chat { background: #000; border: 3px solid var(--borde); display: flex; flex-direction: column; height: calc(100vh - 140px); position: sticky; top: 16px; }
 .chat-cab { padding: 10px 12px; border-bottom: 3px solid var(--borde); display: flex; gap: 10px; align-items: center; background: var(--panel); }

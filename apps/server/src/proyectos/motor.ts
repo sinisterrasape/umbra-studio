@@ -6,6 +6,7 @@ import { PROYECTOS_DIR } from '../config.js';
 import { emitir } from '../eventos.js';
 import { ahora } from '../util.js';
 import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaClaude, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
@@ -288,7 +289,8 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
     ponerFase(id, nombre, { estado: 'hecha', etapa: 'hecha', mensaje: 'Terminada.' });
     return avanzar(id, e, nombre);
   }
-  ponerFase(id, nombre, { estado: 'esperando', etapa: 'aprobar', mensaje: 'Revisa y aprueba, o pide cambios.' });
+  if (cfg.imagenes && !imagenesDe(cfg.imagenes, rutas(p).trabajo)?.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'local', mensaje: `La lista de imágenes (${cfg.imagenes.lista}) está vacía o no es válida` });
+  ponerFase(id, nombre, { estado: 'esperando', etapa: 'aprobar', mensaje: cfg.imagenes ? 'Genera cada imagen con su prompt y súbela aquí. Cuando estén todas, continúa.' : 'Revisa y aprueba, o pide cambios.' });
 }
 
 /** Comandos locales de la fase que tocan con lo elegido (más el de verificar, que va siempre al final). */
@@ -432,10 +434,59 @@ export function aprobar(id: string) {
   const f = faseActual(id);
   if (f.estado !== 'esperando') throw new Error('No hay nada que aprobar ahora');
   if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera un momento');
-  const e = cargarEstilo(proyecto(id)!.estilo)!;
+  const p = proyecto(id)!;
+  const e = cargarEstilo(p.estilo)!;
+  const faltan = (imagenesDe(e.fases[f.nombre]?.imagenes, rutas(p).trabajo) ?? []).filter((x) => x.estado !== 'lista');
+  if (faltan.length) throw new Error(`Faltan imágenes: ${faltan.map((x) => x.titulo).join(', ')}`);
   emitir(id, f.nombre, 'usuario', { texto: '✔ Aprobado' });
   ponerFase(id, f.nombre, { estado: 'hecha', etapa: 'hecha', mensaje: 'Aprobada.' });
   avanzar(id, e, f.nombre);
+}
+
+/** ¿Se pueden subir imágenes en la fase? Mientras espera y, después, hasta que se aprueba la fase siguiente (la prueba). */
+export function imagenesEditables(id: string, nombre: string): boolean {
+  const lista = fases(id);
+  const i = lista.findIndex((f) => f.nombre === nombre);
+  return i > 0 && (lista[i].estado === 'esperando' || (lista[i].estado === 'hecha' && !!lista[i + 1] && lista[i + 1].estado !== 'hecha'));
+}
+
+/** Sube (o vuelve a dar por buena, sin «cuerpo») una de las imágenes que pide la fase. */
+export async function subirImagen(id: string, nombreFase: string, imagen: string, subida?: { nombre: string; cuerpo: ReadableStream<Uint8Array> }): Promise<ImagenPedida> {
+  const p = proyecto(id);
+  if (!p) throw new Error('No existe el proyecto');
+  const cfg = cargarEstilo(p.estilo)?.fases[nombreFase]?.imagenes;
+  const r = rutas(p);
+  const pedida = imagenesDe(cfg, r.trabajo)?.find((x) => x.id === imagen);
+  if (!cfg || !pedida) throw new Error(`Esta fase no pide la imagen «${imagen}»`);
+  if (!imagenesEditables(id, nombreFase)) throw new Error('Ahora no se pueden cambiar las imágenes');
+  if (borrando.has(id)) throw new Error('El proyecto se está borrando');
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine');
+  if (!subida && !pedida.original) throw new Error('Esa imagen todavía no se ha subido');
+  const tmp = path.join(r.raiz, 'imagen_nueva');
+  ocupados.add(id);
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp, { recursive: true });
+    let archivo: string;
+    if (subida) archivo = await recibirImagen(subida.nombre, subida.cuerpo, tmp);
+    else fs.copyFileSync(path.join(r.trabajo, pedida.original!), archivo = path.join(tmp, `subida${path.extname(pedida.original!)}`));
+    await prepararImagen(cfg, { imagen, archivo, trabajo: r.trabajo, proyectoId: id, fase: nombreFase, logs: r.logs });
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    ocupados.delete(id);
+  }
+  emitir(id, nombreFase, 'aviso', { texto: `Imagen lista: ${pedida.titulo}` });
+  return imagenesDe(cfg, r.trabajo)!.find((x) => x.id === imagen)!;
+}
+
+/** Repite los comandos locales de la fase actual (sin Claude), p. ej. tras cambiar una imagen con la prueba ya hecha. */
+export function repetirLocal(id: string) {
+  const f = faseActual(id);
+  const e = cargarEstilo(proyecto(id)!.estilo)!;
+  if (!['esperando', 'error', 'interrumpida'].includes(f.estado) || !f.etapa || f.etapa === 'claude' || !e.fases[f.nombre]?.local?.length) throw new Error('No hay nada que repetir ahora');
+  if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
+  ponerFase(id, f.nombre, { etapa: 'local:0' });
+  lanzar(id, f.nombre, { continuar: true });
 }
 
 export function pedirCambios(id: string, texto: string) {

@@ -38,6 +38,7 @@ def preparar(o):
     if not (sk / 'SKILL.md').exists(): fallo('falta la skill: python scripts/instalar_stickman.py')
     guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name})
     for f in ('kit.py', 'ESTILO.md', 'ejemplo_escenas.py'): shutil.copy2(estilo / f, (MOTOR if f == 'kit.py' else TRABAJO) / f)
+    if (estilo / 'estilo_imagenes.json').exists(): shutil.copy2(estilo / 'estilo_imagenes.json', MOTOR)
     cat = json.loads((sk / 'assets/b-audio-library/catalog.json').read_text(encoding='utf8'))['assets']
     l = ['# Música y efectos disponibles', '', 'Todo con licencia CC0 o CC-BY; los créditos los escribe el motor.', '', '## Música (`musica` en guion.json)', '']
     ok = lambda a: a['license'].get('commercial_use') and a['license'].get('modifications_allowed') and (sk / 'assets/b-audio-library' / a['path']).exists()
@@ -245,6 +246,7 @@ def hoja(o):
         m = fotograma(kit, esc, t, f, tam).resize((w, h), Image.Resampling.LANCZOS); d = ImageDraw.Draw(m)
         d.rectangle((0, 0, 52, 13), fill='black'); d.text((3, 1), f'{t:.2f} s', fill='yellow'); out.paste(m, (i % col * w, i // col * h))
     d = TRABAJO / 'revision'; d.mkdir(exist_ok=True); out.save(d / f'hoja_{f}.png'); print(f'revision/hoja_{f}.png')
+    for n, x in getattr(kit, 'AVISOS', {}).items(): print(f'AVISO: «{n}» se amplía {x:.1f} veces en el vídeo final y puede verse borroso: baja su tamaño o el zoom, o usa una imagen más cercana (busto)')
 
 
 # ---------- sonido ----------
@@ -303,6 +305,16 @@ def hacer_video(f, cal, salida):
     (TRABAJO / salida).parent.mkdir(parents=True, exist_ok=True)
     ff('-i', tmp / 'imagen.mp4', '-i', tmp / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', dur, '-movflags', '+faststart', TRABAJO / salida)
     shutil.rmtree(tmp); print(salida, f'{dur:.1f} s')
+
+
+# ---------- imágenes del usuario ----------
+def _imagenes(hacer):
+    import imagenes
+    try: hacer(imagenes)
+    except imagenes.Mal as x: fallo(x)
+def lista(o): _imagenes(lambda m: m.lista(skill(), elegidos(), int(opciones()['estilo'].get('imagenes', 10))))
+def imagen(o): _imagenes(lambda m: m.imagen(o.id, o.archivo))
+def muestrario(o): _imagenes(lambda m: m.muestrario())
 
 
 # ---------- idiomas y entrega ----------
@@ -411,7 +423,8 @@ def main():
     s.add_parser('preparar').add_argument('--estilo', required=True); s.add_parser('voz')
     h = s.add_parser('hoja'); h.add_argument('--formato', choices=FORMATOS); h.add_argument('--t')
     r = s.add_parser('render'); r.add_argument('--formato', choices=FORMATOS, required=True); r.add_argument('--calidad', choices=('baja', 'alta'), default='baja')
-    for x in ('doblar', 'empaquetar', 'verificar'): s.add_parser(x)
+    m = s.add_parser('imagen'); m.add_argument('--id', required=True); m.add_argument('--archivo', required=True)
+    for x in ('doblar', 'empaquetar', 'verificar', 'lista', 'muestrario'): s.add_parser(x)
     o = ap.parse_args(); globals()[o.orden](o)
 
 

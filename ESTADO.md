@@ -1,6 +1,6 @@
 # ESTADO del MVP
 
-**Paso actual:** estilos **Stickman** (`DISEÑO.md`, tanda 1): B9, B7, B3 y B10 instalados y probados con Claude simulado. Siguiente: el usuario los prueba uno a uno desde Umbra; con sus correcciones, tanda 2 (B1, B2, B4, B5, B6, B8 con imágenes generadas en local).
+**Paso actual:** estilos **Stickman** (`DISEÑO.md`). Tanda 1 hecha (el usuario dio por buena B9; B7, B3 y B10 sin probar con Claude real). Tanda 2: **B8 Mitología griega** con la fase «Imágenes» (prompts para Google Flow, a mano), probado con Claude simulado. Siguiente: el usuario prueba B8 desde Umbra; después B1, B2, B4, B5 y B6.
 **También pendiente:** Positive Music, paso 5 (E2E con el clip del usuario; la de 1 h, con permiso) y la E2E de 100 vs 100.
 **Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
 - **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
@@ -12,7 +12,7 @@
 - Marca: «Umbra Studio by ShadowYield Networks» (logo en `marca/` y `apps/web/public/marca/`). Tema arcade CRT pixel (`estilos.css`, fuentes @fontsource Press Start 2P y VT323), barras por bloques (`componentes/Bloques.tsx`) y sonidos 8 bits silenciables (`sonido.ts`).
 - `apps/web/src`: Bienvenida `#/` (PRESS START, Enter o Espacio), Estilos `#/estilos` (galería + partidas) con ✖ Borrar (diálogo con tamaño; borra carpeta,
   historial de Claude en ~/.claude/projects y filas; valida ruta = proyectos<id>, rechaza enlaces/uniones; para lo que esté en marcha), Nuevo (link, ruta o arrastrar archivo), Proyecto (línea de fases,
-  documento, vídeos, Aprobar / Pedir cambios / Reintentar (sigue desde el comando local que falló, etapa `local:N`) / Cancelar, chat en vivo), Ajustes.
+  documento, vídeos, imágenes a mano (`proyectos/imagenes.ts`, `componentes/PanelImagenes.tsx`), Aprobar / Pedir cambios / Reintentar (sigue desde el comando local que falló, etapa `local:N`) / Cancelar, chat en vivo), Ajustes.
 - `estilos/100vs100`: `estilo.json` (análisis → guion → prueba → entrega), `fases/*.md`, `skill/` (copia sin .git
   ni `localization/cache`).
 - `estilos/animatomia` (2026-12-14): segundo estilo, anatomía animal 3D (Blender renderiza el 3D, Remotion el HUD/voz).

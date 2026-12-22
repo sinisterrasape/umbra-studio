@@ -2,6 +2,9 @@
 
   preparar --estilo RUTA   (lo llama Umbra al crear el proyecto)
   voz                      genera la voz de guion.json, mide los tiempos y escribe guion_para_aprobar.md
+  lista                    estilos con imágenes: imagenes.json → prompts completos para el usuario
+  imagen --id X --archivo F   revisa y recorta una imagen subida por el usuario (lo llama Umbra)
+  muestrario               revision/imagenes.png con todas las imágenes, su nombre y su pose
   hoja --formato horizontal|vertical [--t 1,2.5,8]   hoja de fotogramas en revision/ para mirar escenas.py
   render --calidad baja|alta --formato F             vídeo completo con sonido en out/
   doblar                   doblajes de los idiomas adicionales

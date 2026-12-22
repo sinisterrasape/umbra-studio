@@ -5,6 +5,7 @@ import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { VistaArchivo, VistaMedio, esMedio } from '../componentes/Medio';
+import { PanelImagenes } from '../componentes/PanelImagenes';
 import { sonar } from '../sonido';
 import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
 
@@ -106,7 +107,7 @@ export function PaginaProyecto({ id }: { id: string }) {
   );
 }
 
-function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; esActual: boolean; recargar: () => void }) {
+function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; esActual: boolean; recargar: () => Promise<unknown> | void }) {
   const id = d.proyecto.id;
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -122,11 +123,12 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
     } catch (e) { setError(e instanceof Error ? e.message : String(e)); sonar('error'); }
     setOcupado(false);
   };
+  const faltan = f.imagenes?.filter((x) => x.estado !== 'lista').length ?? 0;
   const problema = ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado);
   const puedeCambios = esActual && f.nombre !== 'entrada' && (f.estado === 'esperando' || problema);
   // Mientras la fase trabaja, los vídeos pueden estar a medio escribir: se muestran al terminar.
   const videos = f.estado === 'en_curso' ? [] : f.entregables.filter((e) => e.existe && /\.(mp4|webm|mov)$/i.test(e.ruta));
-  const otros = f.estado === 'en_curso' ? [] : f.entregables.filter((e) => e.existe && !/\.(mp4|webm|mov|md)$/i.test(e.ruta));
+  const otros = f.estado === 'en_curso' || f.imagenes ? [] : f.entregables.filter((e) => e.existe && !/\.(mp4|webm|mov|md)$/i.test(e.ruta));
 
   return (
     <div className="panel">
@@ -145,6 +147,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
         </>
       )}
       {f.documento && f.estado !== 'pendiente' && <Documento id={id} ruta={f.documento} clave={`${f.rondas}-${f.estado}`} />}
+      {f.imagenes && f.estado !== 'en_curso' && <PanelImagenes key={f.nombre} d={d} f={f} archivo={(ruta, descargar) => archivo(id, ruta, descargar)} recargar={recargar} />}
       {videos.length > 0 && (
         <div className="videos">
           {videos.map((v) => (
@@ -159,12 +162,12 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
 
       {esActual && (
         <div className="acciones">
-          {f.estado === 'esperando' && <button disabled={ocupado} onClick={() => accion('aprobar')}>✔ Aprobar y seguir</button>}
+          {f.estado === 'esperando' && <button disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{!f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
           {problema && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar</button>}
           {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}
           {puedeCambios && (
             <div className="cambios">
-              <textarea rows={4} value={texto} placeholder={f.estado === 'esperando' ? 'Responde a las preguntas o describe los cambios que quieres…' : 'Indica a Claude cómo corregirlo (recibe también el error)…'} onChange={(e) => setTexto(e.target.value)} />
+              <textarea rows={4} value={texto} placeholder={f.imagenes && f.estado === 'esperando' ? 'Pide otra imagen o que cambie un prompt (las ya subidas se conservan)…' : f.estado === 'esperando' ? 'Responde a las preguntas o describe los cambios que quieres…' : 'Indica a Claude cómo corregirlo (recibe también el error)…'} onChange={(e) => setTexto(e.target.value)} />
               <button className="secundario" disabled={ocupado || !texto.trim()} onClick={() => accion('cambios', { texto })}>✎ Pedir cambios</button>
             </div>
           )}

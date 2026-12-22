@@ -13,6 +13,16 @@ export const textoDe = (c: Condicional) => (typeof c === 'string' ? c : c.comand
 export const condicionDe = (c: Condicional) => (typeof c === 'string' ? undefined : c.si);
 const CONDICIONES = /^!?((horizontal|vertical|doblaje|extras)|[\w-]+=[\w.-]+)$/;
 
+/** Imágenes que el usuario genera fuera y sube en esta fase (rutas relativas a la carpeta de trabajo). */
+export interface ImagenesFase {
+  /** JSON con «imagenes»: id, titulo, tipo, formato, uso, prompt y referencias. Debe existir al terminar los comandos de la fase. */
+  lista: string;
+  /** Comando que revisa y prepara cada imagen subida: {imagen} = id, {archivo} = ruta. Si falla, escribe «ERROR: motivo». */
+  al_subir: string;
+  /** JSON que deja ese comando para cada {imagen}: original, archivos, avisos y huella (sha1 del prompt, 12 letras). */
+  resultado: string;
+}
+
 export interface FaseEstilo {
   titulo?: string;
   /** Sin «modelo» la fase es solo local: no llama a Claude y ejecuta únicamente sus comandos «local». */
@@ -30,6 +40,8 @@ export interface FaseEstilo {
   verificar?: string;
   /** Archivos que deben existir al terminar (relativos a la carpeta de trabajo). */
   entregables?: Condicional[];
+  /** La fase pide imágenes al usuario: no se puede aprobar hasta que estén todas. */
+  imagenes?: ImagenesFase;
 }
 
 export interface Estilo {
@@ -121,6 +133,12 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
       if (!MODELOS.test(f.modelo)) err.push(`fase ${n}: modelo «${f.modelo}» no válido`);
       if (!ESFUERZOS.includes(f.esfuerzo ?? '')) err.push(`fase ${n}: esfuerzo «${f.esfuerzo}» no válido (${ESFUERZOS.join(', ')})`);
       if (!existe(f.instrucciones)) err.push(`fase ${n}: no existe «${f.instrucciones}»`);
+    }
+    if (f.imagenes) {
+      if (!f.imagenes.lista) err.push(`fase ${n}: imagenes necesita «lista»`);
+      if (!f.imagenes.al_subir?.includes('{imagen}') || !f.imagenes.al_subir.includes('{archivo}')) err.push(`fase ${n}: imagenes.al_subir debe contener {imagen} y {archivo}`);
+      if (!f.imagenes.resultado?.includes('{imagen}')) err.push(`fase ${n}: imagenes.resultado debe contener {imagen}`);
+      if (f.pausa === false) err.push(`fase ${n}: una fase con imágenes no puede llevar «pausa»: false`);
     }
     if (f.recurso && !['gpu', 'cpu'].includes(f.recurso)) err.push(`fase ${n}: recurso debe ser gpu o cpu`);
     for (const c of [...(f.local ?? []), ...(f.entregables ?? [])]) {

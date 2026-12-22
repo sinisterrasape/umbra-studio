@@ -17,10 +17,17 @@ export interface CampoOpcion {
   partes?: [string, string]; frases?: { hasta: number; texto: string }[];
 }
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
+/** Imagen que el usuario genera fuera (Google Flow…) y sube. «cambiada» = su prompt es otro desde que se subió. */
+export interface ImagenPedida {
+  id: string; titulo: string; tipo: string; formato: string; uso: string; poses: string[]; prompt: string;
+  referencias: { titulo: string; imagen?: string; archivo?: string }[];
+  estado: 'falta' | 'lista' | 'cambiada'; original: string | null; archivos: string[]; avisos: string[]; subida: string | null;
+}
 export interface Fase {
   nombre: string; titulo: string; orden: number; estado: EstadoFase; sesion_id: string | null; mensaje: string | null;
   rondas: number; etapa: string | null; actualizado: string | null; documento: string | null; pausa: boolean; modelo: string | null;
   entregables: { ruta: string; existe: boolean }[];
+  imagenes: ImagenPedida[] | null; imagenesEditables: boolean;
 }
 export interface Proyecto {
   id: string; titulo: string; estilo: string; origen: string; tipo_origen: string; carpeta: string;

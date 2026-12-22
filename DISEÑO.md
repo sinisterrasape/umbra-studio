@@ -246,13 +246,13 @@ archivos que se dejen a mano en esas carpetas. Se llena una vez y luego se ampl�
 Integra la skill MIT `doorlessai/stickman-video-director` (commit fijado en `scripts/instalar_stickman.py`). El usuario
 prueba cada estilo desde Umbra, no desde el chat.
 
-**Decisiones del usuario:** por tandas; una sola tarjeta «Stickman» en la galería; imágenes de la tanda 2 con un generador
-local; los estilos A los hace todo Umbra y entregan el vídeo final, sin pasos manuales; cada estilo se configura como los
+**Decisiones del usuario:** por tandas; una sola tarjeta «Stickman» en la galería; imágenes de la tanda 2, **a mano en Google Flow**
+(gratis; sustituye al generador local); los estilos A los hace todo Umbra y entregan el vídeo final, sin pasos manuales; cada estilo se configura como los
 demás (duración, idioma, voz, formatos, idiomas adicionales).
 
 1. ✔ **Tanda 1:** base común + B9 (pizarra), B7 (píxeles), B3 (televisión antigua) y B10 (escenas de la vida). Se dibujan con
    código, sin servicios de imagen.
-2. **Tanda 2:** B1, B2, B4, B5, B6 y B8. Falta elegir el generador local y comprobar que mantiene estilo y personajes en 8 GB.
+2. **Tanda 2:** ✔ B8 (mitología griega) con la fase «Imágenes». Tras la prueba del usuario, B1, B2, B4, B5 y B6 con la misma fase.
 3. **Tanda 3:** A1–A10. Necesitan clips de vídeo: decidir con el usuario entre modelo local y servicio de pago.
 
 **Plataforma (genérico):** `"entrada": "idea"` (tema, guion, link o vídeo); `"grupo"` + `estilos/grupos.json`; `"skill": "{datos}/…"`
@@ -261,6 +261,14 @@ con `"instalar"` (la orden que se muestra si falta). Las rutas de plantilla y fa
 **Fases:** Guion (Claude escribe `guion.json`; la voz real mide los tiempos) → Prueba en baja (Claude escribe `escenas.py` y
 mira hojas de fotogramas) → Entrega. Cada estilo aporta `kit.py`, `ESTILO.md` y `ejemplo_escenas.py`; el resto está en
 `_comun/stickman/plantilla/motor` (voz edge-tts, render en paralelo, mezcla, doblaje, ZIP y verificación).
+
+**Imágenes a mano (genérico, `fases.<id>.imagenes`):** la fase termina con una lista (`lista`: id, título, tipo, formato, prompt,
+referencias) y la web muestra cada prompt para copiar, sus referencias y un hueco donde soltar el resultado. `al_subir` revisa y
+prepara cada imagen (o dice por qué no sirve) y deja `resultado` con la huella del prompt: si el prompt cambia, se avisa. No se
+continúa hasta tenerlas todas; se pueden cambiar hasta aprobar la prueba y «Rehacer» la repite sin Claude. Sin API: Flow no tiene
+una oficial, la de Gemini cobra por imagen y automatizar la web arriesga la cuenta del usuario. En Stickman, los personajes se
+piden en láminas de 1–4 poses sobre magenta; `motor/imagenes.py` recorta y separa. `estilo_imagenes.json` de cada estilo tiene
+los textos y las láminas de referencia. En B8 las opciones se cierran al aprobar el guion, porque las imágenes dependen de ellas.
 
 **Idiomas:** con narrador, cada idioma adicional lleva audio doblado y .srt, encajados en los tiempos del original. Sin narrador
 (B10 por defecto) lleva su propio vídeo con el texto traducido. Los rótulos dibujados en las escenas no se traducen.
