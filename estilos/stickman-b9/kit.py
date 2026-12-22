@@ -155,6 +155,11 @@ def acabar(im, t, f, tam, sub):
                     ls, av = _glifo(ch); P += [[(x * alto + c, v * alto + alto * .45) for x, v in q] for q in ls]; c += (av + .015) * alto
                 dx = LIENZO[f][0] / 2 - c / 2; an = max(1, round(2.3 * e * s4)); r = an / 2
                 for q in P: d.line([((x + dx) * e * s4, v * e * s4) for x, v in q], fill=255, width=an, joint='curve')
+                for q in P:
+                    # Remate redondo; los puntos (de la i, dos puntos, punto final) llevan más cuerpo para que se lean.
+                    x0, x1, y0, y1 = _caja([q]); punto = max(x1 - x0, y1 - y0) < alto * .13
+                    for x, v in ([((x0 + x1) / 2, (y0 + y1) / 2)] if punto else (q[0], q[-1])):
+                        R = r * (1.6 if punto else 1); a, b = (x + dx) * e * s4, v * e * s4; d.ellipse((a - R, b - R, a + R, b + R), fill=255)
                 banda = banda.resize((tam[0], banda.height // s4), Image.Resampling.LANCZOS); im.paste(K.CAP_GRAY, (0, round((yy - alto * .45) * e)), banda)
             else: letras.pegar_texto(im, l, tam[0] / 2, (yy + alto) * e, alto * 1.25 * e, K.CAP_GRAY, ancho_max=tam[0] * .92)
     return im
