@@ -25,12 +25,13 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   // Un estilo sin ninguna fase con Claude no necesita la sesión.
   const conectado = !!sesion.estado?.sesion || (!!estilo && !estilo.fases.some((f) => f.modelo));
   const medio = estilo?.entrada === 'medio';
+  const idea = estilo?.entrada === 'idea';
 
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then((es) => setEstilo(es.find((e) => e.id === estiloId) ?? null));
   }, [estiloId]);
 
-  const esLink = /^https?:\/\//i.test(origen.trim());
+  const esLink = idea ? /^https?:\/\/\S+$/i.test(origen.trim()) : /^https?:\/\//i.test(origen.trim());
   const elegir = (f: File) => {
     if (medio && !esMedio(f)) { setError('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM'); return; }
     setError(''); setArchivo(f); setOrigen(''); setMedioOk(true);
@@ -60,12 +61,15 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
 
   return (
     <section className="estrecho">
-      <p><a href="#/estilos">← Estilos</a></p>
+      <p><a href={estilo?.grupo ? `#/grupo/${encodeURIComponent(estilo.grupo)}` : '#/estilos'}>← Estilos</a></p>
       <h1>Nuevo vídeo · {estilo?.nombre ?? estiloId}</h1>
       {estilo && <p className="suave">{estilo.descripcion}</p>}
       <PasoSesion sesion={sesion} siempre />
-      <label>{medio ? 'Ruta de la imagen o del clip del bucle (máx. 10 s)' : 'Link del vídeo de referencia o ruta de un archivo local'}</label>
-      <input value={origen} disabled={!!archivo} placeholder={medio ? 'C:\\Imagenes\\fuente.jpg  ·  C:\\Videos\\bucle.mp4' : 'https://www.youtube.com/watch?v=…  ·  C:\\Videos\\referencia.mp4'} onChange={(e) => setOrigen(e.target.value)} />
+      <label htmlFor="origen">{idea ? 'Tu idea, unas notas o el guion completo (también vale un link)' : medio ? 'Ruta de la imagen o del clip del bucle (máx. 10 s)' : 'Link del vídeo de referencia o ruta de un archivo local'}</label>
+      {idea ? (
+        <textarea id="origen" rows={7} maxLength={20000} value={origen} disabled={!!archivo} onChange={(e) => setOrigen(e.target.value)}
+          placeholder={'Ej.: Por qué dejamos todo para mañana, y un truco para empezar hoy.\n\nSi pegas un guion ya escrito, dilo: «usa este texto tal cual».'} />
+      ) : <input id="origen" value={origen} disabled={!!archivo} placeholder={medio ? 'C:\\Imagenes\\fuente.jpg  ·  C:\\Videos\\bucle.mp4' : 'https://www.youtube.com/watch?v=…  ·  C:\\Videos\\referencia.mp4'} onChange={(e) => setOrigen(e.target.value)} />}
       {medio && esLink && <p className="error">Este estilo no usa links: sube la imagen o el clip.</p>}
       {!medio && aviso && <p className="aviso">{aviso}</p>}
       <div
@@ -76,13 +80,13 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
         onClick={() => input.current?.click()}
       >
         {archivo ? <>{archivo.type.startsWith('image/') ? '🖼' : '🎬'} <b>{archivo.name}</b> · {(archivo.size / 1e6).toFixed(1)} MB <button className="secundario" onClick={(e) => { e.stopPropagation(); setArchivo(null); }}>Quitar</button></>
-          : medio ? <>…o arrastra aquí la imagen o el clip (o haz clic para elegirlo)</> : <>…o arrastra aquí un vídeo (o haz clic para elegirlo)</>}
+          : medio ? <>…o arrastra aquí la imagen o el clip (o haz clic para elegirlo)</> : <>…o arrastra aquí un vídeo{idea ? ' de referencia' : ''} (o haz clic para elegirlo)</>}
         <input ref={input} type="file" accept={medio ? 'image/jpeg,image/png,image/webp,video/*' : 'video/*'} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) elegir(f); }} />
       </div>
       {medio && archivo && <VistaArchivo archivo={archivo} onValido={setMedioOk} />}
       {medio && !archivo && origen.trim() && !esLink && <p className="suave">Con una ruta no hay vista previa aquí: la verás en el proyecto. Para verla antes, arrastra el archivo.</p>}
       <label>Título (opcional)</label>
-      <input value={titulo} placeholder={medio ? 'Se toma del nombre del archivo si lo dejas vacío' : 'Se toma del vídeo si lo dejas vacío'} onChange={(e) => setTitulo(e.target.value)} />
+      <input value={titulo} placeholder={idea ? 'Se toma de tu idea si lo dejas vacío' : medio ? 'Se toma del nombre del archivo si lo dejas vacío' : 'Se toma del vídeo si lo dejas vacío'} onChange={(e) => setTitulo(e.target.value)} />
       <h2>Qué quieres que fabrique</h2>
       <p className="suave">Solo se hace lo que marques. Puedes cambiarlo hasta que apruebes la prueba.</p>
       {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}

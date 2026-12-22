@@ -3,8 +3,8 @@ import path from 'node:path';
 import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { comprobarHerramientas } from '../herramientas.js';
-import { PROYECTOS_DIR, WEB_DIST } from '../config.js';
-import { cargarEstilos, estilo } from '../estilos/cargador.js';
+import { ESTILOS_DIR, PROYECTOS_DIR, WEB_DIST } from '../config.js';
+import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
 import * as sonidos from '../sonidos/biblioteca.js';
 import { bus, eventosDe, type Evento } from '../eventos.js';
 import { estadoCola } from '../jobs/cola.js';
@@ -90,6 +90,12 @@ export function crearApp() {
   app.post('/api/sonidos/cancelar', (c) => { sonidos.cancelarDescarga(); return c.json({ ok: true }); });
 
   app.get('/api/estilos', (c) => c.json(cargarEstilos().map(({ dir, ...e }) => ({ ...e, fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) }))));
+  app.get('/api/grupos', (c) => c.json(cargarGrupos()));
+  app.get('/api/grupos/:id/miniatura', (c) => {
+    const g = cargarGrupos().find((x) => x.id === c.req.param('id'));
+    const f = g?.miniatura && path.join(ESTILOS_DIR, g.miniatura);
+    return f && fs.existsSync(f) ? servirArchivo(f, undefined) : c.notFound();
+  });
   app.get('/api/estilos/:id/miniatura', (c) => {
     const e = estilo(c.req.param('id'));
     const f = e?.miniatura && path.join(e.dir, e.miniatura);

@@ -200,6 +200,22 @@ function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: st
 ${descripcion ? `\n## Descripción original\n${descripcion.slice(0, 1500)}\n` : ''}`;
 }
 
+/** Longitud máxima de la idea o del guion escrito (entrada «idea»). */
+export const MAX_IDEA = 20000;
+/** Entrada «idea»: solo guarda el texto del usuario (tema, notas o guion). */
+export function prepararIdea(texto: string, carpeta: string): { palabras: number } {
+  const palabras = texto.trim().split(/\s+/).filter(Boolean).length;
+  if (!palabras) throw new Error('Escribe la idea o pega el guion');
+  fs.mkdirSync(carpeta, { recursive: true });
+  fs.writeFileSync(path.join(carpeta, 'idea.md'), `${texto.trim()}\n`, 'utf8');
+  fs.writeFileSync(path.join(carpeta, 'RESUMEN.md'), `# Material de entrada
+
+- \`idea.md\`: lo que escribió el usuario (${palabras} palabras). Puede ser un tema, unas notas o un guion completo.
+- No hay vídeo de referencia.
+`, 'utf8');
+  return { palabras };
+}
+
 /** Extensiones que admite la entrada «medio» (estilo.json → "entrada": "medio"). */
 export const EXT_IMAGEN = /^\.(jpe?g|png|webp)$/i;
 export const EXT_CLIP = /^\.(mp4|mov|webm|mkv|m4v)$/i;

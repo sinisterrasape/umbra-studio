@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { ESTILOS_DIR } from '../config.js';
+import { DATOS_DIR, ESTILOS_DIR } from '../config.js';
 import type { CampoOpcion, EntregaEstilo, InfoOpciones } from '../proyectos/opciones.js';
 
 /**
@@ -37,7 +37,12 @@ export interface Estilo {
   nombre: string;
   descripcion: string;
   miniatura?: string;
+  /** Carpeta de la skill: relativa al estilo, o «{datos}/…» si es compartida y pesada (se descarga, no va a git). */
   skill: string;
+  /** Orden con la que se instala una skill de «{datos}» (se muestra si falta). */
+  instalar?: string;
+  /** Grupo de la galería (id de estilos/grupos.json): sus estilos se abren desde una sola tarjeta. */
+  grupo?: string;
   plantilla?: string;
   /**
    * Comando que crea la carpeta de trabajo, tal como lo hace la skill (p. ej. su nuevo_video.py).
@@ -52,9 +57,10 @@ export interface Estilo {
   entrega?: EntregaEstilo & { bloquear_tras?: string };
   /**
    * Qué recibe la entrada común: "video" (por defecto: link o vídeo de referencia, con audio, fotogramas y
-   * transcripción) o "medio" (una imagen o un clip corto que el estilo usa tal cual; solo se copia y se mide).
+   * transcripción), "medio" (una imagen o un clip corto que el estilo usa tal cual; solo se copia y se mide) o
+   * "idea" (un tema o un guion escrito; también admite un link o un vídeo de referencia, como "video").
    */
-  entrada?: 'video' | 'medio';
+  entrada?: 'video' | 'medio' | 'idea';
   /** false = el estilo no tiene narrador: la web no pide idioma, voz ni idiomas adicionales. */
   narrador?: boolean;
   /** Opciones propias del estilo que el usuario elige en cada vídeo (van a umbra_opciones.json → estilo). */
@@ -67,19 +73,26 @@ export interface Estilo {
 const MODELOS = /^(opus|sonnet|haiku|fable|claude-[\w.-]+)$/;
 const ESFUERZOS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+/** Ruta absoluta de la skill de un estilo («{datos}» = carpeta de datos de la plataforma). */
+export const rutaSkill = (e: Pick<Estilo, 'skill' | 'dir'>) =>
+  e.skill.startsWith('{datos}') ? path.join(DATOS_DIR, e.skill.slice('{datos}'.length)) : path.join(e.dir, e.skill);
+
 export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
   const err: string[] = [];
   const existe = (rel?: string) => !!rel && fs.existsSync(path.join(dir, rel));
   if (!e.id || !/^[\w-]+$/.test(e.id)) err.push('«id» falta o no es válido (letras, números, - y _)');
   if (e.id && e.id !== path.basename(dir)) err.push(`«id» (${e.id}) debe coincidir con la carpeta (${path.basename(dir)})`);
   if (!e.nombre) err.push('falta «nombre»');
-  if (!e.skill || !existe(e.skill)) err.push(`no existe la carpeta de la skill «${e.skill}»`);
+  if (!e.skill || !fs.existsSync(rutaSkill({ skill: e.skill, dir }))) {
+    err.push(e.skill && e.instalar ? `falta instalar la skill. En la carpeta de Umbra, ejecuta: ${e.instalar}` : `no existe la carpeta de la skill «${e.skill}»`);
+  }
+  if (e.grupo !== undefined && !/^[\w-]+$/.test(e.grupo)) err.push('«grupo» no es válido (letras, números, - y _)');
   if (e.plantilla && !existe(e.plantilla)) err.push(`no existe la plantilla «${e.plantilla}»`);
   if (e.crear && (!Array.isArray(e.crear) || !e.crear.some((a) => a.includes('{trabajo}')))) err.push('«crear» debe ser una lista y contener {trabajo}');
   if (!e.fases || !Object.keys(e.fases).length) err.push('«fases» está vacío');
   for (const f of e.entrega?.formatos ?? []) if (!['horizontal', 'vertical'].includes(f)) err.push(`entrega.formatos: «${f}» no válido (horizontal, vertical)`);
   if (e.entrega?.bloquear_tras && !e.fases?.[e.entrega.bloquear_tras]) err.push(`entrega.bloquear_tras: no existe la fase «${e.entrega.bloquear_tras}»`);
-  if (e.entrada && !['video', 'medio'].includes(e.entrada)) err.push(`«entrada» debe ser video o medio`);
+  if (e.entrada && !['video', 'medio', 'idea'].includes(e.entrada)) err.push(`«entrada» debe ser video, medio o idea`);
   if (e.narrador !== undefined && typeof e.narrador !== 'boolean') err.push('«narrador» debe ser true o false');
   const ids = new Set<string>();
   for (const c of e.opciones ?? []) {
@@ -120,6 +133,14 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
     }
   }
   return err;
+}
+
+export interface Grupo { id: string; nombre: string; descripcion: string; miniatura?: string }
+/** Grupos de la galería (estilos/grupos.json). */
+export function cargarGrupos(): Grupo[] {
+  const f = path.join(ESTILOS_DIR, 'grupos.json');
+  if (!fs.existsSync(f)) return [];
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')) as Grupo[]; } catch (x) { console.error(`grupos.json no es válido: ${x}`); return []; }
 }
 
 export function cargarEstilos(): Estilo[] {

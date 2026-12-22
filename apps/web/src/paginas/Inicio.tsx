@@ -3,11 +3,27 @@ import { api } from '../api';
 import { DialogoBorrar } from '../componentes/BorrarProyecto';
 import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
-import { TEXTO_ESTADO, type EstiloResumen, type EstadoFase, type Proyecto } from '../tipos';
+import { TEXTO_ESTADO, type EstiloResumen, type EstadoFase, type Grupo, type Proyecto } from '../tipos';
 
 type ProyectoLista = Proyecto & { fases: { nombre: string; estado: EstadoFase }[] };
 
-export function Inicio() {
+function TarjetaEstilo({ e }: { e: EstiloResumen }) {
+  return (
+    <a className={`tarjeta ${e.errores.length ? 'mala' : ''}`} href={e.errores.length ? undefined : `#/nuevo/${encodeURIComponent(e.id)}`}>
+      <img src={`/api/estilos/${encodeURIComponent(e.id)}/miniatura`} alt="" onError={(ev) => ((ev.target as HTMLImageElement).style.visibility = 'hidden')} />
+      <div className="cuerpo">
+        <h3>{e.nombre}</h3>
+        <p className="suave">{e.descripcion}</p>
+        <p className="fases-mini">{['Entrada', ...e.fases.map((f) => f.titulo)].join(' → ')}</p>
+        {e.errores.length > 0 && <p className="error">{e.errores.join('\n')}</p>}
+      </div>
+    </a>
+  );
+}
+
+/** Galería de estilos. Los de un grupo se abren desde su tarjeta (#/grupo/<id>), que es esta misma página con «grupoId». */
+export function Inicio({ grupoId }: { grupoId?: string }) {
+  const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [estilos, setEstilos] = useState<EstiloResumen[] | null>(null);
   const [proyectos, setProyectos] = useState<ProyectoLista[]>([]);
   const [error, setError] = useState('');
@@ -15,38 +31,48 @@ export function Inicio() {
   const sesion = useSesionClaude();
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then(setEstilos, (e) => setError(String(e)));
+    api<Grupo[]>('/api/grupos').then(setGrupos, () => {});
     api<ProyectoLista[]>('/api/proyectos').then(setProyectos, () => {});
   }, []);
+  const grupo = grupos.find((g) => g.id === grupoId);
+  const conocido = (e: EstiloResumen) => grupos.some((g) => g.id === e.grupo);
+  const visibles = (estilos ?? []).filter((e) => (grupoId ? e.grupo === grupoId : !conocido(e)));
+  const tarjetasGrupo = grupoId ? [] : grupos.map((g) => ({ g, n: (estilos ?? []).filter((e) => e.grupo === g.id).length })).filter((x) => x.n > 0);
+  const deEsteGrupo = new Set(visibles.map((e) => e.id));
+  const partidas = grupoId ? proyectos.filter((p) => deEsteGrupo.has(p.estilo)) : proyectos;
   return (
     <>
       <section>
         <PasoSesion sesion={sesion} />
-        <h1>Elige tu estilo</h1>
+        {grupoId && <p><a href="#/estilos">← Estilos</a></p>}
+        <h1>{grupoId ? grupo?.nombre ?? grupoId : 'Elige tu estilo'}</h1>
+        {grupo && <p className="suave">{grupo.descripcion}</p>}
         {error && <p className="error">{error}</p>}
         {!estilos ? <p>Cargando…</p> : (
           <div className="galeria">
-            {estilos.map((e) => (
-              <a key={e.id} className={`tarjeta ${e.errores.length ? 'mala' : ''}`} href={e.errores.length ? undefined : `#/nuevo/${encodeURIComponent(e.id)}`}>
-                <img src={`/api/estilos/${encodeURIComponent(e.id)}/miniatura`} alt="" onError={(ev) => ((ev.target as HTMLImageElement).style.visibility = 'hidden')} />
+            {visibles.map((e) => <TarjetaEstilo key={e.id} e={e} />)}
+            {tarjetasGrupo.map(({ g, n }) => (
+              <a key={g.id} className="tarjeta" href={`#/grupo/${encodeURIComponent(g.id)}`}>
+                <img src={`/api/grupos/${encodeURIComponent(g.id)}/miniatura`} alt="" onError={(ev) => ((ev.target as HTMLImageElement).style.visibility = 'hidden')} />
                 <div className="cuerpo">
-                  <h3>{e.nombre}</h3>
-                  <p className="suave">{e.descripcion}</p>
-                  <p className="fases-mini">{['Entrada', ...e.fases.map((f) => f.titulo)].join(' → ')}</p>
-                  {e.errores.length > 0 && <p className="error">{e.errores.join('\n')}</p>}
+                  <h3>{g.nombre}</h3>
+                  <p className="suave">{g.descripcion}</p>
+                  <p className="fases-mini">{n} {n === 1 ? 'estilo' : 'estilos'} →</p>
                 </div>
               </a>
             ))}
+            {grupoId && visibles.length === 0 && <p className="suave">Este grupo no tiene estilos.</p>}
             {estilos.length === 0 && <p className="suave">No hay estilos en la carpeta <code>estilos/</code>.</p>}
           </div>
         )}
       </section>
       <section>
         <h2>Partidas guardadas</h2>
-        {proyectos.length === 0 ? <p className="suave">Todavía no hay partidas. Elige un estilo para empezar.</p> : (
+        {partidas.length === 0 ? <p className="suave">Todavía no hay partidas. Elige un estilo para empezar.</p> : (
           <table className="tabla">
             <thead><tr><th>Título</th><th>Estilo</th><th>Fases</th><th>Estado</th><th>Creado</th><th></th></tr></thead>
             <tbody>
-              {proyectos.map((p) => (
+              {partidas.map((p) => (
                 <tr key={p.id} className="fila" onClick={() => (location.hash = `#/p/${p.id}`)}>
                   <td><a href={`#/p/${p.id}`}>{p.titulo}</a></td>
                   <td>{p.estilo}</td>

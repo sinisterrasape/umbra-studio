@@ -5,16 +5,16 @@ import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
 import { emitir } from '../eventos.js';
 import { ahora } from '../util.js';
-import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, usaClaude, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaClaude, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
-import { prepararEntrada, prepararMedio, esLink, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
+import { prepararEntrada, prepararIdea, prepararMedio, esLink, MAX_IDEA, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
 
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
 
 export interface Proyecto {
-  id: string; titulo: string; estilo: string; origen: string; tipo_origen: 'link' | 'archivo' | 'subida';
+  id: string; titulo: string; estilo: string; origen: string; tipo_origen: 'link' | 'archivo' | 'subida' | 'idea';
   carpeta: string; fase_actual: string | null; estado: string; creado: string;
   /** OpcionesEntrega en JSON (idioma, voz, formatos e idiomas adicionales). */
   opciones: string | null;
@@ -65,13 +65,25 @@ function slug(s: string) {
   return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'video';
 }
 
+/** Título provisional de una idea: su primera línea, sin cortar palabras. */
+function tituloDeIdea(texto: string) {
+  const l = texto.split('\n').map((x) => x.replace(/^[#\s*-]+/, '').trim()).find(Boolean) ?? 'Vídeo nuevo';
+  return l.length <= 60 ? l : `${l.slice(0, 60).replace(/\s+\S*$/, '')}…`;
+}
+
 export function crearProyecto(datos: { estilo: string; titulo?: string; origen?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }): Proyecto {
   const e = cargarEstilo(datos.estilo);
   if (!e) throw new Error(`No existe el estilo «${datos.estilo}»`);
   if (e.errores.length) throw new Error(`El estilo tiene errores: ${e.errores.join('; ')}`);
   const opciones = normalizarOpciones(datos.opciones, infoOpciones(e));
-  const origen = (datos.origen ?? '').trim().replace(/^"|"$/g, '');
-  if (!datos.subida) {
+  const escrito = (datos.origen ?? '').trim();
+  const ruta = escrito.replace(/^"|"$/g, '');
+  // Entrada «idea»: lo escrito es el tema o el guion, salvo que sea justo un link o la ruta de un archivo que existe.
+  const idea = e.entrada === 'idea' && !datos.subida && !/^https?:\/\/\S+$/i.test(ruta) && !(path.isAbsolute(ruta) && !/\n/.test(ruta) && fs.existsSync(ruta));
+  const origen = idea ? escrito : ruta;
+  if (idea && !origen) throw new Error('Escribe la idea o pega el guion');
+  if (idea && origen.length > MAX_IDEA) throw new Error(`El texto es demasiado largo (máximo ${MAX_IDEA} caracteres)`);
+  if (!datos.subida && !idea) {
     if (e.entrada === 'medio') {
       if (!origen || esLink(origen)) throw new Error('Este estilo no usa links: sube una imagen o un clip corto, o pega su ruta');
       if (!EXT_IMAGEN.test(path.extname(origen)) && !EXT_CLIP.test(path.extname(origen))) throw new Error('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM');
@@ -79,12 +91,12 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
     if (!origen) throw new Error('Pega un link o la ruta de un vídeo');
     if (!esLink(origen) && !fs.existsSync(origen)) throw new Error(`No existe el archivo: ${origen}`);
   }
-  const titulo = datos.titulo?.trim() || (datos.subida ? 'Vídeo subido' : esLink(origen) ? 'Vídeo nuevo' : path.basename(origen, path.extname(origen)));
+  const titulo = datos.titulo?.trim() || (datos.subida ? 'Vídeo subido' : idea ? tituloDeIdea(origen) : esLink(origen) ? 'Vídeo nuevo' : path.basename(origen, path.extname(origen)));
   const fecha = new Date();
   const id = `${fecha.toISOString().slice(0, 10)}-${slug(titulo)}-${Math.random().toString(36).slice(2, 6)}`;
   const carpeta = path.join(PROYECTOS_DIR, id);
   const p: Proyecto = {
-    id, titulo, estilo: e.id, origen: datos.subida ? '' : origen, tipo_origen: datos.subida ? 'subida' : esLink(origen) ? 'link' : 'archivo',
+    id, titulo, estilo: e.id, origen: datos.subida ? '' : origen, tipo_origen: datos.subida ? 'subida' : idea ? 'idea' : esLink(origen) ? 'link' : 'archivo',
     carpeta, fase_actual: 'entrada', estado: 'pendiente', creado: fecha.toISOString(), opciones: JSON.stringify(opciones),
   };
   const r = rutas(p);
@@ -299,7 +311,7 @@ misma conversación.
 Rutas:
 - Carpeta de trabajo (directorio actual): ${r.trabajo}
 - Material de entrada (solo lectura; empieza por RESUMEN.md): ${r.entrada}
-- Skill del estilo (solo lectura, no la modifiques): ${path.join(e.dir, e.skill)}
+- Skill del estilo (solo lectura, no la modifiques): ${rutaSkill(e)}
 - ESTADO.md de la carpeta de trabajo es lo único que pasa a la fase siguiente: léelo al empezar y déjalo al día al terminar (máximo 40 líneas).
 ${extra.length ? `- Al terminar tú, la plataforma ejecutará en su cola local, en este orden: ${extra.join(' → ')}. No los lances tú.\n` : ''}${cfg.documento ? `- El usuario aprobará leyendo ${cfg.documento}.\n` : ''}
 Respuesta final corta (máximo 10 líneas), en español.
@@ -331,7 +343,7 @@ async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEsti
   const correr = (prompt: string, resume?: string) => {
     const { proceso, resultado } = lanzarClaude({
       cwd: r.trabajo, prompt, resume, modelo: cfg.modelo!, esfuerzo: cfg.esfuerzo!,
-      herramientas: e.herramientas_permitidas, carpetasExtra: [r.entrada, path.join(e.dir, e.skill)],
+      herramientas: e.herramientas_permitidas, carpetasExtra: [r.entrada, rutaSkill(e)],
       logFile: path.join(r.logs, `claude-${nombre}.jsonl`),
       onEvento: (ev) => {
         if (ev.tipo === 'inicio') ponerFase(p.id, nombre, { sesion_id: ev.sesionId });
@@ -359,7 +371,7 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
   // Las dependencias del proyecto (npm ci…) se instalan a la vez que se descarga y analiza el vídeo.
   const preparar = (async () => {
     if (e.crear && !fs.existsSync(path.join(r.trabajo, 'package.json')) && !fs.existsSync(path.join(r.trabajo, 'ESTADO.md'))) {
-      const vars: Record<string, string> = { skill: path.join(e.dir, e.skill), trabajo: r.trabajo, entrada: r.entrada };
+      const vars: Record<string, string> = { skill: rutaSkill(e), trabajo: r.trabajo, entrada: r.entrada };
       const comando = e.crear.map((a) => a.replace(/{(skill|trabajo|entrada)}/g, (_, k) => vars[k]));
       if (fs.existsSync(r.trabajo) && !fs.readdirSync(r.trabajo).length) fs.rmdirSync(r.trabajo);
       aviso(`Creando el proyecto con la skill: ${path.basename(comando[1] ?? comando[0])}`);
@@ -381,6 +393,10 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
   if (e.entrada === 'medio') {
     const [m] = await Promise.all([prepararMedio(base), preparar]);
     mensaje = textoMedio(m);
+  } else if (p.tipo_origen === 'idea') {
+    const { palabras } = prepararIdea(p.origen, r.entrada);
+    await preparar;
+    mensaje = `Idea guardada: ${palabras} palabras.`;
   } else {
     const [datos] = await Promise.all([prepararEntrada(base), preparar]);
     if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);

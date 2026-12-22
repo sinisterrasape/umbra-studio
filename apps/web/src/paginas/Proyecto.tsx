@@ -65,7 +65,7 @@ export function PaginaProyecto({ id }: { id: string }) {
       <p><a href="#/estilos">← Partidas</a></p>
       <h1>{d.proyecto.titulo}</h1>
       <p className="suave">
-        {d.estiloNombre} · {d.proyecto.tipo_origen === 'link' ? <a href={d.proyecto.origen} target="_blank" rel="noreferrer">{d.proyecto.origen}</a> : <code>{d.proyecto.origen || 'esperando archivo…'}</code>}
+        {d.estiloNombre} · {d.proyecto.tipo_origen === 'link' ? <a href={d.proyecto.origen} target="_blank" rel="noreferrer">{d.proyecto.origen}</a> : d.proyecto.tipo_origen === 'idea' ? <span title={d.proyecto.origen}>idea: «{d.proyecto.origen.length > 120 ? `${d.proyecto.origen.slice(0, 120)}…` : d.proyecto.origen}»</span> : <code>{d.proyecto.origen || 'esperando archivo…'}</code>}
         {' · '}<code title="Carpeta del proyecto">{d.proyecto.carpeta}</code>
       </p>
 
@@ -139,6 +139,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
         <>
           {d.entrada === 'medio'
             ? <img className="hoja" src={`${archivo(id, 'entrada/vista.jpg')}&v=${encodeURIComponent(d.proyecto.origen + (d.fases[1]?.actualizado ?? ''))}`} alt="Imagen o primer fotograma del clip" />
+            : d.proyecto.tipo_origen === 'idea' ? <Documento id={id} ruta="entrada/idea.md" />
             : <img className="hoja" src={archivo(id, 'entrada/hoja_fotogramas.jpg')} alt="Fotogramas del vídeo de referencia" />}
           <Documento id={id} ruta="entrada/RESUMEN.md" />
         </>
