@@ -54,7 +54,7 @@ function detalleProyecto(id: string) {
   return {
     proyecto: p, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
-    narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video',
+    narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
   };
 }
 
@@ -108,6 +108,12 @@ export function crearApp() {
       if (!c.req.raw.body) throw new Error('Falta el archivo');
       await motor.recibirSubida(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? 'video.mp4'), c.req.raw.body);
       return c.json({ ok: true });
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/proyectos/:id/medio', async (c) => {
+    try {
+      if (!c.req.raw.body) throw new Error('Falta el archivo');
+      return c.json(await motor.cambiarMedio(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body));
     } catch (e) { return c.json(error(e), 400); }
   });
   app.get('/api/proyectos/:id/tamano', async (c) => {

@@ -14,6 +14,9 @@ fs.writeFileSync(path.join(tmp, 'estilos/bucle/fases/preparar.md'), 'Escribe ana
 fs.writeFileSync(path.join(tmp, 'estilos/bucle/plantilla/leer.mjs'), `import fs from 'node:fs';
 const o = JSON.parse(fs.readFileSync('umbra_opciones.json', 'utf8'));
 fs.writeFileSync(process.argv[2], JSON.stringify(o.estilo));`);
+// El comando local de «preparar» anota qué archivo de entrada encontró.
+fs.writeFileSync(path.join(tmp, 'estilos/bucle/plantilla/bucle.mjs'), `import fs from 'node:fs';
+fs.writeFileSync('usado.txt', fs.readdirSync('../entrada').filter((f) => f.startsWith('medio.')).join(','));`);
 const estiloJson = {
   id: 'bucle', nombre: 'Bucle', descripcion: 'x', skill: 'skill', plantilla: 'plantilla',
   entrada: 'medio', narrador: false, entrega: { formatos: ['horizontal'] },
@@ -22,7 +25,7 @@ const estiloJson = {
     { id: 'audio', titulo: 'Audio', tipo: 'seleccion', por_defecto: 'musica_naturaleza', valores: [{ valor: 'musica_naturaleza', texto: 'Música + naturaleza' }, { valor: 'naturaleza', texto: 'Solo naturaleza' }] },
   ],
   fases: {
-    preparar: { titulo: 'Preparar', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/preparar.md', documento: 'analisis.md' },
+    preparar: { titulo: 'Preparar', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/preparar.md', documento: 'analisis.md', local: ['node bucle.mjs'] },
     prueba: { titulo: 'Prueba', recurso: 'cpu', local: ['node leer.mjs opciones_prueba.json', { comando: 'node leer.mjs solo_naturaleza.json', si: 'audio=naturaleza' }], entregables: ['opciones_prueba.json'] },
     entrega: { titulo: 'Entrega', pausa: false, local: ['ffmpeg -y -hide_banner -loop 1 -i ../entrada/medio.png -t 1 -pix_fmt yuv420p out.mp4'], verificar: 'ffprobe -v error out.mp4', entregables: ['out.mp4'] },
   },
@@ -127,5 +130,34 @@ const rImg = await app.fetch(new Request(`http://x/api/proyectos/${p2.id}/archiv
 ok('subida .png → 200', rImg.status === 200);
 d = await esperar(p2.id, (d) => faseDe(d, 'entrada').estado !== 'pendiente' && faseDe(d, 'entrada').estado !== 'en_curso');
 ok('entrada de la subida hecha', faseDe(d, 'entrada').estado === 'hecha');
+
+// Cambiar la imagen o el clip en un proyecto ya creado
+d = await esperar(p2.id, (d) => !d.trabajando && faseDe(d, 'preparar').estado === 'esperando');
+ok('detalle.medio = la imagen subida', d.medio === 'entrada/medio.png');
+const clip = path.join(tmp, 'clip.mp4'), clip2 = path.join(tmp, 'clip2.mp4'), largo = path.join(tmp, 'largo.mp4');
+for (const [f, seg, tam] of [[clip, 2, '640x360'], [clip2, 3, '320x180'], [largo, 14, '320x180']] as const) await ejecutar('ffmpeg', ['-y', '-f', 'lavfi', '-i', `testsrc2=size=${tam}:rate=30`, '-t', String(seg), '-pix_fmt', 'yuv420p', f]);
+const cambiar = (id: string, f: string, nombre = path.basename(f)) => pedir(`/api/proyectos/${id}/medio`, { method: 'PUT', body: fs.readFileSync(f), headers: { 'x-nombre': nombre } });
+const ent2 = path.join(tmp, 'proyectos', p2.id, 'entrada'), trab2 = path.join(tmp, 'proyectos', p2.id, 'trabajo');
+const llamadas = () => fs.readFileSync(path.join(trab2, 'prompts.log'), 'utf8').length;
+const antes = llamadas();
+const malLargo = await cambiar(p2.id, largo);
+ok('clip de 14 s → 400 y la imagen anterior sigue', malLargo.status === 400 && /14\.0 s/.test(malLargo.json.error) && fs.existsSync(path.join(ent2, 'medio.png')) && !fs.existsSync(path.join(ent2, '../entrada_nueva')));
+ok('cambiar por un .txt → 400', (await cambiar(p2.id, clip, 'a.txt')).status === 400);
+ok('imagen → clip: 200', (await cambiar(p2.id, clip)).json?.rehecha === 'preparar');
+d = await esperar(p2.id, (d) => !d.trabajando && faseDe(d, 'preparar').estado === 'esperando');
+ok('solo queda el clip y los comandos locales lo usan', d.medio === 'entrada/medio.mp4' && fs.readFileSync(path.join(trab2, 'usado.txt'), 'utf8') === 'medio.mp4' && !fs.existsSync(path.join(ent2, 'subida.png')));
+ok('el mensaje de la entrada describe el clip', /Clip de 2\.0 s/.test(faseDe(d, 'entrada').mensaje));
+ok('no se llamó a Claude', llamadas() === antes && faseDe(d, 'preparar').rondas === 1);
+await post(`/api/proyectos/${p2.id}/aprobar`);
+await esperar(p2.id, (d) => !d.trabajando && faseDe(d, 'prueba').estado === 'esperando');
+// Con el clip anterior abierto (la web lo está reproduciendo)
+const abierto = fs.openSync(path.join(ent2, 'medio.mp4'), 'r');
+const rc = await cambiar(p2.id, clip2);
+fs.closeSync(abierto);
+ok(`clip → clip en la prueba, con el viejo abierto${rc.json?.error ? ` (${rc.json.error})` : ''}`, rc.status === 200);
+d = await esperar(p2.id, (d) => !d.trabajando && faseDe(d, 'preparar').estado === 'esperando');
+ok('vuelve a «preparar» y «prueba» queda pendiente', d.proyecto.fase_actual === 'preparar' && faseDe(d, 'prueba').estado === 'pendiente' && fs.readFileSync(path.join(ent2, 'RESUMEN.md'), 'utf8').includes('320×180'));
+ok('tras aprobar la prueba ya no se puede cambiar', (await cambiar(p.id, clip)).status === 400);
 await new Promise((r) => setTimeout(r, 1500));
+console.log(fallos ? `${fallos} fallos` : 'todo bien');
 process.exit(fallos ? 1 : 0);

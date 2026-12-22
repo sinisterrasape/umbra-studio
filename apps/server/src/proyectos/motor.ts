@@ -9,7 +9,7 @@ import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, us
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
-import { prepararEntrada, prepararMedio, esLink, EXT_CLIP, EXT_IMAGEN } from '../ingest/entrada.js';
+import { prepararEntrada, prepararMedio, esLink, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
 
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
 
@@ -122,6 +122,68 @@ export async function recibirSubida(id: string, nombre: string, cuerpo: Readable
   db.prepare('UPDATE proyectos SET origen = ?, titulo = CASE WHEN titulo = ? THEN ? ELSE titulo END WHERE id = ?')
     .run(destino, 'Vídeo subido', path.basename(nombre, path.extname(nombre)), id);
   lanzar(id, 'entrada');
+}
+
+const textoMedio = (m: DatosMedio) => m.tipo === 'imagen' ? `Imagen de ${m.ancho}×${m.alto}.` : `Clip de ${m.duracion.toFixed(1)} s, ${m.ancho}×${m.alto}, ${m.fps} fps.`;
+
+/** Archivo de la entrada «medio» que usa el proyecto, relativo a su carpeta (entrada/medio.<ext>), o null. */
+export function medioDe(p: Pick<Proyecto, 'carpeta'>): string | null {
+  const dir = rutas(p).entrada;
+  const f = fs.existsSync(dir) && fs.readdirSync(dir).find((x) => path.parse(x).name === 'medio' && (EXT_IMAGEN.test(path.extname(x)) || EXT_CLIP.test(path.extname(x))));
+  return f ? `entrada/${f}` : null;
+}
+
+/**
+ * Cambia la imagen o el clip de un proyecto (entrada «medio») hasta que se apruebe la prueba. El archivo nuevo se
+ * valida aparte: si no sirve, el proyecto se queda como estaba. Después se repiten solo los comandos locales de la
+ * primera fase (sin Claude) y las fases siguientes vuelven a quedar pendientes.
+ */
+export async function cambiarMedio(id: string, nombre: string, cuerpo: ReadableStream<Uint8Array>): Promise<{ rehecha: string | null }> {
+  const p = proyecto(id);
+  if (!p) throw new Error('No existe el proyecto');
+  const e = cargarEstilo(p.estilo);
+  if (e?.entrada !== 'medio') throw new Error('Este estilo no usa una imagen o un clip');
+  const ed = opcionesEditables(id);
+  if (!ed.editable) throw new Error(ed.motivo);
+  if (borrando.has(id)) throw new Error('El proyecto se está borrando');
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine la fase o cancélala');
+  const ext = path.extname(nombre).toLowerCase();
+  if (!EXT_IMAGEN.test(ext) && !EXT_CLIP.test(ext)) throw new Error('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM');
+  const r = rutas(p);
+  const tmp = path.join(r.raiz, 'entrada_nueva');
+  let destino: string;
+  let datos: DatosMedio;
+  ocupados.add(id);
+  try {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    fs.mkdirSync(tmp, { recursive: true });
+    const subida = path.join(tmp, `subida${ext}`);
+    const { Readable } = await import('node:stream');
+    const { pipeline } = await import('node:stream/promises');
+    await pipeline(Readable.fromWeb(cuerpo as any), fs.createWriteStream(subida));
+    datos = await prepararMedio({ origen: subida, carpeta: tmp, proyectoId: id, carpetaLogs: r.logs });
+    // Fuera lo anterior: si quedaran medio.jpg y medio.mp4 a la vez, los scripts podrían coger el viejo.
+    for (const f of fs.readdirSync(r.entrada)) if (['medio', 'subida'].includes(path.parse(f).name)) fs.rmSync(path.join(r.entrada, f));
+    for (const f of fs.readdirSync(tmp)) fs.renameSync(path.join(tmp, f), path.join(r.entrada, f));
+    destino = path.join(r.entrada, `subida${ext}`);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+    ocupados.delete(id);
+  }
+  db.prepare("UPDATE proyectos SET origen = ?, tipo_origen = 'subida' WHERE id = ?").run(destino, id);
+  emitir(id, 'entrada', 'opciones', { texto: `${EXT_IMAGEN.test(ext) ? 'Imagen nueva' : 'Clip nuevo'}: ${nombre}` });
+  if (fase(id, 'entrada').estado !== 'hecha') { lanzar(id, 'entrada'); return { rehecha: 'entrada' }; }
+  db.prepare("UPDATE fases SET mensaje = ? WHERE proyecto_id = ? AND nombre = 'entrada'").run(textoMedio(datos), id);
+  const primera = fasesDe(e)[1];
+  const f = fase(id, primera);
+  // La primera fase aún no pasó de Claude (límite, sin sesión…): usará el archivo nuevo cuando se reintente.
+  if (usaClaude(e.fases[primera]) && (!f.rondas || !f.etapa || f.etapa === 'claude')) return { rehecha: null };
+  for (const n of fasesDe(e).slice(2)) {
+    db.prepare("UPDATE fases SET estado = 'pendiente', mensaje = NULL, etapa = NULL WHERE proyecto_id = ? AND nombre = ?").run(id, n);
+  }
+  ponerFase(id, primera, { etapa: 'local:0' });
+  lanzar(id, primera, { continuar: true });
+  return { rehecha: primera };
 }
 
 /** Ejecuta una fase en segundo plano (un proyecto no corre dos cosas a la vez). */
@@ -259,7 +321,7 @@ async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEsti
     resume = f.sesion_id;
     const ultimoError = f.estado === 'error' && f.etapa?.startsWith('local') ? `\n\nÚltimo error de los comandos locales:\n${f.mensaje}` : '';
     prompt = o.comentario
-      ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.`
+      ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.${e.entrada === 'medio' ? ' El usuario puede haber cambiado la imagen o el clip: si el cambio tiene que ver con lo que se ve, mira otra vez vista.jpg de la carpeta de entrada.' : ''}`
       : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
     prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
   } else {
@@ -318,7 +380,7 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
   let mensaje: string;
   if (e.entrada === 'medio') {
     const [m] = await Promise.all([prepararMedio(base), preparar]);
-    mensaje = m.tipo === 'imagen' ? `Imagen de ${m.ancho}×${m.alto}.` : `Clip de ${m.duracion.toFixed(1)} s, ${m.ancho}×${m.alto}, ${m.fps} fps.`;
+    mensaje = textoMedio(m);
   } else {
     const [datos] = await Promise.all([prepararEntrada(base), preparar]);
     if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
@@ -353,6 +415,7 @@ function faseActual(id: string): Fase {
 export function aprobar(id: string) {
   const f = faseActual(id);
   if (f.estado !== 'esperando') throw new Error('No hay nada que aprobar ahora');
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera un momento');
   const e = cargarEstilo(proyecto(id)!.estilo)!;
   emitir(id, f.nombre, 'usuario', { texto: '✔ Aprobado' });
   ponerFase(id, f.nombre, { estado: 'hecha', etapa: 'hecha', mensaje: 'Aprobada.' });

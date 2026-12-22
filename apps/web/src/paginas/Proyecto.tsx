@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
+import { VistaArchivo, VistaMedio, esMedio } from '../componentes/Medio';
 import { sonar } from '../sonido';
 import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
 
@@ -83,6 +84,7 @@ export function PaginaProyecto({ id }: { id: string }) {
         ))}
       </ol>
 
+      {d.entrada === 'medio' && <PanelMedio d={d} recargar={cargar} />}
       <PanelOpciones d={d} recargar={cargar} />
 
       {d.proyecto.estado === 'terminado' && (
@@ -136,7 +138,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
       {f.nombre === 'entrada' && f.estado === 'hecha' && (
         <>
           {d.entrada === 'medio'
-            ? <img className="hoja" src={archivo(id, 'entrada/vista.jpg')} alt="Imagen o primer fotograma del clip" />
+            ? <img className="hoja" src={`${archivo(id, 'entrada/vista.jpg')}&v=${encodeURIComponent(d.proyecto.origen + (d.fases[1]?.actualizado ?? ''))}`} alt="Imagen o primer fotograma del clip" />
             : <img className="hoja" src={archivo(id, 'entrada/hoja_fotogramas.jpg')} alt="Fotogramas del vídeo de referencia" />}
           <Documento id={id} ruta="entrada/RESUMEN.md" />
         </>
@@ -168,6 +170,56 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
           {error && <p className="error">{error}</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Imagen o clip que usa el vídeo, a la vista, con la opción de cambiarlo hasta aprobar la prueba (sin gastar tokens). */
+function PanelMedio({ d, recargar }: { d: DetalleProyecto; recargar: () => void }) {
+  const [nuevo, setNuevo] = useState<File | null>(null);
+  const [valido, setValido] = useState(true);
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const [version, setVersion] = useState(() => Date.now());
+  const input = useRef<HTMLInputElement>(null);
+  const cerrar = () => { setNuevo(null); if (input.current) input.current.value = ''; };
+  async function guardar() {
+    if (!nuevo) return;
+    setOcupado(true);
+    setError('');
+    try {
+      await api(`/api/proyectos/${d.proyecto.id}/medio`, { method: 'PUT', body: nuevo, headers: { 'x-nombre': encodeURIComponent(nuevo.name) } });
+      sonar('ok');
+      cerrar();
+      setVersion(Date.now());
+      recargar();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); sonar('error'); }
+    setOcupado(false);
+  }
+  return (
+    <div className="panel">
+      <h3>Imagen o clip del vídeo</h3>
+      {nuevo ? <VistaArchivo archivo={nuevo} onValido={setValido} />
+        : d.medio ? <VistaMedio src={`${archivo(d.proyecto.id, d.medio)}&v=${version}`} nombre={d.medio} />
+          : <p className="suave">Todavía no hay archivo.</p>}
+      <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,video/*" hidden onChange={(e) => {
+        const f = e.target.files?.[0];
+        if (!f) return;
+        if (!esMedio(f)) { setError('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM'); return; }
+        setError(''); setValido(true); setNuevo(f);
+      }} />
+      {nuevo ? (
+        <>
+          <p className="aviso">Se rehace el bucle de vídeo con este archivo, sin gastar tokens. La mezcla y el título no cambian: si ya no encajan, usa «Pedir cambios».</p>
+          <p className="acciones">
+            <button disabled={ocupado || d.trabajando || !valido} onClick={guardar}>{ocupado ? 'Subiendo…' : '✔ Usar este'}</button>{' '}
+            <button className="secundario" disabled={ocupado} onClick={() => { cerrar(); setError(''); }}>Cancelar</button>
+          </p>
+        </>
+      ) : d.opcionesEditables
+        ? <p><button className="secundario" disabled={d.trabajando} title={d.trabajando ? 'Espera a que termine la fase' : ''} onClick={() => input.current?.click()}>✎ Cambiar imagen o clip</button></p>
+        : <p className="suave">{d.opcionesMotivo}</p>}
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }

@@ -33,6 +33,8 @@ export interface DetalleProyecto {
   proyecto: Proyecto; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
   opciones: OpcionesEntrega; opcionesEditables: boolean; opcionesMotivo: string | null; formatos: string[];
   narrador: boolean; campos: CampoOpcion[]; entrada: 'video' | 'medio';
+  /** Imagen o clip que usa el proyecto (entrada/medio.<ext>), solo con entrada «medio» */
+  medio: string | null;
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
 }
 

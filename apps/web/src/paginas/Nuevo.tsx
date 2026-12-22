@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
 import { OpcionesEntregaEditor, camposOk, porDefectoDe, useCatalogo } from '../componentes/OpcionesEntrega';
+import { VistaArchivo, esMedio } from '../componentes/Medio';
 import type { EstiloResumen, OpcionesEntrega, Proyecto } from '../tipos';
 
 const PLATAFORMAS = [/youtube\.com|youtu\.be/, /instagram\.com/, /facebook\.com|fb\.watch/, /tiktok\.com/];
@@ -11,6 +12,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   const [origen, setOrigen] = useState('');
   const [titulo, setTitulo] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
+  const [medioOk, setMedioOk] = useState(true);
   const [arrastrando, setArrastrando] = useState(false);
   const [enviando, setEnviando] = useState('');
   const [error, setError] = useState('');
@@ -30,8 +32,8 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
 
   const esLink = /^https?:\/\//i.test(origen.trim());
   const elegir = (f: File) => {
-    if (medio && !/^(image|video)\//.test(f.type)) { setError('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM'); return; }
-    setError(''); setArchivo(f); setOrigen('');
+    if (medio && !esMedio(f)) { setError('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM'); return; }
+    setError(''); setArchivo(f); setOrigen(''); setMedioOk(true);
   };
   const aviso = esLink && !PLATAFORMAS.some((r) => r.test(origen)) ? 'No es YouTube, Instagram, Facebook ni TikTok: se intentará igualmente con yt-dlp.' : '';
 
@@ -77,6 +79,8 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
           : medio ? <>…o arrastra aquí la imagen o el clip (o haz clic para elegirlo)</> : <>…o arrastra aquí un vídeo (o haz clic para elegirlo)</>}
         <input ref={input} type="file" accept={medio ? 'image/jpeg,image/png,image/webp,video/*' : 'video/*'} hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) elegir(f); }} />
       </div>
+      {medio && archivo && <VistaArchivo archivo={archivo} onValido={setMedioOk} />}
+      {medio && !archivo && origen.trim() && !esLink && <p className="suave">Con una ruta no hay vista previa aquí: la verás en el proyecto. Para verla antes, arrastra el archivo.</p>}
       <label>Título (opcional)</label>
       <input value={titulo} placeholder={medio ? 'Se toma del nombre del archivo si lo dejas vacío' : 'Se toma del vídeo si lo dejas vacío'} onChange={(e) => setTitulo(e.target.value)} />
       <h2>Qué quieres que fabrique</h2>
@@ -84,7 +88,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}
       {error && <p className="error">{error}</p>}
       <p>
-        <button disabled={!!enviando || (!archivo && !origen.trim()) || (medio && esLink) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
+        <button disabled={!!enviando || (!archivo && !origen.trim()) || (medio && (esLink || !medioOk)) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
       </p>
       {estilo && (
         <p className="suave">Fases: {['Entrada (local)', ...estilo.fases.map((f) => `${f.titulo} (${f.modelo ?? 'local'}${f.pausa ? ', con pausa' : ''})`)].join(' → ')}</p>
