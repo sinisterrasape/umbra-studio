@@ -3,7 +3,7 @@
 **Paso actual:** estilos **Stickman** (`DISEÑO.md`, tanda 1): B9, B7, B3 y B10 instalados y probados con Claude simulado. Siguiente: el usuario los prueba uno a uno desde Umbra; con sus correcciones, tanda 2 (B1, B2, B4, B5, B6, B8 con imágenes generadas en local).
 **También pendiente:** Positive Music, paso 5 (E2E con el clip del usuario; la de 1 h, con permiso) y la E2E de 100 vs 100.
 **Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
-- **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (privado) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
+- **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
 ## Qué hay
 - `apps/server/src`: `claude/lanzador.ts` (claude -p, stream-json, --resume, límite y sin sesión), `jobs/cola.ts`
   (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (yt-dlp/archivo, ffprobe, audio, 24 fotogramas
@@ -20,7 +20,7 @@
 - Las fases se lanzan con `--setting-sources user` para que este CLAUDE.md no entre en ellas.
 - Fiel al workflow de la skill: el proyecto lo crea su `nuevo_video.py` (campo `crear` de estilo.json); subtítulos
   de yt-dlp de UN idioma por petición (`<idioma>-orig`, según info.json); PYTHONIOENCODING=utf-8 en todo.
-- `estilos/stickman-b*` + `estilos/_comun/stickman` (motor, plantilla y fases comunes) + `estilos/grupos.json`: una tarjeta que abre su galería (`#/grupo/stickman`). Entrada «idea». Skill en `datos/skills/stickman` (~800 MB, fuera de git): `python scripts/instalar_stickman.py`.
+- `estilos/stickman-b*` + `estilos/_comun/stickman` (motor, plantilla y fases comunes) + `estilos/grupos.json`: una tarjeta que abre su galería (`#/grupo/stickman`). Entrada «idea». Skill en `datos/skills/stickman` (~800 MB, fuera de git): `python scripts/instalar_stickman.py`. Derivado de una skill MIT (`LICENCIA-skill-MIT.txt`).
 - **Opciones de entrega por vídeo** (2026-12-14): formatos, idioma, voz (muestras en datos/muestras) e idiomas
   adicionales; `proyectos/opciones.ts`, `componentes/OpcionesEntrega.tsx`, comandos condicionales en estilo.json y
   `umbra_opciones.json`. Animatomía ya tiene Short 9:16, doblajes, subtítulos y ZIP (skill v1.1).
