@@ -1,9 +1,9 @@
 # ESTADO del MVP
 
-**Paso actual:** estilos **Stickman** (`DISEÑO.md`). El usuario probó B8: las imágenes quietas no parecen un vídeo. Decidió **pasar B8 a personajes 3D animados** (Blender, automático); muestra de 10 s en `datos/pruebas/b8-3d` (`muestra.py`, fuera de git). Siguiente: su visto bueno a la muestra y convertirla en el estilo; B1, B2, B4, B5 y B6, después. Sin probar con Claude real: B7, B3 y B10.
+**Paso actual:** estilos **Stickman** (`DISEÑO.md`). **B8 ya es 3D y automático** (Blender; `stickman-b8/mundo.py` + `kit.py`, y `estudio3d.py`, `pintar.py` y `sonidos.py` en el motor común), probado con Claude simulado y con un mito escrito a mano (Ícaro). Siguiente: el usuario lo prueba desde Umbra con Claude real; después, B1, B2, B4, B5 y B6 (decidir cuáles van en 3D). Sin probar con Claude real: B8, B7, B3 y B10.
 **También pendiente:** Positive Music, paso 5 (E2E con el clip del usuario; la de 1 h, con permiso) y la E2E de 100 vs 100.
 **Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
-- **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
+- **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; Blender; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
 ## Qué hay
 - `apps/server/src`: `claude/lanzador.ts` (claude -p, stream-json, --resume, límite y sin sesión), `jobs/cola.ts`
   (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (links: ficha, y a la vez subtítulos y copia ligera ~360p; ffprobe, audio, 24 fotogramas
@@ -27,7 +27,7 @@
 
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
-  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`), `positive-music.test.ts` (scripts con ffmpeg), `stickman.test.ts` (vídeo real con Claude simulado; necesita la skill e internet). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
+  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`), `positive-music.test.ts` (scripts con ffmpeg), `stickman.test.ts basico|imagenes|3d` (vídeo real con Claude simulado; necesita la skill, internet y Blender). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
 
 ## Pendiente / avisos
 - Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta.

@@ -48,7 +48,9 @@ $programas = @(
   @{ Nombre = 'Git';         Id = 'Git.Git';              Ok = { Tiene git } },
   @{ Nombre = 'Python 3.12'; Id = 'Python.Python.3.12';   Ok = { Tiene-Python } },
   @{ Nombre = 'FFmpeg';      Id = 'Gyan.FFmpeg';          Ok = { (Tiene ffmpeg) -and (Tiene ffprobe) } },
-  @{ Nombre = 'Claude Code'; Id = 'Anthropic.ClaudeCode'; Ok = { Tiene claude } }
+  @{ Nombre = 'Claude Code'; Id = 'Anthropic.ClaudeCode'; Ok = { Tiene claude } },
+  # Dibuja los personajes 3D (Stickman B8 y Animatomía). Unos 400 MB.
+  @{ Nombre = 'Blender';     Id = 'BlenderFoundation.Blender'; Ok = { $env:BLENDER -or (Tiene blender) -or (Test-Path "$env:ProgramFiles\Blender Foundation\Blender *\blender.exe") } }
 )
 # Módulo de Python => paquete de pip
 $modulos = [ordered]@{

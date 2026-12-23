@@ -5,7 +5,8 @@ from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent; TRABAJO = MOTOR.parent
 for p in (TRABAJO, MOTOR): sys.path.insert(0, str(p))
-FORMATOS = ('horizontal', 'vertical'); FPS = 30
+FORMATOS = ('horizontal', 'vertical')
+FPS = json.loads((MOTOR / 'config.json').read_text(encoding='utf8')).get('fps', 30) if (MOTOR / 'config.json').exists() else 30
 TAM = {'horizontal': (1920, 1080), 'vertical': (1080, 1920)}
 COLA = 1.2       # segundos de cierre tras la última palabra
 RITMO = {'tranquilo': 0, 'normal': 8, 'rapido': 18}
@@ -36,15 +37,20 @@ def medir(f):
 def preparar(o):
     estilo = Path(o.estilo).resolve(); datos = Path(os.environ['STICKMAN_DATOS']); sk = datos / 'skills/stickman/directing-stickman-videos'
     if not (sk / 'SKILL.md').exists(): fallo('falta la skill: python scripts/instalar_stickman.py')
-    guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name})
+    guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name, 'fps': json.loads((estilo / 'estilo.json').read_text(encoding='utf8')).get('fps', 30)})
     for f in ('kit.py', 'ESTILO.md', 'ejemplo_escenas.py'): shutil.copy2(estilo / f, (MOTOR if f == 'kit.py' else TRABAJO) / f)
+    if (estilo / 'mundo.py').exists():      # estilo con personajes 3D
+        import estudio3d
+        estudio3d.comprobar(); shutil.copy2(estilo / 'mundo.py', MOTOR)
+    import sonidos
+    sonidos.hacer(MOTOR / 'sonidos')
     if (estilo / 'estilo_imagenes.json').exists(): shutil.copy2(estilo / 'estilo_imagenes.json', MOTOR)
     cat = json.loads((sk / 'assets/b-audio-library/catalog.json').read_text(encoding='utf8'))['assets']
     l = ['# Música y efectos disponibles', '', 'Todo con licencia CC0 o CC-BY; los créditos los escribe el motor.', '', '## Música (`musica` en guion.json)', '']
     ok = lambda a: a['license'].get('commercial_use') and a['license'].get('modifications_allowed') and (sk / 'assets/b-audio-library' / a['path']).exists()
     etq = lambda a: ', '.join(t for t in a.get('tags', []) if t.isascii())[:90]
     l += [f"- `{a['id']}` · {a['title']} · {a['duration']:.0f} s · {etq(a)}" for a in cat if a['id'].startswith('bgm-') and ok(a)]
-    l += ['', '## Efectos (`EFECTOS` en escenas.py)', '']; por = {}
+    l += ['', '## Efectos (`EFECTOS` en escenas.py)', ''] + [f'- `{n}`: {q}' for n, q in sonidos.QUE.items()]; por = {}
     for a in cat:
         if not a['id'].startswith('bgm-') and ok(a) and a['duration'] <= 12: por.setdefault(a['category'], []).append(a)
     for c, v in sorted(por.items()): l.append(f'- **{c}**: ' + ', '.join(f"`{a['id']}` ({a['duration']:.1f} s)" for a in v[:24]))
@@ -128,7 +134,10 @@ def trocear(l, maximo, idioma):
     w = l['palabras']; n = sum(len(p) for g in grupos for p in g); hechos = 0; r = []
     for g in grupos:
         a = w[min(len(w) - 1, round(hechos / n * len(w)))][0] if w and hechos else l['inicio']
-        hechos += sum(len(p) for p in g); r.append({'inicio': round(a, 3), 'fin': 0, 'texto': juntar.join(g), 'destacar': l.get('destacar', [])})
+        ini = []
+        for p in g: ini.append(w[min(len(w) - 1, round(hechos / n * len(w)))][0] if w and hechos else l['inicio']); hechos += len(p)
+        if w and len(w) == sum(map(len, grupos)): k = sum(len(x['tiempos']) for x in r); ini = [x[0] for x in w[k:k + len(g)]]; a = ini[0] if k else a
+        r.append({'inicio': round(a, 3), 'fin': 0, 'texto': juntar.join(g), 'destacar': l.get('destacar', []), 'tiempos': [round(x, 3) for x in ini]})
     for a, b in zip(r, r[1:]): a['fin'] = b['inicio']
     r[-1]['fin'] = round(l['fin'] + .3, 3); return r
 
@@ -192,7 +201,9 @@ def voz(o):
 # ---------- imagen ----------
 def cargar_escenas():
     if not (TRABAJO / 'escenas.py').exists(): fallo('falta escenas.py')
-    kit, esc = importlib.import_module('kit'), importlib.import_module('escenas')
+    kit = importlib.import_module('kit')
+    if hasattr(kit, 'Escenas'): return kit, kit.Escenas()      # 3D: escenas.py se ejecuta dentro de Blender
+    esc = importlib.import_module('escenas')
     if not callable(getattr(esc, 'dibujar', None)): fallo('escenas.py debe definir dibujar(im, t, formato)')
     return kit, esc
 
@@ -238,14 +249,17 @@ def hoja(o):
     from PIL import Image, ImageDraw
     from tiempos import cargar
     f = o.formato or elegidos()[0]; T = cargar(f); kit, esc = cargar_escenas(); tam = tam_de(f, 'baja')
-    ts = [float(x) for x in o.t.split(',')] if o.t else [T.duracion * (i + .5) / 12 for i in range(12)]
-    w = 480 if f == 'horizontal' else 270; h = w * tam[1] // tam[0]; col = 3 if f == 'horizontal' else 6
+    ts = [float(x) for x in o.t.split(',')] if o.t else [T.duracion * (i + .5) / 12 for i in range(12)] if not hasattr(kit, 'rodar') else [T.duracion * (i + .5) / 24 for i in range(24)]
+    for t in ts:
+        if not 0 <= t <= T.duracion: fallo(f'--t {t}: el vídeo dura {T.duracion:.1f} s')
+    if hasattr(kit, 'rodar'): kit.rodar(f, tam, sorted({round(t * FPS) for t in ts}), revisar=not o.t)
+    w = 480 if f == 'horizontal' else 270; h = w * tam[1] // tam[0]; col = (3 if len(ts) <= 12 else 4) if f == 'horizontal' else 6
     out = Image.new('RGB', (col * w, math.ceil(len(ts) / col) * h), 'gray')
     for i, t in enumerate(ts):
-        if not 0 <= t <= T.duracion: fallo(f'--t {t}: el vídeo dura {T.duracion:.1f} s')
         m = fotograma(kit, esc, t, f, tam).resize((w, h), Image.Resampling.LANCZOS); d = ImageDraw.Draw(m)
         d.rectangle((0, 0, 52, 13), fill='black'); d.text((3, 1), f'{t:.2f} s', fill='yellow'); out.paste(m, (i % col * w, i // col * h))
     d = TRABAJO / 'revision'; d.mkdir(exist_ok=True); out.save(d / f'hoja_{f}.png'); print(f'revision/hoja_{f}.png')
+    for x in (kit.avisos(f) if hasattr(kit, 'avisos') else []): print('AVISO:', x)
     for n, x in getattr(kit, 'AVISOS', {}).items(): print(f'AVISO: «{n}» se amplía {x:.1f} veces en el vídeo final y puede verse borroso: baja su tamaño o el zoom, o usa una imagen más cercana (busto)')
 
 
@@ -254,9 +268,14 @@ def catalogo(): return {a['id']: a for a in json.loads((skill() / 'assets/b-audi
 
 
 def recurso(cat, i):
+    if (MOTOR / f'sonidos/{i}.wav').exists(): return MOTOR / f'sonidos/{i}.wav'
     a = cat.get(i)
     if not a: fallo(f'«{i}» no está en recursos.md')
     return skill() / 'assets/b-audio-library' / a['path']
+
+
+def musica_de(esc, f): m = getattr(esc, 'MUSICA', None); return m.get(f) if m else None
+def efectos_de(esc, f): e = getattr(esc, 'EFECTOS', {}); return e.get(f, []) if hasattr(e, 'get') else e
 
 
 def mezclar(f, pista_voz, destino, dur):
@@ -267,13 +286,20 @@ def mezclar(f, pista_voz, destino, dur):
         n = entrada('-i', pista_voz); fil.append(f'[{n}:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,pan=stereo|c0=c0|c1=c0,apad=whole_dur={dur},asplit[v][vk]'); suma.append('[v]')
     nivel = {'suave': -30, 'presente': -25}.get(op['estilo'].get('musica', 'suave'))
     if nivel is not None:
-        if not g.get('musica'): fallo('guion.json: falta «musica» (un id de recursos.md)')
-        n = entrada('-stream_loop', -1, '-i', recurso(cat, g['musica'])); fin = '[mk]' if pista_voz else '[m]'
-        fil.append(f'[{n}:a]atrim=0:{dur},aformat=channel_layouts=stereo,loudnorm=I={nivel if pista_voz else nivel + 8}:TP=-4,aresample=48000,afade=t=in:d=0.6,afade=t=out:st={max(0, dur - 1.8):.3f}:d=1.8{fin}')
+        fin = '[mk]' if pista_voz else '[m]'; lufs = nivel if pista_voz else nivel + 8; tramos = musica_de(esc, f)
+        if tramos:                                   # varias músicas y silencios, elegidos en escenas.py
+            for j, (a, b, i, vol) in enumerate(tramos):
+                b = min(b, dur)
+                if not 0 <= a < b: fallo(f'MUSICA: el tramo {i} ({a:.2f}–{b:.2f} s) no es válido')
+                n = entrada('-stream_loop', -1, '-i', recurso(cat, i)); fil.append(f'[{n}:a]atrim=0:{b - a:.3f},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-4,aresample=48000,volume={max(0, min(2, vol))},afade=t=in:d=0.08,afade=t=out:st={max(0, b - a - (1.2 if b > dur - .1 else .12)):.3f}:d={1.2 if b > dur - .1 else .12},adelay={round(a * 1000)}:all=1[m{j}]')
+            fil.append(''.join(f'[m{j}]' for j in range(len(tramos))) + f'amix=inputs={len(tramos)}:normalize=0:duration=longest{fin}')
+        else:
+            if not g.get('musica'): fallo('guion.json: falta «musica» (un id de recursos.md)')
+            n = entrada('-stream_loop', -1, '-i', recurso(cat, g['musica'])); fil.append(f'[{n}:a]atrim=0:{dur},aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-4,aresample=48000,afade=t=in:d=0.6,afade=t=out:st={max(0, dur - 1.8):.3f}:d=1.8{fin}')
         if pista_voz: fil.append('[mk][vk]sidechaincompress=threshold=0.03:ratio=3:attack=30:release=500[m]')
         suma.append('[m]')
     elif pista_voz: fil.append('[vk]anullsink')
-    ef = getattr(esc, 'EFECTOS', {}); ef = ef.get(f, []) if isinstance(ef, dict) else ef
+    ef = efectos_de(esc, f)
     for k, (t, i, vol) in enumerate(ef):
         if not 0 <= t < dur: fallo(f'EFECTOS: {i} en {t:.2f} s queda fuera del vídeo ({dur:.1f} s)')
         n = entrada('-i', recurso(cat, i)); fil.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={max(0, min(1, vol))},adelay={round(t * 1000)}:all=1[e{k}]'); suma.append(f'[e{k}]')
@@ -291,7 +317,8 @@ def render(o): hacer_video(o.formato, o.calidad, nombre_video(o.formato, o.calid
 
 def hacer_video(f, cal, salida):
     from tiempos import cargar
-    cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS)
+    kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); tam = tam_de(f, cal)
+    if hasattr(kit, 'rodar'): kit.rodar(f, tam, range(n), muestras=12 if cal == 'baja' else 20)
     tmp = TRABAJO / f'out/tmp_{f}_{cal}'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
     hilos = max(1, min(8, (os.cpu_count() or 2) // 3)); paso = max(FPS * 2, math.ceil(n / (hilos * 2)))
     tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4')) for a in range(0, n, paso)]; hechos = 0
@@ -304,6 +331,7 @@ def hacer_video(f, cal, salida):
     pista = TRABAJO / f'voz/voz_{f}.wav'; mezclar(f, pista if narrado() else None, tmp / 'sonido.m4a', dur)
     (TRABAJO / salida).parent.mkdir(parents=True, exist_ok=True)
     ff('-i', tmp / 'imagen.mp4', '-i', tmp / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', dur, '-movflags', '+faststart', TRABAJO / salida)
+    if hasattr(kit, 'rodar') and (cal == 'baja' or narrado()): kit.recoger(f, tam)     # sin narrador, los otros idiomas reutilizan la imagen
     shutil.rmtree(tmp); print(salida, f'{dur:.1f} s')
 
 
@@ -370,22 +398,22 @@ def metadatos_txt(m, creditos):
 
 
 def creditos():
-    g, cat = guion(), catalogo(); _, esc = cargar_escenas(); ids = [g['musica']] if g.get('musica') and opciones()['estilo'].get('musica') != 'no' else []
-    ef = getattr(esc, 'EFECTOS', {})
-    for f in elegidos(): ids += [x[1] for x in (ef.get(f, []) if isinstance(ef, dict) else ef)]
-    r = [cat[i]['license']['attribution'].split('\nLibrary copy')[0] for i in dict.fromkeys(ids) if cat[i]['license'].get('attribution_required')]
+    g, cat = guion(), catalogo(); _, esc = cargar_escenas(); con = opciones()['estilo'].get('musica') != 'no'; ids = []
+    for f in elegidos(): ids += ([x[2] for x in musica_de(esc, f) or []] or [g['musica']] * bool(g.get('musica'))) * con + [x[1] for x in efectos_de(esc, f)]
+    r = [cat[i]['license']['attribution'].split('\nLibrary copy')[0] for i in dict.fromkeys(ids) if i in cat and cat[i]['license'].get('attribution_required')]
     return '\n\n'.join((['Música y efectos (recortados y mezclados):'] + r) if r else [])
 
 
 def empaquetar(o):
-    op = opciones(); z = TRABAJO / 'out/Entrega_Final.zip'; cred = creditos(); m = leer('metadatos.json')
+    op = opciones(); z = TRABAJO / 'out/Entrega_Final.zip'; cred = creditos(); m = leer('metadatos.json'); kit, _ = cargar_escenas(); corto = hasattr(kit, 'rodar')     # con subtítulos de pocas palabras, el .srt lleva la frase entera
+    if corto: kit.recoger()
     with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as h:
         for c, i in op['idiomas'].items():
             for f in elegidos():
                 n = 'video' if f == 'horizontal' else 'short'
                 if i['principal']:
                     h.write(TRABAJO / nombre_video(f, 'alta'), f"{i['carpeta']}/{n}.mp4", zipfile.ZIP_STORED)
-                    h.writestr(f"{i['carpeta']}/{n}.srt", srt(leer(f'voz/tiempos_{f}.json')['subtitulos']))
+                    h.writestr(f"{i['carpeta']}/{n}.srt", srt(leer(f'voz/tiempos_{f}.json')['lineas' if corto else 'subtitulos']))
                 else:
                     if i[f] and narrado(): h.write(TRABAJO / f'out/doblajes/{c}_{n}.m4a', f"{i['carpeta']}/{n}_audio.m4a", zipfile.ZIP_STORED)
                     if i[f] and not narrado(): h.write(TRABAJO / f'out/idiomas/{c}_{n}.mp4', f"{i['carpeta']}/{n}.mp4", zipfile.ZIP_STORED)

@@ -252,7 +252,7 @@ demás (duración, idioma, voz, formatos, idiomas adicionales).
 
 1. ✔ **Tanda 1:** base común + B9 (pizarra), B7 (píxeles), B3 (televisión antigua) y B10 (escenas de la vida). Se dibujan con
    código, sin servicios de imagen.
-2. **Tanda 2:** ✔ B8 (mitología griega) con la fase «Imágenes». Tras la prueba del usuario, B1, B2, B4, B5 y B6 con la misma fase.
+2. **Tanda 2:** ✔ B8 (mitología griega), en 3D y sin imágenes a mano. Después, B1, B2, B4, B5 y B6: decidir en cada uno si va en 3D o con la fase «Imágenes».
 3. **Tanda 3:** A1–A10. Necesitan clips de vídeo: decidir con el usuario entre modelo local y servicio de pago.
 
 **Plataforma (genérico):** `"entrada": "idea"` (tema, guion, link o vídeo); `"grupo"` + `estilos/grupos.json`; `"skill": "{datos}/…"`
@@ -268,7 +268,7 @@ prepara cada imagen (o dice por qué no sirve) y deja `resultado` con la huella 
 continúa hasta tenerlas todas; se pueden cambiar hasta aprobar la prueba y «Rehacer» la repite sin Claude. Sin API: Flow no tiene
 una oficial, la de Gemini cobra por imagen y automatizar la web arriesga la cuenta del usuario. En Stickman, los personajes se
 piden en láminas de 1–4 poses sobre magenta; `motor/imagenes.py` recorta y separa. `estilo_imagenes.json` de cada estilo tiene
-los textos y las láminas de referencia. En B8 las opciones se cierran al aprobar el guion, porque las imágenes dependen de ellas.
+los textos y las láminas de referencia. Hoy no la usa ningún estilo de la galería; la mantiene probada `apps/server/test/estilo-imagenes`.
 
 **Idiomas:** con narrador, cada idioma adicional lleva audio doblado y .srt, encajados en los tiempos del original. Sin narrador
 (B10 por defecto) lleva su propio vídeo con el texto traducido. Los rótulos dibujados en las escenas no se traducen.
@@ -277,4 +277,12 @@ los textos y las láminas de referencia. En B8 las opciones se cierran al aproba
 - **Ritmo de imágenes:** en los estilos con imágenes a mano se eligen los *segundos por imagen* (2–10, por defecto 3) y Umbra enseña el total
   y los días de Flow gratis. En `estilo.json`, un campo `numero` con `total` (`de`, `nombre`, `al_dia`). El motor exige entre el 85 % y el 100 %.
 - **Movimiento real:** el usuario descarta las imágenes quietas para B8 y elige **personajes 3D animados** hechos en Blender (esqueleto por
-  código, contorno negro y color plano, cámara y luces reales), sin trabajo a mano. Primero una muestra; con su visto bueno se hace el estilo.
+  código, contorno negro y color plano, cámara y luces reales), sin trabajo a mano. Aprobó la prueba de 30 s («integrarlo»).
+
+### Estilos 3D (B8, 2026-12-22)
+- **Quién hace qué:** Claude escribe `escenas.py`, que se ejecuta dentro de Blender (`pintar.py`), una vez por formato: `PLANOS`, `EFECTOS`, `MUSICA`, `ROTULOS`.
+  `mundo.py` (del estilo) da personajes, gestos, objetos, 7 lugares, 6 cielos y 13 tomas de cámara; `kit.py` es su guía. `estudio3d.py` (común) reparte el render
+  en 2–3 procesos, sigue donde iba si se corta, y añade el acabado y los subtítulos por palabra. El resto del motor no cambia.
+- **Ganchos:** `ESTILO.md` obliga a empezar por el clímax, rebobinar, un plano cada 1,5–2,5 s, un giro cada 5–8 s, silencio en el clímax y pregunta final.
+- **Avisos automáticos** en la hoja: planos largos, primer corte tardío, nadie en cuadro, decorado o personaje que tapa, mano que no llega. Imagen vacía → error.
+- `"fps"` en `estilo.json` (24 en B8; 30 si falta). Los efectos de `sonidos.py` los genera el motor: sin licencias.
