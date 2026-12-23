@@ -1,0 +1,26 @@
+// Gráfico anotado: ejes finos sobre papel, una línea que crece y notas manuscritas que cuentan qué pasó.
+import { H, TAU, W, clamp, elige, eo, lerp, seg } from './base.js';
+import { paso } from './gpu.js';
+import { E, LIN, PL, R, SU, taller } from './taller.js';
+export * from './base.js';
+export * from './taller.js';
+export const K = taller({
+  pal: { papel: '#f6f2e8', tinta: '#24221e', claro: '#fffdf6', oscuro: '#24221e', rojo: '#c0392b', naranja: '#dd7a3a', amarillo: '#e6b84a', verde: '#4a8a62', azul: '#2f6a9a', morado: '#7a5a92', rosa: '#e4a498', marron: '#8a6a4c', gris: '#a49e90', piel: '#e4b898', pelo: '#3a302a' },
+  ancho: 0, borde: null, mano: 0, relleno: 'plano', trazo: 'plano', volumen: false, fuente: '"IBM Plex Sans", "Segoe UI", sans-serif', titulo: '"Libre Baskerville", Georgia, serif', pesoTitulo: 700, acabado: [paso.papel(.1, 1), paso.vineta(.12, .5)],
+});
+export const { forma, linea, en, recorta, camara, capa, pantalla, nitido, texto, mide, objeto, persona, flecha, globo, transicion, color, PAL, cam } = K;
+export const empezar = K.empezar, acabar = K.acabar;
+export const hoja = () => K.forma(R(-W, -H, W * 3, H * 3), 'papel');
+/** Zona del gráfico según el formato. */
+export const ZONA = elige([170, 230, 1590, 590], [150, 470, 850, 740]);
+/** Ejes: ejes({ x: [desde, hasta], y: [desde, hasta], marcasX: [[valor, 'texto']…], marcasY, zona }, u) → g con g.p(x, y) → [px, py]. */
+export function ejes(o, u = 1) { const [x, y, w, h] = o.zona ?? ZONA, p = (a, b) => [x + (a - o.x[0]) / (o.x[1] - o.x[0]) * w, y + h - (b - o.y[0]) / (o.y[1] - o.y[0]) * h], z = o.size ?? elige(36, 38); for (const [b, s] of o.marcasY ?? []) { const q = p(o.x[0], b)[1]; K.linea(LIN([x, q], [x + w * eo(u), q]), { w: 1.6, color: 'gris', alfa: b === o.y[0] ? 1 : .5 }); K.texto(s, x - 18, q + z * .34, z, { align: 'right', color: 'gris', alfa: u, peso: 700 }); } for (const [a, s] of o.marcasX ?? []) { const q = p(a, o.y[0]); K.linea(LIN(q, [q[0], q[1] + 12]), { w: 2, color: 'tinta', alfa: u }); K.texto(s, q[0], q[1] + 16 + z, z, { align: 'center', color: 'tinta', alfa: u, peso: 700 }); } K.linea(LIN([x, y + h], [x + w * eo(u), y + h]), { w: 3 }); return { p, x, y, w, h, o }; }
+/** Serie: serie(g, [[x, y]…], u, { color, w, puntos: true, area, tono: (valor) => color }). Devuelve el extremo actual [px, py, valor]. */
+export function serie(g, d, u, o = {}) { if (u <= 0) return null; const n = (d.length - 1) * clamp(u), k = Math.floor(n), P_ = d.slice(0, k + 1), f = n - k; if (k < d.length - 1) P_.push([lerp(d[k][0], d[k + 1][0], f), lerp(d[k][1], d[k + 1][1], f)]); const q = P_.map(([a, b]) => g.p(a, b)), fin = q[q.length - 1]; if (o.area) K.forma(PL([...q, [fin[0], g.y + g.h], [q[0][0], g.y + g.h]]), o.area, { alfa: .22 }); if (q.length > 1) K.linea(LIN(...q), { w: o.w ?? 6, color: o.color ?? 'tinta' }); if (o.puntos) P_.slice(0, k + 1).forEach(([, b], i) => { K.forma(E(q[i][0], q[i][1], o.radio ?? 8), o.tono?.(b) ?? 'papel'); K.linea(E(q[i][0], q[i][1], o.radio ?? 8), { w: 3, color: o.color ?? 'tinta' }); }); if (u < 1) K.forma(E(fin[0], fin[1], 13), o.punta ?? 'rojo'); return [...fin, P_[P_.length - 1][1]]; }
+/** Barras: barras(g, [[x, valor, color, texto]…], u, { ancho }). */
+export const barras = (g, d, u, o = {}) => d.forEach(([a, b, col, s], i) => { const k = eo(seg(u, i / d.length * .7, i / d.length * .7 + .3)), [x, y0] = g.p(a, g.o.y[0]), y1 = g.p(a, b)[1], w = o.ancho ?? g.w / d.length * .6, h = (y0 - y1) * k; if (k <= 0) return; K.forma(R(x - w / 2, y0 - h, w, h), col ?? 'azul'); if (s) K.texto(s, x, y0 - h - 18, o.size ?? elige(50, 48), { align: 'center', peso: 700, alfa: seg(k, .7, 1) }); });
+/** Nota a mano con círculo y curva hasta el punto: nota(g, [x, y] del dato, 'texto', dx, dy, u, { color }). */
+export function nota(g, d, s, dx, dy, u, o = {}) { if (u <= 0) return; const [x, y] = g.p(...d), z = o.size ?? elige(64, 66), col = o.color ?? 'rojo', X = x + dx, Y = y + dy; K.linea(SU(Array.from({ length: 13 }, (_, i) => { const a = -1.6 + i / 11.6 * TAU; return [x + Math.cos(a) * 26 * (1 + i * .012), y + Math.sin(a) * 24]; })), { w: 4.5, color: col, u: seg(u, 0, .35) }); const l = Math.hypot(dx, dy) || 1; K.linea(SU([[x + dx / l * 32, y + dy / l * 32], [x + dx * .5 + dy * .14, y + dy * .5 - dx * .06], [X - (o.lado === 'fin' ? -10 : 10) * 0, Y + (dy < 0 ? 14 : -z * .85)]]), { w: 3.5, color: col, u: seg(u, .3, .6) }); String(s).split('\n').forEach((q, i, l_) => K.texto(q, X, Y + (dy < 0 ? (i - l_.length + 1) : i) * z * .92, z, { font: 'Caveat, cursive', peso: 700, color: col, align: o.align ?? 'center', u: seg(u, .5 + i * .15, .85 + i * .15) })); }
+/** Banda vertical para un periodo. */
+export const banda = (g, a, b, s, u, col = 'amarillo') => { if (u <= 0) return; const x0 = g.p(a, g.o.y[0])[0], x1 = g.p(b, g.o.y[0])[0]; K.forma(R(x0, g.y, (x1 - x0) * eo(u), g.h), col, { alfa: .24 }); if (s) K.texto(s, (x0 + x1) / 2, g.y + 44, 38, { align: 'center', color: 'marron', alfa: seg(u, .5, 1), peso: 700 }); };
+export const titulo = (s, sub, u, o = {}) => { const x = o.x ?? elige(170, 70), y = o.y ?? elige(120, 260), z = o.size ?? elige(76, 82); K.texto(s, x, y, z, { titulo: true, u, max: elige(1600, 960) }); if (sub) K.texto(sub, x, y + (o.baja ?? elige(56, 60)), elige(38, 40), { color: 'gris', alfa: seg(u, .5, 1), peso: 700 }); };

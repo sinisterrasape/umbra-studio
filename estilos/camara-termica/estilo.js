@@ -1,0 +1,32 @@
+// Cámara térmica: se dibuja en grises (blanco = calor) y se colorea del violeta al amarillo; lecturas y comparación con lo visible.
+import { H, W, clamp, elige, eo, imagen, lerp } from './base.js';
+import { paso } from './gpu.js';
+import { LIN, PL, R, taller } from './taller.js';
+export * from './base.js';
+export * from './taller.js';
+export const K = taller({
+  pal: { papel: '#1a1a1a', tinta: '#000000', claro: '#ffffff', oscuro: '#101010', rojo: '#c0c0c0', naranja: '#a8a8a8', amarillo: '#e8e8e8', verde: '#4a4a4a', azul: '#3a3a3a', morado: '#585858', rosa: '#d0d0d0', marron: '#505050', gris: '#707070', piel: '#f0f0f0', pelo: '#a0a0a0' },
+  ancho: 0, borde: null, mano: 0, relleno: 'plano', trazo: 'plano', volumen: false, fuente: '"IBM Plex Sans", "Segoe UI", sans-serif', titulo: '"IBM Plex Sans", "Segoe UI", sans-serif', peso: 700, pesoTitulo: 700,
+  acabado: [{ guarda: false, f: `vec3 f(vec2 c,vec3 l){float a=0.;for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)a+=lu(im(c+vec2(float(i),float(j))*3.2));a/=25.;a=clamp(a+(h1(floor(c/3.)+floor(t*12.))-.5)*.03,0.,1.);vec3 k=vec3(.02,.01,.10);k=mix(k,vec3(.20,.04,.45),smoothstep(0.,.22,a));k=mix(k,vec3(.60,.08,.52),smoothstep(.18,.42,a));k=mix(k,vec3(.93,.27,.25),smoothstep(.38,.6,a));k=mix(k,vec3(1.,.66,.12),smoothstep(.56,.8,a));k=mix(k,vec3(1.,.98,.78),smoothstep(.78,1.,a));return k;}` }, paso.brillo(.8, 14, .3), paso.vineta(.25, .45)],
+});
+export const { forma, linea, en, recorta, camara, capa, pantalla, nitido, texto, mide, objeto, persona, flecha, globo, transicion, color, PAL, cam } = K;
+export const empezar = K.empezar, acabar = K.acabar;
+/** Grados → gris que verá la cámara. Ajusta el rango con RANGO.min y RANGO.max. */
+export const RANGO = { min: 0, max: 40 };
+export const calor = (g) => { const k = Math.round(clamp((g - RANGO.min) / (RANGO.max - RANGO.min)) * 255); return `rgb(${k},${k},${k})`; };
+/** Mancha de calor difusa: foco(x, y, r, grados, fuerza). */
+export const foco = (x, y, r, g, a = 1) => { const c = K.c, d = c.createRadialGradient(x, y, 0, x, y, r), k = calor(g).slice(4, -1); d.addColorStop(0, `rgba(${k},${a})`); d.addColorStop(1, `rgba(${k},0)`); c.fillStyle = d; c.fillRect(x - r, y - r, r * 2, r * 2); };
+/** Cuerpo con calor: el pecho y la cabeza arden, las manos menos. fn dibuja la silueta (persona, objeto…). */
+export function cuerpo(fn, x, y, h, o = {}) { const c = K.c; cuerpo.g ??= (() => { const q = document.createElement('canvas'); q.width = W; q.height = H; return q.getContext('2d'); })(); const g = cuerpo.g; g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, W, H); K.dibujaEn(g, () => { fn(); }); g.globalCompositeOperation = 'source-in'; const d = g.createLinearGradient(0, y - h, 0, y); d.addColorStop(0, calor(o.cabeza ?? 35)); d.addColorStop(.3, calor(o.pecho ?? 34)); d.addColorStop(.6, calor(o.pecho ? o.pecho - 3 : 30)); d.addColorStop(1, calor(o.pies ?? 23)); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = d; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-atop'; const m = g.createRadialGradient(x, y - h * .62, 0, x, y - h * .62, h * .2); m.addColorStop(0, `${calor((o.pecho ?? 34) + 3).replace('rgb', 'rgba').replace(')', ',.9)')}`); m.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = m; g.fillRect(0, 0, W, H); K.pantalla(() => c.drawImage(g.canvas, 0, 0)); }
+/** Casa térmica: casa(x, y, w, h, { fuga: 0–1, dentro: °C, fuera: °C, ventanas: °C }). (x, y) = pie. */
+export function casa(x, y, w, h, o = {}) { const f = o.fuga ?? 1, fu = o.fuera ?? 5, de = o.dentro ?? 22, m = (k) => calor(lerp(fu, de, k)); K.forma(R(x - w / 2, y - h, w, h), m(.22 + f * .22)); K.forma(PL([[x - w * .58, y - h], [x + w * .58, y - h], [x, y - h * 1.55]]), m(.2 + f * .55)); foco(x, y - h * 1.2, w * .4, lerp(fu, de, .95), f * .9); K.forma(R(x + w * .2, y - h * 1.6, w * .1, h * .36), m(1)); foco(x + w * .25, y - h * 1.7, w * .18, de + 14, .95 * f); const n = o.n ?? 3; for (let j = 0; j < 2; j++) for (let i = 0; i < n; i++) { if (j === 1 && i === 1) continue; const wx = x - w / 2 + w * (i + .5) / n, wy = y - h * (.94 - j * .46), ww = w / n * .56, hh = h * .3; foco(wx, wy + hh / 2, ww * 1.5, de + 6, f * .8); K.forma(R(wx - ww / 2, wy, ww, hh), m(.45 + f * .6)); K.linea(LIN([wx, wy], [wx, wy + hh]), { w: 7, color: m(.35) }); } K.forma(R(x - w * .09, y - h * .42, w * .18, h * .42), m(.35 + f * .4)); foco(x, y, w * .16, de + 4, f * .8); }
+/** Todo lo que va encima de la imagen térmica (nítido y en color normal). */
+export const encima = (fn) => K.nitido(fn);
+/** Barra de temperatura. */
+export const barra = () => encima(() => { const x = W - elige(110, 90), y = elige(150, 330), h = elige(620, 620), c = K.c, g = c.createLinearGradient(0, y + h, 0, y); [['#05031a', 0], ['#330a73', .2], ['#991485', .4], ['#ed4540', .6], ['#ffa81f', .8], ['#fffac7', 1]].forEach(([q, k]) => g.addColorStop(k, q)); c.fillStyle = g; c.fillRect(x, y, 34, h); K.linea(R(x, y, 34, h), { w: 2.5, color: '#fff' }); K.texto(`${RANGO.max}°`, x + 17, y - 22, 42, { align: 'center', color: '#fff', libre: true }); K.texto(`${RANGO.min}°`, x + 17, y + h + 50, 42, { align: 'center', color: '#fff', libre: true }); });
+/** Lectura en cruz sobre un punto: lectura(x, y, 21.4, u, { texto, dx, dy }). */
+export const lectura = (x, y, g, u, o = {}) => { if (u > 0) encima(() => { const e = eo(clamp(u * 2)); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) K.linea(LIN([x + a * 14, y + b * 14], [x + a * 44 * e, y + b * 44 * e]), { w: 4, color: '#fff' }); const s = `${g.toFixed(1).replace('.', ',')} °C`, z = o.size ?? elige(64, 64), X = x + (o.dx ?? 66), Y = y + (o.dy ?? -40), w = K.mide(s, z) + 36; K.forma(R(X, Y - z, w, z * 1.36, 10), '#0a0614', { alfa: .8 * e }); K.texto(s, X + 18, Y - z * .02, z, { color: '#fff', alfa: e, libre: true }); if (o.texto) K.texto(o.texto, X + 18, Y + z * .98, z * .66, { color: '#fff', alfa: e, borde: '#0a0614', wb: 8 }); }); };
+/** Titular nítido. */
+export const titular = (s, x, y, size, u, o = {}) => encima(() => K.texto(s, x, y, size, { titulo: true, color: '#fff', align: 'center', borde: '#0a0614', wb: size * .16, alfa: clamp(u * 2), tracking: -size * .02, ...o }));
+/** Cortina hacia la imagen normal: visible(x del corte, () => dibujo en color normal). Lo que quede a la derecha de x se ve normal. */
+export const visible = (x, fn) => encima(() => { if (x < W) { K.recorta(PL([[x + 60, 0], [W + 200, 0], [W + 200, H], [x - 60, H]]), fn); K.linea(LIN([x + 60, 0], [x - 60, H]), { w: 7, color: '#fff' }); } });

@@ -1,0 +1,10 @@
+// Ejemplo del API (copia la forma, no la historia): cómo llega una carta a su destino.
+import { M, T, cam, cartel, clamp, claves, eio, elige, lerp, marcador, red, seg, vuela } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .2, 'papel', .4], [T[1].inicio + .2, 'clic', .4], [T[2].inicio + .2, 'clic', .4], [T[3].inicio + .2, 'papel', .4]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), k = (n) => eio(clamp(n)), cam = claves(t, [[a, 0], [b - .2, 0], [b + 1.2, 1], [c - .2, 1], [c + 1.2, 2], [d - .2, 2], [d + 1.4, 3]]), P_ = [[-5, 2, elige(4, 4), 40], [0, 0, elige(4, 4), 48], [6, -1.6, elige(4.2, 4.4), 42], [0, 0, elige(7.6, 8.4), 58]], i = Math.min(2, Math.floor(cam)), f = cam - i, q = P_[i].map((n, j) => lerp(n, P_[i + 1][j], f));
+  M.fotograma(() => { vuela([q[0], q[1]], q[2], { el: q[3], az: lerp(-14, 10, cam / 3), sube: elige(-.03, .02) });
+    red([{ color: 'verde', u: t > d ? 1 : .5, paradas: [[-9, -6], [-4, -3, t > d ? 'Avión' : '', { lado: 'der' }], [0, 0], [3, 4, t > d ? 'Tren' : '', { lado: 'der' }], [9, 6]] }, { color: 'morado', u: t > d ? 1 : .6, paradas: [[-10, 5], [-5, 5, t > d ? 'Oficina' : '', { lado: 'abajo' }], [0, 0], [2, -5, t > d ? 'Aduana' : '', { lado: 'der' }], [8, -7]] }, { color: 'rojo', u: claves(t, [[a + .3, 0], [b, .3], [b + 1.2, .5], [c, .52], [c + 1.6, 1]]), trenes: 3, paradas: [[-8, 3, 'Tu casa', { lado: 'abajo', nudo: true }], [-5, 2, 'Buzón', { lado: 'arriba' }], [-2.6, 1.4, 'Furgoneta', { lado: 'abajo' }], [0, 0, 'Centro', { nudo: true, lado: 'arriba' }], [3, -.6, 'Cartero', { lado: 'abajo' }], [6, -2, 'Destino', { lado: 'der', nudo: true }]] }], { rio: [[-18, -4], [-3, -4], [3, 2], [18, 2]], zonas: [[0, 0, 3.4, 'amarillo']] });
+    if (t > b && t < c + .4) cartel('Clasificación', 0, 1.9, ['rojo', 'verde', 'morado'], seg(t, b + 1, b + 1.6), { w: 3.6 }); });
+  marcador(t < b ? [['Línea', '1'], ['Paradas', '6']] : t < c ? [['Cartas', '40 000'], ['por', 'hora']] : [['Día', t < d ? '2' : '3'], ['Paradas', t < d ? '5' : '6']], seg(t, a + .4, a + 1.2));
+}

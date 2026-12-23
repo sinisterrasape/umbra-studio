@@ -1,0 +1,11 @@
+// Ejemplo del API (copia la forma, no la historia): la sombra de una torre.
+import { E, K, M, R, T, base, ciudad, claves, dato, eio, elige, eo, lerp, marca, parque, proyecta, seg, sol, torre } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .2, 'papel', .3], [T[1].inicio + .2, 'clic', .4], [T[2].inicio + .2, 'papel', .3], [T[3].inicio + .2, 'pop', .3]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), h = claves(t, [[a, 9], [b, 10.5], [c - .1, 11.5], [c + 2.2, 18.2], [d, 18.2], [d + 1.2, 13]]), z = eio(seg(t, b - .2, b + 1.2)), q = eio(seg(t, d - .2, d + 1.2)), enP = (x, zz) => Math.abs(x + 3.2) < 2 && Math.abs(zz - 1.1) < 2.1, tt = 5.6 * eo(seg(t, b + .1, b + 1.2)) * (1 - q * .62); let p = [0, 0], pp = [0, 0];
+  M.fotograma(() => {
+    M.camara({ mira: [lerp(0, -1, z), lerp(.6, 1.2, z), 0], az: 26 + t * 2.4, el: lerp(36, 32, z), cabe: lerp(elige(9, 8.6), elige(6.2, 6.4), z), sube: elige(-.02, .02), lado: elige(.1, 0) }); base();
+    ciudad({ u: seg(t, a, a + 1.6), alto: (x, zz, k) => (enP(x, zz) || (Math.abs(x - 1) < 1.3 && Math.abs(zz) < 1.3) ? null : k * .75) }); if (tt > 0) torre(1, 0, 1.3, tt, 'naranja'); proyecta('plaza', -3.2, 1.1, 3.7, 3.9, (w, k) => { K.forma(R(0, 0, w, k, 30), t > c && t < d + .8 ? 'azul' : 'verde', { alfa: .75 }); for (let i = 1; i < 5; i++) K.linea(E(w / 2, k / 2, w * .1 * i), { w: 5, color: 'claro', alfa: .4 }); }); parque(-3.2, 1.1, 3.2, 3.4, 22, seg(t, a + 1, a + 2)); p = M.punto(1, tt, 0); pp = M.punto(-3.2, .4, 1.1);
+  }, sol(h));
+  const x = elige(110, 540), y = elige(330, 330), al = { align: elige('left', 'center') }; if (t < b) dato('La plaza', 'sol todo el día', x, y, seg(t, a + .8, a + 1.6), { ...al, size: elige(130, 150), color: 'verde' }); else if (t < c) { dato('180 m', 'el nuevo edificio', x, y, seg(t, b + .5, b + 1.2), { ...al, color: 'naranja' }); } else if (t < d) { dato(`${Math.floor(h)}:${String(Math.floor(h % 1 * 6) * 10).padStart(2, '0')}`, 'la plaza se queda a oscuras', x, y, 1, { ...al, max: elige(560, 900), color: 'azul' }); marca('sin sol', pp, seg(t, c + 1.6, c + 2.2), { dx: elige(-60, 40), dy: elige(150, 230) }); } else dato('70 m', 'y vuelve la luz', x, y, seg(t, d + .6, d + 1.3), { ...al, color: 'verde' });
+}

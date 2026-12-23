@@ -88,5 +88,19 @@
     "descripcion": "Maquetas, islas, bloques y libros que se abren: mundos pequeños en tres dimensiones.",
     "miniatura": "isla-poligonal/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "instrumentos",
+    "nombre": "Instrumentos",
+    "descripcion": "Cámara térmica, satélite, rayos X, láser y microscopio: ver lo que no se ve.",
+    "miniatura": "camara-termica/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "datos",
+    "nombre": "Datos y mapas",
+    "descripcion": "Mapas, rutas, simulaciones y gráficos: cifras que se entienden.",
+    "miniatura": "mapa-explicado/miniatura.jpg",
+    "categoria": true
   }
 ]
