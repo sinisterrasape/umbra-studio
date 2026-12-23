@@ -1,12 +1,13 @@
 @echo off
 rem Arranca la plataforma en esta ventana y abre el navegador cuando esta lista.
 rem Si ya estaba abierta, solo abre el navegador. Cerrar esta ventana apaga la plataforma (no se pierde nada).
+rem Con "auto" (inicio con Windows, scripts\inicio_automatico.ps1) no abre el navegador.
 rem Antes de arrancar comprueba las herramientas e instala solo las que falten (scripts\instalar.ps1).
 title Umbra Studio by ShadowYield Networks
 cd /d "%~dp0"
 curl.exe -s -o nul http://localhost:4317/api/salud
 if %errorlevel%==0 (
-  start "" http://localhost:4317
+  if not "%~1"=="auto" start "" http://localhost:4317
   exit /b 0
 )
 set "UMBRA_PATH=%TEMP%\umbra-path.txt"
@@ -24,7 +25,7 @@ if errorlevel 1 (
   exit /b 1
 )
 if not exist node_modules\playwright-core call npm install
-start "" /b node apps\server\scripts\abrir-navegador.mjs
+if not "%~1"=="auto" start "" /b node apps\server\scripts\abrir-navegador.mjs
 call npm start
 echo.
 echo La plataforma se ha detenido. Pulsa una tecla para cerrar esta ventana.
