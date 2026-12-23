@@ -8,7 +8,7 @@
   "preview_urls": false,
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   // database_id se rellena al crear la base con «wrangler d1 create umbra» (no es un secreto).
-  "d1_databases": [{ "binding": "DB", "database_name": "umbra", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migraciones" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "umbra", "database_id": "8fd35fc8-1a67-4531-babf-e16fded8b3b6", "migrations_dir": "migraciones" }],
   "r2_buckets": [{ "binding": "VIDEOS", "bucket_name": "umbra-videos" }],
   "triggers": { "crons": ["17 * * * *"] }
   // Secretos (wrangler secret put): ADMIN_CORREO, NODO_CLAVE, NODO_ACCESO_ID, ACCESO_EQUIPO, ACCESO_AUD.
