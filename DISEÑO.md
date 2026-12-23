@@ -281,8 +281,12 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 
 ### Estilos 3D (B8, 2026-12-22)
 - **Quién hace qué:** Claude escribe `escenas.py`, que se ejecuta dentro de Blender (`pintar.py`), una vez por formato: `PLANOS`, `EFECTOS`, `MUSICA`, `ROTULOS`.
-  `mundo.py` (del estilo) da personajes, gestos, objetos, 7 lugares, 6 cielos y 13 tomas de cámara; `kit.py` es su guía. `estudio3d.py` (común) reparte el render
+  `mundo.py` (del estilo) da personajes, gestos, objetos, 7 lugares, 6 cielos y 19 tomas de cámara; `kit.py` es su guía. `estudio3d.py` (común) reparte el render
   en 2–3 procesos, sigue donde iba si se corta, y añade el acabado y los subtítulos por palabra. El resto del motor no cambia.
-- **Ganchos:** `ESTILO.md` obliga a empezar por el clímax, rebobinar, un plano cada 1,5–2,5 s, un giro cada 5–8 s, silencio en el clímax y pregunta final.
-- **Avisos automáticos** en la hoja: planos largos, primer corte tardío, nadie en cuadro, decorado o personaje que tapa, mano que no llega. Imagen vacía → error.
+- **Ganchos:** `ESTILO.md` obliga a empezar por el clímax, rebobinar, un plano cada 1,5–2,5 s, un giro cada 5–8 s, silencio en el clímax y pregunta final. La historia
+  sigue seis piezas (gancho, quién, obstáculo, una sola regla, tentación, caída); cada línea puede llevar `tono`, que cambia de verdad la voz.
+- **Sonido automático:** `Montaje.sonido()` recorre la escena sin dibujarla y apunta pasos, alas y transformaciones en su instante; `ambiente_sonoro` pone mar,
+  viento, fuego, pájaros o tormenta. `pista_efectos` mezcla todos en un WAV estéreo, así que caben cientos.
+- **Imagen:** `Congela` + ficha de presentación, líneas de velocidad, impacto, gris, desenfoque de cine, caras con sonrisa, dientes, lágrimas y sudor; aire y pájaros en todos los planos.
+- **Avisos automáticos** en la hoja: planos largos, primer corte tardío, nadie en cuadro, decorado o personaje que tapa, mano que no llega, toma repetida, pocas tomas distintas, pocos efectos, música que no para. Imagen vacía → error.
 - `"fps"` en `estilo.json` (24 en B8; 30 si falta). Los efectos de `sonidos.py` los genera el motor: sin licencias.

@@ -87,8 +87,16 @@ class Escenas:
         def get(s, f, x=None): return s.fn(f)
     SOLO = {'latigo': ('latigo', .42), 'zoom': ('latigo', .42), 'destello': ('golpe', .38)}
     def _efectos(s, f):
-        d = _datos(f); r = [tuple(x) for x in d['efectos']]
+        d = _datos(f); r = [tuple(x) for x in d['efectos']]; ya = {}; n = {}
+        for t, i, vol, lugar in sorted(d.get('foley', [])):          # pasos, alas, transformaciones: a su tiempo, sin amontonarse
+            if t - ya.get(i, -9) < .09: continue
+            ya[i] = t; k = n[i] = n.get(i, -1) + 1
+            if i == 'paso': i = f"kenney-impact-footstep-{ {'costa': 'snow', 'bosque': 'grass'}.get(lugar, 'concrete')}-00{(k * 3) % 5}"
+            r.append((t, i, vol))
+        for a, b, x, *q in d['rotulos']:
+            if q: r.append((a, 'golpe' if q[0] == 'enorme' else 'golpe_suave', .4))
         for t, e, dur in d['cortes']:
+            if e == 'congela': r += [(t, 'owlish-home-202-camera-camera-01', .7), (t, 'golpe_suave', .5)]
             if e == 'rebobina': r.append((t, 'rebobinado', .55))
             elif e in s.SOLO: r.append((max(0, t - (.12 if e != 'destello' else 0)), *s.SOLO[e]))
         return r
@@ -96,6 +104,8 @@ class Escenas:
     def EFECTOS(s): return s._Por(s._efectos)
     @property
     def MUSICA(s): return s._Por(lambda f: _datos(f)['musica'])
+    @property
+    def AMBIENTE(s): return s._Por(lambda f: _datos(f).get('ambiente', []))
     planos = 0
     def dibujar(s, im, t, f):
         d = _carpeta(f, im.size); n = round(t * _fps()); p = d / f'{n:06d}.jpg'
@@ -104,8 +114,8 @@ class Escenas:
         s.planos = s.planos + 1 if not q and np.asarray(im.convert('L').resize((48, 27))).std() < 6 else 0
         if s.planos > 5: raise ValueError('la imagen se queda vacía (un solo color): la cámara está dentro o pegada a un objeto')
         im = _acabado(im, q, n)
-        for a, b, texto in _datos(f)['rotulos']:
-            if a <= t < b: _rotulo(im, texto, t - a, b - t)
+        for a, b, texto, *tipo in _datos(f)['rotulos']:
+            if a <= t < b: {'ficha': _ficha, 'enorme': _enorme}.get(tipo[0] if tipo else '', _rotulo)(im, texto, t - a, b - t)
         return im
 
 
@@ -114,6 +124,10 @@ class Escenas:
 def _vin(tam): y, x = np.mgrid[-1:1:tam[1] * 1j, -1:1:tam[0] * 1j]; return Image.fromarray((np.clip((np.hypot(x * .85, y * .85) - .6) / .75, 0, 1) ** 1.5 * 110).astype(np.uint8))
 def _acabado(im, q, n):
     w, h = im.size
+    if q.get('congela'): k = q['congela'] - 1; im = _amplia(im, 1.03 + .05 * min(1, k / 1.2)); im = ImageEnhance.Color(im).enhance(1.25)
+    if q.get('golpe'):
+        g = q['golpe']; R = np.random.default_rng(n); im = _amplia(im, 1 + .07 * g); r_, v_, a_ = im.split(); k = max(1, round(w * .012 * g)); im = Image.merge('RGB', (ImageChops.offset(r_, k, 0), v_, ImageChops.offset(a_, -k, 0))); im = ImageChops.offset(im, *(int(x) for x in R.integers(-k, k + 1, 2))); im = ImageEnhance.Contrast(im).enhance(1 + .5 * g)
+    if q.get('gris'): im = ImageEnhance.Color(im).enhance(1 - min(1, q['gris']))
     if q.get('latigo'): k = max(2, round(w * .09 * q['latigo'])); im = im.resize((max(2, w // k * 2), h), Image.Resampling.BOX).resize((w, h), Image.Resampling.BICUBIC)
     if q.get('zoom'):
         z = im
@@ -124,9 +138,22 @@ def _acabado(im, q, n):
         r, g, b = im.split(); k = max(1, w // 240); im = ImageEnhance.Color(Image.merge('RGB', (ImageChops.offset(r, k, 0), g, ImageChops.offset(b, -k, 0)))).enhance(.45); a = np.asarray(im).astype(np.int16); R = np.random.default_rng(n)
         a = a + R.integers(-26, 27, (h // 2 + 1, w // 2 + 1, 1)).repeat(2, 0).repeat(2, 1)[:h, :w]; a[::4] -= 22; y = (n * 47) % h; a[y:y + h // 14] += 46; im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)); _flechas(im)
     im.paste((8, 6, 16), (0, 0), _vin(im.size))
+    if q.get('lineas'): im.paste((255, 255, 255), (0, 0), _lineas(im.size, n // 2 % 4, round(min(1, q['lineas']) * 10)))
+    if q.get('congela'):
+        from PIL import ImageDraw
+        ImageDraw.Draw(im).rectangle((0, 0, w - 1, h - 1), outline='white', width=max(3, round(min(w, h) * .022))); k = 1 - (q['congela'] - 1) / .16
+        if k > 0: im = Image.blend(im, Image.new('RGB', im.size, 'white'), .9 * k)
     if q.get('destello'): im = Image.blend(im, Image.new('RGB', im.size, (255, 250, 236)), min(1, q['destello']))
     if q.get('negro'): im = Image.blend(im, Image.new('RGB', im.size, (6, 5, 10)), min(1, q['negro']))
     return im
+def _amplia(im, e): w, h = im.size; a, b = w * (1 - 1 / e) / 2, h * (1 - 1 / e) / 2; return im.resize((w, h), Image.Resampling.BICUBIC, box=(a, b, w - a, h - b))
+@lru_cache(maxsize=48)
+def _lineas(tam, v, k):
+    """Líneas de velocidad que apuntan al centro (cómic)."""
+    from PIL import ImageDraw
+    w, h = tam; m = Image.new('L', tam); d = ImageDraw.Draw(m); R = np.random.default_rng(40 + v); L_ = math.hypot(w, h)
+    for _ in range(70): a = R.uniform(0, 6.28); g = R.uniform(.002, .011); r = R.uniform(.33, .47) * (1.35 - .35 * k / 10); d.polygon([(w / 2 + math.cos(a) * r * w, h / 2 + math.sin(a) * r * h), *[(w / 2 + math.cos(a + s * g) * L_, h / 2 + math.sin(a + s * g) * L_) for s in (-1, 1)]], fill=round(23 * k))
+    return m.filter(ImageFilter.GaussianBlur(max(.6, h / 900)))
 def _flechas(im):
     from PIL import ImageDraw
     d = ImageDraw.Draw(im); u = min(im.size) * .075; cx, cy = im.width / 2, im.height / 2
@@ -150,6 +177,20 @@ def _cabe(ts, px, ancho): w = sum(_palabra(t, px, BLANCO)[2] for t in ts) + roun
 def _rotulo(im, texto, desde, queda):
     px = _cabe((texto.upper(),), round(min(im.size) * .078), im.width * .88); k = max(0, 1 - desde / .18)
     _fila(im, [(texto.upper(), BLANCO, 1 + .6 * round(k * k * 6) / 6, 1)], im.width / 2, im.height * (.17 if im.width > im.height else .15), px, min(1, desde / .06, queda / .2))
+
+
+def _ficha(im, texto, desde, queda):
+    """Presentación de un personaje: 'Nombre|una línea que lo define', sobre una banda que entra de lado."""
+    from PIL import ImageDraw
+    w, h = im.size; nom, _, que = texto.partition('|'); m = min(w, h); px = _cabe((nom.upper(),), round(m * .125), w * .60); p2 = _cabe((que.upper(),), round(m * .052), w * .62) if que else 0
+    an = max(_palabra(nom.upper(), px, BLANCO)[2], _palabra(que.upper(), p2, BLANCO)[2] if que else 0) + m * .16; k = max(0, 1 - desde / .16) ** 2 + max(0, 1 - queda / .12) ** 2; x = w * .05 - k * (an + w * .1); y = h * (.58 if w > h else .56); al = px * 1.12; d = ImageDraw.Draw(im); s = m * .035
+    for dx, dy, c in ((m * .014, m * .014, (22, 14, 26)), (0, 0, ORO)): d.polygon([(x + s + dx, y - al * .72 + dy), (x + an + s + dx, y - al * .72 + dy), (x + an + dx, y + al * .40 + dy), (x + dx, y + al * .40 + dy)], fill=c)
+    _fila(im, [(nom.upper(), BLANCO, 1, 1)], x + s / 2 + an / 2, y + px * .16, px)
+    if que: d.polygon([(x + s * 1.6, y + al * .44), (x + an * .96, y + al * .44), (x + an * .96 - s * .7, y + al * .44 + p2 * 1.7), (x + s * .9, y + al * .44 + p2 * 1.7)], fill=(22, 14, 26)); _fila(im, [(que.upper(), BLANCO, 1, 1)], x + s / 2 + an / 2, y + al * .44 + p2 * 1.22, p2)
+def _enorme(im, texto, desde, queda):
+    """Una palabra o un número gigante en el centro (cuenta atrás, revelación)."""
+    px = _cabe((texto.upper(),), round(min(im.size) * .30), im.width * .80); k = max(0, 1 - desde / .14)
+    _fila(im, [(texto.upper(), ORO, 1 + .7 * round(k * k * 6) / 6, 1)], im.width / 2, im.height * .46, px, min(1, desde / .05, queda / .12))
 
 
 def acabar(im, t, f, tam, sub):

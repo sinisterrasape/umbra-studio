@@ -9,6 +9,8 @@ FORMATOS = ('horizontal', 'vertical')
 FPS = json.loads((MOTOR / 'config.json').read_text(encoding='utf8')).get('fps', 30) if (MOTOR / 'config.json').exists() else 30
 TAM = {'horizontal': (1920, 1080), 'vertical': (1080, 1920)}
 COLA = 1.2       # segundos de cierre tras la última palabra
+# «tono» de una línea del guion: (ritmo %, tono Hz, volumen %) que se suman a la voz elegida.
+TONOS = {'tension': (-9, -7, 0), 'susurro': (-12, -10, -28), 'energia': (12, 9, 8), 'triste': (-14, -8, -8), 'epico': (-4, -12, 10), 'ironia': (2, 6, 0)}
 RITMO = {'tranquilo': 0, 'normal': 8, 'rapido': 18}
 SIN_ESPACIOS = ('ja',)
 
@@ -68,15 +70,17 @@ def guion():
         if not ls: fallo(f'guion.json: falta «{f}.lineas»')
         for i, x in enumerate(ls):
             if not str(x.get('texto', '')).strip(): fallo(f'guion.json: {f}, línea {i} sin texto')
+            if x.get('tono') and x['tono'] not in TONOS: fallo(f"guion.json: {f}, línea {i}: el tono «{x['tono']}» no existe; hay: {', '.join(TONOS)}")
     return g
 
 
-async def _tts(texto, voz, ritmo, mp3):
+async def _tts(texto, voz, ritmo, mp3, tono=None):
     import edge_tts
+    r, p, v = TONOS.get(tono, (0, 0, 0))
     for n in range(3):
         try:
             palabras = []; audio = bytearray()
-            async for m in edge_tts.Communicate(texto, voz, rate=f'{ritmo:+d}%', boundary='WordBoundary').stream():
+            async for m in edge_tts.Communicate(texto, voz, rate=f'{ritmo + r:+d}%', pitch=f'{p:+d}Hz', volume=f'{v:+d}%', boundary='WordBoundary').stream():
                 if m['type'] == 'audio': audio += m['data']
                 elif m['type'] == 'WordBoundary': palabras.append([m['offset'] / 1e7, (m['offset'] + m['duration']) / 1e7, m['text']])
             if not audio: raise RuntimeError('sin audio')
@@ -86,17 +90,17 @@ async def _tts(texto, voz, ritmo, mp3):
             await asyncio.sleep(2 * (n + 1))
 
 
-def hablar(frases, voz, ritmo):
+def hablar(frases, voz, ritmo, tonos=None):
     """[(wav, duración, palabras)] de cada frase, sin silencios en los extremos. Se guarda en caché por texto, voz y ritmo."""
     cache = TRABAJO / 'voz/cache'; cache.mkdir(parents=True, exist_ok=True)
-    claves = [hashlib.sha1(f'2|{voz}|{ritmo}|{t}'.encode()).hexdigest()[:16] for t in frases]
+    tonos = list(tonos or [None] * len(frases)); claves = [hashlib.sha1((f'2|{voz}|{ritmo}|{t}' + (f'|{q}{TONOS[q]}' if q else '')).encode()).hexdigest()[:16] for t, q in zip(frases, tonos)]
     async def todo():
         turno = asyncio.Semaphore(4)
-        async def una(t, k):
+        async def una(t, k, q):
             async with turno:
-                w = await _tts(t, voz, ritmo, cache / f'{k}.mp3')
+                w = await _tts(t, voz, ritmo, cache / f'{k}.mp3', q)
                 (cache / f'{k}.json').write_text(json.dumps(w, ensure_ascii=False), encoding='utf8')
-        await asyncio.gather(*[una(t, k) for t, k in dict(zip(frases, claves)).items() if not (cache / f'{k}.json').exists()])
+        await asyncio.gather(*[una(t, k, q) for k, (t, q) in dict(zip(claves, zip(frases, tonos))).items() if not (cache / f'{k}.json').exists()])
     asyncio.run(todo()); r = []
     for t, k in zip(frases, claves):
         w = json.loads((cache / f'{k}.json').read_text(encoding='utf8')); wav = cache / f'{k}.wav'
@@ -167,7 +171,7 @@ def voz(o):
         ls, meta = g[f]['lineas'], objetivo(f); base = RITMO[op['estilo'].get('ritmo', 'normal')]
         pausas = [max(0, float(x.get('pausa', .4))) for x in ls]
         def intentar(r):
-            h = hablar([x['texto'] for x in ls], op['voz'], r) if narrado() else [lectura(x['texto']) for x in ls]
+            h = hablar([x['texto'] for x in ls], op['voz'], r, [x.get('tono') for x in ls]) if narrado() else [lectura(x['texto']) for x in ls]
             return h, sum(d for _, d, _ in h) + .4 + COLA
         h, hablado = intentar(base); total = hablado + sum(pausas[:-1])
         if narrado() and abs(total / meta - 1) > .06:
@@ -175,7 +179,7 @@ def voz(o):
             aj = max(-8, min(8, round((hablado / max(5, meta - sum(pausas[:-1])) - 1) * 100)))
             if aj: h, hablado = intentar(base + aj)
         libre = meta - hablado; suma = sum(pausas[:-1])
-        if suma: k = max(.4, min(2.2 if narrado() else 4, libre / suma)); pausas = [p * k for p in pausas]
+        if suma: k = max(.8 if narrado() else .4, min(2.2 if narrado() else 4, libre / suma)); pausas = [p * k for p in pausas]
         t = .4; out = []; trozos = []
         for x, (wav, d, w), p in zip(ls, h, pausas):
             l = {'texto': x['texto'], 'inicio': round(t, 3), 'fin': round(t + d - (.2 if wav else 0), 3), 'palabras': [[round(a + t, 3), round(b + t, 3), z] for a, b, z in w], 'destacar': x.get('destacar', [])}
@@ -278,6 +282,25 @@ def musica_de(esc, f): m = getattr(esc, 'MUSICA', None); return m.get(f) if m el
 def efectos_de(esc, f): e = getattr(esc, 'EFECTOS', {}); return e.get(f, []) if hasattr(e, 'get') else e
 
 
+def ambientes_de(esc, f): a = getattr(esc, 'AMBIENTE', None); return a.get(f) if a else []
+
+
+def pista_efectos(ef, cat, dur, destino):
+    """Todos los efectos en un solo WAV estéreo: caben cientos (pasos, alas…) y cada uno cae un poco a un lado."""
+    import numpy as np, wave
+    pista = np.zeros((int(dur * 48000) + 1, 2), dtype=np.float32); hechos = {}
+    for k, (t, i, vol) in enumerate(ef):
+        if not 0 <= t < dur: fallo(f'EFECTOS: {i} en {t:.2f} s queda fuera del vídeo ({dur:.1f} s)')
+        if i not in hechos:
+            r = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', str(recurso(cat, i)), '-f', 'f32le', '-ac', '2', '-ar', '48000', '-'], capture_output=True)
+            if r.returncode: fallo(f'no se puede leer el efecto {i}: {r.stderr[-300:]}')
+            hechos[i] = np.frombuffer(r.stdout, dtype=np.float32).reshape(-1, 2)
+        a = int(t * 48000); x = hechos[i][:max(0, len(pista) - a)]; p = .28 * math.sin(k * 2.4) * (.4 if vol > .45 else 1); pista[a:a + len(x)] += x * max(0, min(1, vol)) * np.float32([1 - p, 1 + p])
+    destino.parent.mkdir(parents=True, exist_ok=True); m = float(np.abs(pista).max()); pista = np.tanh(pista * .9) / .9 if m > 1 else pista
+    with wave.open(str(destino), 'wb') as h: h.setnchannels(2); h.setsampwidth(2); h.setframerate(48000); h.writeframes((np.clip(pista, -1, 1) * 32000).astype(np.int16).tobytes())
+    return destino
+
+
 def mezclar(f, pista_voz, destino, dur):
     """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py."""
     g, op, cat = guion(), opciones(), catalogo(); _, esc = cargar_escenas(); ent = []; fil = []; suma = []
@@ -299,14 +322,14 @@ def mezclar(f, pista_voz, destino, dur):
         if pista_voz: fil.append('[mk][vk]sidechaincompress=threshold=0.03:ratio=3:attack=30:release=500[m]')
         suma.append('[m]')
     elif pista_voz: fil.append('[vk]anullsink')
-    ef = efectos_de(esc, f)
-    for k, (t, i, vol) in enumerate(ef):
-        if not 0 <= t < dur: fallo(f'EFECTOS: {i} en {t:.2f} s queda fuera del vídeo ({dur:.1f} s)')
-        n = entrada('-i', recurso(cat, i)); fil.append(f'[{n}:a]aresample=48000,aformat=channel_layouts=stereo,volume={max(0, min(1, vol))},adelay={round(t * 1000)}:all=1[e{k}]'); suma.append(f'[e{k}]')
+    for k, (a, b, i, lufs) in enumerate(ambientes_de(esc, f)):       # el sonido del lugar, siempre muy por debajo
+        b = min(b, dur); n = entrada('-stream_loop', -1, '-i', recurso(cat, i)); fil.append(f'[{n}:a]atrim=0:{b - a:.3f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-9,aresample=48000,afade=t=in:d=0.2,afade=t=out:st={max(0, b - a - .25):.3f}:d=0.25,adelay={round(a * 1000)}:all=1[b{k}]'); suma.append(f'[b{k}]')
+    ef = efectos_de(esc, f); wav = destino.with_name(destino.stem + '_efectos.wav')
+    if ef: n = entrada('-i', pista_efectos(ef, cat, dur, wav)); suma.append(f'[{n}:a]')
     if not suma: entrada('-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo'); fil.append('[0:a]anull[z]'); suma.append('[z]')
     fil.append(f"{''.join(suma)}amix=inputs={len(suma)}:normalize=0:duration=longest,apad=whole_dur={dur},atrim=0:{dur},alimiter=limit=0.89:level=0[a]")
     destino.parent.mkdir(parents=True, exist_ok=True)
-    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino)
+    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino); wav.unlink(missing_ok=True)
 
 
 def nombre_video(f, calidad): return f"out/{'video' if f == 'horizontal' else 'short'}{'_baja' if calidad == 'baja' else ''}.mp4"
@@ -371,7 +394,7 @@ def doblar(o):
             T = leer(f'voz/tiempos_{f}.json'); ls = lineas_de(c, f); orig = T['lineas']
             sub = [{'inicio': a['inicio'], 'fin': a['fin'], 'texto': t} for a, t in zip(orig, ls)]
             if i[f] and narrado():
-                ritmo = RITMO[opciones()['estilo'].get('ritmo', 'normal')]; h = hablar(ls, i['voz'], ritmo); trozos = []
+                ritmo = RITMO[opciones()['estilo'].get('ritmo', 'normal')]; h = hablar(ls, i['voz'], ritmo, [x.get('tono') for x in guion()[f]['lineas']]); trozos = []
                 for k, (wav, d, _) in enumerate(h):
                     hueco = (orig[k + 1]['inicio'] if k + 1 < len(orig) else T['duracion'] - .1) - orig[k]['inicio'] - .05
                     if d > hueco:
@@ -399,7 +422,7 @@ def metadatos_txt(m, creditos):
 
 def creditos():
     g, cat = guion(), catalogo(); _, esc = cargar_escenas(); con = opciones()['estilo'].get('musica') != 'no'; ids = []
-    for f in elegidos(): ids += ([x[2] for x in musica_de(esc, f) or []] or [g['musica']] * bool(g.get('musica'))) * con + [x[1] for x in efectos_de(esc, f)]
+    for f in elegidos(): ids += ([x[2] for x in musica_de(esc, f) or []] or [g['musica']] * bool(g.get('musica'))) * con + [x[1] for x in efectos_de(esc, f)] + [x[2] for x in ambientes_de(esc, f)]
     r = [cat[i]['license']['attribution'].split('\nLibrary copy')[0] for i in dict.fromkeys(ids) if i in cat and cat[i]['license'].get('attribution_required')]
     return '\n\n'.join((['Música y efectos (recortados y mezclados):'] + r) if r else [])
 

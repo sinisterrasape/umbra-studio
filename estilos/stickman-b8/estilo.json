@@ -27,12 +27,16 @@
    "unidad": "s",
    "min": 10,
    "max": 300,
-   "por_defecto": 30,
-   "ayuda": "Aproximada: manda la voz. Cada minuto de vídeo tarda unos 20 minutos en dibujarse entre la prueba y la entrega; para empezar, 30 s.",
+   "por_defecto": 45,
+   "ayuda": "Aproximada: manda la voz. Cada minuto de vídeo tarda unos 20 minutos en dibujarse entre la prueba y la entrega. Para una historia con giros, 45 s o más.",
    "sugerencias": [
     {
      "valor": 30,
      "texto": "30 s"
+    },
+    {
+     "valor": 45,
+     "texto": "45 s"
     },
     {
      "valor": 60,

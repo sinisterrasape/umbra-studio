@@ -27,7 +27,11 @@ La plataforma sustituye el flujo de la skill: no uses sus scripts de voz, su `au
    Escribe los números como deban leerse. `pausa` es el silencio después de la línea (más largo donde la acción se vea sola).
 5. `dibujo`: acción concreta con principio y consecuencia, posible con el kit del estilo. Nada de «aparece un icono».
 6. Datos y cifras: solo si puedes respaldarlos con el material o con una fuente que hayas consultado. Si no, no los des como hechos.
-7. Actualiza `ESTADO.md` en pocas líneas.
+7. Con narrador, una línea puede llevar `"tono"`: `tension`, `susurro`, `energia`, `triste`, `epico` o `ironia` (cambia ritmo, altura y volumen de la voz). Úsalo donde
+   cambie la emoción, no en todas. Las demás, sin `tono`.
+8. **Relee como espectador** antes de terminar: ¿la primera línea obliga a seguir?, ¿hay un giro o una pregunta nueva cada 5–8 s?, ¿se entiende a quién le importa y qué
+   puede perder?, ¿sobra alguna línea? Corrige lo que falle.
+9. Actualiza `ESTADO.md` en pocas líneas.
 
 **No ejecutes la voz:** al terminar tú, la plataforma genera la voz real, mide los tiempos y crea `guion_para_aprobar.md`, que es lo que verá el
 usuario. Termina con un resumen de 3 líneas.

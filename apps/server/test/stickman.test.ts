@@ -141,6 +141,7 @@ if (toca('3d')) {
   ok('prueba 3D en baja: vídeo y Short', fase(d, 'prueba').entregables.length === 2 && fase(d, 'prueba').entregables.every((e: any) => e.existe));
   const m = JSON.parse(fs.readFileSync(path.join(tq, 'revision/montaje_horizontal.json'), 'utf8'));
   ok('montaje con rebobinado, latigazo y efectos', m.cortes.some((c: any) => c[1] === 'rebobina') && m.cortes.some((c: any) => c[1] === 'latigo') && m.efectos.length > 2);
+  ok('sonidos automáticos: pasos y ambiente del lugar', m.foley.some((x: any) => x[1] === 'paso') && m.ambiente.length > 0);
   ok('los fotogramas sueltos se borran', !fs.existsSync(path.join(tq, 'out/cuadros/horizontal_960')));
   await post(`${url}/aprobar`);
   d = await esperar((d) => d.proyecto.estado === 'terminado', 900000, q.id);

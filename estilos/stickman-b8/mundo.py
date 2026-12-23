@@ -36,7 +36,7 @@ class Onda:
     def __init__(s): s.c, s.r, s.ramp, s.bor, s.tipo, s.ultimo = [], [], [], [], 'oro', None
     def pon(s, radio=0, centro=None, tipo='oro'):
         if (radio, centro, tipo) == s.ultimo: return
-        s.ultimo = (radio, centro, tipo)
+        s.ultimo = (radio, centro, tipo); radio > 0 and suena(id(s), True, 'cambio_' + tipo, .5, True)
         for r in s.r: r.outputs[0].default_value = radio if radio > 0 else -9
         if centro is not None:
             for c in s.c: c.inputs[1].default_value = centro
@@ -99,6 +99,16 @@ def vacio(n, padre=None): o = bpy.data.objects.new(n, None); DESTINO[0].objects.
 
 # ---------- personajes: miran a +X con giro=0 ----------
 CADERA, HOMBRO, MUSLO, BRAZO = .62, 1.12, .335, .30
+def _mezcla(a, b, k): x, y = [[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in (a, b)]; return '#' + ''.join(f'{round(mez(p, q, k)):02x}' for p, q in zip(x, y))
+def _boca(n, padre, color):
+    """Boca con dientes y lengua; la forma 'r' la curva: 1 sonríe, −1 se entristece."""
+    bm = bmesh.new(); bola(bm, (0, 0, 0), (.03, .06, .05)); o = obj(n + 'Boca', bm, color, padre, .008); todo = [o]
+    for c, t, col in (((.014, 0, .030), (.022, .044, .013), '#ffffff'), ((.012, 0, -.026), (.022, .034, .018), '#e8705f')): bm = bmesh.new(); bola(bm, c, t); todo.append(obj(n + 'Diente', bm, mat(col, True), o, 0))
+    for x in todo:
+        x.shape_key_add(name='Base'); k = x.shape_key_add(name='r'); k.slider_min = -1
+        for v in k.data: y, z = v.co.y, v.co.z; v.co.z = z * (.30 if z > 0 else 1) + .052 * (y / .06) ** 2 - .018; v.co.y = y * 1.35
+    o['partes'] = 1; o_partes[o.name] = todo; return o
+o_partes = {}
 class Figura:
     def __init__(s, n, pelo='#5a3220', tunica='#fff0d8', banda='#c8322b', barba=0, corona=None, capa=None, escala=1, piel='#fff1e6', peinado='melena', alas=None, cuernos=False, hocico=False, ciclope=False, casco=None):
         antes = ONDA[0]; s.onda = ONDA[0] = Onda(); n0 = len(NUEVOS); s.nombre, s.escala, s.giro = n, escala, 0; FIGURAS.append(s)
@@ -129,7 +139,10 @@ class Figura:
         if hocico:
             bm = bmesh.new(); bola(bm, (.22, 0, -.10), (.16, .15, .115)); obj(n + 'Hocico', bm, PIEL, K, .014)
             bm = bmesh.new(); [bola(bm, (.368, y, -.055), (.012, .018, .014), 2) for y in (-.05, .05)]; obj(n + 'Nariz', bm, OJO, K, 0)
-        bm = bmesh.new(); bola(bm, (0, 0, 0), (.03, .06, .05)); s.boca = obj(n + 'Boca', bm, BOCA, K, .008); s.boca.location = (s.bx, 0, s.bz)
+        s.boca = _boca(n, K, BOCA); s.boca.location = (s.bx, 0, s.bz); s.gotas = []
+        for y in (-1, 1):
+            if not hocico and not ciclope: bm = bmesh.new(); bola(bm, (.198, .152 * y, -.055), (.012, .040, .024), 2); o = obj(n + 'Mejilla', bm, mat(_mezcla(piel, '#ff6f61', .42)), K, 0); o.rotation_euler = (0, 0, 0)
+            for tipo in 'ls': bm = bmesh.new(); bola(bm, (0, 0, 0), (.016, .016, .020), 2); bola(bm, (0, 0, .020), (.009, .009, .016), 2); s.gotas.append((obj(n + 'Gota', bm, mat('#8fdcff', True), K, .006), y, tipo))
         R = random.Random(n); bm = bmesh.new(); largo = {'corto': .25, 'melena': 1, 'coletas': .8, 'largo': 2.1}.get(peinado, 0); fino = [('REMESH', dict(mode='VOXEL', use_smooth_shade=True, voxel_size=.014)), ('SMOOTH', dict(iterations=5))]
         if peinado != 'calvo': bola(bm, (-.10, 0, .07), (.27, .285, .275), 3)
         if peinado == 'serpientes':
@@ -245,13 +258,23 @@ class Figura:
         par = .08 if quieto and (t * .9 + fa * .37) % 2.9 < .11 else 1; ojo = min(g.ojo, par) if g.susto < .5 else g.ojo; su = max(0, g.susto)
         for o, y in s.ojos: o.scale = (1, mez(1, 1.25, su), max(.06, ojo) * mez(1, 1.35, su)); o.location = (.236 if len(s.ojos) > 1 else .243, y, .035)
         for o, y, z in s.cejas: o.location = (.236, y, .125 + z + .05 * su - .02 * max(0, g.ceja)); o.rotation_euler = (.45 * g.ceja * (1 if y > 0 else -1 if y < 0 else 0), 0, 0)
-        b = g.boca + (.30 * (.5 + .5 * math.sin(t * 17) * math.sin(t * 7.3)) if g.habla else 0); s.boca.scale = (1, mez(.9, 1.05, b), max(.12, b * .95))
+        b = g.boca + (.30 * (.5 + .5 * math.sin(t * 17) * math.sin(t * 7.3)) if g.habla else 0); so = max(-1, min(1, g.sonrisa)); s.boca.scale = (1, mez(.9, 1.05, b), max(.12 + .40 * abs(so), b * .95))
+        for i, o in enumerate(o_partes[s.boca.name]): o.data.shape_keys.key_blocks['r'].value = so; o.hide_render = i > 0 and b < (.22 if so > .3 else .55)
+        for o, y, tipo in s.gotas:
+            v = g.llora if tipo == 'l' else g.suda; q = (t * (.75 if tipo == 'l' else .55) + (.5 if y > 0 else 0)) % 1; o.hide_render = v <= 0
+            if v > 0: a, z = (.115, mez(-.01, -.20, q)) if tipo == 'l' else (.195, mez(.13, -.04, q)); o.location = (math.sqrt(max(0, .262 ** 2 - z * z - a * a)), a * y, z); o.scale = (v * (1.15 - .4 * abs(2 * q - 1)),) * 3
+        if s.alas: suena((s.nombre, 'alas'), math.floor((t - 0) * 9 / 2 / pi) if abs(g.alas) > .05 and g.viento > .8 else 0, 'aleteo', .30)
         for o, y in s.alas: o.rotation_euler = (y * (g.alas + quieto * .04 * math.sin(t * 2)), 0, y * -.25)
         return s
     def camina(s, seg, de, a, dur, corre=False):
         """Va de un punto a otro (x, y) en «dur» segundos, con pasos que no resbalan; antes y después, quieto."""
         de, a = Vector((de[0], de[1])), Vector((a[0], a[1])); d = a - de; v = d.length / dur / s.escala; k = max(0, min(1, seg / dur)); p = de + d * k; r = dict(x=p.x, y=p.y, giro=math.degrees(math.atan2(d.y, d.x)))
-        if 0 <= seg < dur and v > .02: r.update(paso(seg, v, corre))
+        if 0 <= seg < dur and v > .02:
+            r.update(paso(seg, v, corre)); DU = .42 if corre else .60; T_ = min(.5 if corre else .95, .62 / (v * DU)); u = d.normalized()
+            for l, f in (('I', 0), ('D', .5)):
+                n = math.floor(seg / T_ + f); suena((s.nombre, l), n, 'paso', .55 if corre else .32)
+                if corre:                               # polvo en cada pisada
+                    q = (seg / T_ + f - n) * T_ / .38; c = de + d * max(0, (n - f) * T_ / dur); _polvo((c.x - u.x * .1, c.y - u.y * .1, .04), q, s.escala)
         else: r.update(gesto('quieto'))
         return r
 def paso(t, v, corre=False):
@@ -264,8 +287,14 @@ def paso(t, v, corre=False):
     w = 2 * pi * t / T_; b = -.30 * math.cos(w)
     if corre: return dict(pies=pies, manos={'I': (.10 + b, .24, .82 + .16 * b), 'D': (.10 - b, -.24, .82 - .16 * b)}, alto=-.05 + .05 * math.cos(2 * w + 2.4), incl=.22, lado=.05 * math.sin(w), tela=(-.5 + .4 * math.sin(2 * w), .4 * math.sin(w)), cab=(0, -.15, 0), viento=.6)
     return dict(pies=pies, manos={'I': (.02 + b, .22, .70 + .10 * abs(b)), 'D': (.02 - b, -.22, .70 + .10 * abs(b))}, alto=-.035 + .028 * math.cos(2 * w + .9), incl=.07, lado=.035 * math.sin(w), tela=(-.25 + .3 * math.sin(2 * w), .35 * math.sin(w)), cab=(0, -.05, 0), viento=.3)
-BASE = dict(x=0, y=0, z=0, giro=0, alto=0, incl=0, lado=0, cab=(0, 0, 0), mira=None, pies=None, manos=None, toca=None, tela=(0, 0), viento=.15, ojo=1, susto=0, ceja=0, boca=.3, habla=False, alas=.1, fijo=False)
+BASE = dict(x=0, y=0, z=0, giro=0, alto=0, incl=0, lado=0, cab=(0, 0, 0), mira=None, pies=None, manos=None, toca=None, tela=(0, 0), viento=.15, ojo=1, susto=0, ceja=0, boca=.3, habla=False, alas=.1, fijo=False, sonrisa=0, llora=0, suda=0)
 FIGURAS = []; OBJETOS = []
+TOMADAS = {}; CIELO_DE = {}; FOLEY = []; _ANTES = {}; GRABA = [False]; LUGAR = ['']      # sonidos que nacen de lo que se ve (solo se apuntan en la pasada de sonido)
+def suena(quien, estado, id_, vol, siempre=False):
+    """Apunta el sonido id_ cuando «estado» cambia de un fotograma al siguiente dentro del mismo plano."""
+    if not GRABA[0]: return
+    c = (GRABA[0], quien, id_); a = _ANTES.get(c); _ANTES[c] = estado
+    if (a is None and siempre and estado) or (a is not None and a != estado and estado is not False): FOLEY.append([round(RELOJ[0], 3), id_, vol, LUGAR[0]])
 from types import SimpleNamespace
 def _par(x): return {'I': x, 'D': (x[0], -x[1], x[2])}
 _PIE = {'I': (.02, .12, 0), 'D': (0, -.12, 0)}
@@ -273,23 +302,28 @@ def gesto(n, s=0, pies=True):
     """Pose con vida para el segundo s desde que empieza. pies=False: solo de cintura para arriba (para mezclar con camina)."""
     w = math.sin
     g = {'quieto': lambda: dict(manos=_par((.05, .27, .64))),
-         'alegre': lambda: dict(manos={'I': (.10, .40, 1.50 + .05 * w(s * 14)), 'D': (.10, -.40, 1.50 + .05 * w(s * 14 + 1))}, alto=.05 * abs(w(s * 8)), cab=(0, -.28, .1 * w(s * 5)), susto=.4, boca=1, viento=.35),
-         'horror': lambda: dict(manos={'I': (.34, .34, 1.20 + .01 * w(s * 40)), 'D': (.36, -.32, 1.16 - .01 * w(s * 40))}, pies={'I': (-.16, .12, 0), 'D': (.10, -.12, 0)}, alto=-.05, incl=-.14, cab=(0, -.02, .10 * w(s * 11)), susto=1, ceja=-1, boca=1, viento=.35),
-         'triste': lambda: dict(manos=_par((.10, .20, .56)), alto=-.03, incl=.14, cab=(0, .38, .05 * w(s * 2)), ceja=-1, ojo=.6, boca=.15),
-         'furia': lambda: dict(manos=_par((.16, .36, .80 + .012 * w(s * 30))), pies={'I': (.06, .17, 0), 'D': (-.08, -.17, 0)}, alto=-.04, incl=.12, cab=(0, .10, .05 * w(s * 9)), ceja=1, boca=.9, viento=.6),
-         'orgullo': lambda: dict(manos=_par((.03, .27, .66)), pies={'I': (.04, .15, 0), 'D': (0, -.15, 0)}, incl=-.08, cab=(0, -.14, .12 * w(s * 1.5)), ceja=.35, boca=.2, viento=.45),
+         'alegre': lambda: dict(manos={'I': (.10, .40, 1.50 + .05 * w(s * 14)), 'D': (.10, -.40, 1.50 + .05 * w(s * 14 + 1))}, alto=.05 * abs(w(s * 8)), cab=(0, -.28, .1 * w(s * 5)), susto=.4, boca=1, sonrisa=1, viento=.35),
+         'horror': lambda: dict(manos={'I': (.34, .34, 1.20 + .01 * w(s * 40)), 'D': (.36, -.32, 1.16 - .01 * w(s * 40))}, pies={'I': (-.16, .12, 0), 'D': (.10, -.12, 0)}, alto=-.05, incl=-.14, cab=(0, -.02, .10 * w(s * 11)), susto=1, ceja=-1, boca=1, sonrisa=-.35, suda=1, viento=.35),
+         'triste': lambda: dict(manos=_par((.10, .20, .56)), alto=-.03, incl=.14, cab=(0, .38, .05 * w(s * 2)), ceja=-1, ojo=.6, boca=.15, sonrisa=-1),
+         'furia': lambda: dict(manos=_par((.16, .36, .80 + .012 * w(s * 30))), pies={'I': (.06, .17, 0), 'D': (-.08, -.17, 0)}, alto=-.04, incl=.12, cab=(0, .10, .05 * w(s * 9)), ceja=1, boca=.9, sonrisa=-.7, viento=.6),
+         'orgullo': lambda: dict(manos=_par((.03, .27, .66)), pies={'I': (.04, .15, 0), 'D': (0, -.15, 0)}, incl=-.08, cab=(0, -.14, .12 * w(s * 1.5)), ceja=.35, boca=.25, sonrisa=.8, viento=.45),
          'piensa': lambda: dict(manos={'D': (.27, -.05, 1.06), 'I': (.16, -.04, .82)}, cab=(.08, -.06, .15 * w(s * 1.6)), ceja=.2, boca=.12),
          'senala': lambda: dict(manos={'D': v3((.10, -.3, .7), (.62, -.10, 1.18), sal(s / .3)), 'I': (.03, .27, .66)}, incl=.06, ceja=.5, boca=.7),
          'alza': lambda: dict(manos={'D': v3((.12, -.30, .8), (.04, -.36, 1.68), sal(s / .35)), 'I': (.05, .33, .70)}, incl=-.08, cab=(0, -.22, 0), ceja=.6, boca=.8, viento=.6),
          'ofrece': lambda: dict(manos=_par(v3((.12, .2, .8), (.48, .12, .98), sal(s / .4))), incl=.08, cab=(0, .06, 0), boca=.4),
-         'abraza': lambda: dict(manos=_par(v3((.36, .36, 1.12), (.50, .20, .98), sal(s / .3))), incl=.12, cab=(0, -.05, -.3), ojo=.12, boca=.5),
-         'empuja': lambda: dict(manos=_par((.50, .16, .98 + .01 * w(s * 25))), pies={'I': (-.38, .11, .02), 'D': (.08, -.11, 0), 'gI': .8}, alto=-.12, incl=.42, cab=(0, -.12, .06 * w(s * 6)), ceja=1, boca=.6),
-         'arrodilla': lambda: dict(manos=_par((.34, .16, .62)), pies={'I': (.12, .11, 0), 'D': (-.38, -.11, .02), 'gD': 1.1}, alto=-.27, incl=.14, cab=(0, .22, 0), ceja=-1, boca=.3),
+         'abraza': lambda: dict(manos=_par(v3((.36, .36, 1.12), (.50, .20, .98), sal(s / .3))), incl=.12, cab=(0, -.05, -.3), ojo=.12, boca=.5, sonrisa=.9),
+         'empuja': lambda: dict(manos=_par((.50, .16, .98 + .01 * w(s * 25))), pies={'I': (-.38, .11, .02), 'D': (.08, -.11, 0), 'gI': .8}, alto=-.12, incl=.42, cab=(0, -.12, .06 * w(s * 6)), ceja=1, boca=.6, sonrisa=-.6, suda=1),
+         'arrodilla': lambda: dict(manos=_par((.34, .16, .62)), pies={'I': (.12, .11, 0), 'D': (-.38, -.11, .02), 'gD': 1.1}, alto=-.27, incl=.14, cab=(0, .22, 0), ceja=-1, boca=.3, sonrisa=-.9),
          'caido': lambda: dict(manos=_par((-.40, .35, .10)), pies={'I': (.50, .13, 0), 'D': (.46, -.12, 0), 'gI': -.6, 'gD': -.7}, alto=-.45, incl=-.50, cab=(0, .20, 0), susto=1, ceja=-1, boca=.9),
          'sentado': lambda: dict(manos=_par((.30, .20, .62)), pies={'I': (.36, .12, 0), 'D': (.34, -.12, 0)}, alto=-.18, incl=-.04, boca=.2),
-         'vuela': lambda: dict(manos=_par((.05, .56, 1.12 + .05 * w(s * 6))), pies={'I': (-.42, .08, .26), 'D': (-.50, -.08, .20), 'gI': 1.2, 'gD': 1.2}, incl=.75, alto=.10 + .06 * w(s * 6), cab=(0, -.62, 0), alas=.45 * w(s * 9), boca=.8, viento=.9, tela=(-.9, 0)),
-         'cae': lambda: dict(manos={'I': (.1 * w(s * 15), .50, 1.45), 'D': (.1 * w(s * 15 + 2), -.50, 1.40)}, pies={'I': (.30, .16, .22 + .06 * w(s * 13)), 'D': (-.10, -.16, .16)}, incl=-.35, cab=(0, .3, .2 * w(s * 9)), susto=1, ceja=-1, boca=1, viento=1),
-         'lucha': lambda: dict(manos={'D': v3((-.10, -.36, 1.50), (.58, -.05, .95), sal((s % .9) / .22)), 'I': (.42, .22, 1.02)}, pies={'I': (.24, .14, 0), 'D': (-.26, -.14, 0)}, alto=-.09, incl=.16 + .10 * sal((s % .9) / .22), ceja=1, boca=.9, viento=.5)}
+         'vuela': lambda: dict(manos=_par((.05, .56, 1.12 + .05 * w(s * 6))), pies={'I': (-.42, .08, .26), 'D': (-.50, -.08, .20), 'gI': 1.2, 'gD': 1.2}, incl=.75, alto=.10 + .06 * w(s * 6), cab=(0, -.62, 0), alas=.45 * w(s * 9), boca=.8, sonrisa=1, viento=.9, tela=(-.9, 0)),
+         'cae': lambda: dict(manos={'I': (.1 * w(s * 15), .50, 1.45), 'D': (.1 * w(s * 15 + 2), -.50, 1.40)}, pies={'I': (.30, .16, .22 + .06 * w(s * 13)), 'D': (-.10, -.16, .16)}, incl=-.35, cab=(0, .3, .2 * w(s * 9)), susto=1, ceja=-1, boca=1, sonrisa=-.4, viento=1),
+         'lucha': lambda: dict(manos={'D': v3((-.10, -.36, 1.50), (.58, -.05, .95), sal((s % .9) / .22)), 'I': (.42, .22, 1.02)}, pies={'I': (.24, .14, 0), 'D': (-.26, -.14, 0)}, alto=-.09, incl=.16 + .10 * sal((s % .9) / .22), ceja=1, boca=.9, viento=.5),
+         'rie': lambda: dict(manos=_par((.20, .10, .74)), alto=.02 * abs(w(s * 15)), incl=-.16 + .05 * w(s * 15), cab=(0, -.26 + .05 * w(s * 15), 0), ojo=.10, boca=.95, sonrisa=1),
+         'descubre': lambda: dict(manos={'D': v3((.10, -.30, .8), (.25, -.17, 1.55), sal(s / .3)), 'I': (.05, .33, .72)}, incl=mez(0, .22, sal(s / .4)), cab=(0, -.10, .12 * w(s * 2)), susto=.55, boca=.55),
+         'suplica': lambda: dict(manos=_par((.42, .035, 1.05 + .02 * w(s * 9))), pies={'I': (.12, .11, 0), 'D': (-.38, -.11, .02), 'gD': 1.1}, alto=-.27, incl=.06, cab=(0, -.34, .06 * w(s * 5)), ceja=-1, boca=.7, sonrisa=-.8, llora=1),
+         'llora': lambda: dict(manos=_par((.22, .11, 1.22 + .015 * w(s * 12))), alto=-.04, incl=.16 + .02 * w(s * 12), cab=(0, .30, .04 * w(s * 6)), ceja=-1, ojo=.10, boca=.75, sonrisa=-1, llora=1),
+         'tiembla': lambda: dict(manos=_par((.20, .09, .92 + .012 * w(s * 45))), alto=-.07, incl=.08 + .008 * w(s * 50), cab=(0, .02, .02 * w(s * 47)), susto=.9, ceja=-1, boca=.45, sonrisa=-.6, suda=1)}
     if n not in g: raise ValueError(f'gesto «{n}» no existe; hay: {", ".join(g)}')
     r = {'pies': _PIE, **g[n]()}
     if not pies: r.pop('pies'); r.pop('alto', 0)
@@ -372,9 +406,21 @@ def _objeto(n):
     elif n == 'lira': malla(lambda b: (mechon(b, [(0, -.16, .46), (0, -.26, .05), (0, .26, .05), (0, .16, .46)], .026, .026, 26), caja(b, (0, 0, .42), (.03, .36, .035))), ORO_, .010); malla(lambda b: [caja(b, (0, y, .28), (.006, .006, .30)) for y in (-.07, 0, .07)], '#fff6d8', 0, False)
     elif n == 'columna': s_columna(0, 0)
     elif n == 'arbol': s_arbol(0, 0)
+    elif n == 'pluma': malla(_barba, '#fff7e8', .010); malla(lambda b: mechon(b, [(0, 0, -.36), (.03, 0, 0), (0, 0, .33)], .013, .005, 70), '#cdbb9d', .005)
+    elif n == 'gota': malla(lambda b: (bola(b, (0, 0, 0), .07, 4), bola(b, (0, 0, .07), .035), bola(b, (0, 0, .12), .015)), '#ffd873', .010, funde=.01)
+    elif n == 'sol': malla(lambda b: bola(b, (0, 0, 0), 5, 4), '#fff0b0', 0, plano=True)
+    elif n == 'calavera': _craneo(0, 0)
+    elif n == 'pergamino': malla(lambda b: [mechon(b, [(0, -.24, z), (0, .24, z)], .035, .035, 50) for z in (0, .46)], '#e8cf9e', .010); malla(lambda b: caja(b, (.02, 0, .23), (.012, .40, .46)), '#fff0cf', .010); malla(lambda b: [caja(b, (.03, .02 * (i % 3) - .02, .10 + i * .06), (.004, .28 - .05 * (i % 2), .014)) for i in range(5)], '#7a5638', 0, plano=True)
     else: raise ValueError(f'objeto «{n}» no existe; hay: {", ".join(COSAS)}')
-COSAS = 'rayo rayo_cielo lanza tridente espada escudo cofre tapa copa antorcha fuego brasero manzana roca pedestal anfora trono barca lira columna arbol'.split()
-def objeto(n): return Objeto(n, lambda: _objeto(n), n in ('antorcha', 'fuego', 'brasero'))
+COSAS = 'rayo rayo_cielo lanza tridente espada escudo cofre tapa copa antorcha fuego brasero manzana roca pedestal anfora trono barca lira columna arbol pluma gota sol calavera pergamino'.split(); SOLES = []
+def _barba(bm):
+    g = []
+    for i in range(25):
+        u = i / 24; an = .115 * math.sin(pi * min(1, u * .86 + .10)) ** .55 * (.80 if i % 7 == 5 else 1); g.append([bm.verts.new((.035 * abs(y) + .03 * math.sin(pi * u), y * an, mez(-.20, .36, u) - .07 * abs(y))) for y in (-1, -.5, 0, .5, 1)])
+    for a, b in zip(g, g[1:]):
+        for j in range(4): bm.faces.new((a[j], a[j + 1], b[j + 1], b[j]))
+def objeto(n):
+    o = Objeto(n, lambda: _objeto(n), n in ('antorcha', 'fuego', 'brasero')); n == 'sol' and SOLES.append(o); return o
 def _llama(z, e):
     for c, r in (('#ff7a1f', 1), ('#ffc23a', .68), ('#fff3b0', .38)): malla(lambda b: torno(b, [(e * r * (.03 + .11 * math.sin(pi * min(1, q * 1.15) ** .6) * (1 - .3 * q)), z + .46 * e * mez(.55, 1, r) * q) for q in [i / 12 for i in range(12)]] + [(.003, z + .47 * e * mez(.55, 1, r))], 16, lambda a, k: 1 + .12 * math.sin(3 * a + 5 * k)), c, .014 if r == 1 else 0, plano=True)
 def torno_barca(bm):
@@ -438,7 +484,11 @@ def s_arbol(x, y, esc=1, sem=1, tronco='#7b4b33', hojas='#7f9a45'):
     for o in (malla(tr, tronco, .02, funde=.045), malla(co, hojas, .02, funde=.05)): o.location = (x, y, 0); o.scale = (esc,) * 3
 def cipres(x, y, h, color='#3f6b4a'): malla(lambda b: torno(b, [(.12, 0), (.5, .5), (.62, h * .35), (.42, h * .7), (.05, h)], 26, lambda a, k: 1 + .10 * math.sin(7 * a + 9 * k)), color, .03).location = (x, y, 0)
 def penasco(x, y, r, h, color, sem):
-    q = random.Random(sem); malla(lambda b: [bola(b, (x + q.uniform(-.5, .5) * r, y + q.uniform(-.5, .5) * r, h * k * .9), (r * (1.05 - .7 * k) * q.uniform(.8, 1.2), r * (1.05 - .7 * k) * q.uniform(.8, 1.2), h * .22), 2) for k in (0, .2, .4, .6, .8, 1)], color, .03, funde=max(.07, r * .07))
+    def f(bm):
+        bola(bm, (0, 0, 0), 1, 4)
+        for v in bm.verts:
+            p = v.co.copy(); d = Vector((sem * 1.7, sem * .9, sem * 2.3)); z = max(-.05, p.z * .5 + .42); a = 1 + .55 * noise.noise(p * 1.3 + d) + .22 * noise.noise(p * 3.1 + d) + .10 * abs(noise.noise(p * 7 + d)); q = r * (1.22 - .62 * z) * a; v.co = Vector((x + p.x * q, y + p.y * q, h * z * 1.12 * (1 + .28 * noise.noise(p * 1.9 - d)) - .05))
+    malla(f, color, .03, False)
 def suelo(x0, x1, y0, y1, color, textura, h=.3): malla(lambda b: caja(b, ((x0 + x1) / 2, (y0 + y1) / 2, -h / 2), (x1 - x0, y1 - y0, h)), color, .02, False, textura=textura)
 def mar(color, tx, z=-6.5, y0=None):
     if y0 is None: malla(lambda b: caja(b, (0, 0, z), (900, 900, .1)), color, 0, False, plano=True, textura=tx)
@@ -448,43 +498,91 @@ def _templo(x, y, z, esc):
     malla(lambda b: (lambda v: [b.faces.new([v[i] for i in f]) for f in ((0, 1, 2), (3, 5, 4), (0, 2, 5, 3), (1, 4, 5, 2))])([b.verts.new(p) for p in ((-1.4, -1.6, 5.9), (10.9, -1.6, 5.9), (4.75, -1.6, 8.6), (-1.4, 3.6, 5.9), (10.9, 3.6, 5.9), (4.75, 3.6, 8.6))]), '#ffd9b0', .09, False)
     for o in NUEVOS[n:]: o.location = (x, y, z); o.scale = (esc,) * 3; o.rotation_euler = (0, 0, .25)
 
+# ---------- detalle de los lugares ----------
+def _maceta(x, y, c='#7fa34a', flor='#ff8fa3', sem=1):
+    q = random.Random(sem); malla(lambda b: torno(b, [(.16, 0), (.24, .30), (.27, .34), (.27, .40), (.22, .40)], 24, c=(x, y)), ROJO, .016); malla(lambda b: [bola(b, (x + q.gauss(0, .13), y + q.gauss(0, .13), .56 + q.uniform(-.1, .22)), .13, 2) for _ in range(16)], c, .014, funde=.03); malla(lambda b: [bola(b, (x + q.gauss(0, .17), y + q.gauss(0, .17), .66 + q.uniform(-.1, .2)), .045, 2) for _ in range(12)], flor, .006)
+def _hiedra(x, y, r, h, sem=1):
+    q = random.Random(sem); P = [(x + (r + .03) * math.cos(3.2 * k * pi), y + (r + .03) * math.sin(3.2 * k * pi), h * k) for k in [i / 60 for i in range(61)]]
+    malla(lambda b: [bola(b, p, .022, 1) for p in P], '#4f6b34', 0); malla(lambda b: [bola(b, (p[0] + q.uniform(-.09, .09), p[1] + q.uniform(-.09, .09), p[2] + q.uniform(-.06, .06)), (.075, .075, .045), 2) for p in P for _ in range(2)], '#6f9a42', .008)
+def _estandarte(x, y, z, an=.95, al=2.2, color='#b3242c', giro=0):
+    def f(bm):
+        g = [[bm.verts.new((an * (i / 8 - .5), -.04 * math.sin(i * 1.6 + j * .5), -al * j / 12 + (.16 * abs(i - 4) / 4 if j == 12 else 0))) for i in range(9)] for j in range(13)]
+        for a, b in zip(g, g[1:]):
+            for i in range(8): bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+    n = len(NUEVOS); malla(f, color, .012); malla(lambda b: (caja(b, (0, 0, .02), (an + .2, .06, .06)), [bola(b, (sx * (an / 2 + .1), 0, .02), .06, 2) for sx in (-1, 1)]), ORO_, .010); malla(lambda b: (torno(b, [(.24, -.01), (.24, .01)], 28), torno(b, [(.12, -.03), (.12, .03)], 20)), ORO_, .008).rotation_euler = (pi / 2, 0, 0)
+    NUEVOS[-1].location = (0, -.07, -al * .45)
+    for o in NUEVOS[n:]: o.rotation_euler = (o.rotation_euler[0], 0, math.radians(giro)); v = Matrix.Rotation(math.radians(giro), 4, 'Z') @ o.location; o.location = (x + v.x, y + v.y, z + v.z)
+def _craneo(x, y, giro=0, e=1.):
+    n = len(NUEVOS); malla(lambda b: (bola(b, (0, 0, .15), (.13, .115, .12), 3), bola(b, (.075, 0, .06), (.075, .075, .055), 2)), '#efe3cc', .012, funde=.014); malla(lambda b: [bola(b, (.115, y_, .145), (.024, .032, .036), 2) for y_ in (-.045, .045)], '#1d1218', 0, plano=True)
+    for o in NUEVOS[n:]: o.location = (x, y, 0); o.rotation_euler = (0, 0, giro); o.scale = (e,) * 3
+def _cristal(x, y, sem, c='#59f0b4'):
+    q = random.Random(sem)
+    for _ in range(4): a = q.uniform(0, 6.28); h = q.uniform(.4, 1.1); o = malla(lambda b: torno(b, [(.07, 0), (.10, h * .7), (.005, h)], 6), c, .014, False, plano=True); o.location = (x + .16 * math.cos(a), y + .16 * math.sin(a), 0); o.rotation_euler = (.45 * math.sin(a), -.45 * math.cos(a) * -1, 0)
+def _palmera(x, y, h=3.6, sem=1):
+    q = random.Random(sem); dx = q.uniform(-.8, .8); malla(lambda b: mechon(b, [(x, y, 0), (x + dx * .2, y, h * .5), (x + dx, y, h)], .17, .10, 26), '#9a6a45', .02)
+    def hojas(b):
+        for i in range(9):
+            a = i * .70 + q.uniform(-.1, .1); c, s_ = math.cos(a), math.sin(a)
+            for j in range(20): u = j / 19; bola(b, (x + dx + c * 1.7 * u, y + s_ * 1.7 * u, h + .5 * math.sin(u * 2.3) - .95 * u * u), (.17 * math.sin(pi * min(1, u * .9 + .1)) + .03,) * 2 + (.03,), 2)
+    malla(hojas, '#5f9a4a', .014, funde=.035); malla(lambda b: [bola(b, (x + dx + .14 * math.cos(i * 2.1), y + .14 * math.sin(i * 2.1), h - .08), .10, 2) for i in range(3)], '#6e4527', .012)
+def _mosaico(x=0, y=0, e=1.):
+    for r0, c in ((2.3, '#a8392c'), (2.12, '#f4dcb0'), (1.62, '#2f6f86'), (1.48, '#f4dcb0'), (.62, ORO_), (.50, '#a8392c')): malla(lambda b: torno(b, [(r0 * e, .004 + .003 * (2.4 - r0)), (r0 * e * .98, .006 + .003 * (2.4 - r0))], 64, c=(x, y)), c, 0, False)
+    def pet(b):
+        for i in range(12):
+            a = i * pi / 6; v = [b.verts.new((x + e * R_ * math.cos(a + d), y + e * R_ * math.sin(a + d), .0145)) for R_, d in ((.70, 0), (1.05, .16), (1.42, 0), (1.05, -.16))]; b.faces.new(v)
+    malla(pet, '#c8562f', 0, False)
+def _flores(q, n, x0, x1, y0, y1, z=0):
+    for c in ('#ff8fa3', '#fff3d6', '#ffc93c', '#b58cff'): P = [(q.uniform(x0, x1), q.uniform(y0, y1)) for _ in range(n)]; malla(lambda b: [bola(b, (x, y, z + .13), (.045, .045, .03), 2) for x, y in P], c, .006); malla(lambda b: [caja(b, (x, y, z + .06), (.012, .012, .12)) for x, y in P], '#5f8040', 0)
+
 # ---------- lugares ----------
 def l_terraza():
     suelo(-30, 30, -11.5, 8.3, '#f2cf9d', LOSAS); [s_columna(-13.6 + 3.4 * i, 5.0) for i in range(9)]; entablado(-15, 15, 5.0, 4.5); pretil(-18, 18, 7.9); pretil(-18, 18, -11); mar('#2f7f98', AGUA); horizonte(); _templo(-40, 88, 5.6, 1.25)
     s_arbol(-9.6, 6.6, 1.1, 8); s_arbol(-15, 1, 1.3, 5); [cipres(*a) for a in ((-16, 8.6, 4), (9.5, 7, 4.6), (11, 7.2, 3.8), (-2.6, 9.2, 3.2))]; [s_columna(x, -9.4) for x in (-12, -4.5, 9)]
     for x, y in ((-4.6, 4.0), (3.6, 3.8)): a = _suelto('anfora'); a.location = (x, y, 0)
+    _mosaico(); _hiedra(-6.8, 5.0, .34, 3.4, 3); _hiedra(3.4, 5.0, .34, 2.6, 5); [_maceta(*a, sem=i) for i, a in enumerate(((-8.4, 4.1), (-1.7, 4.2), (6.9, 4.0), (-7.5, -8.7), (3, -8.8)))]; [_estandarte(x, 4.38, 4.1) for x in (-8.5, -1.7, 5.1)]
 def l_sala():
     suelo(-14, 14, -10, 8, '#d9b48a', _losas('#e9c79a', '#cf9f74', '#7a4a3a')); [bloque(c, t, '#e8b98a', .025) for c, t in (((0, 8, 3), (28, .5, 6)), ((-14, -1, 3), (.5, 18, 6)), ((14, -1, 3), (.5, 18, 6)), ((0, -10, 3), (28, .5, 6)))]
     [bloque(c, t, '#a8392c', .02) for c, t in (((0, 7.72, 1.1), (27.4, .1, 2.2)), ((-13.72, -1, 1.1), (.1, 17.4, 2.2)), ((13.72, -1, 1.1), (.1, 17.4, 2.2)), ((0, -9.72, 1.1), (27.4, .1, 2.2)))]
     [s_columna(x, y, h=5.4, r=.40, m='#c8472f') for x in (-10, -6, 6, 10) for y in (5.6, -7.6)]; entablado(-12.5, 12.5, 5.6, 5.7); [bloque((0, 5.4 + .3 * i, .11 + .22 * i), (5 - .5 * i, 2.8 - .5 * i, .22), MARMOL, .02) for i in range(3)]; bloque((0, 0, .012), (3.0, 9.5, .02), '#a8392c', .012)
     for n, x, y, z, g in (('trono', 0, 5.7, .66, -90), ('brasero', -3.4, 4.4, 0, 0), ('brasero', 3.4, 4.4, 0, 0), ('anfora', -8, 5.4, 0, 0), ('anfora', 8, 5.4, 0, 0)): a = _suelto(n); a.location = (x, y, z); a.rotation_euler = (0, 0, math.radians(g))
+    [_estandarte(x, 7.6, 5.0, 1.3, 2.9, '#e0b04a' if abs(x) < 5 else '#2f5f7e') for x in (-8, -2.9, 2.9, 8)]; [_estandarte(sx * 13.6, y, 4.8, 1.2, 2.6, '#2f5f7e', 90) for sx in (-1, 1) for y in (-4, 0, 4)]; _maceta(-1.9, 6.6, sem=2); _maceta(1.9, 6.6, sem=3)
 def l_olimpo():
     q = random.Random(5); malla(lambda b: ([bola(b, (q.uniform(-24, 24), q.uniform(-20, 24), -.62), (q.uniform(1.6, 3), q.uniform(1.6, 3), .60), 3) for _ in range(150)], caja(b, (0, 2, -.5), (50, 46, .7))), '#fff6ea', 0, funde=.16)
     malla(lambda b: torno(b, [(7, -.4), (7, 0), (6.9, .02), (.01, .02)], 64), MARMOL, .02, False, textura=_losas('#fff1d6', '#f5dfb8', '#c9a26a'))
     for i in range(9): a = mez(.15, pi - .15, i / 8); s_columna(8.2 * math.cos(a), 8.2 * math.sin(a), h=5)
     malla(lambda b: [[bola(b, (x + q.uniform(-2, 2), y + q.uniform(-1, 1), z + q.uniform(-.6, .6)), q.uniform(.7, 1.5), 2) for _ in range(9)] for x, y, z in ((-14, 15, 2), (13, 18, 4), (-20, 2, 3), (19, 4, 2), (0, 26, 3), (-9, -17, 2), (12, -16, 3))], '#fff6ea', 0, funde=.14)
-    a = _suelto('trono'); a.location = (0, 5.2, .02); a.rotation_euler = (0, 0, -pi / 2); a.scale = (1.35,) * 3; horizonte(('#a9b6dc', '#b9c3e4', '#98a8d4', '#a3b0d8', '#8fa3cf'))
+    a = _suelto('trono'); a.location = (0, 5.2, .02); a.rotation_euler = (0, 0, -pi / 2); a.scale = (1.35,) * 3; _mosaico(e=1.15)
+    for i, c in enumerate(('#ff8a7a', '#ffc46b', '#fff0a0', '#a5e6b0', '#9cc8ff')): malla(lambda b: mechon(b, [(-34, 60, -8), (-30, 60, 46 - 1.6 * i), (30, 60, 46 - 1.6 * i), (34, 60, -8)], .95, .95, 120), c, 0, plano=True)
+    for x in (-3.4, 3.4): a = _suelto('brasero'); a.location = (x, 4.6, .02)
+    horizonte(('#a9b6dc', '#b9c3e4', '#98a8d4', '#a3b0d8', '#8fa3cf'))
 def l_cueva():
     q = random.Random(9); suelo(-22, 22, -14, 5, '#4a3f58', _manchas(('#463a54', '#54475f', '#63546b'))); suelo(-22, 22, 9.5, 20, '#4a3f58', _manchas(('#3a3048', '#463a54', '#54475f'))); mar('#1f6a52', ESTIGIA, -.28)
     for i in range(26): a = 2 * pi * i / 26 + q.uniform(-.08, .08); r = q.uniform(13, 17); penasco(r * math.cos(a), r * math.sin(a) * .95 + 1, q.uniform(1.6, 2.8), q.uniform(5, 10), q.choice(('#3b3150', '#4a3d5e', '#332a47')), i)
     for i in range(12): x, y = q.uniform(-11, 11), q.choice((q.uniform(-10, -6), q.uniform(10, 13))); malla(lambda b: torno(b, [(.42, 0), (.26, .5), (.10, 1.3), (.01, q.uniform(1.8, 2.8))], 12, lambda a, k: 1 + .12 * math.sin(4 * a + i)), '#5a4c6e', .022).location = (x, y, 0)
     for x, y in ((-5.5, 3.6), (5.5, 3.6), (-8, -5)): a = _suelto('brasero'); a.location = (x, y, 0)
+    [_craneo(*a) for a in ((-3.2, 3.9, -1.2), (-3.5, 3.6, -2), (6.6, 2.6, -2.4), (8, -3, 2.6), (-7, -4, .3), (2.8, 4.2, -1.6))]; [_cristal(x, y, i) for i, (x, y) in enumerate(((-6.8, 4.2), (4.2, 4.4), (8.6, 1), (-9, .5), (7, -5.5), (-5.6, -6.5), (0, 10.4), (-4, 11)))]
 def l_costa():
     q = random.Random(4); malla(lambda b: (lambda: ([setattr(v, 'co', Vector((v.co.x, v.co.y - 14, .10 * noise.noise(v.co * .35) + (-.05 if v.co.y < 18 else -.05 - .10 * (v.co.y - 18)))) ) for v in (bmesh.ops.create_grid(b, x_segments=90, y_segments=60, size=24), b.verts)[1]]))(), '#f3d49a', 0, textura=_manchas(('#eecb8c', '#f5d9a4', '#fbe6bb'), .8))
     mar('#2f7f98', AGUA, -.22, 3); horizonte()
     for x, y, r, h in ((-9, 5.5, 1.3, 2.4), (-11.5, 3, 1.8, 3.6), (8.5, 6.5, 1.0, 1.7), (12, 1, 2.0, 3.2), (-14, -7, 2.2, 4), (13, -9, 2.4, 4.4), (5.5, 17, 1.6, 3)): penasco(x, y, r, h, q.choice(('#a07a72', '#8f6d70')), int(x * 3))
-    s_arbol(9.5, -3.5, 1.1, 3); a = _suelto('barca'); a.location = (-3.5, 11, -.30); a.rotation_euler = (0, 0, .5)
+    _palmera(-6.4, 1.6, 3.8, 2); _palmera(8.2, 2.4, 4.2, 5); _palmera(9.4, -3.5, 3.6, 8)
+    malla(lambda b: [bola(b, (-16 + .22 * i, 3.55 + .22 * math.sin(i * .35) + .12 * math.sin(i * .9), -.06), (.17, .09 + .04 * math.sin(i * 1.7), .035), 2) for i in range(150)], '#fffaf0', 0, plano=True)
+    malla(lambda b: [mechon(b, [(cx, cy, .03), (cx + .16 * math.cos(a), cy + .16 * math.sin(a), .025)], .045, .018, 7) for cx, cy in ((2.4, 1.9), (-3.4, -1.6)) for a in [i * 1.257 for i in range(5)]], '#ff9a5c', .008)
+    malla(lambda b: [bola(b, (q.uniform(-7, 7), q.uniform(-5, 2.8), .02), (.06, .05, .035), 2) for _ in range(22)], '#fff1e0', .008); a = _suelto('barca'); a.location = (-3.5, 11, -.30); a.rotation_euler = (0, 0, .5); a = _suelto('anfora'); a.location = (4.6, 1.4, -.12); a.rotation_euler = (.5, .9, 0)
 def l_bosque():
     q = random.Random(6); suelo(-30, 30, -26, 30, '#7f9a4f', _manchas(('#738f46', '#86a254', '#9ab765'), .7)); horizonte(('#7d9a86', '#8fa892', '#6f8c7c', '#7a9384', '#5f7d62'))
     for i in range(15): a = 2 * pi * i / 15; r = q.uniform(7.5, 13); s_arbol(r * math.cos(a), r * math.sin(a), q.uniform(.95, 1.5), i, hojas=q.choice(('#6f8f4a', '#5f8446', '#86a04c')))
     for i in range(9): a = q.uniform(0, 6.28); r = q.uniform(5, 7); penasco(r * math.cos(a), r * math.sin(a), .32, .4, '#9a948c', i)
-    malla(lambda b: [mechon(b, [(x, y, 0), (x + .02, y, .12), (x + q.uniform(-.08, .08), y, .24)], .022, .008, 10) for x, y in [(q.uniform(-7, 7), q.uniform(-7, 7)) for _ in range(160)]], '#5f8040', 0)
+    malla(lambda b: [mechon(b, [(x, y, 0), (x + .02, y, .12), (x + q.uniform(-.08, .08), y, .24)], .022, .008, 10) for x, y in [(q.uniform(-7, 7), q.uniform(-7, 7)) for _ in range(160)]], '#5f8040', 0); _flores(q, 26, -8, 8, -7, 8)
+    H_ = [(q.uniform(-6.5, 6.5), q.uniform(-6, 7), q.uniform(.7, 1.5)) for _ in range(16)]; malla(lambda b: [torno(b, [(.035 * e, 0), (.028 * e, .13 * e)], 10, c=(x, y)) for x, y, e in H_], '#fff1dc', .008); malla(lambda b: [torno(b, [(.11 * e, .12 * e), (.09 * e, .17 * e), (.01, .21 * e)], 14, c=(x, y)) for x, y, e in H_], '#e2533f', .010)
+    malla(lambda b: mechon(b, [(3.4, 3.6, .24), (5.4, 4.6, .24)], .24, .21, 24), '#7b4b33', .02)
 def l_laberinto():
     suelo(-30, 30, -20, 20, '#c9a884', _losas('#cfae8a', '#bd9a78', '#6e5046')); W = '#c08a68'
     for sx in (-1, 1):
         for sy in (-1, 1): bloque((sx * 9.6, sy * 2.3, 1.7), (16, .6, 3.4), W, .025); bloque((sx * 1.9, sy * 8.6, 1.7), (.6, 12, 3.4), W, .025); bloque((sx * 9.6, sy * 2.3, 3.45), (16.1, .72, .16), MARMOL, .02); bloque((sx * 1.9, sy * 8.6, 3.45), (.72, 12.1, .16), MARMOL, .02); bloque((sx * 9.6, sy * 2.3, .9), (16.02, .64, .22), ROJO, .015)
     [bloque((sx * 17.8, 0, 1.7), (.6, 5, 3.4), W, .025) for sx in (-1, 1)]; [bloque((0, sy * 14.8, 1.7), (4.4, .6, 3.4), W, .025) for sy in (-1, 1)]
     for x, y in ((-2.5, 1.7), (2.5, -1.7)): a = _suelto('brasero'); a.location = (x, y, 0); a.scale = (.8,) * 3
+    [_craneo(*a) for a in ((-1.45, -2.9, .6), (3.6, 1.6, -2), (-5, -1.6, 1), (1.2, 7, -1.5))]; [_hiedra(sx * 1.9, sy * 2.6, .34, 3.3, i) for i, (sx, sy) in enumerate(((-1, 1), (1, -1)))]; [_estandarte(x, sy * 1.96, 3.1, .8, 1.7, '#7e2a3a', 0 if sy > 0 else 180) for x in (-6, 6) for sy in (-1, 1)]
     horizonte()
 def _suelto(n):
     k = len(NUEVOS); _objeto(n); r = vacio(n)
@@ -529,12 +627,15 @@ def ambiente(c, sol):
     tinte(co(a[2], b[2]), co(a[3], b[3]))
     for m_ in TINTE_MAR: m_.inputs[2].default_value = (*v3(a[4], b[4], q), 1)
     for x in OLAS: x.inputs['W'].default_value = RELOJ[0] * .12
-    DISCO.inputs[1].default_value, ESTR.inputs[1].default_value, SOL.data.energy = v3(a[5], b[5], q); SOL.rotation_euler = (math.radians(52), 0, math.radians(sol))
+    DISCO.inputs[1].default_value, ESTR.inputs[1].default_value, SOL.data.energy = v3(a[5], b[5], q); any(x.visible for x in SOLES) and setattr(DISCO.inputs[1], 'default_value', 0); SOL.rotation_euler = (math.radians(52), 0, math.radians(sol))
 def lumbre(p, fuerza=60):
     """Luz de fuego cerca de un punto; tiembla sola."""
     LUMBRE.location = p; LUMBRE.data.energy = fuerza * (1 + .18 * math.sin(RELOJ[0] * 19) * math.sin(RELOJ[0] * 7.7))
 
 # ---------- partículas ----------
+def _ave(bm):
+    v = [bm.verts.new(p) for p in ((0, .16, 0), (0, -.14, 0), (.55, .06, .22), (.55, -.10, .22), (1.05, -.16, .10), (-.55, .06, .22), (-.55, -.10, .22), (-1.05, -.16, .10))]
+    for f in ((0, 1, 3, 2), (2, 3, 4), (1, 0, 5, 6), (6, 5, 7)): bm.faces.new([v[i] for i in f])
 class _Nube:
     def __init__(s, n, fn, colores):
         q = random.Random(n); s.p = []; s.visible = True; k = len(NUEVOS)
@@ -550,11 +651,12 @@ def _nube(tipo, color):
     c = (tipo, color)
     if c not in _NUBES:
         antes = ONDA[0]; ONDA[0] = SIN; d = DESTINO[0]; DESTINO[0] = COL
-        fn = {'mota': lambda: malla(lambda b: bola(b, (0, 0, 0), .018, 1), color, 0, plano=True), 'moneda': lambda: malla(lambda b: torno(b, [(.075, 0), (.075, .018)], 18), color, 0), 'gota': lambda: malla(lambda b: caja(b, (0, 0, 0), (.008, .008, .34)), color, 0, plano=True)}[tipo]
+        fn = {'mota': lambda: malla(lambda b: bola(b, (0, 0, 0), .018, 1), color, 0, plano=True), 'moneda': lambda: malla(lambda b: torno(b, [(.075, 0), (.075, .018)], 18), color, 0), 'polvo': lambda: malla(lambda b: bola(b, (0, 0, 0), .075, 2), color, .008), 'ave': lambda: malla(_ave, color, 0, False, plano=True), 'gota': lambda: malla(lambda b: caja(b, (0, 0, 0), (.008, .008, .34)), color, 0, plano=True)}[tipo]
         _NUBES[c] = _Nube(90 if tipo != 'gota' else 260, fn, color); ONDA[0] = antes; DESTINO[0] = d
     return _NUBES[c]
 def motas(modo, c, s, n=60, color='#ffe27a', amplio=1.):
     """Chispas alrededor del punto c. modo: 'salta' (estallan), 'helice' (suben girando), 'flota' (ambiente), 'sube' (brasas, almas), 'cae' (ceniza, nieve)."""
+    modo == 'salta' and suena(('motas', tuple(c)), s >= 0, 'chispas', .22, True)
     for i, (o, a, b, d, e) in enumerate(_nube('mota', color).toma(n)):
         if modo == 'helice': k = (b + s * .55) % 1; an = 2 * pi * (a + s * 1.1 + k * 1.5); r = mez(1.0, .42, k); p = (r * math.cos(an), r * math.sin(an), 2.1 * k)
         elif modo == 'salta': k = sal(s * 1.1) * (.5 + d); an = 2 * pi * a; p = (k * .9 * math.cos(an), k * .9 * math.sin(an), k * (b * 1.2 - .2) - 1.1 * s * s)
@@ -563,7 +665,19 @@ def motas(modo, c, s, n=60, color='#ffe27a', amplio=1.):
         o.hide_render = s < 0; o.location = Vector(c) + Vector(p) * amplio; o.scale = (e * (.5 + .9 * abs(math.sin(9 * a + s * 7))) * (max(.05, 1 - s / 1.6) if modo == 'salta' else 1),) * 3
 def monedas(c, s, n=60, color=ORO_):
     """Lluvia de monedas sobre el punto c (en el suelo)."""
+    suena('monedas', math.floor(s * 3.4), 'kenney-rpg-handle-coins2', .30, True)
     for o, a, b, d, e in _nube('moneda', color).toma(n): z = 4.2 - ((s * 2.6 + d * 4.2) % 4.2); o.hide_render = False; o.location = Vector(c) + Vector(((a - .5) * 3.8, (b - .5) * 3.8, z)); o.rotation_euler = (e * 4 + s * 9, e * 8 + s * 5, 0)
+def _polvo(c, q, esc=1, color='#f0dfc4'):
+    if 0 <= q < 1:
+        for i, (o, a, b, d, e) in enumerate(_nube('polvo', color).toma(4)): k = sal(q); an = 6.28 * (i / 4 + a * .2); o.hide_render = False; o.location = Vector(c) + Vector((.22 * k * math.cos(an), .22 * k * math.sin(an), .10 * k * (.6 + b))) * esc; o.scale = (esc * (.4 + k) * (1 - q ** 2) * e,) * 3
+def _vida(lugar):
+    """Aire con partículas alrededor de la cámara y pájaros a lo lejos: ningún plano queda muerto."""
+    t = RELOJ[0]; col, vel = AIRE.get(lugar, ('#ffe6b8', (.12, .05, .05))); L_ = 6.; ob = CAM.location; fr = CAM.rotation_quaternion @ Vector((0, 0, -3.4)); c = ob + fr
+    for o, a, b, d, e in _nube('mota', col).toma(30):
+        p = Vector([((x * 40 + v * t * (.6 + e * .5) + .25 * math.sin(t * .9 + x * 30) - q + L_ / 2) % L_) + q - L_ / 2 for x, v, q in zip((a, b, d), vel, c)]); o.location = p; o.hide_render = (p - ob).length < 1.3 or p.z < .05; o.scale = (e * (.35 + .35 * abs(math.sin(t * 1.4 + a * 20))),) * 3
+    if lugar in ('terraza', 'costa', 'olimpo', 'bosque'):
+        for i, (o, a, b, d, e) in enumerate(_nube('ave', '#40344c').toma(7)): an = 6.28 * a + t * .09 * (1 if b > .4 else -1); R_ = 24 + 16 * d; o.hide_render = False; o.location = (R_ * math.cos(an), R_ * math.sin(an), 9 + 7 * b + math.sin(t + a * 9)); o.rotation_euler = (0, 0, an + (0 if b > .4 else pi)); o.scale = (.8, .8, .9 * math.sin(t * (6 + 2 * d) + a * 9) + .2)
+AIRE = {'terraza': ('#ffd0d4', (.35, .10, -.16)), 'costa': ('#fffdf2', (.30, -.12, .10)), 'bosque': ('#fff0a6', (.12, .06, .07)), 'cueva': ('#9dffcb', (.05, .04, .22)), 'sala': ('#ffdfae', (.06, .04, .06)), 'olimpo': ('#fff6c8', (.10, .05, .14)), 'laberinto': ('#ffe0bd', (.12, .05, .05))}
 def lluvia(c, s, n=240, color='#bcd3ea'):
     for o, a, b, d, e in _nube('gota', color).toma(n): z = 5 - ((s * 11 * e + d * 5) % 5); o.hide_render = False; o.location = Vector(c) + Vector(((a - .5) * 9 - .12 * z, (b - .5) * 9, z)); o.rotation_euler = (0, .12, 0)
 
@@ -573,14 +687,22 @@ def camara(de, a, lente=26, roll=0, tiembla=0):
     """Desde un punto mirando a otro; lente 18 = muy abierto, 50 = cerrado. Siempre respira un poco: nunca queda congelada."""
     f = RELOJ[0] * 24; de, a = Vector(de), Vector(a); n = lambda k, v: Vector((noise.noise((f * v, k, 0)), noise.noise((k, f * v, 3)), noise.noise((5, k, f * v))))
     de = de + n(1, .05) * .035 + n(2, .8) * tiembla; a = a + n(7, .05) * .03 + n(9, .8) * tiembla * .7; de.z = max(.07, de.z)
-    CAM.location = de; CAM.rotation_quaternion = (a - de).to_track_quat('-Z', 'Y') @ Quaternion((0, 0, 1), math.radians(roll)); CAM.data.lens = lente; PUESTA[0] = True; CAM['az'] = math.degrees(math.atan2(a.y - de.y, a.x - de.x))
+    CAM.location = de; CAM.rotation_quaternion = (a - de).to_track_quat('-Z', 'Y') @ Quaternion((0, 0, 1), math.radians(roll)); CAM.data.lens = lente; CAM.data.dof.use_dof = False; PUESTA[0] = True; CAM['az'] = math.degrees(math.atan2(a.y - de.y, a.x - de.x))
+def enfoca(p, cuanto=.014):
+    """Nitidez en el punto p y fondo suave, como una cámara de cine (después de camara). cuanto: .006 poco · .025 mucho."""
+    d = CAM.data.dof; L_ = max(.2, (Vector(p) - CAM.location).length); d.use_dof = True; d.focus_distance = L_; d.aperture_fstop = max(.02, CAM.data.lens / 1000 / (cuanto * 36 / CAM.data.lens * L_))
+def lento(s, a, b, v=.3):
+    """Cámara lenta: entre a y b (segundos del plano) el tiempo corre a velocidad v."""
+    return s if s < a else a + (s - a) * v if s < b else a + (b - a) * v + (s - b)
 def orbita(c, ang, r, z): a = math.radians(ang); return (c[0] + r * math.cos(a), c[1] + r * math.sin(a), z)
-TOMAS = 'rostro empuje orbita contra cenital rasante seguir grua vertigo hombro dos detalle general'.split()
+TOMAS = 'rostro empuje orbita contra cenital rasante seguir grua vertigo hombro dos detalle general ojos lateral revela subjetiva picado arco nadir'.split()
+_FOCO = {'rostro': .014, 'ojos': .020, 'detalle': .022, 'empuje': .009, 'revela': .008, 'dos': .005, 'picado': .006, 'arco': .008, 'lateral': .006}
 def toma(tipo, a, u, s=9, lado=1, cerca=1., mira=None, tiembla=0):
+    if GRABA[0]: TOMADAS.setdefault(GRABA[0] - 1, tipo)
     """Movimiento de cámara hecho. a = Figura (ya colocada en este fotograma) o punto; lado = 1 | -1; cerca < 1 acerca. Ver kit.py."""
     if isinstance(a, Figura): b, e, g, ca = Vector(a.raiz.location), a.escala, a.giro, a.cara()
     else: ca = Vector(a.cara() if isinstance(a, Objeto) else a); b, e, g = ca - Vector((0, 0, 1.0)), 1, -90
-    SUJETO[0] = (a, ca) if tipo not in ('hombro', 'dos', 'general', 'grua') else None
+    SUJETO[0] = (a, ca) if tipo not in ('hombro', 'dos', 'general', 'grua', 'subjetiva', 'revela') else None; suena('toma', tipo, {'rostro': 'artisticdude-swishes-swish-3', 'arco': 'latigo', 'ojos': 'golpe_suave'}.get(tipo, ''), .28, True)
     k = suave(-.12, 1.05, u); V = cerca * (.80 if VERTICAL and tipo not in ('rostro', 'vertigo', 'detalle', 'dos') else 1); P = lambda ang, r, z: orbita(b, g + ang * lado, r * e * V, b.z + z * e); H = lambda z: (b.x, b.y, b.z + z * e); dz = ca.z - b.z - 1.42 * e; L = lambda z: (mez(b.x, ca.x, z / 1.42), mez(b.y, ca.y, z / 1.42), b.z + z * e + dz * min(1, z / 1.42)); R = lambda x, y, q=k: mez(x, y, q) * lado
     if tipo == 'rostro': q = sal(s / .35); camara(Vector(orbita(ca, g + mez(42, 14, q) * lado, mez(4.2, 1.38, q) * e * cerca, ca.z + mez(-.35, .02, q) * e)), ca + Vector((0, 0, -.02)), mez(24, 28, q) + 3 * u, R(20, -6, q), max(.008, tiembla))
     elif tipo == 'empuje': camara(P(mez(40, 18, k), mez(2.9, 1.75, k), 1.2 + dz), L(mez(1.0, 1.22, k)), 28, R(-4, 3), tiembla)
@@ -591,22 +713,35 @@ def toma(tipo, a, u, s=9, lado=1, cerca=1., mira=None, tiembla=0):
     elif tipo == 'seguir': camara(P(mez(26, 12, k), mez(2.5, 1.7, k), mez(.7, 1.0, k)), L(1.08), 22, R(-6, 5), max(.022, tiembla))
     elif tipo == 'grua': camara(P(mez(45, 62, k), mez(2.2, 8.0, k), mez(1.0, 4.6, k)), H(mez(1.05, .8, k)), 26, R(-3, 0), tiembla)
     elif tipo == 'vertigo': d = mez(1.05, 3.9, k); camara(Vector(orbita(ca, g + 8 * lado, d * e, ca.z + .01)), ca, 17.5 * d, R(-3, 5), max(.010, tiembla))
-    elif tipo in ('hombro', 'dos'):
+    elif tipo == 'ojos': camara(Vector(orbita(ca, g + mez(17, -7, k) * lado, mez(1.02, .74, k) * e * cerca, ca.z + .07 * e)), ca + Vector((0, 0, .045 * e)), 34, R(6, -5), max(.006, tiembla))
+    elif tipo == 'lateral': f = Vector((math.cos(math.radians(g)), math.sin(math.radians(g)), 0)) * e; camara(Vector(P(80, 2.7, .72)) + f * mez(1.5, -.9, k), Vector(L(1.02)) + f * mez(.5, -.1, k), 26, R(-3, 3), max(.008, tiembla))
+    elif tipo == 'revela': camara(P(mez(6, 40, k), mez(1.05, 4.8, k), mez(1.42, 2.2, k) + dz * (1 - k)), L(mez(1.42, .95, k)), 24, R(7, -3), tiembla)
+    elif tipo == 'picado': camara(P(mez(24, -8, k), mez(2.3, 1.7, k), mez(3.1, 2.5, k)), L(.95), 26, R(-8, 6), tiembla)
+    elif tipo == 'arco': q = sal(s / .75); camara(P(mez(-125, 18, q) + 14 * u, mez(3.1, 1.9, q), mez(.45, 1.22, q)), L(1.12), 24, R(-14, 2, q), tiembla)
+    elif tipo == 'nadir': camara(P(mez(20, 115, k), mez(1.15, .8, k), .06 if b.z < .5 else -1.5), ca + Vector((0, 0, .25 * e)), 18, R(-30, 35), tiembla)
+    elif tipo in ('hombro', 'dos', 'subjetiva'):
         if mira is None: raise ValueError(f'toma «{tipo}» necesita mira= (la otra Figura o un punto)')
         o = mira.cara() if isinstance(mira, (Figura, Objeto)) else Vector(mira); d = Vector((o.x - b.x, o.y - b.y, 0)); D = d.length; d.normalize(); p = Vector((-d.y, d.x, 0)) * lado
-        if tipo == 'hombro': camara(ca - d * mez(2.1, 1.7, k) * e * cerca + p * mez(1.35, 1.12, k) * e + Vector((0, 0, mez(.32, .10, k) * e)), o + Vector((0, 0, -.15)), 28 if not VERTICAL else 22, R(-7, 3), tiembla)
+        if tipo == 'subjetiva': camara(ca + d * .38 * e, o, mez(24, 27, k), R(-4, 4), max(.022, tiembla))
+        elif tipo == 'hombro': camara(ca - d * mez(2.1, 1.7, k) * e * cerca + p * mez(1.35, 1.12, k) * e + Vector((0, 0, mez(.32, .10, k) * e)), o + Vector((0, 0, -.15)), 28 if not VERTICAL else 22, R(-7, 3), tiembla)
         else: q = (ca + o) / 2; r = (D / 2 + .75 * e) / (.36 if VERTICAL else .62) * cerca; camara(q + p * mez(r * 1.18, r * .92, k) + d * mez(-.6, .4, k) + Vector((0, 0, mez(-.55, -.05, k))), q + Vector((0, 0, -.28)), 28, R(-6, 3), tiembla)
     elif tipo == 'detalle': camara(Vector(orbita(ca, g + mez(35, -10, k) * lado, mez(1.25, .85, k) * cerca, ca.z + mez(.30, .12, k))), ca, 32, R(9, -4), tiembla)
     elif tipo == 'general': camara(P(mez(48, 26, k), mez(8.5, 6.2, k), mez(2.6, 1.3, k)), H(1.1), 24, R(-3, 1), tiembla)
     else: raise ValueError(f'toma «{tipo}» no existe; hay: {", ".join(TOMAS)}')
+    if tipo in _FOCO: enfoca(ca, _FOCO[tipo])
+    elif tipo == 'hombro': enfoca(o, .012)
 
 # ---------- montaje ----------
+EXTRA = ('destello', 'negro', 'lineas', 'golpe', 'gris')
 ENTRADAS = ('corte', 'latigo', 'zoom', 'destello', 'negro')
 class Plano:
     """Plano(inicio, fn, lugar, cielo='ocaso', entra='corte', sol=None): fn(s, u) coloca todo; s = segundos desde el corte, u = 0…1."""
-    def __init__(p, inicio, fn, lugar='terraza', cielo='ocaso', entra='corte', sol=None):
+    def __init__(p, inicio, fn, lugar='terraza', cielo='ocaso', entra='corte', sol=None, vida=True):
         if entra not in ENTRADAS: raise ValueError(f'entra=«{entra}» no existe; hay: {", ".join(ENTRADAS)}')
-        p.inicio, p.fn, p.lugar, p.cielo, p.entra, p.sol, p.auto, p.vuelve = max(0, inicio), fn, lugar, cielo, entra, sol, None, None
+        p.inicio, p.fn, p.lugar, p.cielo, p.entra, p.sol, p.auto, p.vuelve = max(0, inicio), fn, lugar, cielo, entra, sol, None, None; p.vida = vida; p.congela = False
+def Congela(inicio):
+    """La imagen se para en seco (un clic de cámara): para presentar a alguien con un rótulo 'ficha' o frenar antes del golpe. Dura .8–1.5 s."""
+    p = Plano(inicio, None); p.vuelve = (inicio - .06, inicio - .06); p.congela = True; return p
 def Rebobina(inicio, desde, hasta=0.):
     """Repite marcha atrás, muy rápido y con aspecto de cinta, lo que se vio entre «hasta» y «desde»."""
     p = Plano(inicio, None); p.vuelve = (desde, hasta); return p
@@ -624,7 +759,7 @@ class Montaje:
     def dibujar(m, n):
         """Coloca el fotograma n y devuelve lo que hay que añadirle después (destello, latigazo, cinta…)."""
         t = n / m.fps; p = m.cual(t); post = {}; s = t - p.inicio
-        if p.vuelve: u = s / (p.fin - p.inicio); t = mez(*p.vuelve, u); p = m.cual(t); post['cinta'] = 1; s = t - p.inicio
+        if p.vuelve: u = s / (p.fin - p.inicio); c = p.congela; k_ = s; t = max(0, mez(*p.vuelve, u)); p = m.cual(t); post['congela' if c else 'cinta'] = 1 + k_ if c else 1; s = t - p.inicio
         elif p.entra == 'latigo' and s < .13: post['latigo'] = 1 - s / .16
         elif p.entra == 'zoom' and s < .13: post['zoom'] = 1 - s / .16
         elif p.entra == 'destello' and s < .25: post['destello'] = .75 * (1 - s / .25)
@@ -633,12 +768,12 @@ class Montaje:
         if not post and q is not p and q.entra == 'latigo': post['latigo'] = .7
         if p.auto is None: m._escena(p, (p.fin - p.inicio) / 2); p.auto = CAM['az'] - 90 + 34      # luz siempre de cara, fija durante el plano
         r = m._escena(p, s, t); ambiente(r.get('cielo', p.cielo), r.get('sol', p.sol if p.sol is not None else p.auto))
-        for k in ('destello', 'negro'): post[k] = max(post.get(k, 0), r.get(k, 0))
-        malos = set(r) - {'cielo', 'sol', 'destello', 'negro'}
-        if malos: raise ValueError(f'el plano devuelve {sorted(malos)}; solo vale cielo, sol, destello, negro')
+        for k in EXTRA: post[k] = max(post.get(k, 0), r.get(k, 0))
+        malos = set(r) - {'cielo', 'sol', *EXTRA}
+        if malos: raise ValueError(f'el plano devuelve {sorted(malos)}; solo vale cielo, sol, {", ".join(EXTRA)}')
         return {k: round(v, 3) for k, v in post.items() if v > .01}
     def _escena(m, p, s, t=None):
-        RELOJ[0] = p.inicio + s if t is None else t; PUESTA[0] = False; SUJETO[0] = None; LUMBRE.data.energy = 0
+        RELOJ[0] = p.inicio + s if t is None else t; PUESTA[0] = False; SUJETO[0] = None; LUGAR[0] = p.lugar; LUMBRE.data.energy = 0
         for c in LUGARES.values(): c.hide_render = c is not LUGARES[p.lugar]
         for x in FIGURAS + OBJETOS: x.guarda(); x.onda.pon()
         for x in SUELOS.values(): x.pon()
@@ -647,7 +782,16 @@ class Montaje:
             if x.sitio and x.sitio[0] == p.lugar: x.pon(*x.sitio[1], **x.sitio[2])
         r = p.fn(s, max(0, min(1, s / (p.fin - p.inicio)))) or {}
         if not PUESTA[0]: raise ValueError(f'{p.fn.__name__}: falta la cámara (toma o camara)')
+        if p.vida: _vida(p.lugar)
         return r
+    def sonido(m):
+        """Pasada sin dibujar: apunta pasos, alas, transformaciones… en el instante exacto en que se ven."""
+        for i, p in enumerate(m.P):
+            if p.vuelve: continue
+            GRABA[0] = i + 1
+            for n in range(math.ceil(p.inicio * m.fps), math.ceil(p.fin * m.fps)): r = m._escena(p, n / m.fps - p.inicio, n / m.fps)
+            c = r.get('cielo', p.cielo); CIELO_DE[i] = c if isinstance(c, str) else c[1] if c[2] > .5 else c[0]
+        GRABA[0] = False; m.tomas = TOMADAS; return [x for x in FOLEY if x[1]]
     def revisar(m, p, n):
         """Avisa si no se ve a nadie o si el decorado lo tapa."""
         from bpy_extras.object_utils import world_to_camera_view as wv
@@ -668,3 +812,15 @@ class Montaje:
                 o = h + d * .02
             return False
         if all(tapado(c) for c in vis): avisa(f'{p.fn.__name__}: el decorado de «{p.lugar}» tapa al personaje: mueve la cámara (otro lado=, cerca= menor) o al personaje')
+SONIDO_DE = {'costa': ('amb_mar', -33), 'terraza': ('amb_viento', -37), 'olimpo': ('amb_viento', -35), 'cueva': ('amb_cueva', -33), 'laberinto': ('amb_cueva', -35), 'sala': ('antum-fire-fire-1', -40), 'bosque': ('isaiah-birds-birds-isaiah658-0', -36)}
+def ambiente_sonoro(m):
+    """[(desde, hasta, id, LUFS)]: el sonido de cada lugar y, si hay tormenta, el viento; los planos seguidos se unen."""
+    r = []
+    for capa in (lambda i, p: SONIDO_DE.get(p.lugar), lambda i, p: ('amb_tormenta', -32) if CIELO_DE.get(i) == 'tormenta' else None):
+        antes = None
+        for i, p in enumerate(m.P):
+            q = capa(i, p) if p.fn else antes and tuple(antes[2:])
+            if q and antes and tuple(antes[2:]) == q: antes[1] = p.fin
+            elif q: antes = [p.inicio, p.fin, *q]; r.append(antes)
+            else: antes = None
+    return [x for x in r if x[1] - x[0] > .5]
