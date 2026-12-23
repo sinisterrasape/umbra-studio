@@ -23,14 +23,22 @@ const SUBIBLE = /\.(mp4|webm|mov|mp3|jpg|png|webp|txt|srt|zip)$/i;
 const ZIP = /\.zip$/i, VIDEO = /\.(mp4|webm|mov)$/i;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
 
-export function leerConfig(): ConfigNube | null {
-  const f = path.join(DATOS_DIR, 'nube.json');
-  if (!fs.existsSync(f)) return null;
-  const c = JSON.parse(fs.readFileSync(f, 'utf8')) as ConfigNube;
+const ARCHIVO = path.join(DATOS_DIR, 'nube.json');
+
+function validar(c: ConfigNube): ConfigNube {
   const u = new URL(c.url);
-  if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('nube.json: la dirección debe empezar por https://');
-  if (!c.clave) throw new Error('nube.json: falta la clave');
-  return { ...c, url: u.origin };
+  if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('La dirección de la web debe empezar por https://');
+  if (typeof c.clave !== 'string' || !c.clave) throw new Error('Falta la clave');
+  return { url: u.origin, clave: c.clave, accesoId: c.accesoId, accesoSecreto: c.accesoSecreto };
+}
+export function leerConfig(): ConfigNube | null {
+  return fs.existsSync(ARCHIVO) ? validar(JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) as ConfigNube) : null;
+}
+/** El código que da la web en «Mi PC». */
+export function leerCodigo(codigo: string): ConfigNube {
+  const m = codigo.trim().match(/^UMBRA-([\w+/=-]+)$/);
+  try { if (m) return validar(JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')) as ConfigNube); } catch { /* código roto */ }
+  throw new Error('El código no es válido. Cópialo entero desde la página «Mi PC» de la web.');
 }
 
 /**
@@ -155,10 +163,10 @@ function porSubir(solicitud: string): { faltan: Pendiente[]; sobran: boolean } {
 export class Conector {
   private enviados = new Map<string, string>();
   private subiendo = false;
-  private ultimoError = '';
+  ultimoError = '';
   private reloj?: NodeJS.Timeout;
   private parado = false;
-  constructor(private c: ConfigNube) {
+  constructor(readonly c: ConfigNube) {
     // Lo que se estaba haciendo cuando se cerró Umbra: no se sabe si llegó a hacerse, así que no se repite.
     db.prepare("UPDATE nube_ordenes SET ok = 0, mensaje = 'Umbra se cerró mientras hacía esto: compruébalo y repítelo si hace falta' WHERE ok IS NULL").run();
   }
@@ -242,6 +250,7 @@ export class Conector {
   }
 
   iniciar() {
+    this.parado = false;
     const girar = async () => {
       let pronto = false;
       try {
@@ -255,11 +264,32 @@ export class Conector {
   parar() { this.parado = true; clearTimeout(this.reloj); }
 }
 
+let actual: Conector | null = null;
+
+/** Nunca devuelve las claves. */
+export const estadoNube = () => ({ conectado: !!actual, url: actual?.c.url ?? null, error: actual?.ultimoError || null });
+
+/** Prueba el código contra la web y, solo si funciona, lo guarda y sustituye a la conexión anterior. */
+export async function conectar(codigo: string) {
+  const c = leerCodigo(codigo), nuevo = new Conector(c), anterior = actual;
+  anterior?.parar();
+  try { await nuevo.vuelta(); } catch (e) { anterior?.iniciar(); throw e; }
+  fs.writeFileSync(ARCHIVO, `${JSON.stringify(c, null, 2)}\n`, { mode: 0o600 });
+  actual = nuevo;
+  nuevo.iniciar();
+}
+export function desconectar() {
+  actual?.parar();
+  actual = null;
+  fs.rmSync(ARCHIVO, { force: true });
+}
+
 export function iniciarNube() {
   try {
     const c = leerConfig();
     if (!c) return;
-    new Conector(c).iniciar();
+    actual = new Conector(c);
+    actual.iniciar();
     console.log(`Web de Umbra: este PC atiende los vídeos de ${c.url}`);
   } catch (e) { console.error(`Web de Umbra sin conectar: ${e instanceof Error ? e.message : String(e)}`); }
 }

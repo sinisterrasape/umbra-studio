@@ -57,7 +57,7 @@ try {
   });
 
   let deAna = '', mio = '';
-  await prueba('lo de otra persona espera, nunca llega al PC', async () => {
+  await prueba('lo de otra persona espera, nunca llega al PC del dueño', async () => {
     deAna = (await ana('POST', '/solicitudes', nuevo())).d.id;
     assert.equal((await ana('GET', `/solicitudes/${deAna}`)).d.estado, 'pendiente');
     assert.equal((await ana('POST', `/solicitudes/${deAna}/aceptar`)).s, 403);
@@ -137,6 +137,55 @@ try {
     assert.equal((await dueno('DELETE', `/archivos/${video}`)).s, 200);
     assert.equal((await dueno('GET', `/archivos/${video}`)).s, 404);
     assert.equal((await ana('POST', '/solicitudes', nuevo())).s, 201);
+  });
+  await prueba('cada conocido con su PC: solo recibe y toca lo suyo', async () => {
+    const conectar = async (quien: typeof ana) => {
+      const r = await quien('POST', '/equipo'); assert.equal(r.s, 201);
+      const d = JSON.parse(Buffer.from(r.d.codigo.replace('UMBRA-', ''), 'base64').toString()); assert.equal(d.url, URL_);
+      return como(null, { authorization: `Bearer ${d.clave}` });
+    };
+    const vuelta = (p: typeof ana, x: object = {}) => p('POST', '/nodo/sync', { huella: 'h2', estados: [], resultados: [], ...x });
+    assert.equal((await dueno('POST', '/equipo')).s, 403);
+    const pcAna = await conectar(ana), pcLuis = await conectar(luis);
+    // Lo de Ana ya estaba aprobado: sale al conectar su PC, solo hacia el suyo.
+    assert.deepEqual((await vuelta(pcLuis)).d.ordenes, []);
+    const os = (await vuelta(pcAna)).d.ordenes;
+    assert.deepEqual(os.map((o: any) => [o.solicitud, o.tipo]), [[deAna, 'crear']]);
+    assert.deepEqual((await sync()).d.ordenes, []);
+    // El PC de Luis y el del dueño no pueden responder, cambiar ni subir nada de Ana.
+    const falso = { resultados: [{ orden: os[0].id, ok: true, mensaje: null }], estados: [{ solicitud: deAna, titulo: 'Robado', estado: 'terminada', detalle: {}, documento: null }] };
+    await vuelta(pcLuis, falso); await sync(falso);
+    let v = (await ana('GET', `/solicitudes/${deAna}`)).d;
+    assert.equal(v.estado, 'enviada'); assert.equal(v.titulo, 'T');
+    for (const p of [pcLuis, pc]) assert.equal((await p('POST', '/nodo/archivos', { solicitud: deAna, ruta: 'x.zip', tam: 10 })).s, 404);
+    await vuelta(pcAna, { resultados: [{ orden: os[0].id, ok: true, mensaje: null }], estados: [{ solicitud: deAna, titulo: 'De Ana', estado: 'en_marcha', detalle: { fase: 'guion', estado: 'esperando', fases: [] }, documento: null }] });
+    v = (await ana('GET', `/solicitudes/${deAna}`)).d; assert.equal(v.titulo, 'De Ana');
+    // Solo Ana da órdenes sobre lo suyo.
+    assert.equal((await dueno('POST', `/solicitudes/${deAna}/orden`, { tipo: 'aprobar', fase: 'guion' })).s, 403);
+    assert.equal((await luis('POST', `/solicitudes/${deAna}/orden`, { tipo: 'aprobar', fase: 'guion' })).s, 404);
+    assert.equal((await ana('POST', `/solicitudes/${deAna}/orden`, { tipo: 'aprobar', fase: 'guion' })).s, 200);
+    const sube = (await pcAna('POST', '/nodo/archivos', { solicitud: deAna, ruta: 'x.zip', tam: 10 })).d.id;
+    for (const p of [pcLuis, pc]) {
+      assert.equal((await p('PUT', `/nodo/archivos/${sube}/1`, new Uint8Array(10))).s, 404);
+      assert.equal((await p('DELETE', `/nodo/archivos/${sube}`)).s, 404);
+      await p('DELETE', `/nodo/solicitudes/${deAna}/archivos`);
+    }
+    assert.equal((await pcAna('PUT', `/nodo/archivos/${sube}/1`, new Uint8Array(10))).s, 200);
+    assert.equal((await pcAna('DELETE', `/nodo/archivos/${sube}`)).s, 200);
+    // Con el PC conectado, lo nuevo sigue esperando la aprobación del dueño, y al aprobarlo sale una sola vez.
+    const otra = (await ana('GET', '/estado')).d.solicitudes.find((s: any) => s.estado === 'pendiente').id;
+    assert.ok(!(await vuelta(pcAna)).d.ordenes.some((o: any) => o.solicitud === otra));
+    assert.equal((await Promise.all([1, 2, 3].map(() => dueno('POST', `/solicitudes/${otra}/aceptar`)))).filter((r) => r.s === 200).length, 1);
+    assert.equal((await vuelta(pcAna)).d.ordenes.filter((o: any) => o.solicitud === otra).length, 1);
+    // Quién ve qué PC, y desconectar.
+    assert.deepEqual((await dueno('GET', '/estado')).d.equipos.map((e: any) => e.correo).sort(), [ANA, LUIS]);
+    const e = (await ana('GET', '/estado')).d; assert.deepEqual(e.equipos, []); assert.equal(e.pc.encendido, true);
+    assert.equal((await luis('DELETE', `/equipos/${ANA}`)).s, 404);
+    const pcAna2 = await conectar(ana);
+    assert.equal((await vuelta(pcAna)).s, 403, 'el código anterior deja de valer');
+    assert.equal((await vuelta(pcAna2)).s, 200);
+    assert.equal((await dueno('DELETE', `/equipos/${ANA}`)).s, 200);
+    assert.equal((await vuelta(pcAna2)).s, 403);
   });
   await prueba('la versión nueva sustituye a la vieja', async () => {
     assert.equal((await subir('out/grande.mp4', 1000)).s, 200);

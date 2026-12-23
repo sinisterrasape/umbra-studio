@@ -1,9 +1,10 @@
 // Web de Umbra: cuentas (Cloudflare Access), cola de solicitudes, decisiones del dueño del PC y vídeos.
 import { Hono } from 'hono';
 import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
-import { esLocal, usuarioDe, type Usuario } from './identidad';
+import { enviar } from './envio';
+import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
-import { ahora, Fallo, type Archivo, type Entorno, type Solicitud } from './tipos';
+import { ahora, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
 
 const MAX_PENDIENTES = 5;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
@@ -43,26 +44,35 @@ const publica = (s: Solicitud, u: Usuario) => {
   const { opciones, documento, origen, propia, ...r } = s;
   return { ...r, detalle: s.detalle ? JSON.parse(s.detalle) : null, mia: s.correo === u.correo, sin_espacio: !!s.sin_espacio };
 };
+const encendido = (visto: string | null | undefined) => !!visto && Date.now() - Date.parse(visto) < 45_000;
 const archivoPublico = ({ id, solicitud, nombre, tipo, tam, estado, creado, caduca }: Archivo) => ({ id, solicitud, nombre, tipo, tam, estado, creado, caduca });
 
 app.get('/estado', async (c) => {
   const u = c.get('usuario'), db = c.env.DB;
   const filtro = u.admin ? '' : ' WHERE correo = ?1';
   const con = (q: string) => (u.admin ? db.prepare(q) : db.prepare(q).bind(u.correo));
-  const [visto, lista, archivos, ordenes] = await Promise.all([
-    db.prepare('SELECT visto FROM nodo WHERE id = 1').first<string>('visto'),
+  const [equipos, lista, archivos, ordenes] = await Promise.all([
+    con(`SELECT correo, visto, creado FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado'>>(),
     con(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado FROM solicitudes${filtro} ORDER BY creado DESC LIMIT 200`).all<Solicitud>(),
     con(`SELECT * FROM archivos${u.admin ? '' : ' WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'} ORDER BY creado`).all<Archivo>(),
     con(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada')${u.admin ? '' : ' AND solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'}`).all<{ solicitud: string }>(),
   ]);
+  const pcs = new Map(equipos.results.map((e) => [e.correo, { correo: e.correo, visto: e.visto, encendido: encendido(e.visto) }]));
   return c.json({
-    usuario: u, pc: { encendido: !!visto && Date.now() - Date.parse(visto) < 45_000, visto }, espacio: await espacio(c.env),
-    solicitudes: lista.results.map((s) => publica(s, u)), archivos: archivos.results.map(archivoPublico), ordenes: ordenes.results.map((o) => o.solicitud),
+    usuario: u, espacio: await espacio(c.env),
+    // Cada uno ve su PC; el dueño, además, la lista de todos.
+    pc: { conectado: pcs.has(u.correo), encendido: !!pcs.get(u.correo)?.encendido, visto: pcs.get(u.correo)?.visto ?? null },
+    equipos: u.admin ? [...pcs.values()].filter((e) => e.correo !== u.correo) : [],
+    solicitudes: lista.results.map((s) => ({ ...publica(s, u), pc: !!pcs.get(s.correo)?.encendido })), archivos: archivos.results.map(archivoPublico), ordenes: ordenes.results.map((o) => o.solicitud),
   });
 });
 
+/** Los estilos del PC de quien pregunta; si aún no tiene, los del dueño. */
+const catalogoDe = (env: Entorno, u: Usuario) => env.DB.prepare('SELECT catalogo FROM equipos WHERE catalogo IS NOT NULL AND correo IN (?1, ?2) ORDER BY correo = ?1 DESC LIMIT 1')
+  .bind(u.correo, env.ADMIN_CORREO!.trim().toLowerCase()).first<string>('catalogo');
+
 app.get('/catalogo', async (c) => {
-  const t = await c.env.DB.prepare('SELECT catalogo FROM nodo WHERE id = 1').first<string>('catalogo');
+  const t = await catalogoDe(c.env, c.get('usuario'));
   return t ? c.body(t, 200, { 'content-type': 'application/json; charset=utf-8' }) : c.json({ estilos: [], grupos: [], idiomas: [] });
 });
 
@@ -80,7 +90,7 @@ app.post('/solicitudes', async (c) => {
   const texto = await c.req.text();
   if (texto.length > 60_000) throw new Fallo(413, 'La petición es demasiado grande');
   const b = JSON.parse(texto) as { estilo?: string; titulo?: string; origen?: string; opciones?: unknown };
-  const catalogo = JSON.parse((await db.prepare('SELECT catalogo FROM nodo WHERE id = 1').first<string>('catalogo')) ?? '{"estilos":[]}') as { estilos: { id: string; nombre: string; entrada: string }[] };
+  const catalogo = JSON.parse((await catalogoDe(c.env, u)) ?? '{"estilos":[]}') as { estilos: { id: string; nombre: string; entrada: string }[] };
   const e = catalogo.estilos.find((x) => x.id === b.estilo);
   if (!e) throw new Fallo(400, 'Elige un estilo');
   const origen = typeof b.origen === 'string' ? b.origen.trim() : '';
@@ -90,13 +100,13 @@ app.post('/solicitudes', async (c) => {
   if ((await espacio(c.env)).lleno) throw new Fallo(507, 'El almacén está lleno: descarga y borra vídeos para continuar');
   const primera = origen.split('\n')[0].trim();
   const titulo = (typeof b.titulo === 'string' && b.titulo.trim()) || (/^https?:/i.test(primera) ? 'Vídeo nuevo' : primera);
-  const id = crypto.randomUUID(), t = ahora();
+  const id = crypto.randomUUID(), t = ahora(), opciones = JSON.stringify(b.opciones), corto = titulo.slice(0, 80);
   const r = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado)
-    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('pendiente', 'en_espera')) < ?11`)
-    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, titulo.slice(0, 80), origen, JSON.stringify(b.opciones), u.admin ? 'enviada' : 'pendiente', t, MAX_PENDIENTES).run();
+    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, 'pendiente', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('pendiente', 'en_espera')) < ?10`)
+    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES).run();
   if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
-  // Lo del dueño va directo a su PC. Lo de otra persona espera su decisión y, por ahora, no se procesa.
-  if (u.admin) await db.prepare("INSERT INTO ordenes (solicitud, tipo, datos, creado) VALUES (?, 'crear', ?, ?)").bind(id, JSON.stringify({ estilo: e.id, titulo: b.titulo?.trim().slice(0, 80) || undefined, origen, opciones: b.opciones }), t).run();
+  // Lo del dueño va directo a su PC. Lo de otra persona espera a que él lo apruebe.
+  if (u.admin) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones }, 'pendiente');
   return c.json({ id }, 201);
 });
 
@@ -114,8 +124,10 @@ async function pasar(env: Entorno, id: string, de: string[], a: string) {
 
 app.post('/solicitudes/:id/aceptar', async (c) => {
   const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
-  if (!u.admin) throw new Fallo(403, 'Solo el dueño del PC puede aprobar');
-  await pasar(c.env, s.id, ['pendiente'], 'en_espera');
+  if (!u.admin) throw new Fallo(403, 'Solo el dueño de la web puede aprobar');
+  // Se hace en el PC y con el Claude de quien lo pidió, nunca en el del dueño. Sin PC conectado, espera.
+  if (await c.env.DB.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(s.correo).first()) await enviar(c.env, s, 'pendiente');
+  else await pasar(c.env, s.id, ['pendiente'], 'en_espera');
   return c.json({ ok: true });
 });
 
@@ -131,7 +143,7 @@ app.post('/solicitudes/:id/anular', async (c) => {
 
 app.post('/solicitudes/:id/orden', async (c) => {
   const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
-  if (!u.admin || !s.propia) throw new Fallo(403, 'No puedes dar órdenes sobre este vídeo');
+  if (s.correo !== u.correo || !s.propia) throw new Fallo(403, 'No puedes dar órdenes sobre este vídeo');
   const b = await c.req.json<{ tipo?: string; fase?: string; texto?: string }>();
   if (!b.tipo || !['aprobar', 'cambios', 'reintentar', 'cancelar', 'resubir'].includes(b.tipo)) throw new Fallo(400, 'Orden no válida');
   if (b.tipo === 'cambios' && (!b.texto?.trim() || b.texto.length > 5000)) throw new Fallo(400, 'Escribe qué quieres cambiar (máximo 5.000 caracteres)');
@@ -149,6 +161,24 @@ app.delete('/solicitudes/:id', async (c) => {
   if (!['terminada', 'anulada', 'error'].includes(s.estado)) throw new Fallo(409, 'Solo se puede quitar un vídeo terminado o anulado');
   for (const a of await archivosDe(c.env, s.id)) await borrarArchivo(c.env, a);
   await c.env.DB.batch([c.env.DB.prepare('DELETE FROM ordenes WHERE solicitud = ?').bind(s.id), c.env.DB.prepare('DELETE FROM solicitudes WHERE id = ?').bind(s.id)]);
+  return c.json({ ok: true });
+});
+
+/** Conecta el PC de un conocido: crea su clave (la anterior deja de valer) y devuelve el código que se pega en Umbra. */
+app.post('/equipo', async (c) => {
+  const u = c.get('usuario'), { CONOCIDOS_ACCESO_ID: id, CONOCIDOS_ACCESO_SECRETO: secreto } = c.env;
+  if (u.admin) throw new Fallo(403, 'Tu PC se conecta con conectar.mjs');
+  if (!esLocal(c.env, c.req.raw) && (!id || !secreto)) throw new Fallo(503, 'El dueño de la web todavía no ha preparado la conexión de otros PC');
+  const clave = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  await c.env.DB.prepare('INSERT INTO equipos (correo, clave, creado) VALUES (?1, ?2, ?3) ON CONFLICT (correo) DO UPDATE SET clave = ?2, visto = NULL').bind(u.correo, await huellaClave(clave), ahora()).run();
+  return c.json({ codigo: `UMBRA-${btoa(JSON.stringify({ url: new URL(c.req.url).origin, clave, accesoId: id, accesoSecreto: secreto }))}` }, 201);
+});
+/** Cada uno desconecta el suyo; el dueño, el de cualquiera. */
+app.delete('/equipos/:correo', async (c) => {
+  const u = c.get('usuario'), correo = c.req.param('correo').toLowerCase();
+  if (correo !== u.correo && !u.admin) throw new Fallo(404, 'No existe ese PC');
+  if (u.admin && correo === u.correo) throw new Fallo(403, 'Para desconectar tu PC, borra datos/nube.json');
+  await c.env.DB.prepare('DELETE FROM equipos WHERE correo = ?').bind(correo).run();
   return c.json({ ok: true });
 });
 

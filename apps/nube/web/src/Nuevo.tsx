@@ -90,7 +90,7 @@ export function Nuevo({ estado }: { estado: Estado }) {
       <textarea id="notas" rows={3} maxLength={3000} value={o.recomendaciones ?? ''} onChange={(e) => poner({ recomendaciones: e.target.value })} placeholder="Tono, colores, qué evitar…" />
       {error && <p className="error" role="alert">{error}</p>}
       <p><button disabled={enviando || estado.espacio.lleno || !origen.trim() || !(o.horizontal || o.vertical)}>{estado.usuario.admin ? 'Crear vídeo' : 'Enviar solicitud'}</button></p>
-      <p className="suave">{estado.usuario.admin ? (estado.pc.encendido ? 'Tu PC empieza en unos segundos.' : 'Tu PC está apagado: empezará cuando lo enciendas.') : 'El dueño del PC la aprobará o la anulará. De momento, los vídeos aprobados quedan en espera.'}</p>
+      <p className="suave">{estado.usuario.admin ? (estado.pc.encendido ? 'Tu PC empieza en unos segundos.' : 'Tu PC está apagado: empezará cuando lo enciendas.') : 'El dueño de la web la aprobará o la anulará. Aprobada, la hace tu PC con tu Claude.'}</p>
     </form>
   );
 }

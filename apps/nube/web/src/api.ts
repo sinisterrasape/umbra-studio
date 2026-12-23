@@ -6,11 +6,15 @@ export type EstadoVideo = 'pendiente' | 'en_espera' | 'enviada' | 'en_marcha' | 
 export interface Video {
   id: string; correo: string; estilo: string; estilo_nombre: string; titulo: string; estado: EstadoVideo;
   detalle: Detalle | null; aviso: string | null; sin_espacio: boolean; mia: boolean; creado: string;
+  /** ¿Está encendido el PC que hace este vídeo? (solo en la lista) */
+  pc?: boolean;
 }
 export interface Archivo { id: string; solicitud: string; nombre: string; tipo: string; tam: number; estado: 'subiendo' | 'listo'; creado: string; caduca: string }
 export interface Espacio { total: number; usado: number; libre: number; lleno: boolean; dias: number }
 export interface Estado {
-  usuario: { correo: string; admin: boolean }; pc: { encendido: boolean; visto: string | null };
+  usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null };
+  /** Los PC de los demás; solo los ve el dueño. */
+  equipos: { correo: string; encendido: boolean; visto: string | null }[];
   espacio: Espacio; solicitudes: Video[]; archivos: Archivo[]; ordenes: string[];
 }
 export interface Opciones { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, never>; estilo?: Record<string, string | number>; recomendaciones?: string }

@@ -32,13 +32,13 @@ export async function borrarArchivo(env: Entorno, a: Archivo) {
 export const archivosDe = async (env: Entorno, solicitud: string) =>
   (await env.DB.prepare('SELECT * FROM archivos WHERE solicitud = ? ORDER BY creado').bind(solicitud).all<Archivo>()).results;
 
-export async function empezarSubida(env: Entorno, d: { solicitud?: unknown; ruta?: unknown; tam?: unknown }) {
+export async function empezarSubida(env: Entorno, correo: string, d: { solicitud?: unknown; ruta?: unknown; tam?: unknown }) {
   const { solicitud, ruta, tam } = d;
   if (typeof solicitud !== 'string' || typeof ruta !== 'string' || ruta.length > 300 || !Number.isSafeInteger(tam) || (tam as number) <= 0) throw new Fallo(400, 'Archivo no válido');
   const nombre = ruta.split(/[\\/]/).pop()!;
   const tipo = TIPOS[nombre.split('.').pop()!.toLowerCase()];
   if (!tipo) throw new Fallo(400, 'Tipo de archivo no admitido');
-  if (!(await env.DB.prepare("SELECT 1 FROM solicitudes WHERE id = ? AND propia = 1 AND estado != 'anulada'").bind(solicitud).first())) throw new Fallo(404, 'No existe la solicitud');
+  if (!(await env.DB.prepare("SELECT 1 FROM solicitudes WHERE id = ? AND propia = 1 AND correo = ? AND estado != 'anulada'").bind(solicitud, correo).first())) throw new Fallo(404, 'No existe la solicitud');
   // La versión nueva sustituye a la anterior del mismo archivo.
   for (const a of await archivosDe(env, solicitud)) if (a.ruta === ruta) await borrarArchivo(env, a);
   const id = crypto.randomUUID();
@@ -53,14 +53,13 @@ export async function empezarSubida(env: Entorno, d: { solicitud?: unknown; ruta
   return { id, parte: PARTE };
 }
 
-async function subiendo(env: Entorno, id: string) {
-  const a = await env.DB.prepare("SELECT * FROM archivos WHERE id = ? AND estado = 'subiendo'").bind(id).first<Archivo>();
-  if (!a?.subida) throw new Fallo(404, 'Esa subida ya no existe');
-  return { a, subida: env.VIDEOS.resumeMultipartUpload(clave(a), a.subida) };
+function subiendo(env: Entorno, a: Archivo) {
+  if (!a.subida) throw new Fallo(404, 'Esa subida ya no existe');
+  return env.VIDEOS.resumeMultipartUpload(clave(a), a.subida);
 }
 
-export async function subirParte(env: Entorno, id: string, n: number, req: Request) {
-  const { a, subida } = await subiendo(env, id);
+export async function subirParte(env: Entorno, a: Archivo, n: number, req: Request) {
+  const subida = subiendo(env, a);
   const partes = Math.ceil(a.tam / PARTE);
   if (!Number.isInteger(n) || n < 1 || n > partes) throw new Fallo(400, 'Parte no válida');
   const toca = n < partes ? PARTE : a.tam - PARTE * (partes - 1);
@@ -69,11 +68,11 @@ export async function subirParte(env: Entorno, id: string, n: number, req: Reque
   return { partNumber: p.partNumber, etag: p.etag };
 }
 
-export async function terminarSubida(env: Entorno, id: string, partes: R2UploadedPart[]) {
-  const { a, subida } = await subiendo(env, id);
+export async function terminarSubida(env: Entorno, a: Archivo, partes: R2UploadedPart[]) {
+  const subida = subiendo(env, a);
   const o = await subida.complete(partes);
   if (o.size !== a.tam) { await borrarArchivo(env, a); throw new Fallo(400, 'El archivo llegó incompleto'); }
-  await env.DB.prepare("UPDATE archivos SET estado = 'listo', subida = NULL WHERE id = ?").bind(id).run();
+  await env.DB.prepare("UPDATE archivos SET estado = 'listo', subida = NULL WHERE id = ?").bind(a.id).run();
 }
 
 /** Sirve un vídeo con soporte de Range (para poder saltar en el reproductor). */

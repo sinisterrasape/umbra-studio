@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { BibliotecaSonidos } from '../componentes/BibliotecaSonidos';
+import { ConexionWeb } from '../componentes/ConexionWeb';
 
 interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
 
@@ -34,6 +35,7 @@ export function Ajustes() {
           <button onClick={cargar}>Volver a comprobar</button>
         </>
       )}
+      <ConexionWeb />
       <BibliotecaSonidos />
     </section>
   );

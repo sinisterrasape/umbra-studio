@@ -8,6 +8,9 @@ export interface Entorno {
   NODO_CLAVE?: string;
   /** Client ID del token de servicio de Access del PC. */
   NODO_ACCESO_ID?: string;
+  /** Token de servicio de Access para los PC de los conocidos: solo abre la puerta; cada PC tiene además su clave. */
+  CONOCIDOS_ACCESO_ID?: string;
+  CONOCIDOS_ACCESO_SECRETO?: string;
   /** «equipo.cloudflareaccess.com» */
   ACCESO_EQUIPO?: string;
   /** Audiencia (AUD) de la aplicación de Access. */
@@ -27,6 +30,8 @@ export interface Archivo {
   id: string; solicitud: string; ruta: string; nombre: string; tipo: string; tam: number; subida: string | null; estado: 'subiendo' | 'listo'; creado: string; caduca: string;
 }
 export interface Orden { id: number; solicitud: string; tipo: string; datos: string; estado: string }
+
+export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string }
 
 /** Error con un mensaje para el usuario. */
 export class Fallo extends Error {

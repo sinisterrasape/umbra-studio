@@ -32,15 +32,16 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
     <>
       <p><a className="boton" href="#/nuevo">+ Nuevo vídeo</a></p>
       {error && <p className="error" role="alert">{error}</p>}
+      {!admin && !e.pc.conectado && <p className="aviso">Para hacer vídeos necesitas conectar tu PC, con tu Claude. <a href="#/pc">Ver cómo</a></p>}
       {!e.solicitudes.length && <p>Todavía no hay vídeos. Pulsa «Nuevo vídeo» para pedir el primero.</p>}
       {grupos.filter(([, l]) => l.length).map(([titulo, lista]) => (
         <section key={titulo}>
           <h2>{titulo} <small className="suave">{lista.length}</small></h2>
-          {titulo === 'Aprobados, en espera' && <p className="suave">Los vídeos de otras personas todavía no se pueden procesar en este PC. Se quedan aquí hasta que cada uno pueda conectar su propio Claude.</p>}
+          {titulo === 'Aprobados, en espera' && <p className="suave">{admin ? 'Cada persona hace sus vídeos en su PC y con su Claude. Empezarán solos cuando conecte el suyo.' : <>Empezarán solos cuando <a href="#/pc">conectes tu PC</a>.</>}</p>}
           <ul className="n-lista">
             {lista.map((v) => {
               const archivos = e.archivos.filter((a) => a.solicitud === v.id && a.estado === 'listo');
-              const toca = v.estado === 'en_marcha' && v.detalle?.estado !== 'en_curso' && v.detalle?.estado !== 'pendiente' && v.detalle?.estado !== 'hecha';
+              const toca = v.mia && v.estado === 'en_marcha' && v.detalle?.estado !== 'en_curso' && v.detalle?.estado !== 'pendiente' && v.detalle?.estado !== 'hecha';
               return (
                 <li key={v.id} className={toca ? 'toca' : ''}>
                   <div className="n-info">
@@ -49,7 +50,7 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
                   </div>
                   <div className="n-marcha">
                     {v.detalle && v.estado === 'en_marcha' && <Bloques estados={v.detalle.fases.map((f) => f.estado)} />}
-                    <span className={toca ? 'aviso' : 'suave'}>{e.ordenes.includes(v.id) && v.estado === 'en_marcha' ? (e.pc.encendido ? 'enviando al PC…' : 'orden en cola: PC apagado') : textoEstado(v, e.pc.encendido)}</span>
+                    <span className={toca ? 'aviso' : 'suave'}>{e.ordenes.includes(v.id) && v.estado === 'en_marcha' ? (v.pc ? 'enviando al PC…' : 'orden en cola: PC apagado') : textoEstado(v, !!v.pc)}</span>
                     {archivos.length > 0 && <span className="suave">{tamano(archivos.reduce((n, a) => n + a.tam, 0))}, {quedan(archivos[0].caduca)}</span>}
                     {v.sin_espacio && <span className="error">Sin espacio para subirlo</span>}
                   </div>
@@ -58,7 +59,7 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
                     {['pendiente', 'en_espera', 'enviada'].includes(v.estado) && <button className="secundario" disabled={!!ocupado} onClick={() => hacer(v.id, () => api(`/solicitudes/${v.id}/anular`, 'POST'))}>Anular</button>}
                     {['anulada', 'error'].includes(v.estado) && <button className="borrar" disabled={!!ocupado} onClick={() => hacer(v.id, () => api(`/solicitudes/${v.id}`, 'DELETE'))}>Quitar</button>}
                     {toca && <a className="boton" href={`#/v/${v.id}`}>Revisar</a>}
-                    {v.estado === 'terminada' && <a className="boton" href={`#/v/${v.id}`}>Ver</a>}
+                    {((v.estado === 'en_marcha' && !toca) || v.estado === 'terminada') && <a className="boton" href={`#/v/${v.id}`}>Ver</a>}
                   </div>
                 </li>
               );

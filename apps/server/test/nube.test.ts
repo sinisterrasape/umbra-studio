@@ -80,6 +80,17 @@ new Conector({ url: 'http://127.0.0.1:1', clave: 'x' });
 atender({ id: 9, solicitud: 's9', tipo: 'crear', datos: crear.datos });
 assert.equal(motor.proyectos().length, 1);
 assert.equal((db.prepare('SELECT ok FROM nube_ordenes WHERE orden = 9').get() as { ok: number }).ok, 0);
+// Conectar pegando el código de la web: se prueba antes de guardar y la clave no sale por la API.
+const { crearApp } = await import('../src/api/app.js');
+const app = crearApp(), url = `http://127.0.0.1:${(nube.address() as { port: number }).port}`, archivo = path.join(tmp, 'datos/nube.json');
+const poner = (d: unknown, cab = {}) => app.request('/api/nube', { method: 'PUT', headers: { 'content-type': 'application/json', ...cab }, body: JSON.stringify({ codigo: typeof d === 'string' ? d : `UMBRA-${Buffer.from(JSON.stringify(d)).toString('base64')}` }) });
+for (const malo of ['', 'hola', 'UMBRA-xx', { url: 'http://malo.test', clave: 'clave' }, { url, clave: 'otra' }]) { assert.equal((await poner(malo)).status, 400); assert.ok(!fs.existsSync(archivo)); }
+assert.equal((await poner({ url, clave: 'clave' }, { origin: 'https://malo.test' })).status, 403);
+const conectado = await poner({ url, clave: 'clave' });
+assert.deepEqual(await conectado.json(), { conectado: true, url, error: null });
+assert.equal(JSON.parse(fs.readFileSync(archivo, 'utf8')).clave, 'clave');
+assert.equal((await (await app.request('/api/nube', { method: 'DELETE' })).json() as { conectado: boolean }).conectado, false);
+assert.ok(!fs.existsSync(archivo));
 nube.close();
 console.log('OK: conector con la web');
 process.exit(0);

@@ -4,6 +4,7 @@ import { Lista } from './Lista';
 import { Nuevo } from './Nuevo';
 import { Detalle } from './Detalle';
 import { Almacen } from './Almacen';
+import { MiPC } from './MiPC';
 
 const leer = () => location.hash.replace(/^#/, '') || '/';
 
@@ -20,7 +21,7 @@ export function App() {
           <span className="logo-firma"><img className="logo-simbolo" src="/marca/simbolo.png" alt="" /> ShadowYield Networks</span>
         </a>
         {e && <div className="n-cab">
-          <span className={e.pc.encendido ? 'n-on' : 'suave'}>{e.pc.encendido ? '● PC encendido' : '○ PC apagado'}</span>
+          <a href="#/pc" className={e.pc.encendido ? 'n-on' : ''}>{e.pc.encendido ? '● PC encendido' : e.pc.conectado ? '○ PC apagado' : 'Conectar mi PC'}</a>
           <span className="n-correo" title={e.usuario.correo}>{e.usuario.correo}</span>
           <a href="/cdn-cgi/access/logout">Salir</a>
         </div>}
@@ -30,7 +31,7 @@ export function App() {
         {!e && !error && <p className="suave">Cargando…</p>}
         {e && <>
           <Almacen espacio={e.espacio} />
-          {ruta === '/nuevo' ? <Nuevo estado={e} /> : video ? <Detalle key={video} id={video} estado={e} alCambiar={pedir} /> : <Lista estado={e} alCambiar={pedir} />}
+          {ruta === '/nuevo' ? <Nuevo estado={e} /> : ruta === '/pc' ? <MiPC estado={e} alCambiar={pedir} /> : video ? <Detalle key={video} id={video} estado={e} alCambiar={pedir} /> : <Lista estado={e} alCambiar={pedir} />}
         </>}
       </main>
     </>

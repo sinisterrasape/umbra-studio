@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Hono } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { comprobarHerramientas } from '../herramientas.js';
 import { ESTILOS_DIR, PROYECTOS_DIR, WEB_DIST } from '../config.js';
@@ -17,6 +17,7 @@ import { imagenesDe } from '../proyectos/imagenes.js';
 import { muestraDeVoz } from '../proyectos/muestras.js';
 import * as clones from '../voces/clones.js';
 import { INSTALAR, instalado } from '../voces/motor.js';
+import * as nube from '../nube/conector.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -80,11 +81,22 @@ export function crearApp() {
   });
   app.get('/api/voces', (c) => c.json({ voces: CATALOGO, clones: clones.clones(), clonacion: { instalada: instalado(), comando: INSTALAR } }));
 
-  // Voces clonadas. Otra web abierta en el navegador no puede crear ni usar voces.
-  app.use('/api/clones/*', async (c, sigue) => {
+  // Otra web abierta en el navegador no puede usar las voces clonadas ni conectar este PC a otro sitio.
+  const soloUmbra: MiddlewareHandler = async (c, sigue) => {
     const o = c.req.header('origin');
     return o && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? c.json({ error: 'Solo desde Umbra' }, 403) : sigue();
+  };
+  app.use('/api/clones/*', soloUmbra);
+  app.use('/api/nube', soloUmbra);
+
+  // Conexión con la web de Umbra.
+  app.get('/api/nube', (c) => c.json(nube.estadoNube()));
+  app.put('/api/nube', async (c) => {
+    try { await nube.conectar((await c.req.json<{ codigo?: string }>()).codigo ?? ''); return c.json(nube.estadoNube()); } catch (e) { return c.json(error(e), 400); }
   });
+  app.delete('/api/nube', (c) => { nube.desconectar(); return c.json(nube.estadoNube()); });
+
+  // Voces clonadas.
   app.post('/api/clones/grabacion', async (c) => {
     try {
       if (!c.req.raw.body) throw new Error('Falta la grabación');

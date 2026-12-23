@@ -23,7 +23,8 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
   };
   const d = v.detalle;
   const orden = (tipo: string, t?: string) => hacer(async () => { await api(`/solicitudes/${id}/orden`, 'POST', { tipo, fase: d?.fase, texto: t }); if (t) setTexto(''); });
-  const mando = estado.usuario.admin && v.propia && v.estado === 'en_marcha' && !!d;
+  const pc = v.mia ? estado.pc.encendido : !!estado.equipos.find((x) => x.correo === v.correo)?.encendido;
+  const mando = v.mia && v.propia && v.estado === 'en_marcha' && !!d;
   const espera = mando && d.estado === 'esperando', roto = mando && ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(d.estado);
   const bloqueado = ocupado || !!v.orden;
   const zip = v.archivos.some((a) => a.tipo === 'application/zip');
@@ -36,8 +37,8 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
       <p><a href="#/">← Vídeos</a></p>
       <h1>{v.titulo}</h1>
       <p className="suave">{v.mia ? 'Tú' : v.correo} · {v.estilo_nombre}</p>
-      <div className="etapa-cab">{d && <Bloques grande estados={d.fases.map((f) => f.estado)} />}<b>{textoEstado(v, estado.pc.encendido)}</b></div>
-      {v.orden && <p className="aviso">{ORDEN[v.orden]}: {estado.pc.encendido ? 'el PC lo recibe en unos segundos.' : 'queda en cola hasta que enciendas el PC.'}</p>}
+      <div className="etapa-cab">{d && <Bloques grande estados={d.fases.map((f) => f.estado)} />}<b>{textoEstado(v, pc)}</b></div>
+      {v.orden && <p className="aviso">{ORDEN[v.orden]}: {pc ? 'el PC lo recibe en unos segundos.' : 'queda en cola hasta que se encienda el PC.'}</p>}
       {(fallo || error) && <p className="error" role="alert">{fallo || error}</p>}
       {v.aviso && <p className="error">{v.aviso}</p>}
       {roto && d.mensaje && <pre className="error n-mensaje">{d.mensaje}</pre>}
@@ -70,7 +71,7 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
       <div className="acciones">
         {roto && <button disabled={bloqueado} onClick={() => orden('reintentar')}>Reintentar</button>}
         {mando && d.trabajando && <button className="peligro" disabled={ocupado || v.orden === 'cancelar'} onClick={() => orden('cancelar')}>Cancelar esta fase</button>}
-        {estado.usuario.admin && v.propia && (v.estado === 'terminada' || espera) && d?.videos && !v.archivos.length && !v.sin_espacio && <button className="secundario" disabled={bloqueado} onClick={() => orden('resubir')}>Volver a subir los vídeos</button>}
+        {v.mia && v.propia && (v.estado === 'terminada' || espera) && d?.videos && !v.archivos.length && !v.sin_espacio && <button className="secundario" disabled={bloqueado} onClick={() => orden('resubir')}>Volver a subir los vídeos</button>}
         {['terminada', 'anulada', 'error'].includes(v.estado) && <button className="borrar" disabled={ocupado} onClick={() => { if (confirm('¿Quitar este vídeo de la web, con sus archivos? Lo que haya en el PC no se toca.')) void hacer(async () => { await api(`/solicitudes/${id}`, 'DELETE'); location.hash = '#/'; }); }}>Quitar de la web</button>}
       </div>
 

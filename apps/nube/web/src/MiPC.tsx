@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { api, type Estado } from './api';
+
+const visto = (v: string | null) => (v ? `visto el ${new Date(v).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'todavía no se ha conectado');
+
+export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () => Promise<void> }) {
+  const [codigo, setCodigo] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const [error, setError] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  const { admin, correo } = e.usuario;
+  const hacer = async (f: () => Promise<unknown>) => {
+    setOcupado(true); setError('');
+    try { await f(); await alCambiar(); } catch (x) { setError((x as Error).message); }
+    setOcupado(false);
+  };
+  const crear = () => hacer(async () => { setCopiado(false); setCodigo((await api<{ codigo: string }>('/equipo', 'POST')).codigo); });
+  const quitar = (c: string) => { if (confirm(`¿Desconectar ${c === correo ? 'tu PC' : `el PC de ${c}`}? Sus vídeos siguen guardados allí.`)) void hacer(async () => { await api(`/equipos/${encodeURIComponent(c)}`, 'DELETE'); setCodigo(''); }); };
+  return (
+    <>
+      <p><a href="#/">← Vídeos</a></p>
+      <h1>{admin ? 'Los PC' : 'Mi PC'}</h1>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p>{e.pc.encendido ? <span className="n-on">● Tu PC está encendido y listo.</span> : e.pc.conectado ? `○ Tu PC está apagado o tiene Umbra cerrada (${visto(e.pc.visto)}).` : 'Los vídeos se hacen en tu PC y con tu cuenta de Claude. Conéctalo una vez y después podrás pedirlos y revisarlos desde cualquier sitio.'}</p>
+
+      {!admin && !e.pc.encendido && <ol className="n-pasos">
+        <li><b>Instala Umbra en tu PC con Windows.</b> <a href="https://github.com/sinisterrasape/umbra-studio" target="_blank" rel="noreferrer">Descárgala de GitHub</a> (botón «Code», «Download ZIP»), descomprímela y abre <code>iniciar.cmd</code>. La primera vez instala lo que falta y tarda unos minutos.</li>
+        <li><b>Inicia sesión en Claude</b> dentro de Umbra. Necesitas una suscripción de pago.</li>
+        <li><b>Crea tu código</b> con el botón de abajo y pégalo en Umbra, en Ajustes, «Web de Umbra».</li>
+      </ol>}
+      {!admin && <div className="acciones">
+        <button disabled={ocupado} className={e.pc.conectado ? 'secundario' : ''} onClick={() => { if (!e.pc.conectado || confirm('El código anterior dejará de valer. ¿Crear otro?')) void crear(); }}>{e.pc.conectado ? 'Crear otro código' : 'Crear mi código'}</button>
+        {e.pc.conectado && <button className="borrar" disabled={ocupado} onClick={() => quitar(correo)}>Desconectar mi PC</button>}
+      </div>}
+      {codigo && <section className="panel n-codigo">
+        <p><b>Tu código.</b> Funciona como una contraseña: no lo compartas. No se volverá a mostrar.</p>
+        <textarea readOnly rows={4} value={codigo} aria-label="Código de conexión" onFocus={(x) => x.target.select()} />
+        <button onClick={() => navigator.clipboard.writeText(codigo).then(() => setCopiado(true), () => setError('No se pudo copiar: selecciona el código y pulsa Ctrl+C'))}>{copiado ? 'Copiado' : 'Copiar'}</button>
+      </section>}
+
+      {admin && <section>
+        <h2>PC de tus conocidos</h2>
+        {!e.equipos.length && <p>Nadie ha conectado su PC todavía. Cada persona lo hace desde «Conectar mi PC», arriba a la derecha.</p>}
+        <ul className="n-lista">
+          {e.equipos.map((x) => <li key={x.correo}>
+            <div className="n-info">{x.correo}</div>
+            <div className="n-marcha"><span className={x.encendido ? 'n-on' : 'suave'}>{x.encendido ? '● encendido' : `○ apagado, ${visto(x.visto)}`}</span></div>
+            <div className="n-acciones"><button className="borrar" disabled={ocupado} onClick={() => quitar(x.correo)}>Desconectar</button></div>
+          </li>)}
+        </ul>
+        <p className="suave">Para quitarle la entrada a alguien, bórralo de la lista de correos de Cloudflare y desconecta aquí su PC.</p>
+      </section>}
+    </>
+  );
+}

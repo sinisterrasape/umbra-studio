@@ -28,7 +28,11 @@ h1 { overflow-wrap: anywhere; }
 .n-videos figure p { margin: 0 0 8px; }
 .n-videos video, .n-videos img { width: 100%; max-height: 520px; background: #000; border: 3px solid var(--borde); }
 .n-videos figcaption b { font-weight: 400; color: var(--acento); }
-.n-decidir { max-width: 780px; }
+.n-decidir, .n-codigo { max-width: 780px; }
+.n-codigo textarea { overflow-wrap: anywhere; margin-bottom: 12px; }
+.n-pasos { max-width: 780px; padding-left: 28px; }
+.n-pasos li { margin-bottom: 12px; }
+.n-pasos b { font-weight: 400; color: var(--acento); }
 .n-decidir textarea { margin-bottom: 12px; }
 .n-mensaje { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
 .md td, .md th { overflow-wrap: break-word; }

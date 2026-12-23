@@ -32,20 +32,30 @@ export async function usuarioDe(env: Entorno, req: Request): Promise<Usuario> {
   return { correo: limpio, admin: limpio === env.ADMIN_CORREO.trim().toLowerCase() };
 }
 
-async function iguales(a: string, b: string) {
-  const h = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
-  const [x, y] = await Promise.all([h(a), h(b)]);
-  let d = 0;
-  for (let i = 0; i < x.length; i++) d |= x[i] ^ y[i];
-  return d === 0;
+/** Huella con la que se guarda la clave de cada PC: la base nunca tiene la clave. */
+export async function huellaClave(clave: string) {
+  const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(clave)));
+  return [...h].map((x) => x.toString(16).padStart(2, '0')).join('');
 }
 
-/** El PC: token de servicio de Access (fuera de local) y, siempre, su propia clave. */
-export async function exigirNodo(env: Entorno, req: Request) {
-  if (!esLocal(env, req)) {
-    const p = await acceso(env, req);
-    if (!env.NODO_ACCESO_ID || p.common_name !== env.NODO_ACCESO_ID) throw new Fallo(403, 'Este equipo no está autorizado');
+/**
+ * Qué PC llama: token de servicio de Access (fuera de local) y, siempre, su propia clave. Devuelve el correo de su
+ * dueño. El token de los conocidos no sirve con la clave del administrador, ni al revés.
+ */
+export async function exigirNodo(env: Entorno, req: Request): Promise<string> {
+  const no = () => new Fallo(403, 'Este equipo no está autorizado');
+  let token: unknown = null;
+  const local = esLocal(env, req);
+  if (!local) {
+    token = (await acceso(env, req)).common_name;
+    if (!token) throw no();
   }
   const clave = req.headers.get('authorization')?.replace(/^Bearer /, '') ?? '';
-  if (!env.NODO_CLAVE || env.NODO_CLAVE.length < 32 || !(await iguales(clave, env.NODO_CLAVE))) throw new Fallo(403, 'Este equipo no está autorizado');
+  if (clave.length < 32) throw no();
+  const huella = await huellaClave(clave);
+  if (env.ADMIN_CORREO && env.NODO_CLAVE && env.NODO_CLAVE.length >= 32 && (local || token === env.NODO_ACCESO_ID) && huella === await huellaClave(env.NODO_CLAVE)) return env.ADMIN_CORREO.trim().toLowerCase();
+  if (!local && (!env.CONOCIDOS_ACCESO_ID || token !== env.CONOCIDOS_ACCESO_ID)) throw no();
+  const correo = await env.DB.prepare('SELECT correo FROM equipos WHERE clave = ?').bind(huella).first<string>('correo');
+  if (!correo) throw no();
+  return correo;
 }
