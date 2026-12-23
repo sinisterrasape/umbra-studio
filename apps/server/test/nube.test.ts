@@ -14,6 +14,7 @@ fs.writeFileSync(path.join(tmp, 'estilos/prueba/estilo.json'), JSON.stringify({
   fases: {
     guion: { titulo: 'Guion', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/a.md', documento: 'analisis.md' },
     prueba: { titulo: 'Prueba', local: ['ffmpeg -y -hide_banner -f lavfi -i testsrc2=size=320x240:rate=25 -t 1 -pix_fmt yuv420p out.mp4'], recurso: 'cpu', entregables: ['out.mp4'] },
+    entrega: { titulo: 'Entrega', local: ['node -e "for (const f of [\'final.mp4\',\'Entrega_Final.zip\']) require(\'fs\').writeFileSync(f,f)"'], recurso: 'cpu', entregables: ['final.mp4', 'Entrega_Final.zip'] },
   },
 }));
 Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_CLAUDE_FAKE: path.join(import.meta.dirname, 'claude-falso.mjs') });
@@ -64,7 +65,15 @@ assert.equal(bytes, fs.statSync(path.join(motor.proyectos()[0].carpeta, 'trabajo
 await c.vuelta(); await c.vuelta();
 assert.equal(subidos.length, 1, 'no se vuelve a subir lo mismo');
 ordenes.push({ id: 5, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'prueba' } });
+await hasta('ZIP subido', () => subidos.length === 2);
+assert.deepEqual(subidos, ['out.mp4', 'Entrega_Final.zip'], 'la entrega sube el ZIP y conserva la vista previa');
+ordenes.push({ id: 6, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'entrega' } });
 await hasta('terminado', () => ultimo()?.estado === 'terminada');
+await c.vuelta(); await c.vuelta();
+assert.equal(subidos.length, 2);
+ordenes.push({ id: 7, solicitud: 's1', tipo: 'resubir', datos: {} });
+await hasta('resubido', () => subidos.length === 4);
+assert.deepEqual(subidos.slice(2).sort(), ['Entrega_Final.zip', 'final.mp4'], 'sin vista previa se sube también el vídeo final');
 // Umbra se cerró a mitad de una orden: al volver no se repite y se avisa.
 db.prepare('INSERT INTO nube_ordenes (orden) VALUES (9)').run();
 new Conector({ url: 'http://127.0.0.1:1', clave: 'x' });

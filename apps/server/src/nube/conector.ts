@@ -19,7 +19,8 @@ CREATE TABLE IF NOT EXISTS nube_archivos (solicitud TEXT NOT NULL, ruta TEXT NOT
 `);
 
 const CADA = Number(process.env.UMBRA_NUBE_CADA ?? 10_000);
-const SUBIBLE = /\.(mp4|webm|mov|mp3|jpg|png|webp|txt|srt)$/i;
+const SUBIBLE = /\.(mp4|webm|mov|mp3|jpg|png|webp|txt|srt|zip)$/i;
+const ZIP = /\.zip$/i, VIDEO = /\.(mp4|webm|mov)$/i;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
 
 export function leerConfig(): ConfigNube | null {
@@ -128,13 +129,19 @@ function estadoDe(solicitud: string) {
 }
 
 interface Pendiente { solicitud: string; ruta: string; archivo: string; tam: number; huella: string }
-/** Vídeos que esperan revisión o ya terminados y que aún no están en la web. El ZIP no: repite los mismos vídeos. */
+/**
+ * Lo que espera revisión o ya está terminado y aún no está en la web. En la entrega se sube el ZIP, que lo lleva todo
+ * (vídeos finales, subtítulos, título y descripción), y se deja la vista previa anterior para verlo en el navegador:
+ * los vídeos finales sueltos ocuparían el doble. Solo se suben si no hay vista previa.
+ */
 function porSubir(solicitud: string): { faltan: Pendiente[]; sobran: boolean } {
   const p = proyectoDe(solicitud);
   const f = p && motor.fases(p.id).find((x) => x.nombre === p.fase_actual);
   if (!p || !f || motor.trabajando(p.id) || !(f.estado === 'esperando' || p.estado === 'terminado')) return { faltan: [], sobran: false };
-  const rutas = motor.entregablesDe(estilo(p.estilo)?.fases[f.nombre], leerOpciones(p.opciones)).filter((r) => SUBIBLE.test(r));
+  const todas = motor.entregablesDe(estilo(p.estilo)?.fases[f.nombre], leerOpciones(p.opciones)).filter((r) => SUBIBLE.test(r));
   const subidos = db.prepare('SELECT ruta, huella FROM nube_archivos WHERE solicitud = ?').all(solicitud) as { ruta: string; huella: string }[];
+  const zip = todas.some((r) => ZIP.test(r)), previa = subidos.some((x) => VIDEO.test(x.ruta) && !todas.includes(x.ruta));
+  const rutas = zip && previa ? todas.filter((r) => !VIDEO.test(r)) : todas;
   const faltan: Pendiente[] = [];
   for (const ruta of rutas) {
     const archivo = motor.rutaSegura(p, ruta);
@@ -142,7 +149,7 @@ function porSubir(solicitud: string): { faltan: Pendiente[]; sobran: boolean } {
     const s = fs.statSync(archivo), huella = `${s.size}-${s.mtimeMs}`;
     if (s.size && !subidos.some((x) => x.ruta === ruta && x.huella === huella)) faltan.push({ solicitud, ruta, archivo, tam: s.size, huella });
   }
-  return { faltan, sobran: subidos.some((x) => !rutas.includes(x.ruta)) };
+  return { faltan, sobran: !zip && subidos.some((x) => !rutas.includes(x.ruta)) };
 }
 
 export class Conector {

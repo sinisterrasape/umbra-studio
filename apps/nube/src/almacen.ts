@@ -8,7 +8,7 @@ export const PARTE = 50 * 1024 * 1024;
 const TOPE = 10e9;
 /** Con menos que esto libre, no se aceptan vídeos nuevos. */
 const MINIMO = 0.03;
-const TIPOS: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain; charset=utf-8', srt: 'text/plain; charset=utf-8' };
+const TIPOS: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain; charset=utf-8', srt: 'text/plain; charset=utf-8', zip: 'application/zip' };
 
 const total = (env: Entorno) => Number(env.TOPE_BYTES) || TOPE;
 /** 2 % de margen: el tamaño que cuenta Cloudflare no es exactamente la suma de los archivos. */

@@ -26,6 +26,9 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
   const mando = estado.usuario.admin && v.propia && v.estado === 'en_marcha' && !!d;
   const espera = mando && d.estado === 'esperando', roto = mando && ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(d.estado);
   const bloqueado = ocupado || !!v.orden;
+  const zip = v.archivos.some((a) => a.tipo === 'application/zip');
+  // El ZIP, que es la entrega, va primero.
+  const archivos = [...v.archivos].sort((a, b) => Number(b.tipo === 'application/zip') - Number(a.tipo === 'application/zip'));
   const borrar = (a: Archivo) => { if (confirm(`¿Borrar «${a.nombre}» de la web? El original sigue en el PC.`)) void hacer(() => api(`/archivos/${a.id}`, 'DELETE')); };
 
   return (
@@ -41,14 +44,16 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
 
       {v.sin_espacio && <p className="aviso">Hay un vídeo que no cabe en la web. Se subirá solo cuando descargues y borres otros.</p>}
       {v.archivos.length > 0 && <section className="n-videos">
-        {v.archivos.map((a) => a.estado === 'subiendo' ? <p key={a.id} className="suave">Subiendo {a.nombre} ({tamano(a.tam)})…</p> : (
-          <figure key={a.id}>
+        {archivos.map((a) => a.estado === 'subiendo' ? <p key={a.id} className="suave">Subiendo {a.nombre} ({tamano(a.tam)})…</p> : (
+          <figure key={a.id} className={a.tipo === 'application/zip' ? 'n-zip' : ''}>
+            {a.tipo === 'application/zip' && <p>Todo en un ZIP: vídeo en alta definición, subtítulos, título, descripción y etiquetas de cada idioma.</p>}
+            {zip && a.tipo.startsWith('video/') && <p className="suave">Vista previa. La versión final está en el ZIP.</p>}
             {a.tipo.startsWith('video/') ? <video controls preload="metadata" src={`/api/archivos/${a.id}`} />
               : a.tipo.startsWith('audio/') ? <audio controls preload="metadata" src={`/api/archivos/${a.id}`} />
               : a.tipo.startsWith('image/') ? <img src={`/api/archivos/${a.id}`} alt={a.nombre} /> : null}
             <figcaption><b>{a.nombre}</b> <span className="suave">{tamano(a.tam)}, {quedan(a.caduca)}</span></figcaption>
             <div className="acciones">
-              <a className="boton" href={`/api/archivos/${a.id}?descargar=1`} download={a.nombre}>Descargar</a>
+              <a className="boton" href={`/api/archivos/${a.id}?descargar=1`} download={a.nombre}>{a.tipo === 'application/zip' ? 'Descargar todo' : 'Descargar'}</a>
               <button className="borrar" disabled={ocupado} onClick={() => borrar(a)}>Borrar de la web</button>
             </div>
           </figure>
