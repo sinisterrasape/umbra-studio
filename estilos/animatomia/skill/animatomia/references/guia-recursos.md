@@ -24,6 +24,11 @@ El render del vídeo es siempre por script y sin interfaz: lo elegido con el MCP
 3. Retócala en Blender hasta que se parezca. En el caracol ámbar, por ejemplo: concha alargada, fina y translúcida,
    piel con textura de celdas (Voronoi), tentáculos largos y saco con bandas verde y amarillo y punta roja con puntos.
 4. Si no hay modelo de la especie, se modela por código siguiendo esos fotogramas: nunca un pariente genérico.
+   Atajo probado (caracol ámbar, 2026-12-23: Sketchfab no tenía *Succinea*): se toma un modelo rigado del pariente
+   («Snail» de misfit410), se borra la pieza que no encaja (la concha redonda) y se rehace por código con su forma
+   real (helicoespiral logarítmica: vueltas, expansión y traslación medidas a ojo en los fotogramas), con los pesos
+   medios de la pieza original para que siga a los mismos huesos y valgan los mismos clips. Ejemplo completo:
+   `template/blender/ejemplos/caracol_ambar.py` (render de comprobación con `--vista`).
 5. Guarda una ficha en `ESTADO.md` (fuente, licencia, crédito y en qué se retocó) y, si se reutiliza, en `modelos/`.
 
 ## Catálogo actual del motor

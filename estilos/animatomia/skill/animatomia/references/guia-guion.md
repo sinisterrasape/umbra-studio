@@ -27,7 +27,7 @@ propias (nunca traducidas ni calcadas). Antes de escribir, mira la referencia pl
 ## Lo que se nombra se ve (y en ese momento)
 - Cada sustantivo concreto de la locución (animal, objeto, lugar, cifra, órgano) tiene algo en pantalla cuando se
   dice: un actor que entra con `en: P("pájaro")`, una etiqueta, un sello, una cota, una lupa, una tarjeta o una
-  IMAGEN REAL. `P("palabra", vez?, ajuste?)` se resuelve con el tiempo real de esa palabra en la voz.
+  IMAGEN REAL. `P("palabra", vez?, ajuste?)` (`import { P } from "../palabras"`) se resuelve con el tiempo real de esa palabra en la voz.
 - Ejemplos de la referencia:
   - «trepas un tercio más alto»: tallo + contrapicado + cota «+1/3»;
   - «donde miran los pájaros»: entra el carbonero, con enfoque;

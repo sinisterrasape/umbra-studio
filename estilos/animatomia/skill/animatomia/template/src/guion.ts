@@ -7,18 +7,8 @@ export type V3 = [number, number, number];
 /** Punto del cuerpo al que apuntan las etiquetas (espacio del modelo normalizado: cabeza en +X). */
 export type Ancla = "cabeza" | "ojo" | "pata" | "torax" | "abdomen" | "gusano" | "intestino" | "ala" | "punta";
 
-/**
- * Momento anclado a una PALABRA de la locución: `en: P("pájaros")` → el segundo del plano en que se dice
- * (la 1.ª vez; `P("ojo", 2)` la 2.ª; `P("ojo", 1, 0.3)` 0,3 s después). Se resuelve con los tiempos por palabra
- * de la voz (public/audio/voz.json) al cargar src/tiempos.ts. Vale en cualquier `en` o `fin` del plano.
- * Así lo que nombra el narrador aparece justo cuando lo nombra, como en la referencia.
- */
-const PALABRAS_ANCLADAS: { palabra: string; vez: number; ajuste: number }[] = [];
-export const P = (palabra: string, vez = 1, ajuste = 0): number => {
-  PALABRAS_ANCLADAS.push({ palabra, vez, ajuste });
-  return -1000 - (PALABRAS_ANCLADAS.length - 1);
-};
-export const anclaPalabra = (n: number) => (n <= -1000 ? PALABRAS_ANCLADAS[-1000 - n] : undefined);
+// P("palabra") vive en ./palabras (sin importaciones) para que los guiones lo usen sin ciclo guion ↔ guiones/activo
+export { P, anclaPalabra } from "./palabras";
 
 /**
  * Tomas de cámara dentro de un plano (la referencia cambia de toma o de ángulo cada 2–3 s sin cortar).
@@ -35,7 +25,7 @@ export type Toma = {
   en: number;
   tipo: TipoToma;
   objetivo?: V3;
-  /** distancia al objetivo (por defecto 2,2) */
+  /** distancia al objetivo (por defecto 4,5 = plano general como la referencia; el preset la acorta: detalle ×0,4) */
   dist?: number;
   /** 1 = desde la derecha del animal (lado +X de la cámara), -1 = desde la izquierda */
   lado?: number;

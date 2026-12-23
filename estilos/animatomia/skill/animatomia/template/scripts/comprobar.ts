@@ -135,7 +135,8 @@ const marcas = [...promesas.map((f) => f.t), totalSeg * 0.8].sort((a, c) => a - 
 for (let i = 1; i < marcas.length; i++)
   if (marcas[i] - marcas[i - 1] > 100) avisos.push(`promesas: ${Math.round(marcas[i] - marcas[i - 1])} s seguidos sin re-promesa (entre ${Math.round(marcas[i - 1])} s y ${Math.round(marcas[i])} s); la referencia recuerda cada 60–90 s que lo mejor está por venir`);
 if (promesas.length && !frases.some((f) => f.t > totalSeg * 0.6 && PAGO.test(f.texto)))
-  errores.push(`pago: la promesa del principio no se paga con recordatorio («¿te acuerdas de que…?») en el último tercio`);
+  // --tramo: prueba de un trozo del vídeo (p. ej. el primer minuto): el pago llega después, así que solo avisa
+  (process.argv.includes("--tramo") ? avisos : errores).push(`pago: la promesa del principio no se paga con recordatorio («¿te acuerdas de que…?») en el último tercio`);
 
 // lo que nombra el narrador tiene que verse: si un plano nombra un actor del vídeo y no lo saca, aviso
 const tiposActor = new Set((GUION as Beat[]).flatMap((b) => (b.actores ?? []).map((a) => a.tipo as string)));

@@ -37,7 +37,8 @@ function poseToma(toma: Toma, base: Camara, p: number): EstadoCamara {
   }
   const [az0, az1, el0, el1, d0, d1, fov] = PRESETS[toma.tipo];
   const lado = toma.lado ?? 1;
-  const dist = toma.dist ?? 2.2;
+  // 4,5 ≈ el plano general de la referencia (el animal de 2,3 de largo ocupa ~40 % del ancho); detalle ≈ 1,9
+  const dist = toma.dist ?? 4.5;
   // travelling y órbita recorren el ángulo de forma lineal (no frenan); el resto frena al final como un push-in
   const q = toma.tipo === "travelling" || toma.tipo === "orbita" ? p : suave(p);
   const az = (az0 + (az1 - az0) * q) * lado;

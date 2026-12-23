@@ -8,7 +8,7 @@ const AIRE = 0.15;
 const MINIMO = 2.4;
 
 type Voz = { archivo: string | null; duracion: number; palabras?: [string, number][] };
-const VOZ = vozJson as Record<string, Voz>;
+const VOZ = vozJson as unknown as Record<string, Voz>;
 /** fotogramas fijos por beat (p. ej. los clips ya renderizados en Blender): si existen, mandan sobre la voz */
 const FIJOS = fijosJson as Record<string, number>;
 
