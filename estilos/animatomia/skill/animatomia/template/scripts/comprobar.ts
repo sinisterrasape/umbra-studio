@@ -39,8 +39,8 @@ for (const b of GUION as Beat[]) {
   const ri = b.imagenReal;
   if (ri) {
     if (!ri.archivo || !existe(`public/real/${ri.archivo}`))
-      err(b, `IMAGEN REAL sin clip: falta public/real/${ri.archivo ?? "?"} (descárgalo con licencia libre o quita la IMAGEN REAL)`);
-    if (!ri.credito) err(b, `IMAGEN REAL sin crédito (autor · fuente · licencia)`);
+      err(b, `IMAGEN REAL sin clip: falta public/real/${ri.archivo ?? "?"} (búscalo y descárgalo con «npm run real -- --buscar …» y «npm run real -- --commons … --archivo …»)`);
+    if (!ri.credito || ri.credito.includes("⚠")) err(b, `IMAGEN REAL sin crédito definitivo (autor · fuente · licencia; lo imprime npm run real)`);
     if (dur && ri.en + MIN_VISIBLE > dur) err(b, `la IMAGEN REAL entra a los ${ri.en} s y el plano dura ${dur.toFixed(1)} s: apenas se vería`);
   }
 
@@ -54,10 +54,15 @@ for (const b of GUION as Beat[]) {
     if (g.tipo === "cierre" && !g.pregunta?.trim()) err(b, `cierre sin pregunta`);
   }
 
-  // algo tiene que verse: el animal, un actor, un gráfico a pantalla, un rótulo o una IMAGEN REAL
+  // planos especiales hechos por su propio script de Blender (globo, regla…): tienen que existir en video.py
+  const extra = b as unknown as Record<string, unknown>;
+  const especiales = ["globo", "regla"].filter((k) => extra[k]);
+  for (const k of especiales) if (!enBlender(k)) err(b, `el plano «${k}» no está conectado en blender/planos/video.py (no se vería)`);
+
+  // algo tiene que verse: el animal, un actor, un gráfico a pantalla, un rótulo, una tarjeta, un plano especial o una IMAGEN REAL
   const animal = !b.mantis?.oculta;
   const graficoVisible = (b.graficos ?? []).some((g) => g.tipo !== "fuente");
-  if (!animal && !actores.length && !graficoVisible && !b.rotulo && !ri) err(b, `plano vacío: el animal está oculto y no hay actor, gráfico, rótulo ni IMAGEN REAL`);
+  if (!animal && !actores.length && !graficoVisible && !b.rotulo && !ri && !extra.tarjeta && !especiales.length) err(b, `plano vacío: el animal está oculto y no hay actor, gráfico, rótulo ni IMAGEN REAL`);
   if (b.rayosX && !animal) avisos.push(`${b.id}: rayos X con el animal oculto`);
   if ((b.etiquetas ?? []).some((e) => typeof e.ancla === "object" && !Array.isArray(e.ancla) && (e.ancla.actor ?? 0) >= actores.length))
     err(b, `una etiqueta apunta a un actor que no existe en el plano`);

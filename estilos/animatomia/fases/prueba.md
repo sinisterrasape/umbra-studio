@@ -2,6 +2,15 @@
 
 Equivale a la fase C de `PROTOCOLO.md` (léelo por rangos). Lee `ESTADO.md` y aplica primero las notas pendientes.
 
+**Reglas de trabajo en esta fase** (la plataforma no puede responder a permisos ni esperar tareas sueltas):
+- **Todo síncrono.** Nunca lances subagentes ni comandos en segundo plano (`run_in_background`, agentes asíncronos):
+  cuando tu respuesta termina, la fase se cierra y lo que siga en marcha se corta. Si usas un subagente `opus` para
+  una pieza nueva, espera su resultado antes de seguir.
+- **Un comando por llamada**, sin `cd …;` ni `&&` ni `$(…)`: ya estás en la carpeta del vídeo. Usa `npm run …`,
+  `npx …`, `python …`, `node …`, `ffmpeg …`, `blender …`.
+- **Descargas solo con `npm run real`** (Wikimedia Commons, licencias libres). No uses `curl` ni `Invoke-WebRequest`.
+- Tienes tiempo: construye todas las piezas que falten antes de terminar. Si algo no se puede, dilo en el resumen.
+
 1. Ajusta el texto si `guion_para_aprobar.md` muestra planos con más de 0,6 s de silencio al final y vuelve a
    generar la voz (`npm run voz`, filtra con `tail -c 1500`).
 2. **Recursos:** consigue todo lo de «Recursos del guion». Si las herramientas `mcp__blender` están disponibles
@@ -14,9 +23,11 @@ Equivale a la fase C de `PROTOCOLO.md` (léelo por rangos). Lee `ESTADO.md` y ap
    máximo 3 rondas): etiquetas sobre su punto, nada fuera del cuerpo en rayos X, animales visibles, el HUD no tapa
    la cabeza. Corrige solo lo necesario. Con Short, también `npm run fotogramas -- --short` (encuadre vertical:
    el animal entero o la parte que cuenta, cajas dentro de la imagen). Solo los formatos elegidos.
-5. **IMAGEN REAL:** descarga cada clip a `public/real/<archivo>` (Wikimedia Commons u otra fuente con licencia libre;
-   recórtalo a 4–8 s y 1280 px con `ffmpeg`) y pon su crédito en el plano y en `ESTADO.md`. Si no encuentras uno
-   libre, quita la IMAGEN REAL de ese plano y avísalo: nunca dejes el texto provisional.
+5. **IMAGEN REAL (LEY: no se quita):** para cada plano con IMAGEN REAL, `npm run real -- --buscar "<nombre científico o
+   en inglés>"` (añade `--imagenes` para fotos o láminas) y luego
+   `npm run real -- --commons "File:<nombre>" --archivo <archivo del plano> [--desde s] [--dura s]`. El script solo
+   acepta licencias libres, deja el clip en `public/real/` y escribe el crédito: cópialo al campo `credito` del plano
+   y a `ESTADO.md`. Solo si no existe ningún archivo libre, cámbialo por otro plano visual y avísalo.
 6. **Antes de terminar: `npm run comprobar` tiene que salir sin errores.** Para si falta el modelo o un clip real, si un
    actor, escenario o gráfico no está hecho en el motor (plano vacío o panel vacío), si un panel entra demasiado tarde
    o si un plano no tiene nada en pantalla. Corrige cada error (o haz la pieza del motor) y vuelve a pasarlo. La

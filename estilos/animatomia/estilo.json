@@ -34,8 +34,8 @@
     },
     "prueba": {
       "titulo": "Prueba en baja",
-      "modelo": "sonnet",
-      "esfuerzo": "medium",
+      "modelo": "opus",
+      "esfuerzo": "high",
       "instrucciones": "fases/prueba.md",
       "local": [
         {
