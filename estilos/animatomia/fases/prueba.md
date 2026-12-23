@@ -14,7 +14,14 @@ Equivale a la fase C de `PROTOCOLO.md` (léelo por rangos). Lee `ESTADO.md` y ap
    máximo 3 rondas): etiquetas sobre su punto, nada fuera del cuerpo en rayos X, animales visibles, el HUD no tapa
    la cabeza. Corrige solo lo necesario. Con Short, también `npm run fotogramas -- --short` (encuadre vertical:
    el animal entero o la parte que cuenta, cajas dentro de la imagen). Solo los formatos elegidos.
-5. Actualiza `ESTADO.md` (recursos conseguidos, piezas nuevas, incidencias).
+5. **IMAGEN REAL:** descarga cada clip a `public/real/<archivo>` (Wikimedia Commons u otra fuente con licencia libre;
+   recórtalo a 4–8 s y 1280 px con `ffmpeg`) y pon su crédito en el plano y en `ESTADO.md`. Si no encuentras uno
+   libre, quita la IMAGEN REAL de ese plano y avísalo: nunca dejes el texto provisional.
+6. **Antes de terminar: `npm run comprobar` tiene que salir sin errores.** Para si falta el modelo o un clip real, si un
+   actor, escenario o gráfico no está hecho en el motor (plano vacío o panel vacío), si un panel entra demasiado tarde
+   o si un plano no tiene nada en pantalla. Corrige cada error (o haz la pieza del motor) y vuelve a pasarlo. La
+   plataforma lo repite antes del render de Blender y se detiene si falla.
+7. Actualiza `ESTADO.md` (recursos conseguidos, piezas nuevas, incidencias).
 
 **No renderices:** al terminar tú, la plataforma lanza en la GPU, según los formatos elegidos, `npm run blender-baja`
 y `npm run prueba` (vídeo largo) y `npm run blender-baja-short` y `npm run prueba-short` (Short) (Blender, ~1–3 s

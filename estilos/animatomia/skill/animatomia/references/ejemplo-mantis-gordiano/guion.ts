@@ -74,7 +74,7 @@ export const GUION: Beat[] = [
     actores: [{ tipo: "mosquito", pos: [2.0, -0.5, 1.8], hasta: [0.6, 0.65, 0.8], rot: Math.PI, escala: 2.6, luz: 3 }],
     // sigue volando (no se posa): acaba suspendido sobre la piedra con las patas colgando
     camara: { desde: [3.3, -0.7, 4.0], hasta: [2.1, -0.05, 3.2], mira: [2.0, -0.45, 1.8], mira2: [0.7, 0.75, 0.8], fov: 38 },
-    graficos: [{ tipo: "ciclo", en: 2.6 }],
+    graficos: [{ tipo: "ciclo", en: 2.6, pasos: ["larva", "pupa", "adulto"], titulo: "CICLO DEL QUIRONÓMIDO · EL PASAJERO VIAJA DENTRO" }],
   },
   {
     id: "e07",

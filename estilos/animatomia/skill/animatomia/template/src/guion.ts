@@ -85,7 +85,8 @@ export type Actor = {
 
 /** Infografías 2D de pantalla completa o en recuadro. */
 export type Grafico =
-  | { tipo: "ciclo"; en: number }
+  /** `pasos`: textos de cada paso (sin ellos, los de la mantis: larva → pupa → adulto); `titulo`: título del panel */
+  | { tipo: "ciclo"; en: number; pasos?: string[]; titulo?: string }
   | { tipo: "polarizada"; en: number }
   | { tipo: "energia"; en: number }
   | { tipo: "semanas"; en: number; hasta: number }

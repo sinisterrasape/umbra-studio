@@ -16,7 +16,12 @@ Equivale a la fase B de `PROTOCOLO.md` (léelo por rangos). Parte de `analisis.m
    (planos propios `s01`…, 30–60 s, gancho en el primer segundo; ver «Short vertical» en `SKILL.md`). Lo que no se
    eligió se queda vacío (`export const SHORT: Beat[] = []`, o un `GUION` mínimo si solo hay Short). Todo en el
    idioma elegido (narración y textos en pantalla); la voz la pone la plataforma.
-6. Comprueba con `npx tsc --noEmit` (filtra con `tail`).
+6. **Cada plano tiene que verse lleno** (fallos de pruebas anteriores):
+   - si ocultas el animal, pon en su lugar un actor, un gráfico, un rótulo o una IMAGEN REAL: nunca solo el fondo;
+   - un gráfico o una IMAGEN REAL entra al menos 1,5 s antes del corte (si no, el panel sale vacío o a medio entrar);
+   - el gráfico `ciclo` lleva siempre `pasos` (y `titulo`) de este vídeo: sin ellos salen los de la mantis;
+   - cada IMAGEN REAL lleva `archivo` y `credito` (autor · fuente · licencia) del clip libre que se descargará.
+7. Comprueba con `npx tsc --noEmit` (filtra con `tail`).
 
 **No ejecutes `npm run preparar`:** al terminar tú, la plataforma genera la voz real y `guion_para_aprobar.md`
 (duración, palabras/s y silencio al final de cada plano, del vídeo largo y del Short), que es lo que verá el usuario. Termina con un resumen de

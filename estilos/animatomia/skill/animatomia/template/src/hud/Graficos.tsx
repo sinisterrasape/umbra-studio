@@ -49,17 +49,30 @@ const IconoAdulto = () => (
   </svg>
 );
 
-const Ciclo: React.FC<{ t: number }> = ({ t }) => {
+/** Icono genérico de un paso del ciclo (número dentro de un anillo), para animales sin iconos propios. */
+const iconoPaso = (n: number): React.FC => () => (
+  <svg viewBox="0 0 120 80" width={150} height={100}>
+    <circle cx={60} cy={40} r={30} fill="rgba(128,231,254,0.10)" stroke={ESTILO.tarjetaCifra} strokeWidth={4} />
+    <text x={60} y={53} textAnchor="middle" fontFamily={DIN} fontWeight={800} fontSize={36} fill={ESTILO.tarjetaCifra}>{n}</text>
+  </svg>
+);
+
+const ICONOS_CICLO: Record<string, React.FC> = { LARVA: IconoLarva, PUPA: IconoPupa, ADULTO: IconoAdulto };
+
+const Ciclo: React.FC<{ t: number; pasos?: string[]; titulo?: string }> = ({ t, pasos, titulo }) => {
   const { fps, width } = useVideoConfig();
   const s = spring({ frame: t, fps, config: { damping: 16, stiffness: 140 } });
-  const paneles: [string, React.FC][] = [
-    ["LARVA", IconoLarva],
-    ["PUPA", IconoPupa],
-    ["ADULTO", IconoAdulto],
-  ];
+  // sin `pasos`, los del ejemplo de la mantis (quironómido); con `pasos`, los de este vídeo
+  const paneles: [string, React.FC][] = pasos?.length
+    ? pasos.map((p, i) => [p.toUpperCase(), ICONOS_CICLO[p.toUpperCase()] ?? iconoPaso(i + 1)])
+    : [
+        ["LARVA", IconoLarva],
+        ["PUPA", IconoPupa],
+        ["ADULTO", IconoAdulto],
+      ];
   return (
     <div style={{ ...tarjeta, left: (width - Math.min(1180, width - 60)) / 2, top: 60 + interpolate(s, [0, 1], [-60, 0]), width: Math.min(1180, width - 60), padding: "26px 40px", opacity: s }}>
-      <Titulo>CICLO DEL QUIRONÓMIDO · EL PASAJERO VIAJA DENTRO</Titulo>
+      <Titulo>{titulo ?? (pasos?.length ? "EL CICLO" : "CICLO DEL QUIRONÓMIDO · EL PASAJERO VIAJA DENTRO")}</Titulo>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 14 }}>
         {paneles.map(([nombre, Icono], i) => {
           const a = spring({ frame: t - Math.round((0.25 + i * 0.45) * fps), fps, config: { damping: 14, stiffness: 160 } });
@@ -242,7 +255,7 @@ export const GraficoBeat: React.FC<{ g: Grafico; t: number; dur: number }> = ({ 
   if (t < 0) return null;
   switch (g.tipo) {
     case "ciclo":
-      return <Ciclo t={t} />;
+      return <Ciclo t={t} pasos={g.pasos} titulo={g.titulo} />;
     case "polarizada":
       return <Polarizada t={t} />;
     case "energia":
