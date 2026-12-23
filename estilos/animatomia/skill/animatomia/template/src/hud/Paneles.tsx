@@ -52,11 +52,8 @@ export const Tarjeta: React.FC<{ titulo: string; cifra: string; detalle: string;
   const m = cifra.match(/^(\D*)(\d+)(\D*)$/);
   const cifraAnimada = m && Number(m[2]) > 0 ? `${m[1]}${Math.max(1, Math.round(Number(m[2]) * Math.max(barra, 1 / Number(m[2]))))}${m[3]}` : cifra;
   const w = pantalla ? width - 120 : Math.min(620, width - 120);
-  // barras por defecto: mantis 1× frente a gusano 3×; cada barra crece con la animación hasta su fracción
-  const filas: [string, number, string][] = (barras ?? [
-    ["MANTIS", 1 / 3, "#9BD46A"],
-    ["GUSANO", 1, ESTILO.gusano],
-  ]).map(([n, f, c]) => [n, f * Math.max(barra, 0), c] as [string, number, string]);
+  // barras solo si el guion las da (antes salían por defecto «MANTIS / GUSANO» en cualquier tarjeta); crecen con la animación
+  const filas: [string, number, string][] = (barras ?? []).map(([n, f, c]) => [n, f * Math.max(barra, 0), c] as [string, number, string]);
   const caja: React.CSSProperties = pantalla
     ? {
         left: 60,
