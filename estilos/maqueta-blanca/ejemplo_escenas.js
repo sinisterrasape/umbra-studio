@@ -1,6 +1,6 @@
 // Ejemplo del API (copia la forma, no la historia): la sombra de una torre.
 import { E, K, M, R, T, base, ciudad, claves, dato, eio, elige, eo, lerp, marca, parque, proyecta, seg, sol, torre } from 'estilo';
-export const EFECTOS = [[T[0].inicio + .2, 'papel', .3], [T[1].inicio + .2, 'clic', .4], [T[2].inicio + .2, 'papel', .3], [T[3].inicio + .2, 'pop', .3]];
+export const EFECTOS = [[T[0].inicio + .2, 'papel', .3], [T[1].inicio + .2, 'clic', .4], [T[2].inicio + .2, 'papel', .3], [T[3].inicio + .2, 'pluma', .3]];
 export function dibujar(t) {
   const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), h = claves(t, [[a, 9], [b, 10.5], [c - .1, 11.5], [c + 2.2, 18.2], [d, 18.2], [d + 1.2, 13]]), z = eio(seg(t, b - .2, b + 1.2)), q = eio(seg(t, d - .2, d + 1.2)), enP = (x, zz) => Math.abs(x + 3.2) < 2 && Math.abs(zz - 1.1) < 2.1, tt = 5.6 * eo(seg(t, b + .1, b + 1.2)) * (1 - q * .62); let p = [0, 0], pp = [0, 0];
   M.fotograma(() => {

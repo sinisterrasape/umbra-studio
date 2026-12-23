@@ -21,11 +21,11 @@ npm test         # pruebas con Workers, D1 y R2 locales
 
 En `apps/server`: `npx tsx test/nube.test.ts`.
 
-## Publicar (pendiente; todavía no se ha hecho)
+## Publicada
 
-1. Cuenta de Cloudflare con verificación en dos pasos y R2 activado.
-2. `npx wrangler login`, `wrangler d1 create umbra` (copiar `database_id` a `wrangler.jsonc`) y `wrangler r2 bucket create umbra-videos`.
-3. `wrangler d1 migrations apply umbra --remote`, `npm run build` y `wrangler deploy`. Hasta el paso 5 la web responde 503.
-4. Access sobre la dirección `workers.dev`: una regla con los correos autorizados y otra «Service Auth» para el token del PC.
-5. `wrangler secret put` de `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO` y `ACCESO_AUD`.
-6. En el PC, `datos/nube.json`: `{ "url", "clave", "accesoId", "accesoSecreto" }`.
+`https://umbra-studio.jasinisterra2001.workers.dev`. Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).
+
+- **Dar o quitar entrada a alguien:** Cloudflare → Zero Trust → Controles de Access → Políticas → «Umbra: personas».
+- **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.
+- **Desconectar este PC:** borrar `datos/nube.json` y el token de servicio.
+- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO` y `ACCESO_AUD`.
