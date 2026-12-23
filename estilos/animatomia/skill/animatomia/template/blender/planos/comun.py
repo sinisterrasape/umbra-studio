@@ -87,6 +87,9 @@ def configurar_render(s, args, motion_blur=True):
             d.use = d.type == pref.compute_device_type
             gpu = gpu or d.use
         c.device = "GPU" if gpu else "CPU"
+        usados = [d.name for d in pref.devices if d.use]
+        print(f"[animatomia] Cycles: {c.device} · {pref.compute_device_type} · {', '.join(usados) or 'sin GPU'}"
+              + ("" if gpu else " ⚠ renderiza la CPU (más lento): revisa el driver de NVIDIA"), flush=True)
         c.samples = args["muestras"]
         c.use_adaptive_sampling = True
         c.use_denoising = True
