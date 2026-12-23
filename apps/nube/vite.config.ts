@@ -1,0 +1,36 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineConfig, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
+
+const aqui = import.meta.dirname, estilos = path.join(aqui, '../../estilos'), dist = path.join(aqui, 'dist');
+
+/** Miniaturas de los estilos (mini/<id>.jpg) y cabeceras de seguridad de la página. */
+const extras: Plugin = {
+  name: 'umbra-extras',
+  closeBundle() {
+    const mini = path.join(dist, 'mini');
+    fs.mkdirSync(mini, { recursive: true });
+    for (const d of fs.readdirSync(estilos)) {
+      const f = path.join(estilos, d, 'estilo.json');
+      if (!fs.existsSync(f)) continue;
+      const e = JSON.parse(fs.readFileSync(f, 'utf8')) as { id: string; miniatura?: string };
+      const m = e.miniatura && path.join(estilos, d, e.miniatura);
+      if (m && fs.existsSync(m)) fs.copyFileSync(m, path.join(mini, `${e.id}.jpg`));
+    }
+    fs.writeFileSync(path.join(dist, '_headers'), `/*
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+`);
+  },
+};
+
+export default defineConfig({
+  root: path.join(aqui, 'web'),
+  publicDir: path.join(aqui, '../web/public'),
+  build: { outDir: dist, emptyOutDir: true },
+  // El aspecto (estilos.css, Bloques) es el de apps/web; React, el de aquí.
+  resolve: { dedupe: ['react', 'react-dom'] },
+  plugins: [react(), extras],
+});

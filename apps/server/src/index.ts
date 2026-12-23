@@ -3,6 +3,7 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { crearApp } from './api/app.js';
 import { DATOS_DIR, PORT } from './config.js';
+import { iniciarNube } from './nube/conector.js';
 
 // Un fallo inesperado se anota y el servidor sigue vivo: los proyectos en pausa no deben perder su interfaz.
 const registro = path.join(DATOS_DIR, 'errores.log');
@@ -18,6 +19,7 @@ const app = crearApp();
 const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
   console.log(`Umbra Studio by ShadowYield Networks — listo en http://localhost:${PORT}`);
   console.log('Deja esta ventana abierta mientras uses la plataforma (cerrarla la apaga; los proyectos no se pierden).');
+  iniciarNube();
 });
 servidor.on('error', (e: NodeJS.ErrnoException) => {
   if (e.code === 'EADDRINUSE') {

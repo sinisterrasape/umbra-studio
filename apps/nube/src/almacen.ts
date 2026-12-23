@@ -1,0 +1,104 @@
+// Vídeos en R2. La capacidad se reserva en la base ANTES de subir, en una sola instrucción, para no pasar nunca del
+// plan gratuito (10 GB). Lo que está a medio subir también cuenta.
+import { ahora, Fallo, type Archivo, type Entorno } from './tipos';
+
+export const DIAS = 3;
+/** Partes de la subida: por debajo de los 100 MB por petición del plan gratuito. */
+export const PARTE = 50 * 1024 * 1024;
+const TOPE = 10e9;
+/** Con menos que esto libre, no se aceptan vídeos nuevos. */
+const MINIMO = 0.03;
+const TIPOS: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain; charset=utf-8', srt: 'text/plain; charset=utf-8' };
+
+const total = (env: Entorno) => Number(env.TOPE_BYTES) || TOPE;
+/** 2 % de margen: el tamaño que cuenta Cloudflare no es exactamente la suma de los archivos. */
+const util = (env: Entorno) => Math.floor(total(env) * 0.98);
+
+export async function espacio(env: Entorno) {
+  const usado = Number(await env.DB.prepare('SELECT COALESCE(SUM(tam), 0) AS n FROM archivos').first('n'));
+  const libre = Math.max(0, util(env) - usado);
+  return { total: total(env), usado, libre, lleno: libre < total(env) * MINIMO, dias: DIAS };
+}
+
+const clave = (a: Pick<Archivo, 'id' | 'solicitud'>) => `${a.solicitud}/${a.id}`;
+
+/** Primero el archivo y después la fila: si algo falla a medias, sigue contando y se puede repetir. */
+export async function borrarArchivo(env: Entorno, a: Archivo) {
+  if (a.estado === 'subiendo' && a.subida) await env.VIDEOS.resumeMultipartUpload(clave(a), a.subida).abort().catch(() => {});
+  await env.VIDEOS.delete(clave(a));
+  await env.DB.prepare('DELETE FROM archivos WHERE id = ?').bind(a.id).run();
+}
+
+export const archivosDe = async (env: Entorno, solicitud: string) =>
+  (await env.DB.prepare('SELECT * FROM archivos WHERE solicitud = ? ORDER BY creado').bind(solicitud).all<Archivo>()).results;
+
+export async function empezarSubida(env: Entorno, d: { solicitud?: unknown; ruta?: unknown; tam?: unknown }) {
+  const { solicitud, ruta, tam } = d;
+  if (typeof solicitud !== 'string' || typeof ruta !== 'string' || ruta.length > 300 || !Number.isSafeInteger(tam) || (tam as number) <= 0) throw new Fallo(400, 'Archivo no válido');
+  const nombre = ruta.split(/[\\/]/).pop()!;
+  const tipo = TIPOS[nombre.split('.').pop()!.toLowerCase()];
+  if (!tipo) throw new Fallo(400, 'Tipo de archivo no admitido');
+  if (!(await env.DB.prepare("SELECT 1 FROM solicitudes WHERE id = ? AND propia = 1 AND estado != 'anulada'").bind(solicitud).first())) throw new Fallo(404, 'No existe la solicitud');
+  // La versión nueva sustituye a la anterior del mismo archivo.
+  for (const a of await archivosDe(env, solicitud)) if (a.ruta === ruta) await borrarArchivo(env, a);
+  const id = crypto.randomUUID();
+  const caduca = new Date(Date.now() + DIAS * 864e5).toISOString();
+  const r = await env.DB.prepare(`INSERT INTO archivos (id, solicitud, ruta, nombre, tipo, tam, creado, caduca)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT COALESCE(SUM(tam), 0) FROM archivos) + ?6 <= ?9`)
+    .bind(id, solicitud, ruta, nombre, tipo, tam, ahora(), caduca, util(env)).run();
+  await env.DB.prepare('UPDATE solicitudes SET sin_espacio = ? WHERE id = ?').bind(r.meta.changes ? 0 : 1, solicitud).run();
+  if (!r.meta.changes) throw new Fallo(507, 'No queda espacio en el almacén');
+  const s = await env.VIDEOS.createMultipartUpload(clave({ id, solicitud }), { httpMetadata: { contentType: tipo } });
+  await env.DB.prepare('UPDATE archivos SET subida = ? WHERE id = ?').bind(s.uploadId, id).run();
+  return { id, parte: PARTE };
+}
+
+async function subiendo(env: Entorno, id: string) {
+  const a = await env.DB.prepare("SELECT * FROM archivos WHERE id = ? AND estado = 'subiendo'").bind(id).first<Archivo>();
+  if (!a?.subida) throw new Fallo(404, 'Esa subida ya no existe');
+  return { a, subida: env.VIDEOS.resumeMultipartUpload(clave(a), a.subida) };
+}
+
+export async function subirParte(env: Entorno, id: string, n: number, req: Request) {
+  const { a, subida } = await subiendo(env, id);
+  const partes = Math.ceil(a.tam / PARTE);
+  if (!Number.isInteger(n) || n < 1 || n > partes) throw new Fallo(400, 'Parte no válida');
+  const toca = n < partes ? PARTE : a.tam - PARTE * (partes - 1);
+  if (Number(req.headers.get('content-length')) !== toca || !req.body) throw new Fallo(400, 'Tamaño de la parte no válido');
+  const p = await subida.uploadPart(n, req.body);
+  return { partNumber: p.partNumber, etag: p.etag };
+}
+
+export async function terminarSubida(env: Entorno, id: string, partes: R2UploadedPart[]) {
+  const { a, subida } = await subiendo(env, id);
+  const o = await subida.complete(partes);
+  if (o.size !== a.tam) { await borrarArchivo(env, a); throw new Fallo(400, 'El archivo llegó incompleto'); }
+  await env.DB.prepare("UPDATE archivos SET estado = 'listo', subida = NULL WHERE id = ?").bind(id).run();
+}
+
+/** Sirve un vídeo con soporte de Range (para poder saltar en el reproductor). */
+export async function servir(env: Entorno, a: Archivo, req: Request, descargar: boolean) {
+  const cab = new Headers({ 'content-type': a.tipo, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
+    'content-disposition': `${descargar ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(a.nombre)}` });
+  const m = req.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/);
+  let rango: { offset: number; length: number } | undefined;
+  if (m && (m[1] || m[2])) {
+    const ini = m[1] ? Number(m[1]) : Math.max(0, a.tam - Number(m[2]));
+    const fin = m[1] && m[2] ? Math.min(Number(m[2]), a.tam - 1) : a.tam - 1;
+    if (ini > fin) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${a.tam}` } });
+    rango = { offset: ini, length: fin - ini + 1 };
+    cab.set('content-range', `bytes ${ini}-${fin}/${a.tam}`);
+  }
+  const o = await env.VIDEOS.get(clave(a), rango && { range: rango });
+  if (!o) throw new Fallo(404, 'Ese vídeo ya no está en la web');
+  cab.set('content-length', String(rango?.length ?? a.tam));
+  return new Response(o.body, { status: rango ? 206 : 200, headers: cab });
+}
+
+/** Cada hora: fuera lo caducado y las subidas abandonadas (más de un día a medias). */
+export async function limpiar(env: Entorno) {
+  const viejas = new Date(Date.now() - 864e5).toISOString();
+  const { results } = await env.DB.prepare("SELECT * FROM archivos WHERE caduca < ? OR (estado = 'subiendo' AND creado < ?) LIMIT 15").bind(ahora(), viejas).all<Archivo>();
+  for (const a of results) await borrarArchivo(env, a);
+  await env.DB.prepare("DELETE FROM ordenes WHERE estado IN ('hecha', 'error', 'anulada') AND creado < ?").bind(new Date(Date.now() - 30 * 864e5).toISOString()).run();
+}

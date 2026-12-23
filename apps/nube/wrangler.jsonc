@@ -1,0 +1,15 @@
+{
+  // Web de Umbra en Cloudflare (planes gratuitos: Workers, D1 y R2). Guía: README.md
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "umbra-studio",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  // database_id se rellena al crear la base con «wrangler d1 create umbra» (no es un secreto).
+  "d1_databases": [{ "binding": "DB", "database_name": "umbra", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migraciones" }],
+  "r2_buckets": [{ "binding": "VIDEOS", "bucket_name": "umbra-videos" }],
+  "triggers": { "crons": ["17 * * * *"] }
+  // Secretos (wrangler secret put): ADMIN_CORREO, NODO_CLAVE, NODO_ACCESO_ID, ACCESO_EQUIPO, ACCESO_AUD.
+}

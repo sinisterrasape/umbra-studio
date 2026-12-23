@@ -1,0 +1,167 @@
+// Web de Umbra: cuentas (Cloudflare Access), cola de solicitudes, decisiones del dueño del PC y vídeos.
+import { Hono } from 'hono';
+import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
+import { esLocal, usuarioDe, type Usuario } from './identidad';
+import { nodo } from './nodo';
+import { ahora, Fallo, type Archivo, type Entorno, type Solicitud } from './tipos';
+
+const MAX_PENDIENTES = 5;
+const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
+
+const app = new Hono<{ Bindings: Entorno; Variables: { usuario: Usuario } }>().basePath('/api');
+
+app.onError((e, c) => {
+  if (e instanceof Fallo) return c.json({ error: e.message }, e.codigo);
+  if (e instanceof SyntaxError) return c.json({ error: 'Petición no válida' }, 400);
+  console.error(e.stack ?? String(e));
+  return c.json({ error: 'Algo falló en la web. Inténtalo otra vez.' }, 500);
+});
+app.notFound((c) => c.json({ error: 'No existe' }, 404));
+
+app.route('/nodo', nodo);
+
+app.get('/local/entrar', (c) => {
+  if (!esLocal(c.env, c.req.raw)) return c.notFound();
+  c.header('set-cookie', `umbra_local=${encodeURIComponent(c.req.query('correo') ?? '')}; Path=/; HttpOnly; SameSite=Strict`);
+  return c.redirect('/');
+});
+
+app.use('*', async (c, next) => {
+  // Otra página no puede dar órdenes usando la sesión abierta.
+  if (!['GET', 'HEAD'].includes(c.req.method) && c.req.header('origin') !== new URL(c.req.url).origin) throw new Fallo(403, 'Origen no permitido');
+  c.set('usuario', await usuarioDe(c.env, c.req.raw));
+  await next();
+});
+
+async function solicitudDe(env: Entorno, u: Usuario, id: string): Promise<Solicitud> {
+  const s = await env.DB.prepare('SELECT * FROM solicitudes WHERE id = ?').bind(id).first<Solicitud>();
+  // Lo de otra persona responde igual que lo que no existe.
+  if (!s || (!u.admin && s.correo !== u.correo)) throw new Fallo(404, 'No existe ese vídeo');
+  return s;
+}
+const publica = (s: Solicitud, u: Usuario) => {
+  const { opciones, documento, origen, propia, ...r } = s;
+  return { ...r, detalle: s.detalle ? JSON.parse(s.detalle) : null, mia: s.correo === u.correo, sin_espacio: !!s.sin_espacio };
+};
+const archivoPublico = ({ id, solicitud, nombre, tipo, tam, estado, creado, caduca }: Archivo) => ({ id, solicitud, nombre, tipo, tam, estado, creado, caduca });
+
+app.get('/estado', async (c) => {
+  const u = c.get('usuario'), db = c.env.DB;
+  const filtro = u.admin ? '' : ' WHERE correo = ?1';
+  const con = (q: string) => (u.admin ? db.prepare(q) : db.prepare(q).bind(u.correo));
+  const [visto, lista, archivos, ordenes] = await Promise.all([
+    db.prepare('SELECT visto FROM nodo WHERE id = 1').first<string>('visto'),
+    con(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado FROM solicitudes${filtro} ORDER BY creado DESC LIMIT 200`).all<Solicitud>(),
+    con(`SELECT * FROM archivos${u.admin ? '' : ' WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'} ORDER BY creado`).all<Archivo>(),
+    con(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada')${u.admin ? '' : ' AND solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'}`).all<{ solicitud: string }>(),
+  ]);
+  return c.json({
+    usuario: u, pc: { encendido: !!visto && Date.now() - Date.parse(visto) < 45_000, visto }, espacio: await espacio(c.env),
+    solicitudes: lista.results.map((s) => publica(s, u)), archivos: archivos.results.map(archivoPublico), ordenes: ordenes.results.map((o) => o.solicitud),
+  });
+});
+
+app.get('/catalogo', async (c) => {
+  const t = await c.env.DB.prepare('SELECT catalogo FROM nodo WHERE id = 1').first<string>('catalogo');
+  return t ? c.body(t, 200, { 'content-type': 'application/json; charset=utf-8' }) : c.json({ estilos: [], grupos: [], idiomas: [] });
+});
+
+/** El PC vuelve a comprobarlo antes de crear nada. */
+function origenValido(origen: string, entrada: string) {
+  if (/^https?:\/\//i.test(origen) && !/\s/.test(origen)) {
+    let u: URL;
+    try { u = new URL(origen); } catch { throw new Fallo(400, 'El link no es válido'); }
+    if (u.protocol !== 'https:' || u.username || u.port || !PLATAFORMAS.test(u.hostname.toLowerCase())) throw new Fallo(400, 'Usa un link https de YouTube, Instagram, Facebook o TikTok');
+  } else if (entrada !== 'idea') throw new Fallo(400, 'Este estilo necesita un link de YouTube, Instagram, Facebook o TikTok');
+}
+
+app.post('/solicitudes', async (c) => {
+  const u = c.get('usuario'), db = c.env.DB;
+  const texto = await c.req.text();
+  if (texto.length > 60_000) throw new Fallo(413, 'La petición es demasiado grande');
+  const b = JSON.parse(texto) as { estilo?: string; titulo?: string; origen?: string; opciones?: unknown };
+  const catalogo = JSON.parse((await db.prepare('SELECT catalogo FROM nodo WHERE id = 1').first<string>('catalogo')) ?? '{"estilos":[]}') as { estilos: { id: string; nombre: string; entrada: string }[] };
+  const e = catalogo.estilos.find((x) => x.id === b.estilo);
+  if (!e) throw new Fallo(400, 'Elige un estilo');
+  const origen = typeof b.origen === 'string' ? b.origen.trim() : '';
+  if (!origen || origen.length > 20_000) throw new Fallo(400, 'Escribe la idea o pega un link (máximo 20.000 caracteres)');
+  origenValido(origen, e.entrada);
+  if (!b.opciones || typeof b.opciones !== 'object' || Array.isArray(b.opciones)) throw new Fallo(400, 'Faltan las opciones del vídeo');
+  if ((await espacio(c.env)).lleno) throw new Fallo(507, 'El almacén está lleno: descarga y borra vídeos para continuar');
+  const primera = origen.split('\n')[0].trim();
+  const titulo = (typeof b.titulo === 'string' && b.titulo.trim()) || (/^https?:/i.test(primera) ? 'Vídeo nuevo' : primera);
+  const id = crypto.randomUUID(), t = ahora();
+  const r = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado)
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('pendiente', 'en_espera')) < ?11`)
+    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, titulo.slice(0, 80), origen, JSON.stringify(b.opciones), u.admin ? 'enviada' : 'pendiente', t, MAX_PENDIENTES).run();
+  if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
+  // Lo del dueño va directo a su PC. Lo de otra persona espera su decisión y, por ahora, no se procesa.
+  if (u.admin) await db.prepare("INSERT INTO ordenes (solicitud, tipo, datos, creado) VALUES (?, 'crear', ?, ?)").bind(id, JSON.stringify({ estilo: e.id, titulo: b.titulo?.trim().slice(0, 80) || undefined, origen, opciones: b.opciones }), t).run();
+  return c.json({ id }, 201);
+});
+
+app.get('/solicitudes/:id', async (c) => {
+  const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
+  const orden = await c.env.DB.prepare("SELECT tipo FROM ordenes WHERE solicitud = ? AND estado IN ('pendiente', 'entregada') ORDER BY id LIMIT 1").bind(s.id).first('tipo');
+  return c.json({ ...publica(s, u), origen: s.origen, opciones: JSON.parse(s.opciones), documento: s.documento ? JSON.parse(s.documento) : null, propia: !!s.propia, orden, archivos: (await archivosDe(c.env, s.id)).map(archivoPublico) });
+});
+
+/** Cambia el estado solo si sigue siendo uno de los esperados (dos pestañas no deciden dos veces). */
+async function pasar(env: Entorno, id: string, de: string[], a: string) {
+  const r = await env.DB.prepare(`UPDATE solicitudes SET estado = ?, actualizado = ? WHERE id = ? AND estado IN (${de.map(() => '?').join(', ')})`).bind(a, ahora(), id, ...de).run();
+  if (!r.meta.changes) throw new Fallo(409, 'Ese vídeo ya cambió de estado: actualiza la página');
+}
+
+app.post('/solicitudes/:id/aceptar', async (c) => {
+  const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
+  if (!u.admin) throw new Fallo(403, 'Solo el dueño del PC puede aprobar');
+  await pasar(c.env, s.id, ['pendiente'], 'en_espera');
+  return c.json({ ok: true });
+});
+
+app.post('/solicitudes/:id/anular', async (c) => {
+  const s = await solicitudDe(c.env, c.get('usuario'), c.req.param('id'));
+  if (s.estado === 'enviada') {
+    const r = await c.env.DB.prepare("UPDATE ordenes SET estado = 'anulada' WHERE solicitud = ? AND tipo = 'crear' AND estado = 'pendiente'").bind(s.id).run();
+    if (!r.meta.changes) throw new Fallo(409, 'El PC ya lo está empezando: cancélalo cuando aparezca en marcha');
+  }
+  await pasar(c.env, s.id, ['pendiente', 'en_espera', 'enviada'], 'anulada');
+  return c.json({ ok: true });
+});
+
+app.post('/solicitudes/:id/orden', async (c) => {
+  const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
+  if (!u.admin || !s.propia) throw new Fallo(403, 'No puedes dar órdenes sobre este vídeo');
+  const b = await c.req.json<{ tipo?: string; fase?: string; texto?: string }>();
+  if (!b.tipo || !['aprobar', 'cambios', 'reintentar', 'cancelar', 'resubir'].includes(b.tipo)) throw new Fallo(400, 'Orden no válida');
+  if (b.tipo === 'cambios' && (!b.texto?.trim() || b.texto.length > 5000)) throw new Fallo(400, 'Escribe qué quieres cambiar (máximo 5.000 caracteres)');
+  if (!['en_marcha', 'terminada'].includes(s.estado) || (s.estado === 'terminada' && b.tipo !== 'resubir')) throw new Fallo(409, 'Ahora no se puede hacer eso');
+  if (b.tipo !== 'resubir' && typeof b.fase !== 'string') throw new Fallo(400, 'Falta la fase');
+  const r = await c.env.DB.prepare(`INSERT INTO ordenes (solicitud, tipo, datos, creado) SELECT ?1, ?2, ?3, ?4
+    WHERE NOT EXISTS (SELECT 1 FROM ordenes WHERE solicitud = ?1 AND estado IN ('pendiente', 'entregada') AND (?2 != 'cancelar' OR tipo = 'cancelar'))`)
+    .bind(s.id, b.tipo, JSON.stringify({ fase: b.fase, texto: b.texto?.trim() }), ahora()).run();
+  if (!r.meta.changes) throw new Fallo(409, 'Ya hay una orden en camino para este vídeo');
+  return c.json({ ok: true });
+});
+
+app.delete('/solicitudes/:id', async (c) => {
+  const s = await solicitudDe(c.env, c.get('usuario'), c.req.param('id'));
+  if (!['terminada', 'anulada', 'error'].includes(s.estado)) throw new Fallo(409, 'Solo se puede quitar un vídeo terminado o anulado');
+  for (const a of await archivosDe(c.env, s.id)) await borrarArchivo(c.env, a);
+  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM ordenes WHERE solicitud = ?').bind(s.id), c.env.DB.prepare('DELETE FROM solicitudes WHERE id = ?').bind(s.id)]);
+  return c.json({ ok: true });
+});
+
+async function archivoDe(env: Entorno, u: Usuario, id: string) {
+  const a = await env.DB.prepare("SELECT * FROM archivos WHERE id = ? AND estado = 'listo'").bind(id).first<Archivo>();
+  if (!a) throw new Fallo(404, 'Ese vídeo ya no está en la web');
+  await solicitudDe(env, u, a.solicitud);
+  return a;
+}
+app.get('/archivos/:id', async (c) => servir(c.env, await archivoDe(c.env, c.get('usuario'), c.req.param('id')), c.req.raw, c.req.query('descargar') === '1'));
+app.delete('/archivos/:id', async (c) => { await borrarArchivo(c.env, await archivoDe(c.env, c.get('usuario'), c.req.param('id'))); return c.json({ ok: true }); });
+
+export default {
+  fetch: app.fetch,
+  scheduled: (_e, env, ctx) => { ctx.waitUntil(limpiar(env)); },
+} satisfies ExportedHandler<Entorno>;

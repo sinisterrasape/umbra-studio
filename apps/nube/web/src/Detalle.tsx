@@ -1,0 +1,76 @@
+import { useMemo, useState } from 'react';
+import DOMPurify from 'dompurify';
+import { marked } from 'marked';
+import { Bloques } from '../../../web/src/componentes/Bloques';
+import { api, quedan, tamano, useSondeo, type Archivo, type Estado, type VideoCompleto } from './api';
+import { textoEstado } from './Lista';
+
+const ORDEN: Record<string, string> = { crear: 'Empezar el vídeo', aprobar: 'Aprobar', cambios: 'Pedir cambios', reintentar: 'Reintentar', cancelar: 'Cancelar', resubir: 'Volver a subir los vídeos' };
+
+export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado; alCambiar: () => Promise<void> }) {
+  const { dato: v, error, pedir } = useSondeo<VideoCompleto>(`/solicitudes/${id}`, 6000);
+  const [texto, setTexto] = useState('');
+  const [fallo, setFallo] = useState('');
+  const [ocupado, setOcupado] = useState(false);
+  // El documento lo escribe Claude a partir de textos de internet: se limpia antes de mostrarlo.
+  const html = useMemo(() => (v?.documento ? DOMPurify.sanitize(marked.parse(v.documento.texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'] }) : ''), [v?.documento?.texto]);
+  if (!v) return error ? <p className="error">{error}</p> : <p className="suave">Cargando…</p>;
+
+  const hacer = async (f: () => Promise<unknown>) => {
+    setOcupado(true); setFallo('');
+    try { await f(); await Promise.all([pedir(), alCambiar()]); } catch (x) { setFallo((x as Error).message); }
+    setOcupado(false);
+  };
+  const d = v.detalle;
+  const orden = (tipo: string, t?: string) => hacer(async () => { await api(`/solicitudes/${id}/orden`, 'POST', { tipo, fase: d?.fase, texto: t }); if (t) setTexto(''); });
+  const mando = estado.usuario.admin && v.propia && v.estado === 'en_marcha' && !!d;
+  const espera = mando && d.estado === 'esperando', roto = mando && ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(d.estado);
+  const bloqueado = ocupado || !!v.orden;
+  const borrar = (a: Archivo) => { if (confirm(`¿Borrar «${a.nombre}» de la web? El original sigue en el PC.`)) void hacer(() => api(`/archivos/${a.id}`, 'DELETE')); };
+
+  return (
+    <article>
+      <p><a href="#/">← Vídeos</a></p>
+      <h1>{v.titulo}</h1>
+      <p className="suave">{v.mia ? 'Tú' : v.correo} · {v.estilo_nombre}</p>
+      <div className="etapa-cab">{d && <Bloques grande estados={d.fases.map((f) => f.estado)} />}<b>{textoEstado(v, estado.pc.encendido)}</b></div>
+      {v.orden && <p className="aviso">{ORDEN[v.orden]}: {estado.pc.encendido ? 'el PC lo recibe en unos segundos.' : 'queda en cola hasta que enciendas el PC.'}</p>}
+      {(fallo || error) && <p className="error" role="alert">{fallo || error}</p>}
+      {v.aviso && <p className="error">{v.aviso}</p>}
+      {roto && d.mensaje && <pre className="error n-mensaje">{d.mensaje}</pre>}
+
+      {v.sin_espacio && <p className="aviso">Hay un vídeo que no cabe en la web. Se subirá solo cuando descargues y borres otros.</p>}
+      {v.archivos.length > 0 && <section className="n-videos">
+        {v.archivos.map((a) => a.estado === 'subiendo' ? <p key={a.id} className="suave">Subiendo {a.nombre} ({tamano(a.tam)})…</p> : (
+          <figure key={a.id}>
+            {a.tipo.startsWith('video/') ? <video controls preload="metadata" src={`/api/archivos/${a.id}`} />
+              : a.tipo.startsWith('audio/') ? <audio controls preload="metadata" src={`/api/archivos/${a.id}`} />
+              : a.tipo.startsWith('image/') ? <img src={`/api/archivos/${a.id}`} alt={a.nombre} /> : null}
+            <figcaption><b>{a.nombre}</b> <span className="suave">{tamano(a.tam)}, {quedan(a.caduca)}</span></figcaption>
+            <div className="acciones">
+              <a className="boton" href={`/api/archivos/${a.id}?descargar=1`} download={a.nombre}>Descargar</a>
+              <button className="borrar" disabled={ocupado} onClick={() => borrar(a)}>Borrar de la web</button>
+            </div>
+          </figure>
+        ))}
+      </section>}
+
+      {espera && <section className="panel n-decidir">
+        <h2>¿Seguimos?</h2>
+        <button disabled={bloqueado} onClick={() => orden('aprobar')}>Aprobar y continuar</button>
+        <label htmlFor="cambios">O escribe qué cambiar</label>
+        <textarea id="cambios" rows={4} maxLength={5000} value={texto} onChange={(x) => setTexto(x.target.value)} placeholder="Ej.: el principio más corto y una voz más tranquila." />
+        <button className="secundario" disabled={bloqueado || !texto.trim()} onClick={() => orden('cambios', texto)}>Pedir cambios</button>
+      </section>}
+      <div className="acciones">
+        {roto && <button disabled={bloqueado} onClick={() => orden('reintentar')}>Reintentar</button>}
+        {mando && d.trabajando && <button className="peligro" disabled={ocupado || v.orden === 'cancelar'} onClick={() => orden('cancelar')}>Cancelar esta fase</button>}
+        {estado.usuario.admin && v.propia && (v.estado === 'terminada' || espera) && d?.videos && !v.archivos.length && !v.sin_espacio && <button className="secundario" disabled={bloqueado} onClick={() => orden('resubir')}>Volver a subir los vídeos</button>}
+        {['terminada', 'anulada', 'error'].includes(v.estado) && <button className="borrar" disabled={ocupado} onClick={() => { if (confirm('¿Quitar este vídeo de la web, con sus archivos? Lo que haya en el PC no se toca.')) void hacer(async () => { await api(`/solicitudes/${id}`, 'DELETE'); location.hash = '#/'; }); }}>Quitar de la web</button>}
+      </div>
+
+      {v.documento && <section><h2>{v.documento.titulo}</h2><div className="documento md" dangerouslySetInnerHTML={{ __html: html }} /></section>}
+      <details className="documento"><summary>Lo que se pidió</summary><p className="n-origen">{v.origen}</p></details>
+    </article>
+  );
+}

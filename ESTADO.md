@@ -1,5 +1,7 @@
 # ESTADO del MVP
 
+**Migración a web (2026-12-23, rama `claude/web-nube`, sin publicar):** `apps/nube` (Cloudflare: cola, aprobar o anular, espacio de 10 GB, vídeos 3 días) y `apps/server/src/nube/conector.ts` (el PC pregunta cada 10 s; sin `datos/nube.json` no hace nada). Probado en local con Claude simulado. Lo de otras personas queda en espera y nunca llega al Claude del dueño. Siguiente: publicar (cuenta de Cloudflare del usuario; `apps/nube/README.md`), conocidos con su propio Claude y, al final, render aislado en este PC.
+
 **Paso actual (2026-12-23): biblioteca de 99 estilos por categorías**, en tandas. Hecha la 1.ª, «Líneas y planos» (8 estilos), con Claude simulado y vídeo real en los dos formatos; **sin probar con Claude real** (pedir permiso). Quedan 91 en 14 categorías. Después: **tarea 2**, panel para señalar y anotar cambios sobre el vídeo en la fase prueba (preguntar antes, con ejemplos).
 - Biblioteca: `estilos/_comun/biblioteca` (`web/` dibuja `escenas.js` en Chrome o Edge con playwright-core; `kit.py` lo une al motor de Stickman; `fases/`). Cada estilo: `estilo.js`, `ESTILO.md`, `ejemplo_escenas.js`. Categoría = grupo con `"categoria": true` en `grupos.json`. Código derivado de un repositorio MIT (`LICENCIA-MIT.txt`); guías y miniaturas propias: **no copiar sus guías ni imágenes** (no comerciales). Sin marcas en los vídeos.
 - Cuadro «Recomendaciones» en todos los estilos: `opciones.recomendaciones`, llega a todas las fases.

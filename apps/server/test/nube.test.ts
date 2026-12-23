@@ -1,0 +1,76 @@
+// Conector con la web, contra una nube simulada y el simulador de claude: npx tsx test/nube.test.ts
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'conector-'));
+for (const d of ['estilos/prueba/skill', 'estilos/prueba/plantilla', 'estilos/prueba/fases', 'proyectos', 'datos']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
+fs.writeFileSync(path.join(tmp, 'estilos/prueba/plantilla/ESTADO.md'), '# ESTADO\n');
+fs.writeFileSync(path.join(tmp, 'estilos/prueba/fases/a.md'), 'Escribe analisis.md');
+fs.writeFileSync(path.join(tmp, 'estilos/prueba/estilo.json'), JSON.stringify({
+  id: 'prueba', nombre: 'Prueba', descripcion: 'x', skill: 'skill', plantilla: 'plantilla', entrada: 'idea',
+  fases: {
+    guion: { titulo: 'Guion', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'fases/a.md', documento: 'analisis.md' },
+    prueba: { titulo: 'Prueba', local: ['ffmpeg -y -hide_banner -f lavfi -i testsrc2=size=320x240:rate=25 -t 1 -pix_fmt yuv420p out.mp4'], recurso: 'cpu', entregables: ['out.mp4'] },
+  },
+}));
+Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_CLAUDE_FAKE: path.join(import.meta.dirname, 'claude-falso.mjs') });
+
+const { Conector, atender, origenRechazado, catalogo } = await import('../src/nube/conector.js');
+const motor = await import('../src/proyectos/motor.js');
+const { db } = await import('../src/db.js');
+
+// Nada de la web puede señalar este PC ni una dirección cualquiera.
+for (const o of ['C:\\Users\\x\\secreto.mp4', 'c:/x.mp4', '"C:\\x.mp4"', '\\\\servidor\\x.mp4', '/etc/passwd', 'file:///c:/x', 'http://localhost:4317', 'https://192.168.1.1/x', 'https://youtube.com.malo.test/x', 'https://youtube.com:444/x', '', 3]) assert.ok(origenRechazado(o, 'idea'), String(o));
+for (const o of ['https://www.youtube.com/watch?v=abc', 'Por qué dejamos todo para mañana', 'Mira https://ejemplo.test y cuéntalo']) assert.equal(origenRechazado(o, 'idea'), null, o);
+assert.ok(origenRechazado('Una idea', 'video'));
+assert.deepEqual(catalogo().estilos.map((e) => e.id), ['prueba']);
+
+const ordenes: unknown[] = [], estados: any[] = [], resultados: any[] = [], subidos: string[] = [];
+let bytes = 0, catalogos = 0;
+const nube = http.createServer((q, r) => {
+  const trozos: Buffer[] = [];
+  q.on('data', (d) => trozos.push(d)); q.on('end', () => {
+    const cuerpo = Buffer.concat(trozos), di = (x: unknown) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
+    if (q.headers.authorization !== 'Bearer clave') { r.statusCode = 403; return di({ error: 'no' }); }
+    if (q.url === '/api/nodo/sync') { const b = JSON.parse(cuerpo.toString()); estados.push(...b.estados); resultados.push(...b.resultados); return di({ ordenes: ordenes.splice(0), pedirCatalogo: !catalogos, libre: 1e9 }); }
+    if (q.url === '/api/nodo/catalogo') { catalogos++; return di({}); }
+    if (q.url === '/api/nodo/archivos') { subidos.push(JSON.parse(cuerpo.toString()).ruta); return di({ id: 'a1', parte: 4000 }); }
+    if (q.method === 'PUT') { bytes += cuerpo.length; return di({ partNumber: 1, etag: 'e' }); }
+    di({});
+  });
+});
+await new Promise<void>((r) => nube.listen(0, '127.0.0.1', r));
+const c = new Conector({ url: `http://127.0.0.1:${(nube.address() as { port: number }).port}`, clave: 'clave' });
+const hasta = async (que: string, f: () => boolean) => { for (let i = 0; i < 100; i++) { if (f()) return; await c.vuelta(); await new Promise((r) => setTimeout(r, 100)); } throw new Error(`No llegó: ${que}`); };
+const ultimo = () => estados.at(-1);
+
+const crear = { id: 1, solicitud: 's1', tipo: 'crear', datos: { estilo: 'prueba', titulo: 'Ícaro', origen: 'Ícaro y el sol', opciones: { horizontal: true } } };
+ordenes.push(crear);
+await hasta('guion por aprobar', () => ultimo()?.detalle?.fase === 'guion' && ultimo().detalle.estado === 'esperando' && !ultimo().detalle.trabajando);
+assert.match(ultimo().documento.texto, /Documento falso/);
+assert.deepEqual(resultados[0], { orden: 1, ok: true, mensaje: null });
+ordenes.push(crear, { id: 2, solicitud: 's2', tipo: 'crear', datos: { estilo: 'prueba', origen: 'C:\\Windows\\win.ini' } }, { id: 3, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'otra' } });
+await hasta('rechazos', () => resultados.some((x) => x.orden === 3));
+assert.equal(motor.proyectos().length, 1, 'una orden repetida no crea otro vídeo');
+assert.match(resultados.find((x) => x.orden === 2).mensaje, /archivos del PC/);
+assert.match(resultados.find((x) => x.orden === 3).mensaje, /otra fase/);
+ordenes.push({ id: 4, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'guion' } });
+await hasta('vídeo subido', () => (db.prepare('SELECT COUNT(*) AS n FROM nube_archivos').get() as { n: number }).n === 1);
+assert.deepEqual(subidos, ['out.mp4']);
+assert.equal(bytes, fs.statSync(path.join(motor.proyectos()[0].carpeta, 'trabajo/out.mp4')).size, 'llega entero, por partes');
+await c.vuelta(); await c.vuelta();
+assert.equal(subidos.length, 1, 'no se vuelve a subir lo mismo');
+ordenes.push({ id: 5, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'prueba' } });
+await hasta('terminado', () => ultimo()?.estado === 'terminada');
+// Umbra se cerró a mitad de una orden: al volver no se repite y se avisa.
+db.prepare('INSERT INTO nube_ordenes (orden) VALUES (9)').run();
+new Conector({ url: 'http://127.0.0.1:1', clave: 'x' });
+atender({ id: 9, solicitud: 's9', tipo: 'crear', datos: crear.datos });
+assert.equal(motor.proyectos().length, 1);
+assert.equal((db.prepare('SELECT ok FROM nube_ordenes WHERE orden = 9').get() as { ok: number }).ok, 0);
+nube.close();
+console.log('OK: conector con la web');
+process.exit(0);

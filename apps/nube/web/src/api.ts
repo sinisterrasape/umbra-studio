@@ -1,0 +1,55 @@
+import { useCallback, useEffect, useState } from 'react';
+
+export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
+export interface Detalle { fase: string; estado: EstadoFase; mensaje: string | null; trabajando: boolean; videos: boolean; fases: { nombre: string; titulo: string; estado: EstadoFase }[] }
+export type EstadoVideo = 'pendiente' | 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
+export interface Video {
+  id: string; correo: string; estilo: string; estilo_nombre: string; titulo: string; estado: EstadoVideo;
+  detalle: Detalle | null; aviso: string | null; sin_espacio: boolean; mia: boolean; creado: string;
+}
+export interface Archivo { id: string; solicitud: string; nombre: string; tipo: string; tam: number; estado: 'subiendo' | 'listo'; creado: string; caduca: string }
+export interface Espacio { total: number; usado: number; libre: number; lleno: boolean; dias: number }
+export interface Estado {
+  usuario: { correo: string; admin: boolean }; pc: { encendido: boolean; visto: string | null };
+  espacio: Espacio; solicitudes: Video[]; archivos: Archivo[]; ordenes: string[];
+}
+export interface Opciones { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, never>; estilo?: Record<string, string | number>; recomendaciones?: string }
+export interface VideoCompleto extends Video { origen: string; propia: boolean; orden: string | null; documento: { fase: string; titulo: string; texto: string } | null; archivos: Archivo[] }
+export interface Campo {
+  id: string; titulo: string; tipo: 'seleccion' | 'numero' | 'reparto'; ayuda?: string; por_defecto: string | number;
+  valores?: { valor: string; texto: string }[]; min?: number; max?: number; unidad?: string; partes?: [string, string];
+}
+export interface Estilo { id: string; nombre: string; descripcion: string; grupo?: string; entrada: 'video' | 'idea'; formatos: ('horizontal' | 'vertical')[]; narrador: boolean; campos: Campo[] }
+export interface Catalogo { estilos: Estilo[]; grupos: { id: string; nombre: string }[]; idiomas: { codigo: string; nombre: string; voces: { id: string; nombre: string; acento: string }[] }[] }
+
+export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
+  let r: Response;
+  // «manual»: con la sesión caducada, Cloudflare redirige a su página de entrada; hay que recargar para verla.
+  try { r = await fetch(`/api${ruta}`, { method: metodo, redirect: 'manual', headers: cuerpo ? { 'content-type': 'application/json' } : {}, body: cuerpo ? JSON.stringify(cuerpo) : undefined }); }
+  catch { throw new Error('No hay conexión con la web'); }
+  if (r.type === 'opaqueredirect') throw new Error('Tu sesión ha caducado: recarga la página para volver a entrar');
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error((d as { error?: string }).error ?? `Error ${r.status}`);
+  return d as T;
+}
+
+/** Pide un dato y lo refresca cada pocos segundos mientras la pestaña está a la vista. */
+export function useSondeo<T>(ruta: string, cada = 10_000) {
+  const [dato, setDato] = useState<T | null>(null);
+  const [error, setError] = useState('');
+  const pedir = useCallback(() => api<T>(ruta).then((d) => { setDato(d); setError(''); }, (e: Error) => setError(e.message)), [ruta]);
+  useEffect(() => {
+    void pedir();
+    const visible = () => { if (!document.hidden) void pedir(); };
+    const t = setInterval(visible, cada);
+    document.addEventListener('visibilitychange', visible);
+    return () => { clearInterval(t); document.removeEventListener('visibilitychange', visible); };
+  }, [pedir, cada]);
+  return { dato, error, pedir };
+}
+
+export const tamano = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} GB` : `${Math.max(1, Math.round(n / 1e6))} MB`);
+export function quedan(caduca: string) {
+  const h = Math.max(0, Math.ceil((Date.parse(caduca) - Date.now()) / 36e5));
+  return h > 36 ? `se borra en ${Math.round(h / 24)} días` : h > 1 ? `se borra en ${h} horas` : 'se borra enseguida';
+}
