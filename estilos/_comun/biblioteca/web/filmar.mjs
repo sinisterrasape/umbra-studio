@@ -14,7 +14,7 @@ const web = path.join(P.trabajo, 'motor/web'), tres = path.resolve(path.dirname(
 const V = P.datos.formato === 'vertical', W = V ? 1080 : 1920, H = V ? 1920 : 1080, esc = P.calidad === 'alta' ? 1 : 0.5;
 const MIME = { '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
 const fuentes = fs.readdirSync(path.join(web, 'fuentes')).map((f) => /^(.+)-(latin|latin-ext)-(\d+)-normal\.woff2$/.exec(f)).filter(Boolean);
-const NOMBRE = { b612: 'B612', 'b612-mono': 'B612 Mono', 'ibm-plex-sans': 'IBM Plex Sans', 'ibm-plex-mono': 'IBM Plex Mono' };
+const NOMBRE = { b612: 'B612', 'b612-mono': 'B612 Mono', 'ibm-plex-sans': 'IBM Plex Sans', 'ibm-plex-mono': 'IBM Plex Mono', 'press-start-2p': 'Press Start 2P', vt323: 'VT323', 'im-fell-english': 'IM Fell English' };
 const familia = (n) => NOMBRE[n] ?? n.split('-').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
 const caras = fuentes.map((m) => `@font-face{font-family:"${familia(m[1])}";font-weight:${m[3]};src:url(/web/fuentes/${m[0]});${m[2] === 'latin-ext' ? 'unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB' : 'unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215'}}`).join('\n');
 const html = `<!doctype html><meta charset="utf-8"><style>${caras}
@@ -29,7 +29,9 @@ const estilo = await import('estilo'), escenas = await import('/escenas.js');
 if (typeof escenas.dibujar !== 'function') throw new Error('escenas.js debe exportar la función dibujar(t, formato)');
 const de = (x) => (typeof x === 'function' ? x(base.FORMATO) : Array.isArray(x) ? x : x?.[base.FORMATO]) ?? null;
 window.montaje = { efectos: de(escenas.EFECTOS) ?? [], musica: de(escenas.MUSICA), ambiente: de(escenas.AMBIENTE) ?? [] };
-window.pintar = (t) => { base.TEXTOS.length = 0; estilo.empezar?.(t); escenas.dibujar(t, base.FORMATO); estilo.acabar?.(t); base.subtitular(t); };
+const pinta = (t) => { base.TEXTOS.length = 0; estilo.empezar?.(t); escenas.dibujar(t, base.FORMATO); estilo.acabar?.(t); base.subtitular(t); };
+// Una foto o un fotograma de clip que aún no está en memoria se carga y el cuadro se dibuja otra vez.
+window.pintar = async (t) => { for (let i = 0; i < 6; i++) { pinta(t); if (!(await base.cargarPendientes())) return; } throw new Error('no se pueden cargar las fotos o clips de material/'); };
 window.revisar = () => { const { SUB, W, H } = base, conSub = !document.getElementById('subtitulo').hidden, r = [];
   for (const x of base.TEXTOS) { if (x.x1 < 0 || x.y1 < 0 || x.x0 > W || x.y0 > H) continue;
     if (x.x0 < 4 || x.y0 < 4 || x.x1 > W - 4 || x.y1 > H - 4) r.push('se corta por el borde: «' + x.texto + '»');
@@ -37,13 +39,15 @@ window.revisar = () => { const { SUB, W, H } = base, conSub = !document.getEleme
   return [...new Set(r)]; };
 window.LISTO = true;</script>`;
 
+// Material real descargado: material/fuentes.json = { nombre: { tipo: 'foto' | 'clip', archivo | carpeta, n, fps, w, h } }
+const material = () => { const f = path.join(P.trabajo, 'material/fuentes.json'); return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {}; };
 const dentro = (base, rel) => { const f = path.resolve(base, `.${path.sep}${rel}`); return f.startsWith(path.resolve(base) + path.sep) ? f : null; };
 const srv = http.createServer((q, r) => {
   const u = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   const dar = (c, tipo) => { r.writeHead(200, { 'content-type': tipo, 'cache-control': 'no-store' }); r.end(c); };
   if (u === '/') return dar(html, 'text/html; charset=utf-8');
-  if (u === '/datos.json') return dar(JSON.stringify({ ...P.datos, calidad: P.calidad, fps: P.fps }), MIME['.json']);
-  const f = u === '/escenas.js' ? path.join(P.trabajo, 'escenas.js') : u.startsWith('/web/') ? dentro(web, u.slice(5)) : u.startsWith('/three/') ? dentro(tres, u.slice(7)) : u.startsWith('/recursos/') ? dentro(path.join(P.trabajo, 'recursos'), u.slice(10)) : null;
+  if (u === '/datos.json') return dar(JSON.stringify({ ...P.datos, calidad: P.calidad, fps: P.fps, material: material() }), MIME['.json']);
+  const f = u === '/escenas.js' ? path.join(P.trabajo, 'escenas.js') : u.startsWith('/web/') ? dentro(web, u.slice(5)) : u.startsWith('/three/') ? dentro(tres, u.slice(7)) : u.startsWith('/material/') ? dentro(path.join(P.trabajo, 'material'), u.slice(10)) : u.startsWith('/recursos/') ? dentro(path.join(P.trabajo, 'recursos'), u.slice(10)) : null;
   if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
   dar(fs.readFileSync(f), MIME[path.extname(f)] ?? 'application/octet-stream');
 });

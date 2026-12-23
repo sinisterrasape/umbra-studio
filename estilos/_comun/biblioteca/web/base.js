@@ -90,3 +90,22 @@ export function subtitular(t) {
   const claves = (s.destacar ?? []).map(limpia), p = c.firstElementChild; p.replaceChildren();
   s.texto.split(/(\s+)/).forEach((w) => { const e = document.createElement(claves.includes(limpia(w)) && w.trim() ? 'b' : 'span'); e.textContent = w; p.append(e); });
 }
+
+// ---------- material real (fotos y clips de material/) ----------
+export const MATERIAL = D.material ?? {};
+const FOTOS = new Map(), PIDE = new Map();
+/** Imagen ya cargada de material/ (o null la primera vez: el motor la carga y repite el cuadro). seg = segundo del clip. */
+export function imagen(nombre, seg = 0) {
+  const m = MATERIAL[nombre]; if (!m) throw new Error(`No hay material «${nombre}». Hay: ${Object.keys(MATERIAL).join(', ') || 'nada (descárgalo con «python motor/motor.py material»)'}`);
+  const n = m.tipo === 'clip' ? Math.floor(Math.max(0, seg) * m.fps) % (2 * m.n - 2 || 1) : 0, i = n < m.n ? n : 2 * m.n - 2 - n, r = `/material/${m.tipo === 'clip' ? `${m.carpeta}/${String(i + 1).padStart(4, '0')}.jpg` : m.archivo}`;
+  const f = FOTOS.get(r); if (f) { FOTOS.delete(r); FOTOS.set(r, f); return f; } PIDE.set(r, 1); return null;
+}
+export async function cargarPendientes() {
+  if (!PIDE.size) return false; const q = [...PIDE.keys()]; PIDE.clear();
+  await Promise.all(q.map(async (r) => { const x = new Image(); x.src = r; await x.decode(); FOTOS.set(r, x); })); while (FOTOS.size > 48) FOTOS.delete(FOTOS.keys().next().value); return true;
+}
+/** Dibuja una foto o un clip llenando el rectángulo: foto(g, 'puerto', x, y, w, h, { seg, zoom, px, py: punto que se mantiene (0–1) }). */
+export function foto(g, nombre, x, y, w, h, o = {}) {
+  const f = imagen(nombre, o.seg); if (!f) return; const e = Math.max(w / f.width, h / f.height) * (o.zoom ?? 1), a = w / e, b = h / e, px = o.px ?? .5, py = o.py ?? .5;
+  g.drawImage(f, clamp(px * f.width - a / 2, 0, f.width - a), clamp(py * f.height - b / 2, 0, f.height - b), a, b, x, y, w, h);
+}

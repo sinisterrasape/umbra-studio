@@ -11,5 +11,19 @@
     "descripcion": "Planos, despieces, mapas trazados, máquinas por dentro e instrucciones: para explicar cómo funciona algo.",
     "miniatura": "despiece-3d/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "bocetos",
+    "nombre": "Bocetos y pizarras",
+    "descripcion": "Tiza, rotulador, cuaderno y pizarra blanca: el dibujo aparece mientras se explica.",
+    "miniatura": "pizarra-tiza/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "pintura",
+    "nombre": "Pintura e ilustración",
+    "descripcion": "Acuarela, óleo, ceras y lápices de color: para contar con belleza y calma.",
+    "miniatura": "oleo/miniatura.jpg",
+    "categoria": true
   }
 ]

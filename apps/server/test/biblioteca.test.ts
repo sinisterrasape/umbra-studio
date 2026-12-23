@@ -29,7 +29,7 @@ const grupos = (await pedir('/api/grupos')).json as any[];
 const categorias = grupos.filter((g) => g.categoria);
 const de = ((await pedir('/api/estilos')).json as any[]).filter((e) => categorias.some((g) => g.id === e.grupo));
 ok('stickman no es una categoría de la biblioteca', !grupos.find((g) => g.id === 'stickman').categoria);
-ok('la categoría «Líneas y planos» tiene ocho estilos', de.filter((e) => e.grupo === 'lineas-planos').length === 8);
+for (const g of categorias) ok(`la categoría «${g.nombre}» tiene cuatro estilos o más`, de.filter((e) => e.grupo === g.id).length >= 4);
 if (instalada) ok('fichas sin errores', de.every((e) => { if (e.errores.length) console.log(e.id, e.errores); return !e.errores.length; }));
 for (const g of categorias) ok(`miniatura de ${g.nombre}`, (await app.fetch(new Request(`http://x/api/grupos/${g.id}/miniatura`))).status === 200);
 for (const e of de) {

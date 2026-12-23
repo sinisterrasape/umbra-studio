@@ -1,0 +1,11 @@
+// Ejemplo del API (copia la forma, no la historia): lo que hace un bosque bajo tierra.
+import { E, H, R, SU, T, W, azar, camara, claves, elige, enRuta, etiqueta, forma, franja, hash, linea, objeto, raices, seg, texto } from 'estilo';
+export const EFECTOS = [[T[1].inicio + .2, 'lapiz_largo', .35], [T[2].inicio + .2, 'lapiz', .3], [T[3].inicio + .2, 'pluma', .3]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), s = elige(620, 860); camara({ x: W / 2, y: H / 2 + claves(t, [[b - .2, elige(-150, -190)], [b + 1.2, elige(130, 150)], [d, elige(130, 150)], [d + 1, elige(20, 40)]]), z: claves(t, [[b, elige(1.2, 1.12)], [b + 1.2, elige(1.16, 1.08)], [d, elige(1.16, 1.08)], [d + 1, 1]]) });
+  forma(R(-300, -400, W + 600, s + 420), 'cielo', { borde: false, volumen: false }); objeto('sol', elige(1500, 860), elige(190, 330), 170, { t }); objeto('nube', elige(420, 260) + t * 8, elige(200, 360), 110, {});
+  franja(s - 170, 400, '#9dbb74', 2, 40); franja(s, 1600, 'tierra', 5, 12); franja(s + elige(300, 420), 1600, 'gris', 9, 24); const q = azar(8); for (let i = 0; i < 26; i++) objeto('roca', q() * W, s + elige(340, 480) + q() * 300, 40 + q() * 70, { color: ['gris', '#a29d90', '#7c7f80'][i % 3] });
+  const X = elige([360, 960, 1560], [250, 830]); X.forEach((x, i) => { objeto('arbol', x, s + 8, elige([430, 500, 410], [480, 540])[i], { t, fase: i }); raices(x, s + 16, elige(330, 400), seg(t, b + i * .2, b + 2 + i * .2), { semilla: 4 + i * 3 }); }); for (let x = 20; x < W; x += 26) linea(SU([[x, s + 6], [x + 4, s - 16], [x + 10 + Math.sin(t * 2 + x) * 4, s - 34 - hash(x) * 14]]), { color: 'verde', w: 4 });
+  for (let i = 0; i < X.length - 1; i++) { const r = SU([[X[i] + 60, s + 150], [(X[i] + X[i + 1]) / 2, s + 235], [X[i + 1] - 60, s + 150]], false, 14); linea(r, { color: 'amarillo', w: 7, u: seg(t, c, c + 1) }); if (t > c + .8) for (let j = 0; j < 4; j++) { const [x, y] = enRuta(r, (t * .35 + j / 4) % 1); forma(E(x, y, 11), 'naranja'); } }
+  etiqueta('hongos', elige(1040, 480), s + elige(150, 380), elige(690, 540), s + 232, seg(t, c + 1, c + 1.8)); texto('Se ayudan', elige(610, 540), elige(130, 200), elige(100, 116), { align: 'center', u: seg(t, d + .4, d + 1.2), borde: 'papel', wb: 16 });
+}

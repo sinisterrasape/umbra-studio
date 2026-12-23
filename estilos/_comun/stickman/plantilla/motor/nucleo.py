@@ -39,7 +39,7 @@ def medir(f):
 def preparar_web(estilo):
     comun = estilo.parent / '_comun/biblioteca'; scripts = os.environ.get('UMBRA_SCRIPTS'); raiz = Path(scripts).parents[2] if scripts else estilo.parents[1]
     if not (raiz / 'node_modules/playwright-core').exists(): fallo('faltan librerías de Umbra: cierra Umbra y ábrela con iniciar.cmd, o ejecuta «npm install» en su carpeta')
-    shutil.copytree(comun / 'web', MOTOR / 'web', dirs_exist_ok=True); shutil.copy2(comun / 'kit.py', MOTOR); shutil.copy2(comun / 'LICENCIA-MIT.txt', MOTOR / 'web')
+    shutil.copytree(comun / 'web', MOTOR / 'web', dirs_exist_ok=True); [shutil.copy2(comun / f, MOTOR) for f in ('kit.py', 'material.py')]; shutil.copy2(comun / 'LICENCIA-MIT.txt', MOTOR / 'web')
     for f in ('estilo.js', 'estilo.css'): shutil.copy2(estilo / f, MOTOR / 'web')
     for f in ('ESTILO.md', 'ejemplo_escenas.js'): shutil.copy2(estilo / f, TRABAJO)
     guardar('motor/config.json', {**config(), 'raiz': str(raiz)})
@@ -490,12 +490,19 @@ def verificar(o):
     print(f'Entrega verificada: {len(esperado)} archivos')
 
 
+def material(o):
+    try: import material as m
+    except ImportError: fallo('este estilo no usa fotos ni clips reales')
+    m.main(o)
+
+
 def main():
     ap = argparse.ArgumentParser(); s = ap.add_subparsers(dest='orden', required=True)
     s.add_parser('preparar').add_argument('--estilo', required=True); s.add_parser('voz')
     h = s.add_parser('hoja'); h.add_argument('--formato', choices=FORMATOS); h.add_argument('--t')
     r = s.add_parser('render'); r.add_argument('--formato', choices=FORMATOS, required=True); r.add_argument('--calidad', choices=('baja', 'alta'), default='baja')
     m = s.add_parser('imagen'); m.add_argument('--id', required=True); m.add_argument('--archivo', required=True)
+    w = s.add_parser('material'); w.add_argument('--buscar'); w.add_argument('--tipo', choices=('foto', 'clip'), default='foto'); w.add_argument('--nombre'); w.add_argument('--archivo'); w.add_argument('--desde', type=float, default=0); w.add_argument('--dura', type=float, default=6)
     for x in ('doblar', 'empaquetar', 'verificar', 'lista', 'muestrario'): s.add_parser(x)
     o = ap.parse_args(); globals()[o.orden](o)
 
