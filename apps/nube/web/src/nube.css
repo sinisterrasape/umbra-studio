@@ -29,6 +29,7 @@ h1 { overflow-wrap: anywhere; }
 .n-decidir { max-width: 780px; }
 .n-decidir textarea { margin-bottom: 12px; }
 .n-mensaje { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
+.md td, .md th { overflow-wrap: break-word; }
 .n-origen { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 700px) {
   main { padding: 20px 16px; }
