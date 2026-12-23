@@ -39,5 +39,19 @@
     "descripcion": "Grabados, serigrafía, risografía y collage: historias con sabor a papel impreso.",
     "miniatura": "grabado/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "grafico",
+    "nombre": "Gráfico y tipografía",
+    "descripcion": "Carteles en movimiento, letras gigantes y formas puras: mensajes directos.",
+    "miniatura": "cartel-suizo/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "animados",
+    "nombre": "Dibujos animados y cómic",
+    "descripcion": "Personajes, viñetas y animación de otras épocas: humor y aventura.",
+    "miniatura": "goma-antigua/miniatura.jpg",
+    "categoria": true
   }
 ]
