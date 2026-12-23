@@ -1,0 +1,13 @@
+// Ejemplo del API (copia la forma, no la historia): la primera vez en la cima.
+import { CARTEL, E, H, PL, R, SU, T, W, camara, claves, cumbre, elige, enRuta, estampa, forma, franjas, hash, linea, marco, objeto, persona, recorta, rotulo, seg } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .1, 'papel', .4], [T[1].inicio, 'papel', .4], [T[2].inicio, 'papel', .3], [T[3].inicio + .2, 'sello', .4]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), q = CARTEL, base = q.y + q.h, sx = q.x + q.w * elige(.78, .66), sy = q.y + q.h * elige(.42, .4), m = q.x + q.w * elige(.55, .5), h = q.h * elige(.72, .56); camara({ x: W / 2, y: H / 2, z: 1 });
+  recorta(R(q.x, q.y, q.w, q.h), () => {
+    franjas(sx, sy, ['claro', 'amarillo', 'naranja', '#e06a3a', 'rojo'], elige(175, 190), seg(t, a, a + 1)); estampa(seg(t, a + .5, a + 1.3), () => { for (let i = 0; i < 5; i++) cumbre(q.x + i * q.w / 4, base, q.w * .5, q.h * (.36 + hash(i) * .12), 'rosa', '#c97a62', { semilla: i }); });
+    estampa(seg(t, a + 1.1, a + 2), () => cumbre(m, base + 10, q.w * elige(.74, 1.25), h, 'azul', '#214f68', { semilla: 4, nieve: .34 })); estampa(seg(t, a + 1.7, a + 2.6), () => { for (let i = 0; i < elige(26, 15); i++) { const x = q.x + i * elige(72, 70), z = q.h * (.12 + hash(i) * .1); forma(PL([[x - z * .3, base + 6], [x, base - z], [x + z * .3, base + 6]]), 'verde', { volumen: false }); forma(PL([[x, base + 6], [x, base - z], [x + z * .3, base + 6]]), '#1f4c44', { volumen: false }); } });
+    const R1 = [[m + q.w * .3, base - q.h * .12], [m + q.w * .1, base - h * .3], [m + q.w * .15, base - h * .5], [m + q.w * .03, base - h * .72], [m + q.w * .022, base - h]], tr = SU(R1, false, 14), u = t > b ? claves(t, [[b, 0], [c, .55], [d, 1]]) : 0; if (t > b) { linea(tr, { u, w: 7, color: 'claro', discontinua: [18, 14] }); const [x, y] = enRuta(tr, u); persona(x, y + 4, elige(150, 170), { ropa: 'rojo', pantalon: 'tinta', pelo: 'gorra', colorPelo: 'amarillo', anda: u < 1 ? t * 6 : undefined, pose: u < 1 ? 'normal' : 'celebra', espejo: u < .98, cara: false }); if (u >= .99) objeto('bandera', x + 60, y + 6, 190, { t, color: 'rojo' }); }
+    if (t > c && t < d) for (let i = 0; i < 40; i++) { const f = (t * .8 + hash(i)) % 1; forma(E(q.x + ((hash(i + 3) * q.w + f * 260) % q.w), q.y + f * q.h, 5 + hash(i + 5) * 6), 'claro', { volumen: false }); }
+  });
+  rotulo(t < d ? 'La montaña' : 'Un paso más', t < d ? 'nadie había subido antes' : 'y otro, y otro', t < d ? seg(t, a + 2, a + 2.6) : seg(t, d + .1, d + .6), { color: 'tinta', x: elige(q.x + 420, undefined), y: q.y + elige(210, 210), size: elige(180, 210) }); marco();
+}

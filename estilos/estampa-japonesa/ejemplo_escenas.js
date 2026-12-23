@@ -1,0 +1,11 @@
+// Ejemplo del API (copia la forma, no la historia): la barca que cruzó la gran ola.
+import { E, H, LIN, PL, SU, T, W, camara, capa, cartela, cielo, claves, elige, en, forma, granOla, linea, mar, nubes, pantalla, persona, seg } from 'estilo';
+export const EFECTOS = [[T[1].inicio, 'papel', .4], [T[3].inicio + .3, 'sello', .4]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), s = elige(690, 1130), alza = seg(t, b, b + 1.8) - seg(t, d - .2, d + 1.3) * .92; camara({ x: W / 2, y: H / 2, z: 1.04 });
+  cielo(t < d ? 'azul' : 'rojo', 'papel', s, 'naranja'); capa(.3); forma(E(elige(1420, 760), elige(370, 540), 100), 'rojo', { alfa: seg(t, a + .3, a + 1) }); nubes(elige(1500, 820) - t * 6, elige(400, 580), 420); nubes(elige(330, 220) + t * 6, elige(150, 300), 360);
+  capa(.5); en(elige(1080, 600), s - 10, { escala: elige(1, 1) }, () => { forma(PL([[-330, 0], [-120, -190], [-34, -262], [30, -258], [130, -180], [340, 0]]), 'morado'); forma(PL([[-94, -212], [-34, -262], [30, -258], [90, -212], [54, -196], [30, -218], [0, -190], [-30, -216], [-58, -192]]), 'claro'); });
+  capa(.75); mar(s + 20, 56, 'cielo', t * .1, { largo: 380 }); granOla(elige(120, -60), s + 190, elige(1.18, 1.32), alza); capa(1);
+  const bx = claves(t, [[a, elige(1500, 860)], [c, elige(1230, 760)], [d, elige(1010, 600)], [d + 2, elige(1180, 640)]]), by = s + 110 + Math.sin(t * 1.8) * 16; en(bx, by, { giro: claves(t, [[b, 0], [c, -13], [d, 9], [d + 1.2, 0]]) + Math.sin(t * 1.8) * 3 }, () => { for (let i = 0; i < 4; i++) { persona(-120 + i * 74, -14, 130, { ropa: ['azul', 'rojo', 'verde', 'azul'][i], cara: false, pelo: 'sombrero', colorPelo: 'amarillo', pose: { d: [70 + Math.sin(t * 4) * 18, 10], i: [60 + Math.sin(t * 4) * 18, 10], inc: 14 } }); linea(LIN([-90 + i * 74, -76], [-150 + i * 74 + Math.sin(t * 4) * 20, 62]), { w: 7, color: 'marron' }); } forma(SU([[-270, -58], [-180, -14], [120, -12], [270, -72], [210, 26], [-170, 28]], true, 6), 'amarillo'); });
+  mar(s + 190, 74, 'azul', -t * .16, { largo: 520, sep: 32 }); mar(s + elige(330, 420), 60, 'oscuro', t * .12 + .4, { largo: 460 }); pantalla(() => cartela(t < c ? 'La gran ola' : 'Remar juntos', elige(1560, 540), elige(70, 170), elige(76, 88), t < c ? seg(t, a + .6, a + 1.2) * (1 - seg(t, c - .3, c)) : seg(t, d + .2, d + .8)));
+}

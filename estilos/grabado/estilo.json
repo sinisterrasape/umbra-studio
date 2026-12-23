@@ -1,0 +1,249 @@
+{
+  "id": "grabado",
+  "nombre": "Grabado antiguo",
+  "descripcion": "Lámina de enciclopedia del siglo XIX: líneas finas que modelan máquinas, animales y caras. Ideal para historia, inventos y ciencia con solera.",
+  "grupo": "imprenta",
+  "miniatura": "miniatura.jpg",
+  "skill": "{datos}/skills/stickman/directing-stickman-videos",
+  "instalar": "python scripts/instalar_stickman.py",
+  "plantilla": "../_comun/stickman/plantilla",
+  "preparar": [
+    "python motor/motor.py preparar --estilo {estilo}"
+  ],
+  "entrada": "idea",
+  "entrega": {
+    "formatos": [
+      "horizontal",
+      "vertical"
+    ],
+    "bloquear_tras": "prueba"
+  },
+  "opciones": [
+    {
+      "id": "duracion",
+      "titulo": "Duración del vídeo 16:9",
+      "tipo": "numero",
+      "unidad": "s",
+      "min": 10,
+      "max": 600,
+      "por_defecto": 60,
+      "ayuda": "Aproximada: manda la voz. Para una primera prueba, 30 s.",
+      "sugerencias": [
+        {
+          "valor": 30,
+          "texto": "30 s"
+        },
+        {
+          "valor": 60,
+          "texto": "1 min"
+        },
+        {
+          "valor": 120,
+          "texto": "2 min"
+        },
+        {
+          "valor": 180,
+          "texto": "3 min"
+        },
+        {
+          "valor": 300,
+          "texto": "5 min"
+        }
+      ]
+    },
+    {
+      "id": "duracion_short",
+      "titulo": "Duración del Short 9:16",
+      "tipo": "numero",
+      "unidad": "s",
+      "min": 10,
+      "max": 180,
+      "por_defecto": 30,
+      "ayuda": "Solo cuenta si eliges el formato vertical.",
+      "sugerencias": [
+        {
+          "valor": 15,
+          "texto": "15 s"
+        },
+        {
+          "valor": 30,
+          "texto": "30 s"
+        },
+        {
+          "valor": 45,
+          "texto": "45 s"
+        },
+        {
+          "valor": 60,
+          "texto": "1 min"
+        }
+      ]
+    },
+    {
+      "id": "narracion",
+      "titulo": "Narrador",
+      "tipo": "seleccion",
+      "por_defecto": "si",
+      "ayuda": "Sin narrador, el texto en pantalla cuenta la historia y cada idioma adicional lleva su propio vídeo.",
+      "valores": [
+        {
+          "valor": "si",
+          "texto": "Con voz"
+        },
+        {
+          "valor": "no",
+          "texto": "Sin voz: solo texto y música"
+        }
+      ]
+    },
+    {
+      "id": "ritmo",
+      "titulo": "Ritmo de la voz",
+      "tipo": "seleccion",
+      "por_defecto": "normal",
+      "ayuda": "El narrador más pausado o más ágil.",
+      "valores": [
+        {
+          "valor": "tranquilo",
+          "texto": "Tranquilo"
+        },
+        {
+          "valor": "normal",
+          "texto": "Normal"
+        },
+        {
+          "valor": "rapido",
+          "texto": "Rápido"
+        }
+      ]
+    },
+    {
+      "id": "subtitulos",
+      "titulo": "Subtítulos en el vídeo",
+      "tipo": "seleccion",
+      "por_defecto": "si",
+      "ayuda": "Escritos dentro de la imagen, en el idioma principal. Los .srt van siempre en el ZIP. Sin narrador se muestran siempre.",
+      "valores": [
+        {
+          "valor": "si",
+          "texto": "Sí"
+        },
+        {
+          "valor": "no",
+          "texto": "No"
+        }
+      ]
+    },
+    {
+      "id": "musica",
+      "titulo": "Música",
+      "tipo": "seleccion",
+      "por_defecto": "suave",
+      "ayuda": "Música libre con su crédito en la descripción.",
+      "valores": [
+        {
+          "valor": "suave",
+          "texto": "Suave, de fondo"
+        },
+        {
+          "valor": "presente",
+          "texto": "Presente"
+        },
+        {
+          "valor": "no",
+          "texto": "Sin música"
+        }
+      ]
+    }
+  ],
+  "fases": {
+    "guion": {
+      "titulo": "Guion",
+      "modelo": "opus",
+      "esfuerzo": "medium",
+      "instrucciones": "../_comun/biblioteca/fases/guion.md",
+      "local": [
+        "python motor/motor.py voz"
+      ],
+      "recurso": "cpu",
+      "documento": "guion_para_aprobar.md",
+      "entregables": [
+        "guion.json",
+        "guion_para_aprobar.md"
+      ]
+    },
+    "prueba": {
+      "titulo": "Prueba en baja",
+      "modelo": "opus",
+      "esfuerzo": "high",
+      "instrucciones": "../_comun/biblioteca/fases/prueba.md",
+      "local": [
+        {
+          "comando": "python motor/motor.py render --formato horizontal --calidad baja",
+          "si": "horizontal"
+        },
+        {
+          "comando": "python motor/motor.py render --formato vertical --calidad baja",
+          "si": "vertical"
+        }
+      ],
+      "recurso": "cpu",
+      "entregables": [
+        {
+          "ruta": "out/video_baja.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "out/short_baja.mp4",
+          "si": "vertical"
+        }
+      ]
+    },
+    "entrega": {
+      "titulo": "Entrega",
+      "modelo": "sonnet",
+      "esfuerzo": "medium",
+      "instrucciones": "../_comun/biblioteca/fases/entrega.md",
+      "local": [
+        {
+          "comando": "python motor/motor.py render --formato horizontal --calidad alta",
+          "si": "horizontal"
+        },
+        {
+          "comando": "python motor/motor.py render --formato vertical --calidad alta",
+          "si": "vertical"
+        },
+        {
+          "comando": "python motor/motor.py doblar",
+          "si": "extras"
+        },
+        "python motor/motor.py empaquetar"
+      ],
+      "recurso": "cpu",
+      "pausa": false,
+      "verificar": "python motor/motor.py verificar",
+      "entregables": [
+        "out/Entrega_Final.zip",
+        {
+          "ruta": "out/video.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "out/short.mp4",
+          "si": "vertical"
+        }
+      ]
+    }
+  },
+  "herramientas_permitidas": [
+    "Read",
+    "Write",
+    "Edit",
+    "Glob",
+    "Grep",
+    "WebSearch",
+    "WebFetch",
+    "Bash(python motor/motor.py hoja *)",
+    "Bash(python -m json.tool *)"
+  ]
+}

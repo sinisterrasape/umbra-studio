@@ -25,5 +25,19 @@
     "descripcion": "Acuarela, óleo, ceras y lápices de color: para contar con belleza y calma.",
     "miniatura": "oleo/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "artesania",
+    "nombre": "Artes tradicionales",
+    "descripcion": "Vidrieras, tinta china, sombras, papel recortado y oro: historia, mitos y cultura.",
+    "miniatura": "vidriera/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "imprenta",
+    "nombre": "Grabado e impresión",
+    "descripcion": "Grabados, serigrafía, risografía y collage: historias con sabor a papel impreso.",
+    "miniatura": "grabado/miniatura.jpg",
+    "categoria": true
   }
 ]

@@ -1,0 +1,20 @@
+// Arte pop: planos saturados, puntos de imprenta, contorno negro gordo y repetición en cuadrícula.
+import { H, TAU, W, back, clamp, hash } from './base.js';
+import { paso } from './gpu.js';
+import { PL, R, taller } from './taller.js';
+export * from './base.js';
+export * from './taller.js';
+export const K = taller({
+  pal: { papel: '#ffd400', tinta: '#111111', claro: '#ffffff', oscuro: '#111111', rojo: '#f0222b', naranja: '#ff7a1a', amarillo: '#ffd400', verde: '#19b35a', azul: '#1f8fe8', morado: '#7a35c9', rosa: '#ff5fa2', marron: '#a8562c', gris: '#cfd4d8', piel: '#ffd1b0', pelo: '#111111' },
+  ancho: 9, mano: 0, relleno: 'plano', trazo: 'plano', volumen: .9, sombreado: { color: 'tinta', materia: 'puntos', alfa: .5 }, fuente: 'Bangers, Impact, sans-serif', titulo: 'Bangers, Impact, sans-serif', figura: 'normal', acabado: [paso.papel(.04)],
+});
+export const { forma, linea, en, recorta, camara, capa, pantalla, nitido, texto, mide, objeto, persona, flecha, globo, transicion, color, PAL, cam } = K;
+export const empezar = K.empezar, acabar = K.acabar;
+/** Fondo de color con rayos o puntos que giran: fondo('rosa', 'rayos' | 'puntos' | 'liso', color2). */
+export function fondo(col, tipo = 'liso', col2 = 'claro', o = {}) { const c = K.c, x = o.x ?? W / 2, y = o.y ?? H / 2, r = Math.hypot(W, H); c.save(); c.fillStyle = K.color(col); c.fillRect(-W, -H, W * 3, H * 3); c.fillStyle = K.color(col2); if (tipo === 'rayos') { const n = 16; for (let i = 0; i < n; i++) { const a = i * TAU / n + K.t * .12; c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); c.lineTo(x + Math.cos(a + TAU / n / 2) * r, y + Math.sin(a + TAU / n / 2) * r); c.fill(); } } if (tipo === 'puntos') { const s = o.sep ?? 34; c.beginPath(); for (let j = 0; j < H / s * 1.2 + 2; j++) for (let i = 0; i < W / s + 2; i++) { const px = i * s + (j % 2) * s / 2, py = j * s * .87, k = s * .46 * clamp(1.15 - Math.hypot(px - x, py - y) / r * 1.7, 0, 1); if (k > .8) { c.moveTo(px + k, py); c.arc(px, py, k, 0, 7); } } c.fill(); } c.restore(); }
+/** Estallido con palabra dentro: ¡BUM! */
+export function estallido(s, x, y, r, u, o = {}) { if (u <= 0) return; const k = back(u), n = 16; K.en(x, y, { escala: k * (1 + Math.sin(K.t * 16) * .012), giro: o.giro ?? -7 }, () => { for (const [e, col] of [[1.16, o.color2 ?? 'rojo'], [1, o.color ?? 'amarillo']]) K.forma(PL(Array.from({ length: n * 2 }, (_, i) => { const a = i * Math.PI / n, q = r * e * (i % 2 ? .68 : .9 + hash(i) * .3); return [Math.cos(a) * q * 1.3, Math.sin(a) * q]; })), col, { volumen: false }); const z = o.size ?? Math.min(r * .72, r * 2 / Math.max(1, s.length) * 1.7); K.texto(s, 0, z * .36, z, { align: 'center', color: o.letra ?? 'claro', borde: 'tinta', wb: z * .16, sombra: 'tinta', sx: z * .07, sy: z * .07, tracking: 2 }); }); }
+/** Serie repetida en cuadrícula con colores que rotan: serie(cols, filas, (paleta, i, w, h) => …). Origen en el centro de cada celda. */
+export function serie(cols, filas, fn, o = {}) { const w = W / cols, h = H / filas, P = o.paletas ?? [['rosa', 'amarillo', 'azul'], ['azul', 'rojo', 'amarillo'], ['amarillo', 'verde', 'rosa'], ['verde', 'rosa', 'naranja'], ['naranja', 'azul', 'claro'], ['morado', 'amarillo', 'verde']], giro = Math.floor(K.t * (o.v ?? 0)); for (let i = 0; i < cols * filas; i++) { const k = o.u === undefined ? 1 : clamp(o.u * cols * filas - i); if (k <= 0) continue; const x = (i % cols) * w, y = Math.floor(i / cols) * h, p = P[(i + giro) % P.length]; K.forma(R(x, y, w, h), p[0], { volumen: false, w: 10 }); K.recorta(R(x, y, w, h), () => K.en(x + w / 2, y + h / 2, { escala: .7 + .3 * back(k) }, () => fn(p, i, w, h))); } }
+/** Letras gordas con sombra dura. */
+export const grito = (s, x, y, size, u, o = {}) => { if (u > 0) K.en(x, y, { escala: back(clamp(u)), giro: o.giro ?? 0 }, () => K.texto(s, 0, 0, size, { align: 'center', color: o.color ?? 'claro', borde: 'tinta', wb: size * .14, sombra: 'tinta', sx: size * .06, sy: size * .06, tracking: 2, max: o.max, alto: size * .98 })); };

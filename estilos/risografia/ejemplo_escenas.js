@@ -1,0 +1,11 @@
+// Ejemplo del API (copia la forma, no la historia): por qué una canción se te queda pegada.
+import { E, PL, R, SU, T, TAU, V, back, elige, en, forma, lerp, ondas, plancha, recorta, registro, seg, tinta, titular } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .1, 'clic', .4], [T[1].inicio + .2, 'papel', .4], [T[2].inicio + .1, 'clic', .4], [T[3].inicio + .2, 'sello', .4]];
+const perfil = SU([[-190, 300], [-180, 180], [-250, 60], [-250, -110], [-150, -250], [20, -290], [170, -220], [210, -90], [270, 20], [220, 50], [232, 100], [196, 118], [206, 160], [160, 208], [60, 200], [60, 300]], true, 7);
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), X = elige(1330, 540), Y = elige(500, 880), e = elige(1.25, 1.2), k = back(seg(t, a, a + .6)), pulso = 1 + .05 * Math.pow(Math.abs(Math.sin(t * Math.PI * 2)), 8);
+  plancha(E(X, Y, elige(400, 440) * k * pulso), 'amarillo', 'puntosFinos'); en(X, Y, { escala: e * k }, () => { plancha(perfil, 'azul', 'grano'); tinta('rosa', () => recorta(perfil, () => { forma(R(-400, -400, 390, 900), 'rosa', { materia: 'rayas', volumen: false, alfa: .8 }); })); });
+  if (t > b) { ondas(X - 40, Y - 90, 20, 4, 48, 'amarillo', { w: 15, v: .9 }); } const n = elige(9, 8); for (let i = 0; i < n; i++) { const u = (t * .22 + i / n) % 1, v = t > b ? seg(t, b, b + .6) : seg(t, a + .8, a + 1.4) * .6; const g = u * TAU * (t > c ? 1 : .5) + i, r = lerp(elige(560, 520), 110, t > c ? .25 + .25 * Math.sin(u * TAU) : u); en(X - 40 + Math.cos(g) * r, Y - 90 + Math.sin(g) * r * .8, { giro: Math.sin(t * 3 + i) * 20, escala: 1.3 * v }, () => { plancha(E(0, 0, 25, 19), i % 2 ? 'rosa' : 'azul', 'plano'); plancha(PL([[17, 0], [25, 0], [25, -96], [62, -70], [62, -50], [25, -72]]), i % 2 ? 'rosa' : 'azul', 'plano'); }); }
+  if (t > c) for (let i = 0; i < 3; i++) { const u = back(seg(t, c + i * .5, c + .4 + i * .5)); if (!V || i < 2) titular('otra vez', elige(120 + i * 70, 90 + i * 460), elige(560 + i * 112, 1320), elige(104, 84) * u, 1, { c1: ['amarillo', 'rosa', 'amarillo'][i] }); }
+  titular(t < b ? '¿Por qué no sale de tu cabeza?' : t < d ? 'Tu cerebro la completa solo' : 'Cántala entera y se irá', elige(120, 90), elige(210, 260), elige(100, 104), seg(t, (t < b ? a : t < d ? b : d) + .1, (t < b ? a : t < d ? b : d) + 1), { max: elige(720, 900) }); registro();
+}

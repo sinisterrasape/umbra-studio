@@ -1,0 +1,22 @@
+// Estampa japonesa: línea azul de Prusia, planos de color con degradado, olas y nubes estilizadas.
+import { H, W, eo, hash } from './base.js';
+import { paso } from './gpu.js';
+import { E, PL, R, SU, mezcla, taller } from './taller.js';
+export * from './base.js';
+export * from './taller.js';
+export const K = taller({
+  pal: { papel: '#ecdfc2', tinta: '#1d3254', claro: '#f7efdc', oscuro: '#1b2c49', rojo: '#c2452d', naranja: '#dd8a4c', amarillo: '#e2bd72', verde: '#6d8a63', azul: '#2f5f8f', morado: '#5d5a80', rosa: '#e0a08a', marron: '#9a6a44', gris: '#a9b3b0', piel: '#f1d3ac', pelo: '#1b2230', cielo: '#8fb4c4' },
+  ancho: 4.5, mano: .8, pincel: .9, relleno: 'grano', trazo: 'plano', volumen: false, fuente: '"Cormorant Garamond", Georgia, serif', titulo: 'Shrikhand, "Cormorant Garamond", serif', peso: 700, acabado: [paso.papel(.15, 1.1), paso.registro(1.2)],
+});
+export const { forma, linea, en, recorta, camara, capa, pantalla, nitido, texto, mide, objeto, persona, flecha, globo, transicion, color, PAL, cam } = K;
+export const empezar = K.empezar, acabar = K.acabar;
+/** Cielo degradado de estampa: de un color arriba al papel. */
+export function cielo(col1 = 'azul', col2 = 'papel', y1 = H * .6, col3) { const c = K.c, d = c.createLinearGradient(0, 0, 0, y1); d.addColorStop(0, K.color(col1)); d.addColorStop(.28, mezcla(K.color(col1), K.color(col2), .75)); d.addColorStop(.7, K.color(col2)); d.addColorStop(1, K.color(col3 ?? col2)); c.fillStyle = d; c.fillRect(-W, -H, W * 3, H * 3); }
+/** Fila de olas con rayas y cresta de espuma. */
+export function mar(y, amp, col, fase = 0, o = {}) { const c = K.c, L = o.largo ?? 420, p = []; for (let x = -L; x <= W + L; x += 14) { const f = ((x + fase * L) / L % 1 + 1) % 1; p.push([x, y - amp * Math.pow(Math.sin(f * Math.PI), 1.6)]); } const tr = PL([...p, [W + L, H + 400], [-L, H + 400]]); forma(tr, col); K.recorta(tr, () => { for (let k = 1; k < 5; k++) linea(PL(p.map(([x, v]) => [x, v + k * (o.sep ?? 26) + (y - v) * .12 * k]), false), { w: 3.4, color: k % 2 ? 'claro' : 'tinta', alfa: k % 2 ? .85 : .5 }); }); linea(PL(p.map(([x, v]) => [x, v - 3]), false), { w: 11, color: 'claro' }); linea(PL(p.map(([x, v]) => [x, v - 9]), false), { w: 3 }); }
+/** La gran ola: garra de espuma que se alza. u = altura 0–1. Base izquierda en (x, y). */
+export function granOla(x, y, e, u, o = {}) { if (u <= 0) return; const k = eo(u), dedos = []; K.en(x, y, { escala: e, espejo: o.espejo }, () => K.en(0, 0, {}, () => { const c = K.c; c.scale(1, k); const cu = SU([[-260, 60], [-160, -120], [-40, -330], [140, -500], [330, -560], [490, -500], [560, -390], [540, -330], [470, -390], [380, -400], [290, -330], [230, -180], [260, -40], [400, 60]], true, 9); forma(cu, 'azul'); K.recorta(cu, () => { for (let i = 0; i < 9; i++) linea(SU([[-230 + i * 56, 80], [-110 + i * 48, -130 + i * 6], [20 + i * 38, -320 + i * 14], [190 + i * 26, -460 + i * 22], [360 + i * 14, -510 + i * 26], [560, -420 + i * 24]], false, 8), { w: i % 2 ? 13 : 5, color: i % 2 ? 'claro' : 'cielo' }); }); for (let i = 0; i < 14; i++) { const f = i / 16, a = -2.5 + f * 3.5, cx = 330 + Math.cos(a) * 225 * (1 - f * .05), cy = -375 + Math.sin(a) * 190, g = Math.sin(K.t * 2.4 + i) * 5; dedos.push([cx, cy, a, g]); } for (const [cx, cy, a, g] of dedos) K.en(cx, cy, { giro: a * 57.3 + 60 + g }, () => { forma(SU([[-26, 10], [-22, -20], [0, -34], [22, -22], [34, 6], [46, 34], [28, 24], [22, 44], [10, 22], [-4, 40], [-10, 16]], true, 5), 'claro', { w: 3.4 }); }); for (let i = 0; i < 22; i++) forma(E(420 + hash(i) * 240, -520 + hash(i + 9) * 330 + ((K.t * 60 + i * 20) % 60), 5 + hash(i + 3) * 7), 'claro', { w: 2.4 }); })); }
+/** Nubes de franjas redondeadas. */
+export const nubes = (x, y, w, col = 'claro') => { for (let i = 0; i < 4; i++) { const l = w * (.55 + hash(i + x) * .5), x0 = x + (hash(i * 3 + y) - .5) * w * .5; forma(R(x0 - l / 2, y + i * 27, l, 27, 13.5), col, { w: 2.6 }); } };
+/** Cartela vertical con título. */
+export function cartela(s, x, y, size, u, o = {}) { if (u <= 0) return; const l = s.split('\n'), w = Math.max(...l.map((a) => mide(a, size, { titulo: true }))) + size * 1.1, h = l.length * size * 1.14 + size * .7; K.en(x, y, { escala: .9 + .1 * eo(u), alfa: u }, () => { forma(R(-w / 2, 0, w, h, 6), o.color ?? 'rojo'); linea(R(-w / 2 + 9, 9, w - 18, h - 18, 3), { color: 'claro', w: 2.4 }); l.forEach((a, i) => texto(a, 0, size * 1.12 + i * size * 1.14, size, { titulo: true, align: 'center', color: 'claro' })); }); }
