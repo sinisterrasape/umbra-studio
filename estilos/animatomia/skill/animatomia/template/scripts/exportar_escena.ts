@@ -32,6 +32,16 @@ const anatomia = {
   larva: muestras(org.larva, 30),
 };
 
+/** Entrada «pop» de un actor (la referencia hace crecer con rebote lo que nombra el narrador): 0 → 1,08 → 1 en 0,35 s. */
+function entrada(a: { en?: number; entrada?: "pop" | "corte"; dura?: number }, tAnim: number): number {
+  if (a.entrada === "corte" || a.dura !== undefined || !a.en) return 1;
+  const x = (tAnim - a.en) / 0.35;
+  if (x <= 0) return 0.001;
+  if (x >= 1) return 1;
+  const c = 1.70158; // easeOutBack
+  return Math.max(0.001, 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2));
+}
+
 const tramos = TRAMOS.map((t) => {
   const b = t.beat;
   const fotogramas = [];
@@ -52,7 +62,7 @@ const tramos = TRAMOS.map((t) => {
       const local = new THREE.Matrix4().compose(
         tr.pos,
         new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tr.rot, tr.incl, "YZX")),
-        new THREE.Vector3().setScalar(a.escala ?? 1),
+        new THREE.Vector3().setScalar((a.escala ?? 1) * entrada(a, m.tAnim)),
       );
       const mundo = pegado ? matrizMantis(m).multiply(local) : local;
       const tl = m.tAnim - (a.en ?? 0);

@@ -114,27 +114,33 @@ function useExiste(ruta: string): boolean | null {
 }
 
 /** Ventana «● IMAGEN REAL»: abajo a la derecha, 32 % del ancho. Sin clip: marcador de posición. */
-export const ImagenReal: React.FC<{ archivo: string; t: number; zoom?: number; credito?: string }> = ({ archivo, t, zoom = 1, credito }) => {
+export const ImagenReal: React.FC<{ archivo: string; t: number; zoom?: number; credito?: string; pantalla?: "ventana" | "completa"; resta?: number }> = ({ archivo, t, zoom = 1, credito, pantalla = "ventana", resta }) => {
   const { fps, width, height } = useVideoConfig();
   const existe = useExiste(`real/${archivo}`);
   if (t < 0) return null;
+  // `resta` = fotogramas hasta `fin` (si lo hay): sale con un fundido de 0,2 s
+  if (resta !== undefined && resta <= -Math.round(0.2 * fps)) return null;
+  const sale = resta === undefined ? 1 : interpolate(resta, [-Math.round(0.2 * fps), 0], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const s = spring({ frame: t, fps, config: { damping: 15, stiffness: 160 } });
-  const w = Math.round(width * (height > width ? 0.62 : 0.32));
-  const h = Math.round((w * 9) / 16);
+  const completa = pantalla === "completa";
+  // a pantalla completa (como la referencia): entra con un fundido corto; en ventana, sube desde abajo
+  const w = completa ? width : Math.round(width * (height > width ? 0.62 : 0.4));
+  const h = completa ? height : Math.round((w * 9) / 16);
+  const fundido = completa ? interpolate(t, [0, Math.round(0.2 * fps)], [0, 1], { extrapolateRight: "clamp" }) : s;
   return (
     <div
       style={{
         position: "absolute",
-        left: width - w - 56,
-        top: height - h - 64,
+        left: completa ? 0 : width - w - 56,
+        top: completa ? 0 : height - h - 64,
         width: w,
         height: h,
-        borderRadius: 10,
+        borderRadius: completa ? 0 : 12,
         overflow: "hidden",
-        border: "3px solid rgba(255,255,255,0.9)",
-        boxShadow: "0 18px 50px rgba(0,0,0,0.55)",
-        transform: `translateY(${interpolate(s, [0, 1], [40, 0])}px)`,
-        opacity: s,
+        border: completa ? "none" : "6px solid #0C1217",
+        boxShadow: completa ? "none" : "0 18px 50px rgba(0,0,0,0.55)",
+        transform: completa ? "none" : `translateY(${interpolate(s, [0, 1], [40, 0])}px) scale(${interpolate(s, [0, 1], [0.96, 1])})`,
+        opacity: fundido * sale,
         background: "#0A1720",
       }}
     >
@@ -162,12 +168,12 @@ export const ImagenReal: React.FC<{ archivo: string; t: number; zoom?: number; c
           (public/real/{archivo})
         </div>
       )}
-      <div style={{ position: "absolute", left: 16, top: 14, display: "flex", alignItems: "center", gap: 10, padding: "6px 14px", borderRadius: 6, background: "rgba(0,0,0,0.55)" }}>
+      <div style={{ position: "absolute", left: completa ? 40 : 16, top: completa ? 34 : 14, display: "flex", alignItems: "center", gap: 10, padding: "6px 14px", borderRadius: 6, background: "#14191C", opacity: interpolate(t, [Math.round(0.2 * fps), Math.round(0.45 * fps)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
         <div style={{ width: 16, height: 16, borderRadius: 8, background: ESTILO.imagenRealPunto }} />
         <div style={{ color: "#fff", fontFamily: DIN, fontWeight: 800, fontSize: 30, letterSpacing: "0.05em" }}>IMAGEN REAL</div>
       </div>
       {credito ? (
-        <div style={{ position: "absolute", right: 10, bottom: 8, color: "rgba(255,255,255,0.75)", fontFamily: SANS, fontSize: 15, textShadow: "0 1px 3px #000" }}>{credito}</div>
+        <div style={{ position: "absolute", right: completa ? 30 : 10, bottom: completa ? 20 : 8, color: "rgba(255,255,255,0.75)", fontFamily: SANS, fontSize: completa ? 20 : 15, textShadow: "0 1px 3px #000" }}>{credito}</div>
       ) : null}
     </div>
   );

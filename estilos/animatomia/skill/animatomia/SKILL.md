@@ -15,12 +15,15 @@ description: 'Produce de principio a fin un vídeo «Animatomía»: anatomía an
 - Estudio oscuro azul petróleo (degradado radial `#133942 → #000C14`), polvo desenfocado, luz cálida arriba a la
   izquierda y contorno frío; escenarios 3D cuando la historia sale del estudio.
 - **Rayos X**: corte seco a carcasa translúcida (Fresnel) con órganos y parásitos opacos, siempre **dentro** del cuerpo.
-- HUD: etiquetas con corchetes y línea guía al punto exacto del cuerpo, rótulos grandes, tarjetas cian/amarillo,
-  ventana «● IMAGEN REAL» (clip real con licencia libre), fuente del dato abajo a la izquierda.
-- Cámara lenta y continua con aceleración y frenado suaves (nunca quieta, **nunca cámara al hombro**), desenfoque
-  de fondo real y motion blur. 11–13 cortes por minuto.
-- Voz **`es-MX-JorgeNeural` a +20 %** (la de 100vs100), **narración continua** (≤0,2 s entre frases, ~4,3 palabras/s),
-  con técnicas de enganche (ver `references/guia-guion.md`).
+- **Regla general: el vídeo se parece lo más posible a la referencia** (base comprobada): se copia el cómo
+  (orden de ideas, ganchos y promesas, tomas, rótulos, recursos), no las frases.
+- HUD como el vídeo del caracol: etiquetas v1 (barra lateral lima, entran y salen en 0,25 s), sellos de impacto
+  (AL FINAL, ZOMBI, contador, neón), cotas, corchetes de enfoque, lupa, tarjetas `escala` y `porcentaje`,
+  «● IMAGEN REAL» a pantalla completa o en ventana grande, fuente del dato abajo a la izquierda.
+- **Algo nuevo en pantalla cada 2–3 s**: varias tomas por plano (`camara.tomas`: detalle, contrapicado, pov,
+  cenital…), y lo que nombra el narrador entra al nombrarlo (`en: P("palabra")`). Nunca cámara al hombro.
+- Voz **`es-MX-JorgeNeural`** a **≈2,7 palabras/s** con pausas naturales (`npm run voz` busca el rate solo), con
+  técnicas de enganche (ver `references/guia-guion.md`). La duración la marca la historia.
 - **Todo el 3D se renderiza en Blender** (Cycles en la GPU); Remotion solo pone HUD, voz, música y cortes.
 
 **Lo que cambia en cada vídeo:** el animal protagonista, la historia (parásito, caza, defensa, reproducción…),
@@ -55,7 +58,7 @@ ENCUESTA INICIAL — Animatomía
 5. Escenarios (estudio + 3D: orilla, fondo del río, bajo el agua, hojarasca, cueva, cielo…):
 6. Recursos especiales que pide la historia (mapa, escala, microscopio, mito, pariente, clips reales…):
 7. Duración (por defecto ~3 min) y título:
-8. Idioma y voz (por defecto español, es-MX-JorgeNeural +20 %, narración continua), formatos (vídeo largo 16:9,
+8. Idioma y voz (por defecto español, es-MX-JorgeNeural a ≈2,7 palabras/s), formatos (vídeo largo 16:9,
    Short vertical 9:16 o ambos) e idiomas adicionales del ZIP, con lo que lleva cada uno (audio doblado del
    vídeo largo y/o del Short, subtítulos, metadatos). En Umbra Studio ya vienen elegidos en `umbra_opciones.json`:
 9. Nombre del canal en el cierre (por defecto ANIMATOMÍA) y pregunta final al público:

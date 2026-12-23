@@ -42,7 +42,7 @@ metadatos. Nada que no se haya pedido.
    etiquetas, rótulos, tarjetas, gráficos e IMAGEN REAL. Cifras con fuente (gráfico `fuente`).
 3. `MODELO` del animal (si es nuevo: GLB, orientación, largo, anatomía) y la lista de recursos en `ESTADO.md`.
 4. `npx tsc --noEmit`, luego `npm run preparar` (voz real + `guion_para_aprobar.md`). Ajusta el texto hasta que
-   ningún plano tenga más de 0,6 s de silencio al final y la media quede en ~4,3 palabras/s. **Pausa.**
+   ningún plano tenga más de 0,6 s de silencio al final y la media quede en ≈2,7 palabras/s (2,4–2,8, como la referencia). **Pausa.**
 
 ## C · Prueba en baja (Sonnet; subagente Opus si hay que tocar el motor)
 1. Recursos: descarga lo de la lista (MCP de Blender si está conectado: Sketchfab para animales, Poly Haven para

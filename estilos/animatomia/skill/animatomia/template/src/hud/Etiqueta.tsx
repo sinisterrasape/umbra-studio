@@ -6,7 +6,7 @@ import { aPantalla } from "../escena/camara";
 import * as THREE from "three";
 import { anclasPara } from "../escena/Mantis";
 import { estadoMantis, matrizMantis } from "../escena/estado";
-import { DIN } from "./fuentes";
+import { DIN, SANS } from "./fuentes";
 
 /** Corchetes de color en las cuatro esquinas (etiquetas v2 de las referencias). */
 export const Corchetes: React.FC<{ w: number; h: number; color: string; lado?: number; grosor?: number }> = ({ w, h, color, lado = 18, grosor = 4 }) => {
@@ -32,7 +32,12 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
   const inicio = Math.round(e.en * fps);
   if (local < inicio) return null;
   const t = local - inicio;
-  const color = e.color ?? ESTILO.acento;
+  // se va con un fundido de 0,25 s (por defecto 3,5 s después de entrar, como en la referencia)
+  const salida = Math.round((e.fin ?? e.en + 3.5) * fps);
+  if (local >= salida + Math.round(0.25 * fps)) return null;
+  const sale = interpolate(local, [salida, salida + Math.round(0.25 * fps)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const v1 = ESTILO.etiqueta === "v1";
+  const color = e.color ?? (ESTILO.etiqueta === "v1" ? ESTILO.etiquetaV1 : ESTILO.acento);
   const TAM_TITULO = e.tam ?? 64;
   // ancla con nombre: punto del cuerpo de la mantis (sigue su posición en la escena); si no, punto fijo
   // ancla en un actor: sigue su recorrido (posición del actor + desfase)
@@ -46,7 +51,7 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
   const [ax, ay] = aPantalla(global, anclaP, width, height);
 
   // tamaño estimado de la caja (letra condensada: ~0,5 em por carácter)
-  const w = Math.max(e.texto.length * TAM_TITULO * 0.62, (e.sub?.length ?? 0) * TAM_SUB * 0.5) + 64;
+  const w = Math.max(e.texto.length * TAM_TITULO * 0.62, (e.sub?.length ?? 0) * TAM_SUB * 0.5) + 64 + (v1 ? 18 : 0);
   const h = TAM_TITULO + 34 + (e.sub ? TAM_SUB + 8 : 0);
   const bx = e.caja[0] * width;
   const by = e.caja[1] * height;
@@ -59,7 +64,7 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
   const caja = spring({ frame: t - Math.round(0.2 * fps), fps, config: { damping: 14, stiffness: 180 } });
 
   return (
-    <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+    <div style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: sale }}>
       <svg width={width} height={height} style={{ position: "absolute", inset: 0 }}>
         <line x1={ax} y1={ay} x2={ax + (ex - ax) * linea} y2={ay + (ey - ay) * linea} stroke={color} strokeWidth={4} strokeLinecap="round" />
         <circle cx={ax} cy={ay} r={11 * punto} fill="none" stroke={color} strokeWidth={3} opacity={0.6} />
@@ -77,9 +82,19 @@ export const Etiqueta: React.FC<{ e: TEtiqueta; local: number; global: number; g
           transformOrigin: `${ex - bx}px ${ey - by}px`,
         }}
       >
-        <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.82)" }} />
-        <Corchetes w={w} h={h} color={color} lado={22} grosor={5} />
-        <div style={{ position: "absolute", left: 0, right: 0, top: 14, textAlign: "center", fontFamily: DIN }}>
+        {v1 ? (
+          <>
+            {/* v1 (vídeo del caracol): caja gris oscura redondeada, borde fino y barra de color a la izquierda */}
+            <div style={{ position: "absolute", inset: 0, background: "rgba(18, 23, 31, 0.9)", borderRadius: 8, border: "1.5px solid rgba(160, 170, 180, 0.35)" }} />
+            <div style={{ position: "absolute", left: 14, top: 14, bottom: 14, width: 6, borderRadius: 3, background: color }} />
+          </>
+        ) : (
+          <>
+            <div style={{ position: "absolute", inset: 0, background: "rgba(3, 14, 20, 0.82)" }} />
+            <Corchetes w={w} h={h} color={color} lado={22} grosor={5} />
+          </>
+        )}
+        <div style={{ position: "absolute", left: v1 ? 30 : 0, right: 0, top: 14, textAlign: "center", fontFamily: v1 ? SANS : DIN }}>
           <div style={{ color: "#FFFFFF", fontSize: TAM_TITULO, fontWeight: 800, letterSpacing: "0.03em", lineHeight: 1.05, textTransform: "uppercase" }}>{e.texto}</div>
           {e.sub ? <div style={{ color: "#CFE9F2", fontSize: TAM_SUB, fontWeight: 600, marginTop: 6 }}>{e.sub}</div> : null}
         </div>

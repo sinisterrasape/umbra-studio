@@ -1,6 +1,6 @@
 """Efectos de sonido y música de fondo sintetizados (sin bibliotecas de audio de terceros).
 
-Escribe en public/audio/sfx/: pop.wav (aparece una etiqueta), ding.wav (tarjeta / rótulo), rayos.wav (corte a
+Escribe en public/audio/sfx/: pop.wav (aparece una etiqueta), ding.wav (tarjeta / rótulo), golpe.wav (sello), whoosh.wav (viaje de cámara), rayos.wav (corte a
 rayos X) y musica.wav (pad en tono menor a 126 BPM con pulso suave, 60 s). Las referencias usan música de librería
 de 122–134 BPM en menor y a bajo volumen, y muchos «pop»/«ding» cortos.
 """
@@ -55,6 +55,26 @@ def rayos() -> np.ndarray:
     return (ruido - suave) * 0.5 * env + zumbido * env
 
 
+def golpe() -> np.ndarray:
+    """Golpe seco de sello: bombo corto + chasquido."""
+    rng = np.random.default_rng(3)
+    tt = t(0.35)
+    f = 160 * np.exp(-tt * 18) + 48
+    cuerpo = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-tt * 11)
+    chasquido = rng.standard_normal(len(tt)) * np.exp(-tt * 70) * 0.5
+    return (cuerpo + chasquido) * np.minimum(tt / 0.002, 1)
+
+
+def whoosh() -> np.ndarray:
+    """Barrido de aire para los viajes de cámara entre tomas."""
+    rng = np.random.default_rng(11)
+    tt = t(0.5)
+    ruido = rng.standard_normal(len(tt))
+    ancho = (6 + 40 * np.sin(np.pi * tt / 0.5)).astype(int)
+    suave = np.array([ruido[max(0, i - w):i + 1].mean() for i, w in enumerate(ancho)])
+    return suave * np.sin(np.pi * tt / 0.5) ** 2 * 3
+
+
 def musica(seg: float = 60.0, bpm: float = 126.0) -> np.ndarray:
     tt = t(seg)
     beat = 60.0 / bpm
@@ -99,6 +119,8 @@ def main() -> None:
     guardar("pop.wav", pop(), 0.8)
     guardar("ding.wav", ding(), 0.6)
     guardar("rayos.wav", rayos(), 0.7)
+    guardar("golpe.wav", golpe(), 0.85)
+    guardar("whoosh.wav", whoosh(), 0.5)
     guardar("musica.wav", musica(), 0.5)
     print("sfx: pop, ding, rayos, musica")
 

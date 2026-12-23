@@ -8,21 +8,35 @@ import { useModelosTemp } from "./escena/ModelosTemp";
 import { Etiqueta } from "./hud/Etiqueta";
 import { ImagenReal, Rotulo, Tarjeta } from "./hud/Paneles";
 import { GraficoBeat } from "./hud/Graficos";
+import { Cota, Enfocar, Lupa, Sello } from "./hud/Sellos";
 import { TOTAL, TRAMOS, tramoEn, usarVariante, type Tramo, type Variante } from "./tiempos";
 import { MUSICA, sonidosDe, volumenMusica } from "./sonidos";
 
-const HudBeat: React.FC<{ tramo: Tramo; glb: boolean }> = ({ tramo, glb }) => {
+const HudBeat: React.FC<{ tramo: Tramo; glb: boolean; video: string | null }> = ({ tramo, glb, video }) => {
   const local = useCurrentFrame();
   const { fps } = useVideoConfig();
   const b = tramo.beat;
   const global = tramo.desde + local;
   return (
     <AbsoluteFill>
+      {b.lupa ? <Lupa l={b.lupa} local={local} global={global} video={video} /> : null}
+      {b.medidas?.map((m, i) => <Cota key={`m${i}`} m={m} local={local} global={global} />)}
+      {b.enfoques?.map((e, i) => <Enfocar key={`f${i}`} e={e} local={local} global={global} actores={b.actores} />)}
       {b.etiquetas?.map((e, i) => <Etiqueta key={i} e={e} local={local} global={global} glb={glb} actores={b.actores} />)}
       {b.rotulo ? <Rotulo texto={b.rotulo.texto} t={local - Math.round(b.rotulo.en * fps)} /> : null}
       {b.graficos?.map((g, i) => <GraficoBeat key={`g${i}`} g={g} t={local - Math.round(g.en * fps)} dur={tramo.dur - Math.round(g.en * fps)} />)}
       {b.tarjeta ? <Tarjeta {...b.tarjeta} t={local - Math.round(b.tarjeta.en * fps)} /> : null}
-      {b.imagenReal ? <ImagenReal archivo={b.imagenReal.archivo} zoom={b.imagenReal.zoom} credito={b.imagenReal.credito} t={local - Math.round(b.imagenReal.en * fps)} /> : null}
+      {b.imagenReal ? (
+        <ImagenReal
+          archivo={b.imagenReal.archivo}
+          zoom={b.imagenReal.zoom}
+          credito={b.imagenReal.credito}
+          pantalla={b.imagenReal.pantalla}
+          t={local - Math.round(b.imagenReal.en * fps)}
+          resta={b.imagenReal.fin !== undefined ? Math.round(b.imagenReal.fin * fps) - local : undefined}
+        />
+      ) : null}
+      {b.sellos?.map((s, i) => <Sello key={`s${i}`} s={s} local={local} />)}
     </AbsoluteFill>
   );
 };
@@ -108,7 +122,7 @@ const Video: React.FC<Props & { variante: Variante }> = ({ variante, sinVoz }) =
       <Viñeta />
       {TRAMOS.map((t, i) => (
         <Sequence key={t.beat.id} from={t.desde} durationInFrames={t.dur} name={`${t.beat.id} · ${t.beat.texto.slice(0, 30)}`}>
-          <HudBeat tramo={t} glb={glb} />
+          <HudBeat tramo={t} glb={glb} video={blender.has(t.beat.id) ? `blender/${t.beat.id}.mp4` : null} />
           <AudioBeat tramo={t} anterior={TRAMOS[i - 1]} sinVoz={sinVoz} />
         </Sequence>
       ))}

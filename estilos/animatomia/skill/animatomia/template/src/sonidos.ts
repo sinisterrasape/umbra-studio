@@ -19,7 +19,14 @@ export function sonidosDe(tramo: Tramo, anterior?: Tramo): Sonido[] {
   if (b.rotulo) out.push({ archivo: "audio/sfx/ding.wav", en: f(b.rotulo.en), volumen: 0.45 });
   if (b.tarjeta) out.push({ archivo: "audio/sfx/ding.wav", en: f(b.tarjeta.en), volumen: 0.35 });
   b.graficos?.forEach((g) => { if (g.tipo !== "fuente") out.push({ archivo: "audio/sfx/ding.wav", en: f(g.en), volumen: 0.3 }); });
-  if (b.imagenReal) out.push({ archivo: "audio/sfx/pop.wav", en: f(b.imagenReal.en), volumen: 0.45 });
+  if (b.imagenReal) out.push({ archivo: "audio/sfx/ding.wav", en: f(b.imagenReal.en), volumen: 0.4 });
+  // sellos: golpe seco (más fuerte en los gigantes); cotas, corchetes y lupa: pop suave
+  b.sellos?.forEach((x) => out.push({ archivo: x.tipo === "neon" ? "audio/sfx/ding.wav" : "audio/sfx/golpe.wav", en: f(x.en), volumen: x.tipo === "gigante" ? 0.75 : 0.6 }));
+  b.medidas?.forEach((x) => out.push({ archivo: "audio/sfx/pop.wav", en: f(x.en), volumen: 0.4 }));
+  b.enfoques?.forEach((x) => out.push({ archivo: "audio/sfx/pop.wav", en: f(x.en), volumen: 0.4 }));
+  if (b.lupa) out.push({ archivo: "audio/sfx/pop.wav", en: f(b.lupa.en), volumen: 0.45 });
+  // las tomas que viajan llevan un «whoosh» suave (como los empujes de cámara de la referencia)
+  b.camara.tomas?.forEach((x) => { if (x.en > 0.1 && !x.corte) out.push({ archivo: "audio/sfx/whoosh.wav", en: f(x.en), volumen: 0.22 }); });
   if (b.rayosX && !anterior?.beat.rayosX) out.push({ archivo: "audio/sfx/rayos.wav", en: 0, volumen: 0.6 });
   return out;
 }

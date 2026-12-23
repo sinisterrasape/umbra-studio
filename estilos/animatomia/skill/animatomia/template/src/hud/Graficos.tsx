@@ -2,6 +2,7 @@ import React from "react";
 import { interpolate, spring, useVideoConfig } from "remotion";
 import { CANAL, ESTILO, type Grafico } from "../guion";
 import { CONDENSADA, DIN, SANS } from "./fuentes";
+import { Escala, Porcentaje } from "./Tarjetas";
 
 /*
  * Infografías 2D del estilo (todas con la tarjeta azul marino + marco cian de las referencias).
@@ -266,5 +267,9 @@ export const GraficoBeat: React.FC<{ g: Grafico; t: number; dur: number }> = ({ 
       return <Fuente t={t} texto={g.texto} />;
     case "cierre":
       return <Cierre t={t} pregunta={g.pregunta} />;
+    case "escala":
+      return <Escala t={t} {...g} />;
+    case "porcentaje":
+      return <Porcentaje t={t} titulo={g.titulo} filas={g.filas} nota={g.nota} />;
   }
 };

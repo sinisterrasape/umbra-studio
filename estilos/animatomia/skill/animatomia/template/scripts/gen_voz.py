@@ -28,6 +28,9 @@ _OPC = json.loads(_UMBRA.read_text(encoding="utf-8")) if _UMBRA.exists() else {}
 VOZ = os.environ.get("ANIMA_VOZ", _OPC.get("voz") or ("es-MX-JorgeNeural" if MOTOR == "edge" else "es_ES-davefx-medium"))
 # edge-tts: velocidad relativa (Álvaro a -4% iba a 2,9 palabras/s; -14% ≈ 2,5, como el canal)
 RATE = os.environ.get("ANIMA_RATE", _OPC.get("velocidad") or "+20%")  # Jorge a +20 %, como 100vs100
+# Animatomía copia el ritmo de la referencia: ≈2,7 palabras/s con pausas naturales (se mide en el audio ya recortado).
+# Si ANIMA_RATE está fijado a mano, manda ese rate y no se busca el ritmo.
+RITMO = None if "ANIMA_RATE" in os.environ else (2.55, 2.85)
 # si existe public/audio/tramos_fijos.json, cada frase se ajusta (rate entre +5 % y +45 %) para llenar su plano
 RATE_MIN, RATE_MAX = 5, 45
 HOLGURA = (0.6, 0.1)  # la voz dura entre fotogramas/30 − 0,6 s y fotogramas/30 − 0,1 s
@@ -38,8 +41,8 @@ FFMPEG = os.environ.get("REA_FFMPEG", "ffmpeg")
 FFPROBE = os.environ.get("REA_FFPROBE", "ffprobe")
 RECORTE = (
     "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.02,"
-    # narración continua: las pausas internas de más de 0,15 s se acortan a 0,15 s
-    "silenceremove=stop_periods=-1:stop_duration=0.15:stop_threshold=-42dB:stop_silence=0.15,"
+    # narración continua pero con aire, como la referencia: las pausas internas de más de 0,35 s se dejan en 0,3 s
+    "silenceremove=stop_periods=-1:stop_duration=0.35:stop_threshold=-42dB:stop_silence=0.3,"
     "areverse,silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.06,areverse,"
     "acompressor=threshold=-20dB:ratio=3:attack=5:release=80:makeup=2,"
     "equalizer=f=120:t=q:w=1:g=2,equalizer=f=3500:t=q:w=1.2:g=2"
@@ -93,6 +96,90 @@ def recortar(crudo: Path, destino: Path) -> float:
     return duracion(destino)
 
 
+def palabras_de(texto: str, wav: Path) -> list:
+    """Segundo en que empieza cada palabra (para anclar actores, rótulos y tomas con `palabra:`).
+
+    Se reparte el tiempo con voz (sin las pausas que detecta ffmpeg) entre las palabras según sus letras;
+    las pausas caen en los signos de puntuación. Precisión ≈ ±0,2 s, suficiente para que lo nombrado aparezca a tiempo.
+    """
+    import re
+    r = subprocess.run([FFMPEG, "-v", "info", "-i", str(wav), "-af", "silencedetect=noise=-38dB:d=0.12", "-f", "null", "-"],
+                       capture_output=True, text=True)
+    total = duracion(wav)
+    ini = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", r.stderr)]
+    fin = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+    silencios = list(zip(ini, fin + [total] * (len(ini) - len(fin))))
+    tramos, t = [], 0.0  # tramos con voz
+    for a, b in silencios:
+        if a > t:
+            tramos.append((t, a))
+        t = max(t, b)
+    if t < total:
+        tramos.append((t, total))
+    palabras = texto.split()
+    pesos = [max(len(re.sub(r"\W", "", w)), 1) + 1 for w in palabras]
+    if not tramos:
+        tramos = [(0.0, total)]
+    voz_total = sum(b - a for a, b in tramos)
+
+    def a_real(x: float) -> float:  # tiempo con voz acumulado → segundo real
+        for a, b in tramos:
+            if x < b - a - 1e-6:  # un inicio de frase justo en el borde va al tramo siguiente
+                return a + x
+            x -= b - a
+        return tramos[-1][1]
+
+    # las pausas caen donde hay puntuación: cada frase empieza en el inicio de tramo con voz más cercano
+    inicios_tramo, acum_t = [], 0.0
+    for a, b in tramos:
+        inicios_tramo.append(acum_t)
+        acum_t += b - a
+    frases, actual = [], []
+    for i, w in enumerate(palabras):
+        actual.append(i)
+        if re.search(r"[.,;:?!…]$", w):
+            frases.append(actual)
+            actual = []
+    if actual:
+        frases.append(actual)
+    suma = sum(pesos)
+    cortes, acum = [], 0.0  # inicio (en tiempo con voz) de cada frase
+    for f in frases:
+        x = acum / suma * voz_total
+        if cortes:
+            cerca = min(inicios_tramo, key=lambda y: abs(y - x))
+            if abs(cerca - x) < 0.6 and cerca > cortes[-1]:
+                x = cerca
+        cortes.append(x)
+        acum += sum(pesos[i] for i in f)
+    cortes.append(voz_total)
+    salida = []
+    for k, f in enumerate(frases):
+        x0, x1 = cortes[k], cortes[k + 1]
+        pf = sum(pesos[i] for i in f)
+        dentro = 0.0
+        for i in f:
+            salida.append([re.sub(r"[^\wáéíóúüñ]", "", palabras[i].lower()), round(a_real(x0 + dentro / pf * (x1 - x0)), 2)])
+            dentro += pesos[i]
+    return salida
+
+
+def con_ritmo(l: dict, destino: Path, rate: str) -> str:
+    """Busca el rate de edge-tts que deja la frase a ≈2,7 palabras/s (medido ya recortada)."""
+    n = len(l["texto"].split())
+    pct = int(rate.rstrip("%"))
+    for _ in range(3):
+        d = recortar(sintetizar_edge(l, f"{pct:+d}%"), destino)
+        v = n / d
+        if RITMO[0] <= v <= RITMO[1] or n < 6:
+            break
+        nuevo = max(-25, min(40, round((1 + pct / 100) * (sum(RITMO) / 2) / v * 100 - 100)))
+        if nuevo == pct:
+            break
+        pct = nuevo
+    return f"{pct:+d}%"
+
+
 def ajustar(l: dict, destino: Path, plano: float) -> str:
     """Busca el rate que hace que la frase llene su plano (entre plano − 0,6 s y plano − 0,1 s)."""
     lo, hi = plano - HOLGURA[0], plano - HOLGURA[1]
@@ -129,7 +216,8 @@ def main() -> None:
         nuevo = {}
         for l in lineas:
             n = len(l["texto"].split())
-            nuevo[l["id"]] = {"archivo": None, "duracion": round(n / PALABRAS_SEG, 3), "clave": "estimada"}
+            pal = [[w.lower().strip(".,;:¿?¡!…«»\"()"), round(i / PALABRAS_SEG, 2)] for i, w in enumerate(l["texto"].split())]
+            nuevo[l["id"]] = {"archivo": None, "duracion": round(n / PALABRAS_SEG, 3), "clave": "estimada", "palabras": pal}
         indice_ruta.write_text(json.dumps(nuevo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print(f"voz.json con duraciones estimadas ({len(nuevo)} líneas)")
         return
@@ -143,8 +231,9 @@ def main() -> None:
             from piper.config import SynthesisConfig
 
     nuevo = {}
+    ultimo_rate = "+0%"  # punto de partida de la búsqueda de ritmo (la siguiente frase parte del rate de la anterior)
     for l in lineas:
-        clave = hashlib.sha1(f"{l['texto']}|{VOZ}|{VELOCIDAD if MOTOR != 'edge' else RATE}|{fijos.get(l['id'])}|{RECORTE}".encode("utf-8")).hexdigest()[:12]
+        clave = hashlib.sha1(f"{l['texto']}|{VOZ}|{VELOCIDAD if MOTOR != 'edge' else RATE}|{RITMO}|{fijos.get(l['id'])}|{RECORTE}".encode("utf-8")).hexdigest()[:12]
         destino = VOZ_DIR / f"{l['id']}.wav"
         previo = indice.get(l["id"])
         if previo and previo.get("clave") == clave and destino.exists():
@@ -156,7 +245,17 @@ def main() -> None:
             d = duracion(destino)
             n = len(l["texto"].split())
             print(f"{l['id']}: {d:.2f} s de {fijos[l['id']] / 30:.2f} · rate {rate} · {n / d:.2f} palabras/s")
-            nuevo[l["id"]] = {"archivo": f"audio/voz/{l['id']}.wav", "duracion": round(d, 3), "clave": clave, "rate": rate}
+            nuevo[l["id"]] = {"archivo": f"audio/voz/{l['id']}.wav", "duracion": round(d, 3), "clave": clave, "rate": rate,
+                              "palabras": palabras_de(l["texto"], destino)}
+            continue
+        if MOTOR == "edge" and RITMO and not VOZ.startswith("clon-"):
+            rate = con_ritmo(l, destino, ultimo_rate)
+            ultimo_rate = rate
+            d = duracion(destino)
+            n = len(l["texto"].split())
+            print(f"{l['id']}: {d:.2f} s · rate {rate} · {n / d:.2f} palabras/s")
+            nuevo[l["id"]] = {"archivo": f"audio/voz/{l['id']}.wav", "duracion": round(d, 3), "clave": clave, "rate": rate,
+                              "palabras": palabras_de(l["texto"], destino)}
             continue
         if MOTOR == "edge":
             crudo = sintetizar_edge(l, rate)
@@ -174,7 +273,8 @@ def main() -> None:
         d = duracion(destino)
         n = len(l["texto"].split())
         print(f"{l['id']}: {d:.2f} s · {n / d:.2f} palabras/s")
-        nuevo[l["id"]] = {"archivo": f"audio/voz/{l['id']}.wav", "duracion": round(d, 3), "clave": clave, "rate": rate}
+        nuevo[l["id"]] = {"archivo": f"audio/voz/{l['id']}.wav", "duracion": round(d, 3), "clave": clave, "rate": rate,
+                          "palabras": palabras_de(l["texto"], destino)}
 
     indice_ruta.write_text(json.dumps(nuevo, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     total = sum(v["duracion"] for v in nuevo.values())

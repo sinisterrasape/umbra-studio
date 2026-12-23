@@ -17,6 +17,15 @@ El MCP de Blender solo funciona con Blender abierto y el addon conectado («Conn
 El render del vídeo es siempre por script y sin interfaz: lo elegido con el MCP se apunta en `ESTADO.md`
 (fuente, id, licencia, crédito, archivo) y se descarga a `public/modelos/temp/` o `blender/temp/`.
 
+## El animal protagonista: fiel a la especie (como la referencia)
+1. Busca **la especie exacta** por nombre científico en Sketchfab (MCP de Blender, solo descargables CC0/CC-BY).
+2. Compárala con 2–3 fotogramas del animal en la referencia (`entrada/fotogramas/`): silueta, proporciones, forma de
+   la concha o del cuerpo, color, brillo y translucidez.
+3. Retócala en Blender hasta que se parezca. En el caracol ámbar, por ejemplo: concha alargada, fina y translúcida,
+   piel con textura de celdas (Voronoi), tentáculos largos y saco con bandas verde y amarillo y punta roja con puntos.
+4. Si no hay modelo de la especie, se modela por código siguiendo esos fotogramas: nunca un pariente genérico.
+5. Guarda una ficha en `ESTADO.md` (fuente, licencia, crédito y en qué se retocó) y, si se reutiliza, en `modelos/`.
+
 ## Catálogo actual del motor
 | Recurso | Dónde | Parámetros |
 |---|---|---|
@@ -29,8 +38,15 @@ El render del vídeo es siempre por script y sin interfaz: lo elegido con el MCP
 | Rayos X con órganos y parásito | `video.py` + `src/escena/rayosx.ts` | fase, crecimiento |
 | Mosquito, trucha, huevos, gusano libre | `video.py` / `Animales.tsx` | GLB temporal o código |
 | Gráficos HUD: ciclo, polarizada, energía, semanas, fuente, cierre | `src/hud/Graficos.tsx` | textos |
-| IMAGEN REAL, tarjeta, rótulo, etiquetas | `src/hud/` | archivo, cifras, anclas |
+| IMAGEN REAL (ventana o pantalla completa), tarjeta, rótulo, etiquetas v1/v2 | `src/hud/` | archivo, cifras, anclas, `fin` |
+| Sellos (caja, gigante, contador, neón), cotas 3D, corchetes de enfoque, lupa | `src/hud/Sellos.tsx` | `sellos`, `medidas`, `enfoques`, `lupa` |
+| Tarjetas `escala` (dedo, moneda, arroz, pelo frente al animal) y `porcentaje` (pictogramas que se encienden) | `src/hud/Tarjetas.tsx` | ilustraciones en `ILUSTRACIONES` |
+| Tomas de cámara (10 presets) dentro del plano | `src/escena/camara.ts` | `camara.tomas` |
+| Anclas a palabras de la voz | `src/tiempos.ts` + `scripts/gen_voz.py` | `en: P("palabra")` |
+| Entrada «pop» de los actores al nombrarlos | `scripts/exportar_escena.ts` | `entrada` |
+| Clips libres de Wikimedia con crédito | `scripts/bajar_real.py` | `npm run real` |
+| Sonidos: pop, ding, golpe (sello), whoosh (toma), rayos | `scripts/gen_sfx.py` | — |
 
 ## Pendientes conocidos (se construyen cuando un guion los pida)
 - Diorama de mitos (marco + escena montada paso a paso), animal «pariente» que explica (modelo + boca),
-  panel «a la misma escala» + «● MICROSCOPIO REAL». Cómo los hace la referencia: `momentos_referencia.md`.
+  «● MICROSCOPIO REAL», maniquí holográfico «a tu escala». Cómo los hace la referencia: `momentos_referencia.md`.
