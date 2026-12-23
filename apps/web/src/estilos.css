@@ -289,3 +289,34 @@ progress { width: 100%; height: 14px; accent-color: var(--acento); }
   .barra-reparto .parte-b { animation: corriente 1.6s linear infinite; }
 }
 @keyframes corriente { to { background-position: 12px 0; } }
+/* Voces: catálogo, filtros y clonación */
+.pestanas { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+.pestanas a { font-family: var(--pixel); font-size: 11px; text-transform: uppercase; padding: 11px 16px 10px; border: 3px solid var(--borde); color: var(--suave); }
+.pestanas a:hover { color: var(--acento); text-decoration: none; }
+.pestanas a[aria-current] { color: var(--acento); border-color: var(--acento); }
+.filtros-voces { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 14px; }
+.filtros-voces label { min-width: 0; }
+label > input, label > select, label > textarea { margin-top: 8px; }
+label > input[type=checkbox] { margin-top: 0; }
+.cuenta-voces { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 12px; }
+.catalogo-voces { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+.voz.ficha { cursor: default; }
+.voz.ficha .voz-nombre { font-size: 12px; color: var(--acento); }
+.voz.sonando { border-color: var(--ok); }
+.ficha-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ficha-cab h2 { margin: 0; }
+.ficha-pie { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: auto; padding: 4px 0; }
+.voz button.favorita { background: none; box-shadow: none; color: var(--suave); font-family: var(--pantalla); font-size: 30px; line-height: 1; padding: 0 4px; align-self: center; }
+.voz button.favorita[aria-pressed=true] { color: var(--aviso); }
+.rasgos { display: flex; flex-wrap: wrap; gap: 5px; }
+.rasgos span { border: 2px solid var(--borde); padding: 0 6px; font-size: 17px; }
+.rasgos span.medido { border-color: var(--acento-osc); color: var(--acento); }
+.lectura { font-size: 26px; line-height: 1.45; border: 3px solid #1c212c; background: #04060a; padding: 14px 18px; }
+.lectura .ahora { color: var(--aviso); }
+.lectura .ya { color: #5d6474; }
+.grabadora { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.nivel { flex: 1; min-width: 160px; height: 18px; background: #11151c; border: 2px solid var(--borde); }
+.nivel i { display: block; height: 100%; background: var(--ok); }
+.nivel i.alto { background: var(--mal); }
+.panel audio { width: 100%; height: 38px; margin: 10px 0 4px; }
+label.permiso { display: flex; gap: 10px; align-items: center; font-family: var(--pantalla); font-size: 20px; text-transform: none; letter-spacing: 0; color: var(--texto); }

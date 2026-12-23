@@ -4,6 +4,8 @@
 // scripts de la skill (doblaje, empaquetado, verificación).
 import fs from 'node:fs';
 import path from 'node:path';
+import { ROOT } from '../config.js';
+import { clon, esClon } from '../voces/clones.js';
 
 export interface Voz { id: string; nombre: string; acento: string; genero: 'hombre' | 'mujer' }
 export interface Idioma {
@@ -55,7 +57,21 @@ export const IDIOMAS: Idioma[] = [
 ];
 
 export const idioma = (codigo: string) => IDIOMAS.find((i) => i.codigo === codigo);
-export const vozDe = (id: string) => IDIOMAS.flatMap((i) => i.voces.map((v) => ({ ...v, idioma: i }))).find((v) => v.id === id);
+
+/** Ficha del catálogo completo (scripts/catalogo_voces.py). Las multilingües llevan varios idiomas. */
+export interface VozCatalogo extends Voz { idiomas: string[]; tono: string; ritmo: string; entonacion: string; rasgos: string[]; hz: number }
+export const CATALOGO: VozCatalogo[] = JSON.parse(fs.readFileSync(path.join(ROOT, 'apps/server/src/voces/catalogo.json'), 'utf8'));
+
+/** Una voz (de Microsoft o clonada) hablando un idioma; sin idioma, el primero de los suyos. Las clonadas los hablan todos. */
+export function vozDe(id: string, codigo?: string): (Voz & { idioma: Idioma; clonada: boolean }) | undefined {
+  const c = esClon(id) ? clon(id) : undefined;
+  if (c) return c.guardado ? { id, nombre: c.nombre, acento: 'voz clonada', genero: c.genero, idioma: idioma(codigo ?? c.idioma) ?? IDIOMAS[0], clonada: true } : undefined;
+  const v = CATALOGO.find((x) => x.id === id);
+  const i = v && idioma(codigo ?? v.idiomas[0]);
+  return v && i && v.idiomas.includes(i.codigo) ? { id, nombre: v.nombre, acento: v.acento, genero: v.genero, idioma: i, clonada: false } : undefined;
+}
+/** Las de Microsoft hablan despacio y se aceleran; una clonada ya lleva el ritmo de su dueño. */
+const velocidadDe = (voz: string, i: Idioma) => (esClon(voz) ? '+0%' : i.velocidad);
 
 /** Qué lleva un idioma adicional. */
 export interface Extra {
@@ -143,7 +159,7 @@ export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, esti
   const base = { ...OPCIONES_POR_DEFECTO, ...(o ?? {}) };
   const i = idioma(base.idioma);
   if (!i) throw new Error(`Idioma no disponible: ${base.idioma}`);
-  if (!i.voces.some((x) => x.id === base.voz)) throw new Error(`La voz ${base.voz} no es del idioma ${i.nombre}`);
+  if (!vozDe(base.voz, i.codigo)) throw new Error(`La voz ${base.voz} no existe o no habla ${i.nombre}`);
   const formatos = estilo?.formatos ?? ['horizontal', 'vertical'];
   const horizontal = !!base.horizontal && formatos.includes('horizontal');
   const vertical = !!base.vertical && formatos.includes('vertical');
@@ -195,14 +211,14 @@ export function archivoOpciones(o: OpcionesEntrega) {
   for (const codigo of orden) {
     const i = idioma(codigo)!;
     if (codigo === o.idioma) {
-      idiomas[codigo] = { principal: true, nombre: i.nombre, carpeta: i.carpeta, voz: o.voz, velocidad: i.velocidad, horizontal: o.horizontal, vertical: o.vertical, subtitulos: true, metadatos: true };
+      idiomas[codigo] = { principal: true, nombre: i.nombre, carpeta: i.carpeta, voz: o.voz, velocidad: velocidadDe(o.voz, i), horizontal: o.horizontal, vertical: o.vertical, subtitulos: true, metadatos: true };
     } else if (o.extras[codigo]) {
       idiomas[codigo] = { principal: false, nombre: i.nombre, carpeta: i.carpeta, voz: i.voces[0].id, velocidad: i.velocidad, ...o.extras[codigo] };
     }
   }
   return {
     nota: 'Lo escribe Umbra Studio con lo que eligió el usuario. Fabrica solo esto. No lo edites a mano.',
-    idioma: o.idioma, voz: o.voz, velocidad: principal.velocidad,
+    idioma: o.idioma, voz: o.voz, velocidad: velocidadDe(o.voz, principal),
     formatos: { horizontal: o.horizontal, vertical: o.vertical },
     idiomas,
     estilo: o.estilo ?? {},
@@ -239,7 +255,7 @@ export function totalDe(c: CampoOpcion, o: OpcionesEntrega): number | null {
 /** Resumen en español para Claude (y para el historial del proyecto). */
 export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): string {
   const i = idioma(o.idioma)!;
-  const voz = vozDe(o.voz)!;
+  const voz = vozDe(o.voz, o.idioma)!;
   const formatos = [o.horizontal && 'vídeo largo horizontal 16:9', o.vertical && 'Short vertical 9:16'].filter(Boolean) as string[];
   const propias = (estilo?.campos ?? []).map((c) => `- ${c.titulo}: ${textoValor(c, o.estilo?.[c.id])}${totalDe(c, o) ? ` → ${totalDe(c, o)} ${c.total!.nombre} en total` : ''} (umbra_opciones.json → estilo.${c.id} = ${JSON.stringify(o.estilo?.[c.id] ?? null)}).`);
   if (estilo?.narrador === false) {
@@ -247,7 +263,7 @@ export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): stri
       '- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts del estilo.'].join('\n');
   }
   const lineas = [
-    `- Idioma principal: ${i.nombre} (${i.codigo}). Voz del narrador: ${o.voz} (${voz.nombre}, ${voz.acento}), velocidad base ${i.velocidad}.`,
+    `- Idioma principal: ${i.nombre} (${i.codigo}). Voz del narrador: ${o.voz} (${voz.nombre}, ${voz.acento}), velocidad base ${velocidadDe(o.voz, i)}.`,
     `- Formatos a fabricar: ${lista(formatos)}.${!o.horizontal ? ' NO hay vídeo largo: no escribas ni renderices el guion largo más allá de lo imprescindible.' : ''}${!o.vertical ? ' NO hay Short: no escribas ni renderices el Short.' : ''}`,
   ];
   const extras = Object.entries(o.extras);

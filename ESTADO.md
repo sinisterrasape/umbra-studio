@@ -1,9 +1,10 @@
 # ESTADO del MVP
 
 **Paso actual:** estilos **Stickman** (`DISEÑO.md`). **B8 ya es 3D y automático** (Blender; `stickman-b8/mundo.py` + `kit.py`, y `estudio3d.py`, `pintar.py` y `sonidos.py` en el motor común), probado con Claude simulado y con un mito escrito a mano (Ícaro). Ampliado el 2026-12-22: historia en seis piezas, `tono` de voz por línea, sonido y ambiente automáticos, 19 tomas, fichas y efectos. Siguiente: el usuario lo prueba desde Umbra con Claude real; después, B1, B2, B4, B5 y B6 (decidir cuáles van en 3D). Sin probar con Claude real: B8, B7, B3 y B10.
+**Voces (2026-12-22):** página `#/voces` (118 voces con filtros) y voz clonada en local con VoxCPM2, también como narrador (`src/voces/`, `scripts/clonar.py`, `umbra_clon.py`). Falta que el usuario grabe la suya y haga un vídeo entero con ella.
 **También pendiente:** Positive Music, paso 5 (E2E con el clip del usuario; la de 1 h, con permiso) y la E2E de 100 vs 100.
 **Hecho:** pasos 1–7 de `DISEÑO.md` (salvo esa prueba). Arranque: `npm start` o `iniciar.cmd` → http://localhost:4317.
-- **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; Blender; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude. `proyectos/` y `datos/` no van en git.
+- **Otro PC:** clonar `github.com/sinisterrasape/umbra-studio` (público) y abrir `iniciar.cmd`: `scripts/instalar.ps1` instala lo que falte (winget: Node, Git, Python 3.12, FFmpeg, Claude Code; Blender; pip: yt-dlp, edge-tts, numpy, curl_cffi, faster-whisper, piper-tts; voz rusa de Piper). Manual: iniciar sesión en Claude y, para clonar voces, `python scripts/instalar_clonacion.py` (~10 GB). `proyectos/` y `datos/` no van en git.
 ## Qué hay
 - `apps/server/src`: `claude/lanzador.ts` (claude -p, stream-json, --resume, límite y sin sesión), `jobs/cola.ts`
   (SQLite, 1 GPU + 8 CPU, logs por trabajo), `ingest/entrada.ts` (links: ficha, y a la vez subtítulos y copia ligera ~360p; ffprobe, audio, 24 fotogramas
@@ -27,7 +28,7 @@
 
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `lanzador.test.ts` (simulador; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`,
-  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`), `positive-music.test.ts` (scripts con ffmpeg), `stickman.test.ts basico|imagenes|3d` (vídeo real con Claude simulado; necesita la skill, internet y Blender). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
+  `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `clones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`), `positive-music.test.ts` (scripts con ffmpeg), `stickman.test.ts basico|imagenes|3d` (vídeo real con Claude simulado; necesita la skill, internet y Blender). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
 
 ## Pendiente / avisos
 - Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta.
@@ -36,5 +37,4 @@
 - TikTok: `curl_cffi` instalado; descarga OK (algunos posts, bloqueados por región). Whisper solo de respaldo.
 - Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).
 - Después del MVP: instalador, Tauri. Animatomía: falta su prueba E2E desde Umbra con otro animal.
-- Sin probar en el PC (2026-12-14): muestras de voz y doblajes reales con edge-tts (aquí no hay red a Bing) y el Short
-  de Animatomía en Blender; cambios de la skill aún no copiados a los repos skill-animatomia / skill-100vs100.
+- Sin probar en el PC: el Short de Animatomía en Blender; cambios de la skill (también `gen_voice.py` y `gen_voz.py` con clones) aún no copiados a los repos skill-animatomia / skill-100vs100.

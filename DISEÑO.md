@@ -109,7 +109,8 @@ instrucciones breves de cada fase. La plataforma lo muestra solo en la galería 
 3. **Proyecto:** línea de fases con su estado; panel de la fase actual (progreso de Claude, documentos para aprobar,
    reproductores de la prueba); botones **Aprobar** y **Pedir cambios** (con cuadro de texto); al final, descarga
    del ZIP.
-4. **Ajustes:** herramientas detectadas (`claude` con sesión iniciada, `node`, `ffmpeg`, `yt-dlp`, `python`, GPU),
+4. **Voces:** catálogo con filtros y «Clonar mi voz» (ver «Voces»).
+5. **Ajustes:** herramientas detectadas (`claude` con sesión iniciada, `node`, `ffmpeg`, `yt-dlp`, `python`, GPU),
    carpeta de proyectos y espacio libre.
 
 ## Arquitectura técnica
@@ -290,3 +291,20 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 - **Imagen:** `Congela` + ficha de presentación, líneas de velocidad, impacto, gris, desenfoque de cine, caras con sonrisa, dientes, lágrimas y sudor; aire y pájaros en todos los planos.
 - **Avisos automáticos** en la hoja: planos largos, primer corte tardío, nadie en cuadro, decorado o personaje que tapa, mano que no llega, toma repetida, pocas tomas distintas, pocos efectos, música que no para. Imagen vacía → error.
 - `"fps"` en `estilo.json` (24 en B8; 30 si falta). Los efectos de `sonidos.py` los genera el motor: sin licencias.
+
+## Voces (2026-12-22)
+
+- **Catálogo:** `src/voces/catalogo.json`, 118 voces de edge-tts de los 11 idiomas. Tono, ritmo y entonación se **miden** en el audio
+  (`scripts/catalogo_voces.py` lo regenera), porque Microsoft describe casi todas igual. Página `#/voces`: filtros, favoritas y frase propia.
+  El mismo componente sirve para elegir el narrador; ahí salen antes las recomendadas (`IDIOMAS`) y las clonadas.
+- **Clonación:** VoxCPM2 (Apache 2.0), en local. Se eligió entre tres: habla los 11 idiomas, da 48 kHz y usa 5,8 GB de tarjeta. Descartados
+  Chatterbox V3 (sin indonesio) y Qwen3-TTS (sin hindi, árabe ni indonesio); XTTS-v2 no permite uso comercial. Se instala aparte:
+  `python scripts/instalar_clonacion.py` → `datos/voces/{entorno,voxcpm2}`.
+- **Grabación:** 30 s leídos en la web o un archivo. Se miden ruido, volumen y saturación, y solo se guardan los mejores ≤ 20 s con su texto
+  (`datos/voces/clones/<id>`, fuera de git). Hace falta confirmar que la voz es propia o hay permiso. No se borra una voz que use un proyecto.
+- **Motor:** `src/voces/motor.ts` mantiene abierto `scripts/clonar.py`, que atiende de una en una; se cierra a los 90 s sin uso o si un trabajo
+  de GPU de la cola necesita la tarjeta. Whisper comprueba cada frase (hasta 3 intentos) y da los tiempos por palabra; el ritmo se frena
+  hasta el de la grabación original.
+- **Narrador:** la voz es `clon-<12 hex>`. Los generadores de cada estilo, si la ven, llaman a `scripts/umbra_clon.py` (`UMBRA_SCRIPTS`,
+  `UMBRA_URL`), que pide el audio a Umbra. Con otra voz no cambia nada. Los doblajes siguen con Microsoft. Un estilo nuevo con narrador
+  necesita ese mismo desvío.

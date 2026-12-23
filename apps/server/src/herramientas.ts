@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ejecutar } from './util.js';
+import { INSTALAR, instalado } from './voces/motor.js';
 import { CLAUDE_BIN, PROYECTOS_DIR } from './config.js';
 
 export interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
@@ -74,6 +75,7 @@ export async function comprobarHerramientas(): Promise<Herramienta[]> {
     modulo('numpy', 'numpy (localización)', 'numpy', 'No instalado: python -m pip install numpy'),
     modulo('piper-tts', 'Piper (respaldo de voz)', 'piper', 'No instalado: solo hace falta si edge-tts falla en algún idioma (pip install piper-tts)', false),
     Promise.resolve(vozRusa()),
+    Promise.resolve({ id: 'clonacion', nombre: 'Voces clonadas (VoxCPM2)', ok: instalado(), obligatoria: false, detalle: instalado() ? 'instalado' : `No instalado (unos 10 GB, tarjeta NVIDIA de 8 GB): ${INSTALAR}` }),
     tiktok(),
     Promise.resolve(espacio()),
   ]);

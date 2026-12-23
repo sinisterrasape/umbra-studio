@@ -75,8 +75,12 @@ def guion():
 
 
 async def _tts(texto, voz, ritmo, mp3, tono=None):
-    import edge_tts
     r, p, v = TONOS.get(tono, (0, 0, 0))
+    if voz.startswith('clon-'):      # voz clonada del usuario: la fabrica Umbra (sin cambio de altura, que la deformaría)
+        sys.path.insert(0, os.environ['UMBRA_SCRIPTS']); import umbra_clon
+        try: return await asyncio.to_thread(umbra_clon.decir, texto, voz, ritmo + r, mp3, v)
+        except RuntimeError as x: fallo(f'voz clonada: {x}')
+    import edge_tts
     for n in range(3):
         try:
             palabras = []; audio = bytearray()

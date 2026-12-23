@@ -1,10 +1,11 @@
 // Qué se fabrica en cada vídeo: formatos (vídeo largo 16:9 / Short 9:16), idioma y voz del narrador (con
 // muestras de ~10 s) e idiomas adicionales para el ZIP, eligiendo en cada uno qué lleva. Un estilo sin narrador
 // (estilo.json → "narrador": false) no muestra idioma ni voces; sus opciones propias («opciones») van al final.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { sonar } from '../sonido';
-import type { CampoOpcion, Catalogo, EstiloResumen, Extra, Idioma, OpcionesEntrega } from '../tipos';
+import type { CampoOpcion, Catalogo, EstiloResumen, Extra, Idioma, OpcionesEntrega, RespuestaVoces } from '../tipos';
+import { CatalogoVoces, cargarVoces, urlMuestra } from './CatalogoVoces';
+import { useReproductor } from './reproductor';
 
 let catalogo: Promise<Catalogo> | null = null;
 export const cargarCatalogo = () => (catalogo ??= api<Catalogo>('/api/idiomas'));
@@ -12,6 +13,13 @@ export function useCatalogo() {
   const [c, setC] = useState<Catalogo | null>(null);
   useEffect(() => { cargarCatalogo().then(setC, () => (catalogo = null)); }, []);
   return c;
+}
+
+/** Catálogo completo y voces clonadas (se vuelve a pedir al montar: puede haber un clon nuevo). */
+function useVoces() {
+  const [d, setD] = useState<RespuestaVoces | null>(null);
+  useEffect(() => { cargarVoces(true).then(setD, () => {}); }, []);
+  return d;
 }
 
 const COLUMNAS: { clave: keyof Extra; titulo: string; ayuda: string; formato?: 'horizontal' | 'vertical' }[] = [
@@ -46,11 +54,11 @@ export function porDefectoDe(cat: Catalogo, e?: Pick<EstiloResumen, 'entrega' | 
 /** Texto corto de lo que se va a fabricar (para la cabecera del proyecto y la confirmación). */
 export function resumen(o: OpcionesEntrega, cat: Catalogo | null, narrador = true, campos: CampoOpcion[] = []): string {
   const nombre = (c: string) => cat?.idiomas.find((i) => i.codigo === c)?.nombre ?? c;
-  const voz = cat?.idiomas.flatMap((i) => i.voces).find((v) => v.id === o.voz);
+  const nombreVoz = cat?.idiomas.flatMap((i) => i.voces).find((v) => v.id === o.voz)?.nombre ?? (o.voz.startsWith('clon-') ? 'clonada' : o.voz.replace(/^\w+-\w+-|(Multilingual|Expressive)?Neural$/g, ''));
   const formatos = [o.horizontal && 'vídeo largo 16:9', o.vertical && 'Short 9:16'].filter(Boolean).join(' + ');
   const extras = Object.keys(o.extras).map(nombre);
   const propias = campos.map((c) => { const n = totalDe(c, o); return n ? `${n} ${c.total!.nombre}` : textoValor(c, o.estilo?.[c.id]); });
-  const partes = narrador ? [formatos, `${nombre(o.idioma)}, voz ${voz?.nombre ?? o.voz}`, extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'] : [formatos, 'sin narrador'];
+  const partes = narrador ? [formatos, `${nombre(o.idioma)}, voz ${nombreVoz}`, extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'] : [formatos, 'sin narrador'];
   return [...partes, ...propias].join(' · ');
 }
 
@@ -67,7 +75,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
   const ponerIdioma = (codigo: string) => {
     const i = cat.idiomas.find((x) => x.codigo === codigo)!;
     const { [codigo]: _, ...extras } = valor.extras;
-    cambiar({ idioma: codigo, voz: i.voces[0].id, extras });
+    cambiar({ idioma: codigo, voz: valor.voz.startsWith('clon-') ? valor.voz : i.voces[0].id, extras });
   };
   const ponerExtra = (codigo: string, clave: keyof Extra, v: boolean) =>
     cambiar({ extras: { ...valor.extras, [codigo]: { ...(valor.extras[codigo] ?? NADA), [clave]: v } } });
@@ -100,7 +108,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
       <select value={principal.codigo} onChange={(e) => ponerIdioma(e.target.value)}>
         {cat.idiomas.map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}
       </select>
-      <Voces idioma={principal} voz={valor.voz} onVoz={(voz) => cambiar({ voz })} />
+      <Voces idioma={principal} idiomas={cat.idiomas} voz={valor.voz} onVoz={(voz) => cambiar({ voz })} />
 
       <h3>3 · Idiomas adicionales en el ZIP</h3>
       <p className="suave">Marca solo lo que necesites: cada doblaje suma tiempo de trabajo. Los textos dentro del vídeo quedan en el idioma principal.</p>
@@ -220,50 +228,33 @@ function limpiar(o: OpcionesEntrega): OpcionesEntrega {
   return { ...o, extras };
 }
 
-function Voces({ idioma, voz, onVoz }: { idioma: Idioma; voz: string; onVoz: (v: string) => void }) {
-  const audio = useRef<HTMLAudioElement | null>(null);
-  const [sonando, setSonando] = useState<string | null>(null);
-  const [cargando, setCargando] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => () => audio.current?.pause(), []);
-
-  async function escuchar(id: string) {
-    setError('');
-    if (sonando === id) { audio.current?.pause(); setSonando(null); return; }
-    audio.current?.pause();
-    setCargando(id);
-    try {
-      // la primera vez el servidor genera la muestra (unos segundos); después sale de la caché
-      const r = await fetch(`/api/voces/${encodeURIComponent(id)}/muestra`);
-      if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Error ${r.status}`);
-      const url = URL.createObjectURL(await r.blob());
-      const a = new Audio(url);
-      audio.current = a;
-      a.onended = () => { setSonando(null); URL.revokeObjectURL(url); };
-      await a.play();
-      setSonando(id);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-      sonar('error');
-    }
-    setCargando(null);
-  }
+/** Las voces recomendadas del idioma, las clonadas y la elegida; el catálogo entero, con sus filtros, a un clic. */
+function Voces({ idioma, idiomas, voz, onVoz }: { idioma: Idioma; idiomas: Idioma[]; voz: string; onVoz: (v: string) => void }) {
+  const datos = useVoces();
+  const [todas, setTodas] = useState(false);
+  const r = useReproductor();
+  const cortas = [...idioma.voces];
+  for (const c of datos?.clones ?? []) cortas.push({ id: c.id, nombre: c.nombre, genero: c.genero, acento: 'voz clonada' });
+  const elegida = datos?.voces.find((v) => v.id === voz);
+  if (elegida && !cortas.some((v) => v.id === voz)) cortas.unshift(elegida);
+  const enIdioma = (datos?.voces.filter((v) => v.idiomas.includes(idioma.codigo)).length ?? 0) + (datos?.clones.length ?? 0);
 
   return (
     <>
       <div className="voces" role="radiogroup" aria-label={`Voces en ${idioma.nombre}`}>
-        {idioma.voces.map((v) => (
+        {cortas.map((v) => (
           <div key={v.id} className={`voz ${voz === v.id ? 'sel' : ''}`} role="radio" aria-checked={voz === v.id} tabIndex={0}
-            onClick={() => onVoz(v.id)} onKeyDown={(e) => (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), onVoz(v.id))}>
+            onClick={() => onVoz(v.id)} onKeyDown={(e) => e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), onVoz(v.id))}>
             <span className="voz-nombre">{voz === v.id ? '◉' : '○'} {v.nombre}</span>
             <small className="suave">{v.genero} · {v.acento}</small>
-            <button type="button" className="secundario" disabled={!!cargando && cargando !== v.id} onClick={(e) => { e.stopPropagation(); escuchar(v.id); }}>
-              {cargando === v.id ? '… generando' : sonando === v.id ? '■ Parar' : '▶ Escuchar'}
-            </button>
+            <button type="button" className="secundario" onClick={(e) => { e.stopPropagation(); void r.escuchar(v.id, urlMuestra(v.id, idioma.codigo)); }}>{r.texto(v.id)}</button>
           </div>
         ))}
       </div>
-      {error && <p className="error">{error}</p>}
+      {r.error && <p className="error">{r.error}</p>}
+      {voz.startsWith('clon-') && <p className="suave">Tu voz clonada se genera en este PC: calcula unos 3 minutos por cada minuto de narración. Los doblajes a otros idiomas usan las voces de Microsoft.</p>}
+      {datos && <p><button type="button" className="secundario" aria-expanded={todas} onClick={() => { r.parar(); setTodas(!todas); }}>{todas ? 'Cerrar el catálogo' : `Ver las ${enIdioma} voces`}</button></p>}
+      {datos && todas && <CatalogoVoces key={idioma.codigo} datos={datos} idiomas={idiomas} idiomaFijo={idioma.codigo} elegida={voz} onElegir={onVoz} />}
     </>
   );
 }

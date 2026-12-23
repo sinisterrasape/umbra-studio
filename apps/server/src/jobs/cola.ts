@@ -4,6 +4,7 @@ import path from 'node:path';
 import { db } from '../db.js';
 import { DATOS_DIR, LIMITES } from '../config.js';
 import { ahora } from '../util.js';
+import { soltar } from '../voces/motor.js';
 
 export type Recurso = 'gpu' | 'cpu';
 
@@ -73,6 +74,7 @@ async function correr({ id, p, resolve }: Pendiente) {
   salida.write(`$ ${texto}\n# cwd: ${p.cwd}\n`);
   db.prepare("UPDATE trabajos SET estado = 'corriendo', inicio = ?, log = ? WHERE id = ?").run(ahora(), log, id);
 
+  if (p.recurso === 'gpu') soltar();
   let cola = '';
   const codigo = await new Promise<number>((fin) => {
     let hijo: ChildProcess;

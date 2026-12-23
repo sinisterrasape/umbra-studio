@@ -1,29 +1,35 @@
-// Muestras de voz (~10 s) para elegir el narrador: se generan con edge-tts la primera vez que se piden y se
-// guardan en datos/muestras/<voz>.mp3.
+// Muestras de voz (~10 s) para elegir el narrador, o una frase del usuario: se generan con edge-tts (las clonadas, con
+// su motor) la primera vez que se piden y se guardan en datos/muestras/.
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATOS_DIR } from '../config.js';
 import { ejecutar } from '../util.js';
+import { decir } from '../voces/clones.js';
 import { vozDe } from './opciones.js';
 
 const DIR = path.join(DATOS_DIR, 'muestras');
 const enCurso = new Map<string, Promise<string>>();
 
-export function muestraDeVoz(id: string): Promise<string> {
-  const v = vozDe(id);
+export const MAX_FRASE = 300;
+
+export function muestraDeVoz(id: string, codigo?: string, frase?: string): Promise<string> {
+  const v = vozDe(id, codigo);
   if (!v) return Promise.reject(new Error(`Voz desconocida: ${id}`));
-  const destino = path.join(DIR, `${v.id}.mp3`);
+  const propia = frase?.trim().slice(0, MAX_FRASE);
+  const texto = propia || v.idioma.muestra.replaceAll('{n}', v.nombre);
+  if (v.clonada) return decir(id, texto, v.idioma.codigo).then((d) => d.ruta);
+  const destino = path.join(DIR, `${v.id}.${propia ? createHash('sha1').update(propia).digest('hex').slice(0, 12) : v.idioma.codigo}.mp3`);
   if (fs.existsSync(destino) && fs.statSync(destino).size > 0) return Promise.resolve(destino);
-  const ya = enCurso.get(v.id);
+  const ya = enCurso.get(destino);
   if (ya) return ya;
   const trabajo = (async () => {
     fs.mkdirSync(DIR, { recursive: true });
     const tmp = `${destino}.tmp.mp3`;
-    const texto = v.idioma.muestra.replaceAll('{n}', v.nombre);
     let ultimo = '';
     // edge-tts a veces responde «No audio received»: unos reintentos antes de rendirse
     for (let intento = 0; intento < 3; intento++) {
-      const r = await ejecutar('python', ['-m', 'edge_tts', '--voice', v.id, '--rate', v.idioma.velocidad, '--text', texto, '--write-media', tmp], { timeoutMs: 60000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
+      const r = await ejecutar('python', ['-m', 'edge_tts', '--voice', v.id, `--rate=${v.idioma.velocidad}`, `--text=${texto}`, '--write-media', tmp], { timeoutMs: 60000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
       if (r.codigo === 0 && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) {
         fs.renameSync(tmp, destino);
         return destino;
@@ -33,7 +39,7 @@ export function muestraDeVoz(id: string): Promise<string> {
       await new Promise((ok) => setTimeout(ok, 1500));
     }
     throw new Error(/No module named/i.test(ultimo) ? 'Falta edge-tts: python -m pip install edge-tts' : `No se pudo generar la muestra de ${v.nombre}: ¿sin internet o voz no disponible en edge-tts? (${ultimo})`);
-  })().finally(() => enCurso.delete(v.id));
-  enCurso.set(v.id, trabajo);
+  })().finally(() => enCurso.delete(destino));
+  enCurso.set(destino, trabajo);
   return trabajo;
 }

@@ -8,6 +8,7 @@ import { ahora } from '../util.js';
 import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaClaude, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
+import { esClon } from '../voces/clones.js';
 import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
 import { prepararEntrada, prepararIdea, prepararMedio, esLink, MAX_IDEA, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
@@ -541,6 +542,10 @@ export function cambiarOpciones(id: string, nuevas: Partial<OpcionesEntrega>): {
   const e = cargarEstilo(p.estilo)!;
   const antes = leerOpciones(p.opciones);
   const o = normalizarOpciones(nuevas, infoOpciones(e));
+  if (esClon(o.voz)) {
+    const viejo = ['scripts/gen_voice.py', 'scripts/gen_voz.py', 'motor/nucleo.py'].map((x) => path.join(rutas(p).trabajo, x)).find((x) => fs.existsSync(x) && !fs.readFileSync(x, 'utf8').includes('umbra_clon'));
+    if (viejo) throw new Error('Este proyecto es anterior a las voces clonadas: crea uno nuevo para usar la tuya');
+  }
   if (JSON.stringify(o) === JSON.stringify(antes)) return { opciones: o, rehecha: null };
   const f = faseActual(id);
   if (f.estado === 'en_curso' || ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine la fase o cancélala para cambiar las opciones');

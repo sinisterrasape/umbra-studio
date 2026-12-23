@@ -12,6 +12,7 @@ Solo regenera las líneas cuyo texto, voz, velocidad o recorte cambiaron.
 import asyncio
 import hashlib
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -58,6 +59,15 @@ def trim(src: Path, dst: Path) -> None:
     )
 
 
+async def synth(text: str, dst: Path) -> None:
+    if VOICE.startswith("clon-"):  # voz clonada del usuario: la fabrica Umbra
+        sys.path.insert(0, os.environ["UMBRA_SCRIPTS"])
+        import umbra_clon
+        umbra_clon.decir(text, VOICE, RATE, dst)
+        return
+    await edge_tts.Communicate(text, VOICE, rate=RATE, pitch=PITCH).save(str(dst))
+
+
 async def main() -> None:
     # Umbra: si el usuario no eligió este formato, no se genera su voz (timeline con duraciones 0)
     if not opciones.formato("vertical" if SUFFIX else "horizontal"):
@@ -84,10 +94,10 @@ async def main() -> None:
             # edge-tts sometimes closes the connection mid-line (IncompleteAudio, 1006): retry with a pause
             for attempt in range(8):
                 try:
-                    await edge_tts.Communicate(line["text"], VOICE, rate=RATE, pitch=PITCH).save(str(raw))
+                    await synth(line["text"], raw)
                     break
                 except Exception as e:  # noqa: BLE001
-                    if attempt == 7:
+                    if attempt == 7 or VOICE.startswith("clon-"):
                         raise
                     print(f"  reintento {attempt + 1} ({name}): {type(e).__name__}")
                     await asyncio.sleep(2 + attempt * 2)

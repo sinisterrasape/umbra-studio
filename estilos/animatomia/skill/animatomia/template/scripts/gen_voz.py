@@ -68,6 +68,11 @@ def buscar_modelo() -> Path:
 
 def sintetizar_edge(l: dict, rate: str) -> Path:
     crudo = VOZ_DIR / f"{l['id']}.raw.mp3"
+    if VOZ.startswith("clon-"):  # voz clonada del usuario: la fabrica Umbra
+        sys.path.insert(0, os.environ["UMBRA_SCRIPTS"])
+        import umbra_clon
+        umbra_clon.decir(l["texto"], VOZ, rate, crudo)
+        return crudo
     for intento in range(4):  # edge-tts a veces responde «No audio received»
         r = subprocess.run(
             [sys.executable, "-m", "edge_tts", "--voice", VOZ, f"--rate={rate}", "--text", l["texto"], "--write-media", str(crudo)],

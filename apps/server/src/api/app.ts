@@ -12,9 +12,11 @@ import { db } from '../db.js';
 import * as motor from '../proyectos/motor.js';
 import { borrarProyecto, tamanoProyecto } from '../proyectos/borrado.js';
 import { abrirInicioSesion, estadoSesion } from '../claude/sesion.js';
-import { IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
+import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
 import { imagenesDe } from '../proyectos/imagenes.js';
 import { muestraDeVoz } from '../proyectos/muestras.js';
+import * as clones from '../voces/clones.js';
+import { INSTALAR, instalado } from '../voces/motor.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -74,7 +76,37 @@ export function crearApp() {
   // Idiomas y voces para elegir (con la frase de su muestra) y opciones por defecto.
   app.get('/api/idiomas', (c) => c.json({ idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO }));
   app.get('/api/voces/:id/muestra', async (c) => {
-    try { return servirArchivo(await muestraDeVoz(c.req.param('id')), c.req.header('range')); } catch (e) { return c.json(error(e), 502); }
+    try { return servirArchivo(await muestraDeVoz(c.req.param('id'), c.req.query('idioma'), c.req.query('frase')), c.req.header('range')); } catch (e) { return c.json(error(e), 502); }
+  });
+  app.get('/api/voces', (c) => c.json({ voces: CATALOGO, clones: clones.clones(), clonacion: { instalada: instalado(), comando: INSTALAR } }));
+
+  // Voces clonadas. Otra web abierta en el navegador no puede crear ni usar voces.
+  app.use('/api/clones/*', async (c, sigue) => {
+    const o = c.req.header('origin');
+    return o && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? c.json({ error: 'Solo desde Umbra' }, 403) : sigue();
+  });
+  app.post('/api/clones/grabacion', async (c) => {
+    try {
+      if (!c.req.raw.body) throw new Error('Falta la grabación');
+      return c.json(await clones.grabar(c.req.raw.body));
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/clones/:id', async (c) => {
+    try { return c.json(clones.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/clones/:id', (c) => {
+    try { clones.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/clones/:id/decir', async (c) => {
+    try {
+      const b = await c.req.json<{ texto: string; idioma: string }>();
+      if (!IDIOMAS.some((i) => i.codigo === b.idioma)) throw new Error(`Idioma no disponible: ${b.idioma}`);
+      return c.json(await clones.decir(c.req.param('id'), b.texto, b.idioma));
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/clones/:id/audio/:archivo', (c) => {
+    const f = clones.esClon(c.req.param('id')) && clones.audioDe(c.req.param('id'), c.req.param('archivo'));
+    return f ? servirArchivo(f, c.req.header('range'), c.req.query('descargar') === '1') : c.json({ error: 'No existe el audio' }, 404);
   });
 
   // Biblioteca de sonidos (Freesound CC0 + archivos a mano). La clave nunca sale del servidor.

@@ -38,6 +38,9 @@ export interface Voz { id: string; nombre: string; acento: string; genero: strin
 export interface Idioma { codigo: string; nombre: string; carpeta: string; velocidad: string; voces: Voz[] }
 export interface Extra { horizontal: boolean; vertical: boolean; subtitulos: boolean; metadatos: boolean }
 export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; estilo?: Record<string, string | number> }
+export interface VozCatalogo extends Voz { idiomas: string[]; tono: string; ritmo: string; entonacion: string; rasgos: string[]; hz: number }
+export interface Clon { id: string; nombre: string; genero: string; idioma: string; texto: string; duracion: number; usado: number; limpieza: number; avisos: string[] }
+export interface RespuestaVoces { voces: VozCatalogo[]; clones: Clon[]; clonacion: { instalada: boolean; comando: string } }
 export interface Catalogo { idiomas: Idioma[]; porDefecto: OpcionesEntrega }
 export interface Evento { id: number; fase: string | null; tipo: string; datos: Record<string, any>; ts: string }
 export interface DetalleProyecto {

@@ -5,6 +5,7 @@ import { Bienvenida } from './paginas/Bienvenida';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { PaginaProyecto } from './paginas/Proyecto';
+import { Voces } from './paginas/Voces';
 
 function useRuta() {
   const [ruta, setRuta] = useState(location.hash.slice(1) || '/');
@@ -49,6 +50,7 @@ export function App() {
   if (!seccion) pagina = <Bienvenida />;
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
+  else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
@@ -62,6 +64,7 @@ export function App() {
         <nav>
           <a href="#/">Inicio</a>
           <a href="#/estilos">Estilos</a>
+          <a href="#/voces">Voces</a>
           <a href="#/ajustes">Ajustes</a>
           <button className="sonido" onClick={alternarSonido} aria-pressed={sonido} title={sonido ? 'Silenciar sonidos' : 'Activar sonidos'}>{sonido ? '♪ Sonido on' : '♪ Sonido off'}</button>
         </nav>
