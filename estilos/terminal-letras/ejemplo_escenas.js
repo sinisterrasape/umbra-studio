@@ -1,0 +1,10 @@
+// Ejemplo del API (copia la forma, no la historia): el ordenador que llegó a la Luna.
+import { T, W, bola, carga, consola, eio, elige, fondo, lerp, objeto, relieve, seg } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .2, 'clic', .4], [T[1].inicio + .2, 'clic', .4], [T[2].inicio + .2, 'clic', .4], [T[3].inicio + .3, 'sello', .4]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio); fondo();
+  if (t < b) { bola(elige(1360, 540), elige(470, 1000), elige(340, 340), 'azul', { manchas: 'verde' }); consola('LUNA.LOG', elige(120, 80), elige(270, 300), elige(190, 180), seg(t, a + .1, a + .9)); consola('> 20 julio 1969', elige(124, 84), elige(380, 420), elige(76, 80), seg(t, a + .8, a + 1.6), { color: 'verde' }); }
+  else if (t < c) { objeto('ordenador', elige(1330, 540), elige(850, 1290), elige(620, 560), { color: 'gris', color2: 'verde' }); consola('MEMORIA', elige(120, 80), elige(260, 260), elige(130, 130), seg(t, b + .1, b + .7)); consola('4 KB', elige(120, 80), elige(540, 560), elige(300, 330), seg(t, b + .5, b + 1.1), { color: 'claro' }); carga(elige(120, 80), elige(690, 660), elige(18, 18), seg(t, b + .8, b + 2.6)); }
+  else if (t < d) { relieve(elige(560, 900), 'amarillo', 1.6); const y = lerp(elige(200, 400), elige(620, 1000), eio(seg(t, c, d))); objeto('cohete', W / 2, y, elige(330, 360), { color: 'claro', color2: 'gris', t }); consola('ALARMA 1202', elige(120, 80), elige(230, 300), elige(140, 140), seg(t, c + .3, c + 1) * (Math.floor(t * 4) % 4 ? 1 : .001), { color: 'rojo' }); }
+  else { relieve(elige(620, 940), 'amarillo', .0001); bola(elige(1500, 800), elige(260, 680), elige(150, 160), 'azul', { manchas: 'claro' }); objeto('cohete', elige(1100, 540), elige(820, 1220), elige(360, 380), { color: 'claro', color2: 'gris' }); objeto('bandera', elige(1400, 860), elige(850, 1260), elige(220, 230), { color: 'rojo', t }); consola('> aterrizado.\n> tu móvil es 100 000 veces más potente.', elige(120, 80), elige(240, 260), elige(76, 76), seg(t, d + .1, d + 1.8), { max: elige(800, 920), color: 'verde' }); }
+}

@@ -53,5 +53,26 @@
     "descripcion": "Personajes, viñetas y animación de otras épocas: humor y aventura.",
     "miniatura": "goma-antigua/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "juegos",
+    "nombre": "Juegos",
+    "descripcion": "Píxeles, aventuras y concursos: aprender jugando.",
+    "miniatura": "rol-pixel/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "cine",
+    "nombre": "Cine y cinta",
+    "descripcion": "Cine mudo, película rayada, cintas perdidas y terminales: ambiente y misterio.",
+    "miniatura": "cine-mudo/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "pantallas",
+    "nombre": "Pantallas",
+    "descripcion": "Escritorios, hojas de cálculo, hologramas y presentaciones: tecnología y negocio.",
+    "miniatura": "holograma/miniatura.jpg",
+    "categoria": true
   }
 ]
