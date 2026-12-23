@@ -1,0 +1,12 @@
+// Ejemplo del API (copia la forma, no la historia): el jugador que nadie marcó.
+import { K, T, W, anillo, back, balon, campo, congelado, eio, elige, jugadores, lerp, luz, marcador, nota, pase, seg, tele, texto } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .1, 'papel', .4], [T[1].inicio, 'clic', .6], [T[2].inicio + .2, 'tic', .5], [T[3].inicio + .8, 'pop', .6]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), v = seg(t, a, b), g = seg(t, d, d + 1.2), z = eio(seg(t, b, b + 1)); tele({ x: lerp(76, elige(86, 89), z) + g * elige(3, 4), y: lerp(34, elige(33, 33), z), z: lerp(elige(52, 40), elige(39, 33), z), incl: elige(.52, .72) });
+  const q = eio(v), J = [[70 + q * 6, 40, 'rojo', 8], [80 + q * 3, 20 + q * 2, 'rojo', 7], [84 + q * 4, 52 - q * 3, 'rojo', 11], [84 + q * 2 + g * 6, 30 + g * 3, 'rojo', 9], [79 + q * 2, 38, 'claro', 5], [86 + q * 2, 23 + q, 'claro', 4], [90, 47 - q * 2, 'claro', 3], [88 + q, 38, 'claro', 2], [103 - g * 1.5, 34 + g * 1.4, 'claro', 1]].map(([x, y, equipo, n]) => ({ x, y, equipo, n, corre: t < b || (t > d && (n === 9 || n === 1)), pose: t > d + 1.4 && equipo === 'rojo' ? 'celebra' : undefined, giro: equipo === 'rojo' ? 1 : -1 })), N = J[3];
+  campo(); if (t > b) { luz(t < c ? [[N.x, N.y, 4.6]] : [[N.x, N.y, 4.6], [88, 48.5, 4.6], [76, 40, 3.4]], seg(t, b + .1, b + .5) * (1 - seg(t, d, d + .3))); anillo(N.x, N.y, seg(t, b + .3, b + .8)); }
+  if (t > c && t < d + .2) { pase([[77, 40], [82, 46], [87, 48.6]], seg(t, c + .2, c + .8), {}); pase([[88.5, 48], [91, 41], [88.6, 32]], seg(t, c + .9, c + 1.6), { alto: 3 }); } jugadores(J);
+  if (t < d) balon(t < b ? 71.3 + q * 6 : 77.3, 40.6); else { const u = g < .5 ? g * 2 : 1, w = seg(t, d + .6, d + 1.1); balon(g < .5 ? lerp(88, 91, u) : lerp(91, 106, w), g < .5 ? lerp(48, 33, u) : lerp(33, 31.8, w), g < .5 ? Math.sin(u * Math.PI) * 3 : 1); }
+  if (t > b && t < c) nota('solo', N.x, N.y, 4, seg(t, b + .7, b + 1.1), { color: 'amarillo', letra: 'tinta', size: elige(90, 90) }); if (t > c && t < d) nota('dos toques', 90, 41, 5, seg(t, c + 1.4, c + 1.8), { dx: elige(300, 60), dy: elige(-20, 420) }); if (t > d + 1.1) K.en(W / 2, elige(440, 640), { escala: back(seg(t, d + 1.1, d + 1.5)) }, () => texto('GOL', 0, 0, elige(330, 330), { titulo: true, align: 'center', color: 'amarillo', borde: 'tinta', wb: 30 }));
+  marcador('ROJ', t > d + 1.1 ? 2 : 1, 'BLA', 1, "61'"); if (t > b && t < d) congelado('IMAGEN CONGELADA', seg(t, b, b + .4));
+}

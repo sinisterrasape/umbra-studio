@@ -1,0 +1,12 @@
+// Ejemplo del API (copia la forma, no la historia): cuánta comida se tira.
+import { E, F, H, R, T, W, bloques, cifra, elige, en, etiqueta, fondo, forma, hash, parte, seg } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .1, 'papel', .5], [T[1].inicio, 'papel', .5], [T[2].inicio + .2, 'clic', .5], [T[3].inicio + .1, 'sello', .4]];
+const mercado = () => { F.sala({ pared: '#6c5c48' }); for (let i = 0; i < elige(8, 5); i++) for (let j = 0; j < 2; j++) { const x = W * (i + .5) / elige(8, 5), y = H * (.7 + j * .18); forma(R(x - 110, y, 220, 90, 8), ['#7c5434', '#64442c'][j]); for (let k = 0; k < 9; k++) forma(E(x - 84 + (k % 5) * 42, y - 4 - Math.floor(k / 5) * 30, 26), ['#c83c2c', '#e09c30', '#6c9c3c', '#d4642c'][(i + j) % 4]); } }, basura = () => { F.cielo(['#3c4448', '#5c605c', '#8c8878']); for (let i = 0; i < 90; i++) { const x = hash(i) * W * 1.1, y = H * (.95 - hash(i + 4) * .5 * (1 - Math.abs(x / W - .5) * 1.1)); forma(E(x, y, 60 + hash(i + 2) * 60, 50 + hash(i + 3) * 40), ['#26282a', '#34383c', '#4c4438', '#5c5c54'][i % 4]); } };
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), x = elige(110, 60);
+  if (t < b) { fondo(null, mercado, seg(t, a, b)); bloques([['Un tercio de'], ['la comida'], ['acaba en la basura', 'amarillo']], x, elige(420, 660), elige(130, 104), seg(t, a + .2, a + 1.2)); }
+  else if (t < c) { const [p, q] = parte([null, mercado, 'tinta'], [null, basura, 'tinta'], seg(t, b, b + .5)); [[p, 'Se come', 'claro', 67], [q, 'Se tira', 'rojo', 33]].forEach(([z, s, col, n], i) => { const X = z[0] + elige(90, 60), Y = z[1] + elige(400, i ? 100 : 440); bloques([[s, col]], X, Y, elige(80, 80), seg(t, b + .4 + i * .3, b + .8 + i * .3)); cifra(n, X, Y + elige(270, 250), elige(280, 260), seg(t, b + .6 + i * .3, b + 1.6 + i * .3), { color: i ? 'rojo' : 'claro', post: ' %' }); }); }
+  else if (t < d) { fondo(null, basura, seg(t, c, d), { oscuro: .6 }); cifra(1000, x, elige(520, 700), elige(330, 290), seg(t, c + .1, c + 1.1), { color: 'rojo' }); bloques([['millones de comidas'], ['cada día', 'rojo']], x, elige(670, 860), elige(94, 88), seg(t, c + .6, c + 1.3)); }
+  else { fondo(null, mercado, 1 - seg(t, d, T.duracion), { oscuro: .5 }); bloques([['Mira la nevera'], ['antes de comprar', 'amarillo']], x, elige(480, 740), elige(140, 112), seg(t, d + .1, d + .9)); }
+  etiqueta('COMIDA', 'Fuente: ONU, datos redondeados', seg(t, a + .3, a + .8));
+}

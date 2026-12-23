@@ -102,5 +102,12 @@
     "descripcion": "Mapas, rutas, simulaciones y gráficos: cifras que se entienden.",
     "miniatura": "mapa-explicado/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "documental",
+    "nombre": "Edición y documental",
+    "descripcion": "Archivo real, noticiario, investigación y sinfonía urbana: contar hechos.",
+    "miniatura": "investigacion/miniatura.jpg",
+    "categoria": true
   }
 ]

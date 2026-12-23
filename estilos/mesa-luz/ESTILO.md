@@ -27,6 +27,7 @@ Este estilo gana muchísimo con material de verdad. Antes de escribir las escena
 - `python motor/motor.py material --nombre puerto --archivo "File:….jpg"` lo guarda en `material/` con el nombre `puerto` (para clips, `--desde s --dura s`).
 - En la escena: `F.toma('puerto', x, y, w, h, () => F.mar(), { seg: t - inicio, zoom, px, py, gris: 0–1, tono, velo })` o a pantalla completa `F.plano('puerto', () => F.mar(), u)`. Si la foto no existe se dibuja lo que va dentro de `() => …`: ponlo siempre.
 - Dibujos con aire de foto: `F.ciudad({ noche }) · F.mar({ barco }) · F.montes() · F.campo() · F.sala() · F.gente({ fondo: () => … }) · F.niebla(y)`, o cualquier escena tuya.
+- El dibujo se hace a tamaño de pantalla y la ventana enseña su parte central (`px`, `py` la mueven). En vertical, una ventana ancha solo muestra una franja de unos 550–700 px de alto: pon lo importante en el centro del dibujo.
 - Si no hay material o la red falla, sigue con los dibujos: el vídeo tiene que quedar completo igual. **Nunca hagas pasar un dibujo ni una foto de otra cosa por la real**: si es una recreación, dilo con un rótulo pequeño «recreación».
 
 ## Común a la biblioteca (importa todo de `'estilo'`)
