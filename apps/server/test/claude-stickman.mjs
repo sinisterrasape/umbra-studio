@@ -22,4 +22,14 @@ if (fs.existsSync('ejemplo_escenas.py')) {
   const en = ['Starting tomorrow?', 'Try this: five minutes.', 'Done!'];
   escribir('traducciones/en.json', { horizontal: en, vertical: en, metadatos: meta('Test') });
 }
+// Biblioteca de estilos: cuatro líneas y el ejemplo del propio estilo como escenas.
+if (fs.existsSync('ejemplo_escenas.js')) {
+  const l = ['Así empieza todo.', 'Mira lo que hay dentro.', 'Cada pieza tiene su trabajo.', '¡Y listo!'].map((t) => linea(t));
+  escribir('guion.json', { titulo: 'Prueba', musica: /^- `(bgm-[^`]+)`/m.exec(fs.readFileSync('recursos.md', 'utf8'))[1], horizontal: { lineas: l }, vertical: { lineas: l } });
+  fs.copyFileSync('ejemplo_escenas.js', 'escenas.js');
+  escribir('metadatos.json', meta('Prueba'));
+  fs.mkdirSync('traducciones', { recursive: true });
+  const en = ['This is how it begins.', 'Look inside.', 'Every part has a job.', 'Done!'];
+  escribir('traducciones/en.json', { horizontal: en, vertical: en, metadatos: meta('Test') });
+}
 await import('./claude-falso.mjs');

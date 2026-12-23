@@ -7,7 +7,8 @@ SR = 48000; R = np.random.default_rng(2)
 QUE = {'latigo': 'barrido de aire (cambio de plano, gesto rápido)', 'golpe': 'golpe grave de cine', 'temblor': 'golpe muy grave y largo (derrumbe, dios que llega)', 'subida': 'tensión que crece 1,2 s y corta: ponlo 1,2 s antes del golpe',
        'subida_larga': 'tensión que crece 3 s: ponlo 3 s antes del clímax', 'brillo': 'destellos mágicos', 'latido': 'un latido (repite cada 0,6 s)', 'rebobinado': 'cinta hacia atrás (Rebobina ya lo pone)', 'pluma': 'pop corto y suave',
        'golpe_suave': 'golpe pequeño (rótulo, detalle)', 'riser_grave': 'tensión grave que crece 2 s: ponlo 2 s antes de un giro', 'caida': 'silbido que baja 1,4 s (algo cae)', 'coro': 'acorde de voces, 3 s (algo divino o enorme)', 'campana': 'campana grave (destino, muerte)', 'cuerda': 'nota tensa y sostenida, 4 s (peligro que se acerca)',
-       'aleteo': 'un golpe de ala', 'chispas': 'chispas cortas', 'cambio_oro': 'se vuelve oro', 'cambio_piedra': 'se vuelve piedra', 'cambio_hielo': 'se congela', 'cambio_sombra': 'se vuelve sombra', 'cambio_fuego': 'arde'}
+       'aleteo': 'un golpe de ala', 'chispas': 'chispas cortas', 'cambio_oro': 'se vuelve oro', 'cambio_piedra': 'se vuelve piedra', 'cambio_hielo': 'se congela', 'cambio_sombra': 'se vuelve sombra', 'cambio_fuego': 'arde',
+       'lapiz': 'trazo de lápiz, 0,7 s', 'lapiz_largo': 'trazo largo, 1,6 s', 'clic': 'clic de una pieza que encaja', 'engrane': 'tic metálico de un engranaje', 'papel': 'hoja que se mueve', 'sello': 'sello de goma sobre papel', 'motor': 'motor pequeño que se mueve, 1 s'}
 # Ambientes: los pone el motor según el lugar y el cielo.
 AMBIENTES = ('amb_mar', 'amb_viento', 'amb_cueva', 'amb_tormenta')
 def T(d): return np.arange(int(d * SR)) / SR
@@ -38,6 +39,8 @@ def crujido(d, f0, f1, n):
     x = np.zeros(int(d * SR)); r = np.random.default_rng(n)
     for a in np.sort(r.uniform(0, d * .8, n)): i = int(a * SR); m = min(len(x) - i, int(.05 * SR)); q = np.arange(m) / SR; x[i:i + m] += r.uniform(.3, 1) * np.sin(2 * np.pi * r.uniform(f0, f1) * q) * np.exp(-q * 90) + .5 * r.standard_normal(m) * np.exp(-q * 160)
     return norm(x)
+def lapiz(d): n = int(d * SR); t = np.arange(n) / SR; return norm(banda(d + .1, 3000, 4200, .5)[:n] * (.55 + .45 * np.sin(2 * np.pi * 7 * t + 2 * np.sin(5 * t))) * env(n, .03, .08))
+def tono(fs, d, c): t = T(d); return norm(sum(np.sin(2 * np.pi * f * t) for f in fs) * np.exp(-t * c))
 def suma(*xs): n = max(map(len, xs)); return norm(sum(np.pad(x, (0, n - len(x))) for x in xs))
 def ambiente(d, f, q, olas, prof):
     """Ruido suave que sube y baja en «olas» ciclos completos; empieza y acaba igual para poder repetirse."""
@@ -51,6 +54,7 @@ def hacer(d):
     oro = brillo(1.1, 16); extra = {'golpe_suave': golpe(.5, 75), 'riser_grave': norm(subida(2) * .4 + np.sin(2 * np.pi * np.cumsum(38 * 2.6 ** (T(2) / 2)) / SR) * (T(2) / 2) ** 2), 'caida': norm(np.sin(2 * np.pi * np.cumsum(1500 * .16 ** (T(1.4) / 1.4) * (1 + .02 * np.sin(2 * np.pi * 7 * T(1.4)))) / SR) * env(len(T(1.4)), .05, .3)),
         'coro': coro(), 'campana': campana(), 'cuerda': cuerda(), 'aleteo': banda(.26, 750, 170, .7) * np.sin(np.pi * np.linspace(0, 1, int(.26 * SR)) ** .7) ** 2, 'chispas': brillo(.7, 9) * .8,
         'cambio_oro': suma(oro, .5 * golpe(.6, 110)), 'cambio_piedra': suma(crujido(1.2, 90, 420, 46), .6 * golpe(1, 60)), 'cambio_hielo': suma(crujido(1.1, 1800, 5200, 40), .5 * brillo(1.1, 12)), 'cambio_sombra': suma(banda(1.4, 160, 900)[::-1], .5 * golpe(1.2, 44)), 'cambio_fuego': suma(banda(1.3, 260, 1500) * env(int(1.3 * SR), .12, .8), .5 * crujido(1.2, 300, 1500, 34)),
+        'lapiz': lapiz(.7), 'lapiz_largo': lapiz(1.6), 'clic': suma(tono((2300, 3900), .05, 110), .35 * golpe(.09, 210)), 'engrane': tono((3100, 4700, 6200), .12, 60), 'papel': banda(.5, 1500, 4200, .8) * np.sin(np.pi * np.linspace(0, 1, int(.5 * SR)) ** .5) ** 2, 'sello': suma(golpe(.35, 90), .3 * banda(.12, 1800, 700)), 'motor': norm(sum(np.sin(2 * np.pi * h * np.cumsum(210 + 120 * np.sin(np.pi * T(1))) / SR) / h for h in (1, 2, 3, 5)) * env(SR, .06, .12)),
         'amb_mar': norm(ambiente(16, 520, 1.0, 3, .85) + .5 * ambiente(16, 1900, .7, 3, 1)), 'amb_viento': norm(ambiente(16, 330, .55, 2, .8) + .3 * ambiente(16, 900, .3, 3, 1)), 'amb_cueva': norm(ambiente(16, 95, .6, 2, .5) + .18 * ambiente(16, 420, .25, 3, 1)), 'amb_tormenta': norm(ambiente(16, 420, .8, 4, .7) + .5 * ambiente(16, 2600, .9, 1, .2))}
     for n, x in {**extra, 'latigo': banda(.42, 320, 3200) * np.sin(np.pi * u ** 1.6) ** 2, 'golpe': golpe(1.6, 52), 'temblor': golpe(2.8, 38), 'subida': subida(1.2), 'subida_larga': subida(3), 'brillo': brillo(), 'latido': latido(),
                  'rebobinado': banda(.6, 5000, 500) * np.abs(np.sin(v ** 1.5 * 60)), 'pluma': np.sin(2 * np.pi * (500 * p + 2200 * p ** 2)) * np.exp(-p * 38)}.items():

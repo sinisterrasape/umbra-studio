@@ -146,6 +146,11 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
         <Campo key={c.id} n={n + (narrador ? 4 : 2)} campo={c} valor={valor.estilo?.[c.id] ?? c.por_defecto} total={totalDe(c, valor)}
           onChange={(v) => onChange({ ...valor, estilo: { ...(valor.estilo ?? {}), [c.id]: v } })} />
       ))}
+      <h3>{campos.length + (narrador ? 4 : 2)} · Recomendaciones (opcional)</h3>
+      <p className="suave">Cuéntale a Umbra cómo lo quieres: tono, público, colores, qué destacar o qué evitar. Se tendrá en cuenta en todas las fases.</p>
+      <textarea rows={4} maxLength={3000} aria-label="Recomendaciones" value={valor.recomendaciones ?? ''}
+        placeholder="Ej.: Empieza con una pregunta, usa ejemplos de Colombia y que el final invite a comentar."
+        onChange={(e) => onChange({ ...valor, recomendaciones: e.target.value })} />
       <p className="suave">Se fabricará: <b>{resumen(valor, cat, narrador, campos)}</b></p>
     </fieldset>
   );

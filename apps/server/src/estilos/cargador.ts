@@ -154,7 +154,8 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
   return err;
 }
 
-export interface Grupo { id: string; nombre: string; descripcion: string; miniatura?: string }
+/** «categoria»: true = categoría de la biblioteca; sin él, es un grupo de los originales de Umbra (van arriba en la galería). */
+export interface Grupo { id: string; nombre: string; descripcion: string; miniatura?: string; categoria?: boolean }
 /** Grupos de la galería (estilos/grupos.json). */
 export function cargarGrupos(): Grupo[] {
   const f = path.join(ESTILOS_DIR, 'grupos.json');
@@ -165,7 +166,7 @@ export function cargarGrupos(): Grupo[] {
 export function cargarEstilos(): Estilo[] {
   if (!fs.existsSync(ESTILOS_DIR)) return [];
   return fs.readdirSync(ESTILOS_DIR, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && fs.existsSync(path.join(ESTILOS_DIR, d.name, 'estilo.json')))
+    .filter((d) => fs.existsSync(path.join(ESTILOS_DIR, d.name, 'estilo.json')))
     .map((d) => {
       const dir = path.join(ESTILOS_DIR, d.name);
       try {

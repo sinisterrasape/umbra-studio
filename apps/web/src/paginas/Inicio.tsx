@@ -21,7 +21,21 @@ function TarjetaEstilo({ e }: { e: EstiloResumen }) {
   );
 }
 
-/** Galería de estilos. Los de un grupo se abren desde su tarjeta (#/grupo/<id>), que es esta misma página con «grupoId». */
+function TarjetaGrupo({ g, n }: { g: Grupo; n: number }) {
+  return (
+    <a className="tarjeta" href={`#/grupo/${encodeURIComponent(g.id)}`}>
+      <img src={`/api/grupos/${encodeURIComponent(g.id)}/miniatura`} alt="" onError={(ev) => ((ev.target as HTMLImageElement).style.visibility = 'hidden')} />
+      <div className="cuerpo">
+        <h3>{g.nombre}</h3>
+        <p className="suave">{g.descripcion}</p>
+        <p className="fases-mini">{n} {n === 1 ? 'estilo' : 'estilos'} →</p>
+      </div>
+    </a>
+  );
+}
+
+/** Galería de estilos: arriba los originales de Umbra y debajo las categorías de la biblioteca (solo las que ya tienen estilos).
+ * Los de un grupo se abren desde su tarjeta (#/grupo/<id>), que es esta misma página con «grupoId». */
 export function Inicio({ grupoId }: { grupoId?: string }) {
   const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [estilos, setEstilos] = useState<EstiloResumen[] | null>(null);
@@ -38,6 +52,7 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
   const conocido = (e: EstiloResumen) => grupos.some((g) => g.id === e.grupo);
   const visibles = (estilos ?? []).filter((e) => (grupoId ? e.grupo === grupoId : !conocido(e)));
   const tarjetasGrupo = grupoId ? [] : grupos.map((g) => ({ g, n: (estilos ?? []).filter((e) => e.grupo === g.id).length })).filter((x) => x.n > 0);
+  const originales = tarjetasGrupo.filter((x) => !x.g.categoria), categorias = tarjetasGrupo.filter((x) => x.g.categoria);
   const deEsteGrupo = new Set(visibles.map((e) => e.id));
   const partidas = grupoId ? proyectos.filter((p) => deEsteGrupo.has(p.estilo)) : proyectos;
   return (
@@ -49,21 +64,20 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
         {grupo && <p className="suave">{grupo.descripcion}</p>}
         {error && <p className="error">{error}</p>}
         {!estilos ? <p>Cargando…</p> : (
+          <>
+          {categorias.length > 0 && <h2>Originales de Umbra</h2>}
           <div className="galeria">
             {visibles.map((e) => <TarjetaEstilo key={e.id} e={e} />)}
-            {tarjetasGrupo.map(({ g, n }) => (
-              <a key={g.id} className="tarjeta" href={`#/grupo/${encodeURIComponent(g.id)}`}>
-                <img src={`/api/grupos/${encodeURIComponent(g.id)}/miniatura`} alt="" onError={(ev) => ((ev.target as HTMLImageElement).style.visibility = 'hidden')} />
-                <div className="cuerpo">
-                  <h3>{g.nombre}</h3>
-                  <p className="suave">{g.descripcion}</p>
-                  <p className="fases-mini">{n} {n === 1 ? 'estilo' : 'estilos'} →</p>
-                </div>
-              </a>
-            ))}
+            {originales.map(({ g, n }) => <TarjetaGrupo key={g.id} g={g} n={n} />)}
             {grupoId && visibles.length === 0 && <p className="suave">Este grupo no tiene estilos.</p>}
             {estilos.length === 0 && <p className="suave">No hay estilos en la carpeta <code>estilos/</code>.</p>}
           </div>
+          {categorias.length > 0 && <>
+            <h2>Categorías</h2>
+            <p className="suave">Elige una categoría y, dentro, el estilo.</p>
+            <div className="galeria">{categorias.map(({ g, n }) => <TarjetaGrupo key={g.id} g={g} n={n} />)}</div>
+          </>}
+          </>
         )}
       </section>
       <section>

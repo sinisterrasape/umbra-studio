@@ -11,6 +11,8 @@
     "@hono/node-server": "^2.1.11",
     "better-sqlite3": "^13.2.0",
     "hono": "^4.13.23",
+    "playwright-core": "^1.63.0",
+    "three": "^0.170.0",
     "tsx": "^4.23.15"
   },
   "devDependencies": {

@@ -92,7 +92,11 @@ export interface OpcionesEntrega {
   extras: Record<string, Extra>;
   /** Opciones propias del estilo (estilo.json → «opciones»), por id. */
   estilo?: Record<string, string | number>;
+  /** Lo que el usuario escribe con sus palabras (tono, colores, qué evitar…). Vale para todos los estilos y fases. */
+  recomendaciones?: string;
 }
+/** Longitud máxima de las recomendaciones. */
+export const MAX_RECOMENDACIONES = 3000;
 
 /**
  * Campo propio de un estilo: una selección entre valores, un número (p. ej. la duración en minutos) o un reparto
@@ -175,6 +179,9 @@ export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, esti
   // Sin la lista de campos (p. ej. al leer de la base de datos) se conservan los valores ya validados al guardar.
   const propios = estilo?.campos?.length ? valoresEstilo(base.estilo, estilo.campos) : base.estilo && Object.keys(base.estilo).length ? { ...base.estilo } : undefined;
   if (propios) r.estilo = propios;
+  const notas = typeof base.recomendaciones === 'string' ? base.recomendaciones.trim() : '';
+  if (notas.length > MAX_RECOMENDACIONES) throw new Error(`Las recomendaciones son demasiado largas (máximo ${MAX_RECOMENDACIONES} caracteres)`);
+  if (notas) r.recomendaciones = notas;
   return r;
 }
 
@@ -222,6 +229,7 @@ export function archivoOpciones(o: OpcionesEntrega) {
     formatos: { horizontal: o.horizontal, vertical: o.vertical },
     idiomas,
     estilo: o.estilo ?? {},
+    ...(o.recomendaciones ? { recomendaciones: o.recomendaciones } : {}),
   };
 }
 
@@ -258,8 +266,9 @@ export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): stri
   const voz = vozDe(o.voz, o.idioma)!;
   const formatos = [o.horizontal && 'vídeo largo horizontal 16:9', o.vertical && 'Short vertical 9:16'].filter(Boolean) as string[];
   const propias = (estilo?.campos ?? []).map((c) => `- ${c.titulo}: ${textoValor(c, o.estilo?.[c.id])}${totalDe(c, o) ? ` → ${totalDe(c, o)} ${c.total!.nombre} en total` : ''} (umbra_opciones.json → estilo.${c.id} = ${JSON.stringify(o.estilo?.[c.id] ?? null)}).`);
+  const notas = o.recomendaciones ? [`- Recomendaciones del usuario para este vídeo, con sus palabras. Síguelas en todo lo que toque a esta fase, por encima de los gustos del estilo (no cambian los formatos, idiomas ni opciones de arriba):\n${o.recomendaciones.split('\n').map((l) => `  > ${l}`).join('\n')}`] : [];
   if (estilo?.narrador === false) {
-    return [`- Formatos a fabricar: ${lista(formatos)}.`, '- Sin narrador: no hay voz, doblajes ni subtítulos.', ...propias,
+    return [`- Formatos a fabricar: ${lista(formatos)}.`, '- Sin narrador: no hay voz, doblajes ni subtítulos.', ...propias, ...notas,
       '- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts del estilo.'].join('\n');
   }
   const lineas = [
@@ -275,7 +284,7 @@ export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): stri
       lineas.push(`  - ${idioma(c)!.nombre} (${c}): ${lista(lleva)}.`);
     }
   }
-  lineas.push(...propias);
+  lineas.push(...propias, ...notas);
   lineas.push('- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts de entrega.');
   return lineas.join('\n');
 }

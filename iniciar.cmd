@@ -23,7 +23,7 @@ if errorlevel 1 (
   pause >nul
   exit /b 1
 )
-if not exist node_modules call npm install
+if not exist node_modules\playwright-core call npm install
 start "" /b node apps\server\scripts\abrir-navegador.mjs
 call npm start
 echo.

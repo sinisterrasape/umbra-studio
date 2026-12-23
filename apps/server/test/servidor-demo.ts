@@ -41,8 +41,17 @@ fs.writeFileSync(path.join(bucle, 'estilo.json'), JSON.stringify({
     prueba: { titulo: 'Prueba 1 min', local: [render], recurso: 'cpu', entregables: ['out/prueba.mp4'] },
   },
 }, null, 2));
+// Galería completa: los dos de prueba y los estilos reales, por enlace (nada se copia ni se modifica).
+const reales = path.join(dir, '../../../estilos'), galeria = path.join(tmp, 'galeria');
+fs.mkdirSync(galeria, { recursive: true });
+fs.mkdirSync(path.join(tmp, 'datos'), { recursive: true });
+const enlazar = (de: string, a: string) => { if (fs.existsSync(de) && !fs.existsSync(a)) fs.symlinkSync(path.resolve(de), a, 'junction'); };
+for (const d of fs.readdirSync(reales, { withFileTypes: true })) if (d.isDirectory()) enlazar(path.join(reales, d.name), path.join(galeria, d.name));
+for (const d of ['demo', 'demo-bucle']) enlazar(path.join(tmp, 'estilos', d), path.join(galeria, d));
+enlazar(path.join(dir, '../../../datos/skills'), path.join(tmp, 'datos/skills'));
+fs.copyFileSync(path.join(reales, 'grupos.json'), path.join(galeria, 'grupos.json'));
 Object.assign(process.env, {
-  PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'),
+  PLATAFORMA_ESTILOS: galeria, PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'),
   PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_PORT: '4318',
 });
 await import('../src/index.js');

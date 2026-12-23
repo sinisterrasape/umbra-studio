@@ -36,11 +36,22 @@ def medir(f):
 
 
 # ---------- preparar ----------
+def preparar_web(estilo):
+    comun = estilo.parent / '_comun/biblioteca'; scripts = os.environ.get('UMBRA_SCRIPTS'); raiz = Path(scripts).parents[2] if scripts else estilo.parents[1]
+    if not (raiz / 'node_modules/playwright-core').exists(): fallo('faltan librerías de Umbra: cierra Umbra y ábrela con iniciar.cmd, o ejecuta «npm install» en su carpeta')
+    shutil.copytree(comun / 'web', MOTOR / 'web', dirs_exist_ok=True); shutil.copy2(comun / 'kit.py', MOTOR); shutil.copy2(comun / 'LICENCIA-MIT.txt', MOTOR / 'web')
+    for f in ('estilo.js', 'estilo.css'): shutil.copy2(estilo / f, MOTOR / 'web')
+    for f in ('ESTILO.md', 'ejemplo_escenas.js'): shutil.copy2(estilo / f, TRABAJO)
+    guardar('motor/config.json', {**config(), 'raiz': str(raiz)})
+
+
 def preparar(o):
     estilo = Path(o.estilo).resolve(); datos = Path(os.environ['STICKMAN_DATOS']); sk = datos / 'skills/stickman/directing-stickman-videos'
     if not (sk / 'SKILL.md').exists(): fallo('falta la skill: python scripts/instalar_stickman.py')
     guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name, 'fps': json.loads((estilo / 'estilo.json').read_text(encoding='utf8')).get('fps', 30)})
-    for f in ('kit.py', 'ESTILO.md', 'ejemplo_escenas.py'): shutil.copy2(estilo / f, (MOTOR if f == 'kit.py' else TRABAJO) / f)
+    if (estilo / 'estilo.js').exists(): preparar_web(estilo)      # estilos de la biblioteca: se dibujan en el navegador
+    else:
+        for f in ('kit.py', 'ESTILO.md', 'ejemplo_escenas.py'): shutil.copy2(estilo / f, (MOTOR if f == 'kit.py' else TRABAJO) / f)
     if (estilo / 'mundo.py').exists():      # estilo con personajes 3D
         import estudio3d
         estudio3d.comprobar(); shutil.copy2(estilo / 'mundo.py', MOTOR)
@@ -208,9 +219,9 @@ def voz(o):
 
 # ---------- imagen ----------
 def cargar_escenas():
-    if not (TRABAJO / 'escenas.py').exists(): fallo('falta escenas.py')
     kit = importlib.import_module('kit')
-    if hasattr(kit, 'Escenas'): return kit, kit.Escenas()      # 3D: escenas.py se ejecuta dentro de Blender
+    if not hasattr(kit, 'filmar') and not (TRABAJO / 'escenas.py').exists(): fallo('falta escenas.py')
+    if hasattr(kit, 'Escenas'): return kit, kit.Escenas()      # biblioteca (escenas.js) y 3D: escenas.py se ejecuta dentro de Blender
     esc = importlib.import_module('escenas')
     if not callable(getattr(esc, 'dibujar', None)): fallo('escenas.py debe definir dibujar(im, t, formato)')
     return kit, esc
@@ -263,8 +274,9 @@ def hoja(o):
     if hasattr(kit, 'rodar'): kit.rodar(f, tam, sorted({round(t * FPS) for t in ts}), revisar=not o.t)
     w = 480 if f == 'horizontal' else 270; h = w * tam[1] // tam[0]; col = (3 if len(ts) <= 12 else 4) if f == 'horizontal' else 6
     out = Image.new('RGB', (col * w, math.ceil(len(ts) / col) * h), 'gray')
+    listas = kit.capturar(f, ts) if hasattr(kit, 'capturar') else None
     for i, t in enumerate(ts):
-        m = fotograma(kit, esc, t, f, tam).resize((w, h), Image.Resampling.LANCZOS); d = ImageDraw.Draw(m)
+        m = (listas[i] if listas else fotograma(kit, esc, t, f, tam)).resize((w, h), Image.Resampling.LANCZOS); d = ImageDraw.Draw(m)
         d.rectangle((0, 0, 52, 13), fill='black'); d.text((3, 1), f'{t:.2f} s', fill='yellow'); out.paste(m, (i % col * w, i // col * h))
     d = TRABAJO / 'revision'; d.mkdir(exist_ok=True); out.save(d / f'hoja_{f}.png'); print(f'revision/hoja_{f}.png')
     for x in (kit.avisos(f) if hasattr(kit, 'avisos') else []): print('AVISO:', x)
@@ -286,7 +298,7 @@ def musica_de(esc, f): m = getattr(esc, 'MUSICA', None); return m.get(f) if m el
 def efectos_de(esc, f): e = getattr(esc, 'EFECTOS', {}); return e.get(f, []) if hasattr(e, 'get') else e
 
 
-def ambientes_de(esc, f): a = getattr(esc, 'AMBIENTE', None); return a.get(f) if a else []
+def ambientes_de(esc, f): a = getattr(esc, 'AMBIENTE', None); return (a.get(f) or []) if a else []
 
 
 def pista_efectos(ef, cat, dur, destino):
@@ -342,11 +354,7 @@ def nombre_video(f, calidad): return f"out/{'video' if f == 'horizontal' else 's
 def render(o): hacer_video(o.formato, o.calidad, nombre_video(o.formato, o.calidad))
 
 
-def hacer_video(f, cal, salida):
-    from tiempos import cargar
-    kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); tam = tam_de(f, cal)
-    if hasattr(kit, 'rodar'): kit.rodar(f, tam, range(n), muestras=12 if cal == 'baja' else 20)
-    tmp = TRABAJO / f'out/tmp_{f}_{cal}'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
+def por_tramos(f, cal, n, tmp):
     hilos = max(1, min(8, (os.cpu_count() or 2) // 3)); paso = max(FPS * 2, math.ceil(n / (hilos * 2)))
     tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4')) for a in range(0, n, paso)]; hechos = 0
     try:
@@ -355,6 +363,15 @@ def hacer_video(f, cal, salida):
     except RuntimeError as x: fallo(x)
     lista = tmp / 'lista.txt'; lista.write_text(''.join(f"file '{Path(t[4]).name}'\n" for t in tareas), encoding='utf8')
     ff('-f', 'concat', '-safe', 0, '-i', lista, '-c', 'copy', tmp / 'imagen.mp4')
+
+
+def hacer_video(f, cal, salida):
+    from tiempos import cargar
+    kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); tam = tam_de(f, cal)
+    if hasattr(kit, 'rodar'): kit.rodar(f, tam, range(n), muestras=12 if cal == 'baja' else 20)
+    tmp = TRABAJO / f'out/tmp_{f}_{cal}'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
+    if hasattr(kit, 'filmar'): kit.filmar(f, cal, n, tmp / 'imagen.mp4')
+    else: por_tramos(f, cal, n, tmp)
     pista = TRABAJO / f'voz/voz_{f}.wav'; mezclar(f, pista if narrado() else None, tmp / 'sonido.m4a', dur)
     (TRABAJO / salida).parent.mkdir(parents=True, exist_ok=True)
     ff('-i', tmp / 'imagen.mp4', '-i', tmp / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', dur, '-movflags', '+faststart', TRABAJO / salida)
