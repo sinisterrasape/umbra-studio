@@ -36,5 +36,5 @@
   parada «sin sesión» sigue sola al conectar).
 - TikTok: `curl_cffi` instalado; descarga OK (algunos posts, bloqueados por región). Whisper solo de respaldo.
 - Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).
-- Después del MVP: instalador, Tauri. Animatomía: falta su prueba E2E desde Umbra con otro animal.
+- Después del MVP: instalador, Tauri. Animatomía (2026-12-23): prueba E2E del caracol (et_2mySnURY) hecha desde Umbra (3 min) y primer minuto rehecho plano a plano como el original; **pausada** con 6 diferencias anotadas en Obsidian (órganos de rayos X, pájaro desenfocado, huevos/lupa, ensalada, lámina pequeña, caca y lengua sin animar).
 - Sin probar en el PC: el Short de Animatomía en Blender; cambios de la skill (también `gen_voice.py` y `gen_voz.py` con clones) aún no copiados a los repos skill-animatomia / skill-100vs100.
