@@ -92,6 +92,14 @@ export function subtitular(t) {
 }
 
 // ---------- material real (fotos y clips de material/) ----------
+// Un rebote o una curva puede dejar un radio o un corte de degradado un pelo fuera de rango en un solo cuadro: se recorta en vez de parar el vídeo.
+for (const C of [globalThis.CanvasRenderingContext2D, globalThis.OffscreenCanvasRenderingContext2D].filter(Boolean)) {
+  const p = C.prototype, { createRadialGradient: g, arc: a, ellipse: e } = p, m = (r) => Math.max(0, r);
+  p.createRadialGradient = function (x, y, r, X, Y, S) { return g.call(this, x, y, m(r), X, Y, m(S)); };
+  p.arc = function (x, y, r, ...o) { return a.call(this, x, y, m(r), ...o); };
+  p.ellipse = function (x, y, r, s, ...o) { return e.call(this, x, y, m(r), m(s), ...o); };
+}
+{ const p = CanvasGradient.prototype, c = p.addColorStop; p.addColorStop = function (k, q) { return c.call(this, Math.min(1, Math.max(0, k)), q); }; }
 export const MATERIAL = D.material ?? {};
 const FOTOS = new Map(), PIDE = new Map();
 /** Imagen ya cargada de material/ (o null la primera vez: el motor la carga y repite el cuadro). seg = segundo del clip. */

@@ -1,6 +1,6 @@
 // Ejemplo del API (copia la forma, no la historia): el jugador que nadie marcó.
 import { K, T, W, anillo, back, balon, campo, congelado, eio, elige, jugadores, lerp, luz, marcador, nota, pase, seg, tele, texto } from 'estilo';
-export const EFECTOS = [[T[0].inicio + .1, 'papel', .4], [T[1].inicio, 'clic', .6], [T[2].inicio + .2, 'tic', .5], [T[3].inicio + .8, 'pop', .6]];
+export const EFECTOS = [[T[0].inicio + .1, 'papel', .4], [T[1].inicio, 'clic', .6], [T[2].inicio + .2, 'engrane', .5], [T[3].inicio + .8, 'pluma', .6]];
 export function dibujar(t) {
   const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), v = seg(t, a, b), g = seg(t, d, d + 1.2), z = eio(seg(t, b, b + 1)); tele({ x: lerp(76, elige(86, 89), z) + g * elige(3, 4), y: lerp(34, elige(33, 33), z), z: lerp(elige(52, 40), elige(39, 33), z), incl: elige(.52, .72) });
   const q = eio(v), J = [[70 + q * 6, 40, 'rojo', 8], [80 + q * 3, 20 + q * 2, 'rojo', 7], [84 + q * 4, 52 - q * 3, 'rojo', 11], [84 + q * 2 + g * 6, 30 + g * 3, 'rojo', 9], [79 + q * 2, 38, 'claro', 5], [86 + q * 2, 23 + q, 'claro', 4], [90, 47 - q * 2, 'claro', 3], [88 + q, 38, 'claro', 2], [103 - g * 1.5, 34 + g * 1.4, 'claro', 1]].map(([x, y, equipo, n]) => ({ x, y, equipo, n, corre: t < b || (t > d && (n === 9 || n === 1)), pose: t > d + 1.4 && equipo === 'rojo' ? 'celebra' : undefined, giro: equipo === 'rojo' ? 1 : -1 })), N = J[3];

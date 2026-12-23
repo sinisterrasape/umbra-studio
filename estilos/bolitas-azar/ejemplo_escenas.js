@@ -1,6 +1,6 @@
 // Ejemplo del API (copia la forma, no la historia): por qué el azar dibuja siempre la misma montaña.
 import { E, SU, T, W, bolita, eio, elige, fondo, forma, hash, linea, seg, tablero, texto, titulo } from 'estilo';
-export const EFECTOS = [[T[0].inicio + .2, 'pop', .4], [T[1].inicio + .2, 'tic', .4], [T[2].inicio + .2, 'papel', .3], [T[3].inicio + .2, 'pop', .5]];
+export const EFECTOS = [[T[0].inicio + .2, 'pluma', .4], [T[1].inicio + .2, 'engrane', .4], [T[2].inicio + .2, 'papel', .3], [T[3].inicio + .2, 'pluma', .5]];
 let G = null;
 export function dibujar(t) {
   const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio); fondo(); G ??= tablero({ x: W / 2, y: elige(110, 420), ancho: elige(1000, 960), filas: 9, suelo: elige(890, 1230), n: 340, r: 10, altoClavos: elige(330, 340) });

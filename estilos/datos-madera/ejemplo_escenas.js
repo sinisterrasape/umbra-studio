@@ -1,6 +1,6 @@
 // Ejemplo del API (copia la forma, no la historia): cuánto duerme cada animal, en bloques de madera.
 import { M, T, W, bloque, disco, eio, elige, en, lerp, mesa, pila, seg, texto, titulo, veta } from 'estilo';
-export const EFECTOS = [[T[0].inicio + .2, 'papel', .4], [T[1].inicio + .2, 'tic', .5], [T[2].inicio + .2, 'tic', .5], [T[3].inicio + .2, 'clic', .4]];
+export const EFECTOS = [[T[0].inicio + .2, 'papel', .4], [T[1].inicio + .2, 'engrane', .5], [T[2].inicio + .2, 'engrane', .5], [T[3].inicio + .2, 'clic', .4]];
 export function dibujar(t) {
   const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), D = [['Murciélago', 20, 'morado'], ['Gato', 13, 'naranja'], ['Persona', 8, 'azul'], ['Jirafa', 4, 'amarillo']], q = eio(seg(t, b - .2, b + 1)), z = eio(seg(t, d - .2, d + 1)); let p = null; const NOM = [];
   M.fotograma(() => {
