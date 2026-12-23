@@ -1,0 +1,30 @@
+// Diorama pop: maqueta de colores planos y vivos con contorno de tinta, puntos, zigzags y formas de los ochenta.
+import { TAU, back, clamp, elige, hash } from './base.js';
+import { paso } from './gpu.js';
+import { E, LIN, R, SU, taller } from './taller.js';
+import { maqueta } from './maqueta.js';
+export * from './base.js';
+export * from './taller.js';
+export * from './maqueta.js';
+export const K = taller({
+  pal: { papel: '#fff6e6', tinta: '#221c30', claro: '#ffffff', oscuro: '#221c30', rojo: '#ff5a5f', naranja: '#ff9d3c', amarillo: '#ffd23c', verde: '#2fc4a0', azul: '#4a8cff', morado: '#8a5cf0', rosa: '#ff8ac0', marron: '#c88a5a', gris: '#d8d4e4', piel: '#ffcaa0', pelo: '#3a2440' },
+  ancho: 6, borde: 'tinta', mano: 0, relleno: 'plano', trazo: 'plano', volumen: false, fuente: 'Fredoka, "Segoe UI", sans-serif', titulo: 'Righteous, Fredoka, sans-serif', peso: 700,
+});
+export const { forma, linea, en, recorta, camara, capa, pantalla, nitido, texto, mide, objeto, persona, flecha, globo, transicion, color, PAL, cam } = K;
+export const empezar = K.empezar, acabar = K.acabar;
+export const M = maqueta(K, { cielo: '#fff6e6', contorno: '#221c30', grosor: 2.2, sol: { de: [-7, 12, 5], color: '#ffffff', fuerza: 1.9 }, relleno: ['#ffffff', '#ffffff', 1.75], reflejos: false, radio: 26 });
+/** Estampado para suelos y paredes: estampa(w, h, 'puntos' | 'zigzag' | 'rayas' | 'garabato' | 'cuadros', color). Úsalo dentro de M.lamina. */
+export function estampa(w, h, n, col = 'tinta', fondo = null) { if (fondo) K.forma(R(0, 0, w, h), fondo, { borde: false }); const s = 56; if (n === 'rayas') for (let i = -h / s; i < w / s; i++) K.linea(LIN([i * s, h], [i * s + h, 0]), { w: 14, color: col }); else for (let i = 0; i <= w / s; i++) for (let j = 0; j <= h / s; j++) { const x = i * s + (j % 2) * s / 2, y = j * s; if (n === 'puntos') K.forma(E(x, y, 9), col, { borde: false }); else if (n === 'cuadros') { if ((i + j) % 2) K.forma(R(i * s, j * s, s, s), col, { borde: false }); } else if (hash(i * 7 + j * 3) > .62) K.en(x, y, { giro: hash(i + j * 9) * 180 }, () => K.linea(n === 'zigzag' ? LIN([-24, 8], [-10, -8], [4, 8], [18, -8]) : SU([[-22, 0], [-8, -12], [6, 8], [22, -4]]), { w: 7, color: col })); } }
+/** Peana redonda o cuadrada con canto de color y estampado. */
+export function peana(w, d, col = 'verde', o = {}) { M.redonda(0, -1.2, 0, w + .5, .6, d + .5, o.canto ?? 'morado', { radio: .02 }); M.redonda(0, -.6, 0, w, .6, d, col, { radio: .02 }); if (o.estampa) M.lamina('peana', 0, .015, 0, w * .985, d * .985, (a, b) => estampa(a, b, o.estampa, o.colorEstampa ?? 'claro', col), { gx: -90, pie: false, px: 1400, clave: o.estampa, sombra: false }); }
+/** Edificio pop: casa(x, z, w, h, d, { color, techo: 'plano' | 'pico' | 'arco', colorTecho, giro, u, rotulo }). */
+export function casa(x, z, w, h, d, o = {}) { const u = o.u ?? 1; if (u <= 0) return; M.en(x, 0, z, { giro: o.giro, escala: back(clamp(u)) }, () => { M.caja(0, 0, 0, w, h, d, o.color ?? 'rosa'); const t = o.techo ?? 'pico', c = o.colorTecho ?? 'azul'; if (t === 'pico') M.tejado(0, h, 0, w * 1.16, h * .42, d * 1.1, c); else if (t === 'arco') M.cilindro(0, h, d / 2 + .08, w, d + .16, w, c, { gx: -90 }); else M.caja(0, h, 0, w * 1.08, .22, d * 1.08, c); const n = Math.max(1, Math.round(w / .95)), m = Math.max(1, Math.round(h / 1.3)); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) if (!(j === 0 && i === (n >> 1))) M.caja(-w / 2 + (i + .5) * w / n, .4 + j * h / m, d / 2, .4, .56, .08, 'amarillo'); M.caja(-w / 2 + ((n >> 1) + .5) * w / n, 0, d / 2, .46, .8, .1, 'tinta'); for (let j = 0; j < m; j++) M.caja(w / 2, .4 + j * h / m, 0, .08, .56, .5, 'amarillo'); if (o.rotulo) { M.caja(0, h * .98, d / 2 + .25, w * .94, .6, .12, 'claro'); M.lamina(`ro_${o.rotulo}`, 0, h * .98, d / 2 + .33, w * .9, .56, (a, b) => K.texto(o.rotulo, a / 2, b * .76, Math.min(b * .8, a * .92 / K.mide(o.rotulo, 1, { titulo: true })), { titulo: true, align: 'center' }), { px: 420, clave: 1, sombra: false, suave: true }); } }); }
+/** Árbol de bola, cono o cubos. */
+export const arbol = (x, z, h = 2, col = 'verde', tipo = 'bola', u = 1) => { if (u > 0) M.en(x, 0, z, { escala: back(clamp(u)) }, () => { M.cilindro(0, 0, 0, .16, h * .5, .16, 'marron'); if (tipo === 'cono') M.cono(0, h * .3, 0, h * .55, h * .8, h * .55, col); else if (tipo === 'cubos') { M.caja(0, h * .4, 0, h * .5, h * .34, h * .5, col); M.caja(0, h * .74, 0, h * .32, h * .26, h * .32, col); } else M.esfera(0, h * .72, 0, h * .66, h * .66, h * .66, col); }); };
+/** Formas flotantes de los ochenta alrededor. */
+export const formas = (r = 8, y = 4) => { for (let i = 0; i < 9; i++) { const a = i * TAU / 9 + K.t * .12, x = Math.cos(a) * r, z = Math.sin(a) * r, yy = y + Math.sin(K.t + i) * .4 + hash(i) * 2, c = ['rojo', 'amarillo', 'azul', 'rosa', 'morado'][i % 5], g = { giro: K.t * 30 + i * 40, gx: 30 }; if (i % 4 === 0) M.aro(x, yy, z, 1.2, 1.2, 1.2, c, g); else if (i % 4 === 1) M.piramide(x, yy, z, .8, .9, .8, c, g); else if (i % 4 === 2) M.esfera(x, yy, z, .7, .7, .7, c); else M.barra([x - .5, yy, z], [x + .5, yy + .5, z], .22, c); } };
+export const agua = (tr, x, z, o = {}) => M.placa(o.id ?? 'agua', tr, .06, o.color ?? 'azul', x, .04, z, { gx: -90 });
+/** Coche pop en marcha por una recta o curva. */
+export const coche = (x, z, giro, col = 'rojo') => M.en(x, .05, z, { giro }, () => { M.redonda(0, .12, 0, 1.5, .42, .8, col, { radio: .1 }); M.redonda(-.1, .5, 0, .8, .4, .7, 'claro', { radio: .1 }); for (const a of [-.45, .45]) for (const b of [-.4, .4]) M.cilindro(a, .17, b - .06, .34, .12, .34, 'tinta', { gx: 90 }); });
+/** Título con sombra de color y formas. */
+export const rotulo = (s, x, y, size, u, o = {}) => { if (u > 0) K.en(x, y, { escala: back(clamp(u)) * Math.min(1, elige(1740, 990) / K.mide(s, size, { titulo: true })), giro: o.giro ?? -2 }, () => { K.texto(s, size * .1, size * .11, size, { titulo: true, align: 'center', color: o.sombra ?? 'rosa', borde: o.sombra ?? 'rosa', wb: size * .1, libre: true }); K.texto(s, 0, 0, size, { titulo: true, align: 'center', color: o.color ?? 'claro', borde: 'tinta', wb: size * .12 }); }); };

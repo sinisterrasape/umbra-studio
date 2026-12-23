@@ -74,5 +74,19 @@
     "descripcion": "Escritorios, hojas de cálculo, hologramas y presentaciones: tecnología y negocio.",
     "miniatura": "holograma/miniatura.jpg",
     "categoria": true
+  },
+  {
+    "id": "luz",
+    "nombre": "Luz y líneas",
+    "descripcion": "Neón, luciérnagas, circuitos y campos de partículas: ciencia y emoción con luz.",
+    "miniatura": "neon/miniatura.jpg",
+    "categoria": true
+  },
+  {
+    "id": "miniaturas",
+    "nombre": "3D y miniaturas",
+    "descripcion": "Maquetas, islas, bloques y libros que se abren: mundos pequeños en tres dimensiones.",
+    "miniatura": "isla-poligonal/miniatura.jpg",
+    "categoria": true
   }
 ]

@@ -69,7 +69,7 @@ class DofScenePass extends Pass {
   }
   render(renderer, writeBuffer) {
     renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(this.scene, this.camera);
-    if (this.ao && this.aoAmt > 0) this.ao.render(renderer, null, null);
+    if (this.ao && this.aoAmt > 0) { const f = this.scene.background; this.scene.background = null; this.ao.render(renderer, null, null); this.scene.background = f; } // el fondo es un plano de 2 × 2 que, sin quitarlo, deja su sombra en el origen
     const u = this.coc.material.uniforms;
     u.tColor.value = this.rt.texture; u.tDepth.value = this.rt.depthTexture; u.focus.value = this.focus; u.aper.value = this.aper * this.s; u.maxCoc.value = this.maxCoc * this.s;
     u.near.value = this.camera.near; u.far.value = this.camera.far;

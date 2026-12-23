@@ -1,0 +1,11 @@
+// Ejemplo del API (copia la forma, no la historia): por qué brillan las luciérnagas.
+import { E, H, K, SU, T, W, cambia, elige, en, forma, junta, linea, noche, nube, objeto, palabra, persona, seg } from 'estilo';
+export const EFECTOS = [[T[0].inicio + .3, 'papel', .3], [T[1].inicio, 'papel', .3], [T[2].inicio, 'papel', .3], [T[3].inicio + .2, 'papel', .3]];
+export function dibujar(t) {
+  const [a, b, c, d] = [0, 1, 2, 3].map((i) => T[i].inicio), y = elige(900, 1330), cx = elige(1370, 540); noche(y);
+  const bicho = nube('bicho', () => en(cx, elige(520, 760), {}, () => { const s = elige(1, 1.05); en(0, 0, { escala: s, giro: -20 }, () => { forma(E(150, 0, 170, 80), 'amarillo'); forma(E(-20, 0, 90, 74), 'naranja'); forma(E(-130, 0, 52), 'rojo'); linea(SU([[-160, -30], [-210, -90], [-270, -100]]), { w: 9 }); linea(SU([[-165, -10], [-240, -30], [-290, -10]]), { w: 9 }); forma(SU([[0, -30], [60, -220], [230, -230], [120, -50]], true), 'azul'); forma(SU([[30, -40], [160, -160], [340, -130], [180, -30]], true), 'azul'); }); }), 8), cora = nube('cora', () => { objeto('corazon', cx, elige(730, 960), elige(440, 480), { color: 'rosa' }); }, 9);
+  if (t < b) { junta(bicho, seg(t, a, a + 1.8)); palabra('Pequeña luz', elige(520, 540), elige(420, 330), elige(150, 140), seg(t, a + .4, a + 1.9)); }
+  else if (t < c) { junta(bicho, 1); const f = .5 + .5 * Math.sin((t - b) * 5), g = K.c.createRadialGradient(cx + elige(140, 150), elige(470, 710), 0, cx + 140, elige(470, 710), 330); g.addColorStop(0, `rgba(255,224,138,${.5 * f})`); g.addColorStop(1, 'rgba(255,224,138,0)'); K.c.fillStyle = g; K.c.fillRect(0, 0, W, H); palabra('luz fría', elige(520, 540), elige(430, 330), elige(190, 180), seg(t, b + .2, b + 1.3), { color: 'verde' }); }
+  else if (t < d) { cambia(bicho, cora, seg(t, c + .1, c + 1.8)); palabra('un mensaje', elige(520, 540), elige(430, 330), elige(150, 150), seg(t, c + .6, c + 1.8), { color: 'rosa' }); }
+  else { const n = nube('nina', () => persona(elige(960, 540), y + 6, elige(330, 380), { pose: 'celebra', ropa: 'naranja', pantalon: 'azul', zapatos: 'claro', pelo: 'largo', colorPelo: 'marron' }), 5); junta(n, 1, { r: 2.2, baila: .4 }); junta(cora, 1, { salida: seg(t, d, d + 1.6) }); palabra('Aquí estoy', W / 2, elige(330, 480), elige(210, 190), seg(t, d + .3, d + 1.6)); }
+}
