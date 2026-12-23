@@ -4,10 +4,10 @@ Cola de vídeos, decisiones del dueño del PC y vídeos descargables. Todo en pl
 D1 (base de datos), R2 (vídeos, 10 GB) y Access (entrada con código al correo).
 
 - **El PC llama a la web, nunca al revés**: `apps/server/src/nube/conector.ts` pregunta cada 10 s. Sin `datos/nube.json`, Umbra funciona como siempre.
-- **Lo de otras personas no se procesa**: se guarda con `propia = 0` y `/api/nodo/sync` solo entrega lo que tiene `propia = 1`. No quitar esta barrera sin que cada uno use su propio Claude y el render esté aislado.
-- **Entrada**: Access filtra y el Worker vuelve a comprobar su firma. El PC necesita además un token de servicio y `NODO_CLAVE`. Sin configurar, responde 503 a todos.
+- **Cada vídeo lo hace el PC de quien lo pidió, con su Claude**. El dueño aprueba o anula lo de los demás; al aprobarlo, `src/envio.ts` crea la orden. `/api/nodo/*` solo deja a cada PC ver y cambiar lo de su dueño (`MIAS`): no quitar esa barrera, el Claude de una persona no puede atender a otra.
+- **Entrada**: Access filtra y el Worker vuelve a comprobar su firma. Los PC necesitan además un token de servicio y su propia clave (la del dueño, `NODO_CLAVE`; las demás, guardadas como huella en `equipos`). Sin configurar, responde 503 a todos.
 - **Desde la web** solo valen ideas y links https de YouTube, Instagram, Facebook o TikTok. Lo comprueban la web y el PC.
-- **Espacio**: se reserva antes de subir (máximo 9,8 de 10 GB). Los vídeos se borran a los 3 días; los originales siguen en el PC. El ZIP de entrega no se sube.
+- **Espacio**: se reserva antes de subir (máximo 9,8 de 10 GB). Los vídeos se borran a los 3 días; los originales siguen en el PC. Al terminar se sube el ZIP de entrega y se conserva la vista previa.
 
 ## Probar en local
 
@@ -27,5 +27,6 @@ En `apps/server`: `npx tsx test/nube.test.ts`.
 
 - **Dar o quitar entrada a alguien:** Cloudflare → Zero Trust → Controles de Access → Políticas → «Umbra: personas».
 - **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.
+- **PC de los conocidos:** un segundo token de servicio en la misma política y `node conectar.mjs conocidos`. Cada persona crea su código en «Mi PC» y lo pega en Umbra → Ajustes. Para echar a alguien: quitar su correo en Access y desconectar su PC en la web.
 - **Desconectar este PC:** borrar `datos/nube.json` y el token de servicio.
-- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO` y `ACCESO_AUD`.
+- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID` y `CONOCIDOS_ACCESO_SECRETO`.
