@@ -6,7 +6,7 @@ import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
 import { cuenta, exigirActivo, usuarios } from './usuarios';
-import { ahora, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
+import { ahora, encendido, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
 
 const MAX_PENDIENTES = 5;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
@@ -51,7 +51,6 @@ const publica = (s: Solicitud, u: Usuario) => {
   const { opciones, documento, origen, propia, ...r } = s;
   return { ...r, detalle: s.detalle ? JSON.parse(s.detalle) : null, mia: s.correo === u.correo, sin_espacio: !!s.sin_espacio };
 };
-const encendido = (visto: string | null | undefined) => !!visto && Date.now() - Date.parse(visto) < 45_000;
 const archivoPublico = ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado, caduca }: Archivo) => ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado, caduca });
 
 app.get('/estado', async (c) => {

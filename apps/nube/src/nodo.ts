@@ -4,13 +4,15 @@ import { avisar, avisosDe } from './avisos';
 import { archivosDe, borrarArchivo, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
 import { enviar } from './envio';
 import { exigirNodo } from './identidad';
-import { ahora, Fallo, type Archivo, type Entorno, type Orden, type Solicitud } from './tipos';
+import { ahora, encendido, Fallo, type Archivo, type Entorno, type Orden, type Solicitud } from './tipos';
+import { listaDe } from './usuarios';
 
 export const nodo = new Hono<{ Bindings: Entorno; Variables: { correo: string } }>();
 nodo.use('*', async (c, next) => { c.set('correo', await exigirNodo(c.env, c.req.raw)); await next(); });
 
 // La barrera: cada PC solo ve y cambia lo que pidió su propio dueño. Nada de una persona llega a la IA de otra.
 const MIAS = 'SELECT id FROM solicitudes WHERE propia = 1 AND correo = ?';
+const esDueno = (env: Entorno, correo: string) => correo === env.ADMIN_CORREO?.trim().toLowerCase();
 async function subidaMia(env: Entorno, correo: string, id: string) {
   const a = await env.DB.prepare(`SELECT * FROM archivos WHERE id = ? AND estado = 'subiendo' AND solicitud IN (${MIAS})`).bind(id, correo).first<Archivo>();
   if (!a) throw new Fallo(404, 'Esa subida ya no existe');
@@ -51,7 +53,9 @@ nodo.post('/sync', async (c) => {
   const { results } = await db.prepare(`UPDATE ordenes SET estado = 'entregada' WHERE estado IN ('pendiente', 'entregada')
     AND solicitud IN (${MIAS}) RETURNING id, solicitud, tipo, datos`).bind(yo).all<Orden>();
   const huella = await db.prepare('SELECT huella FROM equipos WHERE correo = ?').bind(yo).first('huella');
-  return c.json({ ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, libre: (await espacio(c.env)).libre });
+  // Solo el PC del dueño sabe que lo es y cuánta gente espera respuesta.
+  const esperan = esDueno(c.env, yo) ? Number(await db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'").first('n')) : undefined;
+  return c.json({ esperan, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, libre: (await espacio(c.env)).libre });
 });
 
 nodo.put('/catalogo', async (c) => {
@@ -59,6 +63,20 @@ nodo.put('/catalogo', async (c) => {
   const texto = JSON.stringify(b.catalogo);
   if (texto.length > 1_500_000) throw new Fallo(413, 'El catálogo es demasiado grande');
   await c.env.DB.prepare('UPDATE equipos SET catalogo = ?, huella = ? WHERE correo = ?').bind(texto, b.huella, c.get('correo')).run();
+  return c.json({ ok: true });
+});
+
+/**
+ * El dueño ve a las personas en el Umbra de su PC y contesta las solicitudes. Ese PC no pide código, así que quitar el
+ * acceso, eliminar cuentas o desconectar ordenadores solo se puede en la web, con su sesión.
+ */
+nodo.use('/personas/*', async (c, next) => { if (!esDueno(c.env, c.get('correo'))) throw new Fallo(404, 'No existe'); await next(); });
+nodo.get('/personas', async (c) => c.json((await listaDe(c.env, c.get('correo'))).map((p) => ({ ...p, encendido: encendido(p.pc) }))));
+nodo.put('/personas/:correo', async (c) => {
+  const { estado } = await c.req.json<{ estado?: string }>();
+  if (estado !== 'activo' && estado !== 'bloqueado') throw new Fallo(400, 'Estado no válido');
+  const r = await c.env.DB.prepare("UPDATE usuarios SET estado = ?, decidido = ? WHERE correo = ? AND estado = 'pendiente'").bind(estado, ahora(), c.req.param('correo').toLowerCase()).run();
+  if (!r.meta.changes) throw new Fallo(409, 'Esa solicitud ya estaba contestada');
   return c.json({ ok: true });
 });
 

@@ -181,6 +181,8 @@ export class Conector {
   private enviados = new Map<string, string>();
   private subiendo = false;
   ultimoError = '';
+  /** Cuántas personas esperan respuesta. Solo lo recibe el PC del dueño de la web; en los demás es null. */
+  esperan: number | null = null;
   private reloj?: NodeJS.Timeout;
   private parado = false;
   constructor(readonly c: ConfigNube) {
@@ -211,7 +213,8 @@ export class Conector {
     const solicitudes = (db.prepare('SELECT solicitud FROM nube_solicitudes').all() as { solicitud: string }[]).map((x) => x.solicitud);
     const cambiados = solicitudes.map((s) => { const estado = estadoDe(s); return { estado, h: huellaDe(estado) }; }).filter((x) => this.enviados.get(x.estado.solicitud) !== x.h).slice(0, 20);
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
-    const r = await this.pedir<{ ordenes: Orden[]; pedirCatalogo: boolean; libre: number }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados });
+    const r = await this.pedir<{ ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados });
+    this.esperan = r.esperan ?? null;
     for (const x of cambiados) {
       if (x.estado.estado === 'borrada') for (const t of ['nube_solicitudes', 'nube_archivos', 'nube_pedidos']) db.prepare(`DELETE FROM ${t} WHERE solicitud = ?`).run(x.estado.solicitud);
       else this.enviados.set(x.estado.solicitud, x.h);
@@ -224,6 +227,12 @@ export class Conector {
       void this.subirTodo(solicitudes, r.libre).catch((e) => this.fallo(e)).finally(() => { this.subiendo = false; });
     }
     return r.ordenes.length > 0;
+  }
+
+  personas() { return this.pedir<unknown[]>('GET', '/personas'); }
+  async contestar(correo: string, estado: unknown) {
+    await this.pedir('PUT', `/personas/${encodeURIComponent(correo)}`, { estado });
+    if (this.esperan) this.esperan--;
   }
 
   private async subirTodo(solicitudes: string[], libre: number) {
@@ -285,7 +294,12 @@ export class Conector {
 let actual: Conector | null = null;
 
 /** Nunca devuelve las claves. */
-export const estadoNube = () => ({ conectado: !!actual, url: actual?.c.url ?? null, error: actual?.ultimoError || null });
+export const estadoNube = () => ({ conectado: !!actual, url: actual?.c.url ?? null, error: actual?.ultimoError || null, esperan: actual?.esperan ?? null });
+/** La conexión, solo si este PC es el del dueño de la web. */
+export function comoDueno() {
+  if (actual?.esperan == null) throw new Error('Solo el administrador de la web puede ver esto');
+  return actual;
+}
 
 /** Prueba el código contra la web y, solo si funciona, lo guarda y sustituye a la conexión anterior. */
 export async function conectar(codigo: string) {

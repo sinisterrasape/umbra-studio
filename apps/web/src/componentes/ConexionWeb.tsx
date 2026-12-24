@@ -1,9 +1,8 @@
 // Ajustes → Web de Umbra: pegar el código de la web para que este PC haga los vídeos que su dueño pide desde ella.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import type { EstadoNube } from '../paginas/Personas';
 import { sonar } from '../sonido';
-
-interface EstadoNube { conectado: boolean; url: string | null; error: string | null }
 
 export function ConexionWeb() {
   const [e, setE] = useState<EstadoNube | null>(null);
@@ -23,6 +22,7 @@ export function ConexionWeb() {
       {e?.conectado ? (
         <>
           <p>✔ Conectado a <a href={e.url!} target="_blank" rel="noreferrer">{e.url}</a></p>
+          {e.esperan != null && <p><a href="#/personas">Ver las personas y sus ordenadores</a></p>}
           {e.error && <p className="error">{e.error}. Se sigue intentando.</p>}
           <button className="secundario" disabled={ocupado} onClick={() => { if (confirm('¿Desconectar este PC de la web? Los vídeos siguen aquí.')) void hacer({ method: 'DELETE' }); }}>Desconectar</button>
         </>

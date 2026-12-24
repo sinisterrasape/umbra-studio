@@ -93,8 +93,10 @@ cuenta.delete('/', async (c) => {
 /** Solo el dueño. */
 export const usuarios = new Hono<Entrada>();
 usuarios.use('*', async (c, next) => { if (!c.get('usuario').admin) throw new Fallo(404, 'No existe'); await next(); });
-usuarios.get('/', async (c) => c.json((await c.env.DB.prepare(`SELECT u.correo, u.nombre, u.color, u.mensaje, u.estado, u.pedidos, u.terminados, u.creado, u.decidido, u.visto, e.visto AS pc
-  FROM usuarios u LEFT JOIN equipos e ON e.correo = u.correo WHERE u.correo != ? ORDER BY u.creado DESC LIMIT 500`).bind(c.get('usuario').correo).all()).results));
+/** Todas las cuentas menos la de quien pregunta. */
+export const listaDe = async (env: Entorno, menos: string) => (await env.DB.prepare(`SELECT u.correo, u.nombre, u.color, u.mensaje, u.estado, u.pedidos, u.terminados, u.creado, u.decidido, u.visto, e.visto AS pc
+  FROM usuarios u LEFT JOIN equipos e ON e.correo = u.correo WHERE u.correo != ? ORDER BY u.creado DESC LIMIT 500`).bind(menos).all<Fila & { pc: string | null }>()).results;
+usuarios.get('/', async (c) => c.json(await listaDe(c.env, c.get('usuario').correo)));
 /** Nunca sobre la propia cuenta: el dueño no puede quedarse fuera. */
 async function otra(c: Context<Entrada>) {
   const correo = (c.req.param('correo') ?? '').toLowerCase();

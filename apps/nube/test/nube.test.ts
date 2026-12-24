@@ -102,6 +102,22 @@ try {
     assert.equal((await sync()).d.pedirCatalogo, false);
     assert.equal((await dueno('GET', '/estado')).d.pc.encendido, true);
   });
+  await prueba('el PC del dueño ve a las personas y contesta solicitudes, nada más', async () => {
+    const leo = como('leo@ejemplo.test'), ruta = '/nodo/personas/leo@ejemplo.test';
+    assert.equal((await leo('POST', '/cuenta/solicitar', { nombre: 'Leo' })).s, 201);
+    assert.equal((await sync()).d.esperan, 1);
+    const l = (await pc('GET', '/nodo/personas')).d; assert.ok(!l.some((x: any) => x.correo === DUENO)); assert.equal(l.find((x: any) => x.nombre === 'Leo').estado, 'pendiente');
+    assert.equal((await pc('PUT', ruta, { estado: 'nuevo' })).s, 400); assert.equal((await pc('PUT', ruta, { estado: 'activo' })).s, 200);
+    assert.equal((await leo('GET', '/estado')).s, 200); assert.equal((await sync()).d.esperan, 0);
+    assert.equal((await pc('PUT', ruta, { estado: 'bloqueado' })).s, 409, 'desde el PC no se quita el acceso');
+    assert.equal((await pc('DELETE', ruta)).s, 401);
+    // El PC de un conocido no ve a nadie ni decide.
+    const { codigo } = (await leo('POST', '/equipo')).d, clave = JSON.parse(Buffer.from(codigo.slice(6), 'base64').toString()).clave, suyo = como(null, { authorization: `Bearer ${clave}` });
+    assert.equal((await suyo('POST', '/nodo/sync', { huella: 'x', estados: [], resultados: [] })).d.esperan, undefined);
+    assert.equal((await suyo('GET', '/nodo/personas')).s, 404); assert.equal((await suyo('PUT', ruta, { estado: 'activo' })).s, 404);
+    assert.equal((await pc('GET', '/nodo/personas')).d.find((x: any) => x.nombre === 'Leo').encendido, true);
+    assert.equal((await dueno('DELETE', '/usuarios/leo@ejemplo.test')).s, 200);
+  });
   await prueba('links no admitidos', async () => {
     for (const o of ['http://youtube.com/x', 'https://127.0.0.1/x', 'https://youtube.com.malo.test/x', 'https://a@youtube.com/x', 'https://youtube.com:8443/x']) assert.equal((await dueno('POST', '/solicitudes', nuevo(o))).s, 400, o);
     assert.equal((await dueno('POST', '/solicitudes', { ...nuevo(), estilo: 'ref' })).s, 400);

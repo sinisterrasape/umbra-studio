@@ -328,3 +328,14 @@ label.permiso { display: flex; gap: 10px; align-items: center; font-family: var(
 .motor.activo { border-color: var(--ok); }
 .motor.activo h3 { color: var(--ok); }
 .motor > .acciones { margin-top: auto; padding-top: 10px; align-items: center; }
+
+/* Personas de la web (solo en el PC de su dueño) */
+.cuantos { font-weight: 400; background: var(--aviso); color: #000; padding: 2px 5px; margin-left: 6px; }
+.personas { list-style: none; margin: 0; padding: 0; }
+.personas li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1fr); gap: 6px 18px; align-items: center; padding: 12px 0; border-top: 2px solid var(--borde); }
+.personas li:first-child { border-top: 0; }
+.personas li > div:not(.acciones) { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.personas-espera { border-color: var(--aviso); }
+.personas-espera h2 { color: var(--aviso); }
+.pc-on { color: var(--ok); }
+@media (max-width: 640px) { .personas li { grid-template-columns: 1fr; } .barra nav { flex-wrap: wrap; } }

@@ -85,7 +85,7 @@ export function crearApp() {
     return o && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? c.json({ error: 'Solo desde Umbra' }, 403) : sigue();
   };
   app.use('/api/clones/*', soloUmbra);
-  app.use('/api/nube', soloUmbra);
+  app.use('/api/nube/*', soloUmbra);
   app.use('/api/motores/*', soloUmbra);
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
@@ -113,6 +113,15 @@ export function crearApp() {
     try { await nube.conectar((await c.req.json<{ codigo?: string }>()).codigo ?? ''); return c.json(nube.estadoNube()); } catch (e) { return c.json(error(e), 400); }
   });
   app.delete('/api/nube', (c) => { nube.desconectar(); return c.json(nube.estadoNube()); });
+
+  // Personas de la web, solo en el PC de su dueño. Son datos de otros: tampoco se dan a una dirección que apunte a este equipo.
+  app.use('/api/nube/personas/*', async (c, sigue) => (['localhost', '127.0.0.1'].includes(new URL(c.req.url).hostname) ? sigue() : c.json({ error: 'Solo desde Umbra' }, 403)));
+  app.get('/api/nube/personas', async (c) => {
+    try { return c.json(await nube.comoDueno().personas()); } catch (e) { return c.json(error(e), 502); }
+  });
+  app.put('/api/nube/personas/:correo', async (c) => {
+    try { await nube.comoDueno().contestar(c.req.param('correo'), (await c.req.json<{ estado?: string }>()).estado); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
 
   // Voces clonadas.
   app.post('/api/clones/grabacion', async (c) => {

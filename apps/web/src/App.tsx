@@ -4,6 +4,7 @@ import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
+import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
 import { Voces } from './paginas/Voces';
 
@@ -38,6 +39,7 @@ function useConexion() {
 export function App() {
   const ruta = useRuta();
   const viva = useConexion();
+  const esperan = useEsperan();
   const [sonido, alternarSonido] = useSonidoActivo();
   // Clic de máquina recreativa en cualquier botón.
   useEffect(() => {
@@ -51,6 +53,7 @@ export function App() {
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
+  else if (seccion === 'personas') pagina = <Personas />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
@@ -65,6 +68,7 @@ export function App() {
           <a href="#/">Inicio</a>
           <a href="#/estilos">Estilos</a>
           <a href="#/voces">Voces</a>
+          {esperan !== null && <a href="#/personas">Personas{esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b>}</a>}
           <a href="#/ajustes">Ajustes</a>
           <button className="sonido" onClick={alternarSonido} aria-pressed={sonido} title={sonido ? 'Silenciar sonidos' : 'Activar sonidos'}>{sonido ? '♪ Sonido on' : '♪ Sonido off'}</button>
         </nav>

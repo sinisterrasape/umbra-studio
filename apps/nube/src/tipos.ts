@@ -40,3 +40,5 @@ export class Fallo extends Error {
   constructor(readonly codigo: 400 | 401 | 403 | 404 | 409 | 413 | 503 | 507, mensaje: string) { super(mensaje); }
 }
 export const ahora = () => new Date().toISOString();
+/** Un PC llama cada 10 s: si lleva 45 sin hacerlo, está apagado. */
+export const encendido = (visto: string | null | undefined) => !!visto && Date.now() - Date.parse(visto) < 45_000;

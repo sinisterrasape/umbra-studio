@@ -30,13 +30,16 @@ assert.ok(origenRechazado('Una idea', 'video'));
 assert.deepEqual(catalogo().estilos.map((e) => e.id), ['prueba']);
 
 const ordenes: unknown[] = [], estados: any[] = [], resultados: any[] = [], subidos: string[] = [], dias: number[] = [];
-let bytes = 0, catalogos = 0;
+let bytes = 0, catalogos = 0, esperan: number | undefined;
+const contestadas: unknown[] = [];
 const nube = http.createServer((q, r) => {
   const trozos: Buffer[] = [];
   q.on('data', (d) => trozos.push(d)); q.on('end', () => {
     const cuerpo = Buffer.concat(trozos), di = (x: unknown) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
     if (q.headers.authorization !== 'Bearer clave') { r.statusCode = 403; return di({ error: 'no' }); }
-    if (q.url === '/api/nodo/sync') { const b = JSON.parse(cuerpo.toString()); estados.push(...b.estados); resultados.push(...b.resultados); return di({ ordenes: ordenes.splice(0), pedirCatalogo: !catalogos, libre: 1e9 }); }
+    if (q.url === '/api/nodo/sync') { const b = JSON.parse(cuerpo.toString()); estados.push(...b.estados); resultados.push(...b.resultados); return di({ ordenes: ordenes.splice(0), pedirCatalogo: !catalogos, libre: 1e9, esperan }); }
+    if (q.url === '/api/nodo/personas') return di([{ correo: 'ana@ejemplo.test' }]);
+    if (q.url?.startsWith('/api/nodo/personas/')) { contestadas.push([decodeURIComponent(q.url.slice(19)), JSON.parse(cuerpo.toString())]); return di({}); }
     if (q.url === '/api/nodo/catalogo') { catalogos++; return di({}); }
     if (q.url === '/api/nodo/archivos') { const b = JSON.parse(cuerpo.toString()); subidos.push(b.ruta); dias.push(b.dias); return di({ id: 'a1', parte: 4000 }); }
     if (q.method === 'PUT') { bytes += cuerpo.length; return di({ partNumber: 1, etag: 'e' }); }
@@ -96,7 +99,14 @@ const poner = (d: unknown, cab = {}) => app.request('/api/nube', { method: 'PUT'
 for (const malo of ['', 'hola', 'UMBRA-xx', { url: 'http://malo.test', clave: 'clave' }, { url, clave: 'otra' }]) { assert.equal((await poner(malo)).status, 400); assert.ok(!fs.existsSync(archivo)); }
 assert.equal((await poner({ url, clave: 'clave' }, { origin: 'https://malo.test' })).status, 403);
 const conectado = await poner({ url, clave: 'clave' });
-assert.deepEqual(await conectado.json(), { conectado: true, url, error: null });
+assert.deepEqual(await conectado.json(), { conectado: true, url, error: null, esperan: null });
+// Las personas solo se ven en el PC del dueño, y nunca desde otra página.
+assert.equal((await app.request('/api/nube/personas')).status, 502);
+esperan = 1; assert.equal((await poner({ url, clave: 'clave' })).status, 200);
+assert.deepEqual(await (await app.request('/api/nube/personas')).json(), [{ correo: 'ana@ejemplo.test' }]);
+for (const [ruta, origin] of [['/api/nube/personas', 'https://malo.test'], ['http://malo.test/api/nube/personas', '']]) assert.equal((await app.request(ruta, { headers: origin ? { origin } : {} })).status, 403);
+assert.equal((await app.request('/api/nube/personas/ana%40ejemplo.test', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: '{"estado":"activo"}' })).status, 200);
+assert.deepEqual(contestadas, [['ana@ejemplo.test', { estado: 'activo' }]]);
 assert.equal(JSON.parse(fs.readFileSync(archivo, 'utf8')).clave, 'clave');
 assert.equal((await (await app.request('/api/nube', { method: 'DELETE' })).json() as { conectado: boolean }).conectado, false);
 assert.ok(!fs.existsSync(archivo));
