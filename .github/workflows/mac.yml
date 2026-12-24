@@ -10,7 +10,7 @@ jobs:
   instalar:
     strategy:
       fail-fast: false
-      matrix: { mac: [macos-15, macos-14, macos-latest] }
+      matrix: { mac: [macos-15, macos-latest] }
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     env:
