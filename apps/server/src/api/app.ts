@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
+import { actualizar, estadoVersion } from '../actualizar.js';
 import { comprobarHerramientas } from '../herramientas.js';
 import { ESTILOS_DIR, PROYECTOS_DIR, WEB_DIST } from '../config.js';
 import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
@@ -68,9 +69,18 @@ function detalleProyecto(id: string) {
 export function crearApp() {
   const app = new Hono();
 
+  // Otra web abierta en el navegador no puede usar las voces clonadas ni conectar este PC a otro sitio.
+  const soloUmbra: MiddlewareHandler = async (c, sigue) => {
+    const o = c.req.header('origin');
+    return o && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? c.json({ error: 'Solo desde Umbra' }, 403) : sigue();
+  };
   app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
 
   app.get('/api/salud', (c) => c.json({ ok: true }));
+
+  // Versión de Umbra y su botón de actualizar.
+  app.get('/api/version', async (c) => c.json(await estadoVersion()));
+  app.post('/api/version/actualizar', soloUmbra, async (c) => { actualizar(); return c.json(await estadoVersion()); });
 
   // Idiomas y voces para elegir (con la frase de su muestra) y opciones por defecto.
   app.get('/api/idiomas', (c) => c.json({ idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO }));
@@ -79,11 +89,6 @@ export function crearApp() {
   });
   app.get('/api/voces', (c) => c.json({ voces: CATALOGO, clones: clones.clones(), clonacion: { instalada: instalado(), comando: INSTALAR } }));
 
-  // Otra web abierta en el navegador no puede usar las voces clonadas ni conectar este PC a otro sitio.
-  const soloUmbra: MiddlewareHandler = async (c, sigue) => {
-    const o = c.req.header('origin');
-    return o && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? c.json({ error: 'Solo desde Umbra' }, 403) : sigue();
-  };
   app.use('/api/clones/*', soloUmbra);
   app.use('/api/nube/*', soloUmbra);
   app.use('/api/motores/*', soloUmbra);

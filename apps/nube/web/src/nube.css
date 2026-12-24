@@ -87,6 +87,8 @@ h1 { overflow-wrap: anywhere; }
 .n-datos { max-width: 520px; margin: 0; }
 .n-datos div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 18px; padding: 10px 0; border-bottom: 2px dashed #1c212c; }
 .n-datos dt { color: var(--suave); } .n-datos dd { margin: 0; overflow-wrap: anywhere; }
+.n-umbra { max-width: 640px; margin: 28px 0; }
+.n-umbra textarea { width: 100%; }
 .n-peligro { max-width: 520px; margin-top: 40px; }
 .n-lista.n-usuarios li { grid-template-columns: 44px minmax(0, 1fr) auto; align-items: start; }
 .n-nombre { font-size: 23px; color: var(--acento); }

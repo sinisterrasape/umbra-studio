@@ -4,6 +4,7 @@ import { archivosDe, borrarArchivo } from './almacen';
 import { avisar } from './avisos';
 import type { Usuario } from './identidad';
 import { ahora, Fallo, type Entorno } from './tipos';
+import { umbraDe } from './version';
 
 export type EstadoCuenta = 'nuevo' | 'pendiente' | 'activo' | 'bloqueado';
 interface Fila { correo: string; nombre: string | null; color: string; mensaje: string | null; estado: Exclude<EstadoCuenta, 'nuevo'>; pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null }
@@ -94,8 +95,9 @@ cuenta.delete('/', async (c) => {
 export const usuarios = new Hono<Entrada>();
 usuarios.use('*', async (c, next) => { if (!c.get('usuario').admin) throw new Fallo(404, 'No existe'); await next(); });
 /** Todas las cuentas menos la de quien pregunta. */
-export const listaDe = async (env: Entorno, menos: string) => (await env.DB.prepare(`SELECT u.correo, u.nombre, u.color, u.mensaje, u.estado, u.pedidos, u.terminados, u.creado, u.decidido, u.visto, e.visto AS pc
-  FROM usuarios u LEFT JOIN equipos e ON e.correo = u.correo WHERE u.correo != ? ORDER BY u.creado DESC LIMIT 500`).bind(menos).all<Fila & { pc: string | null }>()).results;
+export const listaDe = async (env: Entorno, menos: string) => (await env.DB.prepare(`SELECT u.correo, u.nombre, u.color, u.mensaje, u.estado, u.pedidos, u.terminados, u.creado, u.decidido, u.visto, e.visto AS pc, e.version, e.actualizar
+  FROM usuarios u LEFT JOIN equipos e ON e.correo = u.correo WHERE u.correo != ? ORDER BY u.creado DESC LIMIT 500`).bind(menos).all<Fila & { pc: string | null; version: string | null; actualizar: string | null }>()).results
+  .map(({ version, actualizar, ...p }) => ({ ...p, umbra: umbraDe({ version, actualizar, visto: p.pc }) }));
 usuarios.get('/', async (c) => c.json(await listaDe(c.env, c.get('usuario').correo)));
 /** Nunca sobre la propia cuenta: el dueño no puede quedarse fuera. */
 async function otra(c: Context<Entrada>) {

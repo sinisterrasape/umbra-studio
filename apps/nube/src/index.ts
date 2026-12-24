@@ -6,6 +6,7 @@ import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
 import { cuenta, exigirActivo, usuarios } from './usuarios';
+import { umbraDe } from './version';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
 
 const MAX_PENDIENTES = 5;
@@ -58,16 +59,16 @@ app.get('/estado', async (c) => {
   const filtro = u.admin ? '' : ' WHERE correo = ?1';
   const con = (q: string) => (u.admin ? db.prepare(q) : db.prepare(q).bind(u.correo));
   const [equipos, lista, archivos, ordenes] = await Promise.all([
-    con(`SELECT correo, visto, creado, (SELECT nombre FROM usuarios u WHERE u.correo = equipos.correo) AS nombre FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado'> & { nombre: string | null }>(),
+    con(`SELECT correo, visto, creado, version, actualizar, (SELECT nombre FROM usuarios u WHERE u.correo = equipos.correo) AS nombre FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado' | 'version' | 'actualizar'> & { nombre: string | null }>(),
     con(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes${filtro} ORDER BY creado DESC LIMIT 200`).all<Solicitud>(),
     con(`SELECT * FROM archivos${u.admin ? '' : ' WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'} ORDER BY creado`).all<Archivo>(),
     con(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada')${u.admin ? '' : ' AND solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'}`).all<{ solicitud: string }>(),
   ]);
-  const pcs = new Map(equipos.results.map((e) => [e.correo, { correo: e.correo, nombre: e.nombre, visto: e.visto, encendido: encendido(e.visto) }]));
+  const pcs = new Map(equipos.results.map((e) => [e.correo, { correo: e.correo, nombre: e.nombre, visto: e.visto, encendido: encendido(e.visto), umbra: umbraDe(e) }]));
   return c.json({
     usuario: u, espacio: await espacio(c.env),
     // Cada uno ve su PC; el dueño, además, la lista de todos.
-    pc: { conectado: pcs.has(u.correo), encendido: !!pcs.get(u.correo)?.encendido, visto: pcs.get(u.correo)?.visto ?? null },
+    pc: { conectado: pcs.has(u.correo), encendido: !!pcs.get(u.correo)?.encendido, visto: pcs.get(u.correo)?.visto ?? null, umbra: pcs.get(u.correo)?.umbra ?? null },
     equipos: u.admin ? [...pcs.values()].filter((e) => e.correo !== u.correo) : [],
     solicitudes: lista.results.map((s) => ({ ...publica(s, u), pc: !!pcs.get(s.correo)?.encendido })), archivos: archivos.results.map(archivoPublico), ordenes: ordenes.results.map((o) => o.solicitud),
   });
@@ -172,6 +173,16 @@ app.post('/equipo', async (c) => {
   const clave = [...crypto.getRandomValues(new Uint8Array(32))].map((x) => x.toString(16).padStart(2, '0')).join('');
   await c.env.DB.prepare('INSERT INTO equipos (correo, clave, creado) VALUES (?1, ?2, ?3) ON CONFLICT (correo) DO UPDATE SET clave = ?2, visto = NULL').bind(u.correo, await huellaClave(clave), ahora()).run();
   return c.json({ codigo: `UMBRA-${btoa(JSON.stringify({ url: new URL(c.req.url).origin, clave, accesoId: id, accesoSecreto: secreto }))}` }, 201);
+});
+/** Cada persona actualiza solo su propio PC. Él decide cuándo (nunca con un vídeo a medias) y de dónde se descarga. */
+app.post('/equipo/actualizar', async (c) => {
+  const correo = c.get('usuario').correo;
+  const e = await c.env.DB.prepare('SELECT version, actualizar, visto FROM equipos WHERE correo = ?').bind(correo).first<Pick<Equipo, 'version' | 'actualizar' | 'visto'>>();
+  const u = umbraDe(e ?? undefined);
+  if (!u) throw new Fallo(409, 'Conecta primero tu ordenador');
+  if (u.estado === 'manual') throw new Fallo(409, 'Esta versión de Umbra todavía no sabe actualizarse sola: actualízala a mano esta vez');
+  if (['vieja', 'error'].includes(u.estado)) await c.env.DB.prepare('UPDATE equipos SET actualizar = ? WHERE correo = ?').bind(ahora(), correo).run();
+  return c.json({ ok: true });
 });
 /** Cada uno desconecta el suyo; el dueño, el de cualquiera. */
 app.delete('/equipos/:correo', async (c) => {

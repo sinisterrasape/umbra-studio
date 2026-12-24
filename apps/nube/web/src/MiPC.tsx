@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { api, type Estado } from './api';
+import { api, LINEA_MAC, type Estado } from './api';
+import { VersionDe } from './Umbra';
 
 const visto = (v: string | null) => (v ? `visto el ${new Date(v).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : 'todavía no se ha conectado');
-
-const LINEA_MAC = 'curl -fsSL https://raw.githubusercontent.com/sinisterrasape/umbra-studio/master/scripts/instalar_mac.sh | bash';
 
 export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () => Promise<void> }) {
   const [codigo, setCodigo] = useState('');
@@ -62,7 +61,7 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
         <ul className="n-lista">
           {e.equipos.map((x) => <li key={x.correo}>
             <div className="n-info"><span>{x.nombre ?? x.correo}</span>{x.nombre && <span className="suave">{x.correo}</span>}</div>
-            <div className="n-marcha"><span className={x.encendido ? 'n-on' : 'suave'}>{x.encendido ? '● encendido' : `○ apagado, ${visto(x.visto)}`}</span></div>
+            <div className="n-marcha"><span className={x.encendido ? 'n-on' : 'suave'}>{x.encendido ? '● encendido' : `○ apagado, ${visto(x.visto)}`}</span> <VersionDe umbra={x.umbra} /></div>
             <div className="n-acciones"><button className="borrar" disabled={ocupado} onClick={() => quitar(x.correo)}>Desconectar</button></div>
           </li>)}
         </ul>

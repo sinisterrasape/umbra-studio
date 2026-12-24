@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { BibliotecaSonidos } from '../componentes/BibliotecaSonidos';
 import { ElegirMotor } from '../componentes/MotorIA';
+import { PanelVersion } from '../componentes/Version';
 import { ConexionWeb } from '../componentes/ConexionWeb';
 
 interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
@@ -17,6 +18,7 @@ export function Ajustes() {
   return (
     <section>
       <h1>Ajustes</h1>
+      <PanelVersion />
       <ElegirMotor onCambio={cargar} />
       <p className="suave">Herramientas que usa la plataforma en este equipo.</p>
       {error && <p className="error">{error}</p>}

@@ -47,9 +47,10 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
         {!e && !error && <p className="suave">Cargando…</p>}
         {e && <>
           {ruta === '/' && <Invitacion />}
+          {ruta === '/' && ['vieja', 'manual', 'error'].includes(e.pc.umbra?.estado ?? '') && <p className="aviso">Hay una versión nueva de Umbra para tu ordenador. <a href="#/cuenta">Actualizar</a></p>}
           {(ruta === '/' || ruta === '/nuevo' || e.espacio.lleno) && <Almacen espacio={e.espacio} />}
           {ruta === '/nuevo' ? <Nuevo estado={e} /> : ruta === '/pc' ? <MiPC estado={e} alCambiar={pedir} /> : ruta === '/app' ? <Celular />
-            : ruta === '/cuenta' ? <Cuenta cuenta={c} estado={e} alCambiar={alCambiar} /> : ruta === '/usuarios' && c.admin ? <Usuarios alCambiar={alCambiar} />
+            : ruta === '/cuenta' ? <Cuenta cuenta={c} estado={e} alCambiar={() => Promise.all([alCambiar(), pedir()]).then(() => {})} /> : ruta === '/usuarios' && c.admin ? <Usuarios alCambiar={alCambiar} />
             : video ? <Detalle key={video} id={video} estado={e} alCambiar={pedir} /> : <Lista estado={e} alCambiar={pedir} />}
         </>}
       </main>

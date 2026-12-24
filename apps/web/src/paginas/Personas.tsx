@@ -6,6 +6,8 @@ import { sonar } from '../sonido';
 interface Persona {
   correo: string; nombre: string | null; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
   pedidos: number; terminados: number; creado: string; visto: string | null; pc: string | null; encendido: boolean;
+  /** Falta si la web todavía no lo cuenta. */
+  umbra?: { version: string | null; estado: string } | null;
 }
 export interface EstadoNube { conectado: boolean; url: string | null; error: string | null; esperan: number | null }
 
@@ -90,7 +92,10 @@ export function Personas() {
                     <span className={p.encendido ? 'pc-on' : 'suave'}>{p.encendido ? '● PC encendido' : p.pc ? `○ PC apagado, visto el ${hora(p.pc)}` : '○ Sin PC conectado'}</span>
                     <span className="suave">{p.visto ? `Entró en la web el ${hora(p.visto)}` : 'Aún no ha entrado en la web'}</span>
                   </div>
-                  <div><span>{p.pedidos} {p.pedidos === 1 ? 'vídeo pedido' : 'vídeos pedidos'}</span><span className="suave">{p.terminados} {p.terminados === 1 ? 'terminado' : 'terminados'}</span></div>
+                  <div>
+                    {p.umbra && (p.umbra.estado === 'al_dia' ? <span className="suave">Umbra {p.umbra.version}, al día</span> : <span className="aviso">Umbra {p.umbra.version ?? ''} {['pedida', 'en_marcha'].includes(p.umbra.estado) ? 'actualizándose' : 'sin actualizar'}</span>)}
+                    <span>{p.pedidos} {p.pedidos === 1 ? 'vídeo pedido' : 'vídeos pedidos'}</span><span className="suave">{p.terminados} {p.terminados === 1 ? 'terminado' : 'terminados'}</span>
+                  </div>
                 </li>
               ))}
             </ul>

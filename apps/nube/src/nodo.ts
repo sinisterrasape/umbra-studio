@@ -6,6 +6,7 @@ import { enviar } from './envio';
 import { exigirNodo } from './identidad';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Orden, type Solicitud } from './tipos';
 import { listaDe } from './usuarios';
+import { alDia, atendida, limpiarVersion } from './version';
 
 export const nodo = new Hono<{ Bindings: Entorno; Variables: { correo: string } }>();
 nodo.use('*', async (c, next) => { c.set('correo', await exigirNodo(c.env, c.req.raw)); await next(); });
@@ -24,8 +25,12 @@ interface Resultado { orden: number; ok: boolean; mensaje: string | null }
 
 nodo.post('/sync', async (c) => {
   const db = c.env.DB, t = ahora(), yo = c.get('correo');
-  const b = await c.req.json<{ huella: string; estados: Estado[]; resultados: Resultado[] }>();
-  const lote: D1PreparedStatement[] = [db.prepare('INSERT INTO equipos (correo, visto, creado) VALUES (?1, ?2, ?2) ON CONFLICT (correo) DO UPDATE SET visto = ?2').bind(yo, t)];
+  const b = await c.req.json<{ huella: string; estados: Estado[]; resultados: Resultado[]; version?: unknown }>();
+  const version = limpiarVersion(b.version);
+  // Se mira antes de guardar: tras un fallo, la orden de reintentar se entrega y se da por recibida en la misma vuelta.
+  const pedida = await db.prepare('SELECT actualizar FROM equipos WHERE correo = ?').bind(yo).first('actualizar');
+  const lote: D1PreparedStatement[] = [db.prepare(`INSERT INTO equipos (correo, visto, creado, version) VALUES (?1, ?2, ?2, ?3)
+    ON CONFLICT (correo) DO UPDATE SET visto = ?2, version = ?3, actualizar = CASE WHEN ?4 THEN NULL ELSE actualizar END`).bind(yo, t, version && JSON.stringify(version), atendida(version) ? 1 : 0)];
   for (const r of (b.resultados ?? []).slice(0, 50)) {
     lote.push(
       db.prepare(`UPDATE ordenes SET estado = ?, mensaje = ? WHERE id = ? AND estado = 'entregada' AND solicitud IN (${MIAS})`).bind(r.ok ? 'hecha' : 'error', r.mensaje?.slice(0, 2000) ?? null, r.orden, yo),
@@ -55,7 +60,7 @@ nodo.post('/sync', async (c) => {
   const huella = await db.prepare('SELECT huella FROM equipos WHERE correo = ?').bind(yo).first('huella');
   // Solo el PC del dueño sabe que lo es y cuánta gente espera respuesta.
   const esperan = esDueno(c.env, yo) ? Number(await db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'").first('n')) : undefined;
-  return c.json({ esperan, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, libre: (await espacio(c.env)).libre });
+  return c.json({ esperan, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
 });
 
 nodo.put('/catalogo', async (c) => {

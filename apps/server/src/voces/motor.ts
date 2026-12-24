@@ -54,6 +54,7 @@ export function soltar() {
   h.kill();
 }
 process.on('exit', () => hijo?.kill());
+export const hablando = () => pendientes > 0;
 
 export function pedir<T>(peticion: Record<string, unknown>): Promise<T> {
   if (!instalado()) return Promise.reject(new Error(`Falta el motor de clonación de voz (unos 10 GB). Instálalo con: ${INSTALAR}`));

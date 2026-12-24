@@ -16,10 +16,13 @@ export interface Video {
 }
 export interface Archivo { id: string; solicitud: string; ruta: string; nombre: string; tipo: string; tam: number; estado: 'subiendo' | 'listo'; creado: string; caduca: string }
 export interface Espacio { total: number; usado: number; libre: number; lleno: boolean; dias: number }
+export const LINEA_MAC = 'curl -fsSL https://raw.githubusercontent.com/sinisterrasape/umbra-studio/master/scripts/instalar_mac.sh | bash';
+/** Versión de la Umbra de un PC. «manual»: es anterior al botón de actualizar. */
+export interface Umbra { version: string | null; ultima: string; novedades: string[]; estado: 'al_dia' | 'vieja' | 'pedida' | 'en_marcha' | 'error' | 'manual'; mensaje: string | null; encendido: boolean }
 export interface Estado {
-  usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null };
+  usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null; umbra: Umbra | null };
   /** Los PC de los demás; solo los ve el dueño. */
-  equipos: { correo: string; nombre: string | null; encendido: boolean; visto: string | null }[];
+  equipos: { correo: string; nombre: string | null; encendido: boolean; visto: string | null; umbra: Umbra | null }[];
   espacio: Espacio; solicitudes: Video[]; archivos: Archivo[]; ordenes: string[];
 }
 export interface Cuenta {
@@ -31,7 +34,7 @@ export interface Cuenta {
 }
 export interface Persona {
   correo: string; nombre: string | null; color: string; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
-  pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null; pc: string | null;
+  pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null; pc: string | null; umbra: Umbra | null;
 }
 export interface Opciones { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, never>; estilo?: Record<string, string | number>; recomendaciones?: string }
 export interface VideoCompleto extends Video { origen: string; propia: boolean; orden: string | null; documento: { fase: string; titulo: string; texto: string } | null; archivos: Archivo[] }

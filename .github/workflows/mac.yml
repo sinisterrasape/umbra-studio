@@ -36,15 +36,38 @@ jobs:
           cat umbra.txt
           curl -s http://localhost:4317/api/herramientas | python3 -c 'import sys,json; h=json.load(sys.stdin)["herramientas"]; [print("ok " if x["ok"] else "NO ", x["nombre"], "|", x["detalle"]) for x in h]; sys.exit(any(x["obligatoria"] and not x["ok"] and x["id"]!="claude" for x in h))'
           curl -s http://localhost:4317/api/estilos | python3 -c 'import sys,json; e=json.load(sys.stdin); m=[x for x in e if x["errores"]]; print(len(e),"estilos,",len(m),"con error",m[:1]); sys.exit(bool(m))'
-          curl -s http://localhost:4317/api/claude/sesion; echo
-          curl -s -X POST http://localhost:4317/api/claude/login; echo; bash -n ~/Umbra/datos/iniciar-sesion.command
+          curl -s http://localhost:4317/api/motores | head -c 600; echo
+          curl -s -X POST http://localhost:4317/api/motores/claude/login; echo; for f in ~/Umbra/datos/*.command; do bash -n "$f"; done
           pkill -f src/index.ts
+      - name: Actualizarse con el botón, y volver atrás si la versión nueva no abre
+        run: |
+          mkdir -p /tmp/v
+          version() {
+            rm -rf /tmp/u && mkdir -p /tmp/u && curl -fsSL "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xzf - -C /tmp/u; r="$(ls -d /tmp/u/*)"
+            sed -i '' "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" "$r/version.json"; sed -i '' "s/\"private\": true,/\"private\": true, \"prueba\": \"$1\",/" "$r/package.json"; echo "# $1" >> "$r/iniciar.command"
+            if [ "${2:-}" = rota ]; then echo 'throw new Error("rota");' > "$r/apps/server/src/config.ts"; fi
+            tar -czf /tmp/v/umbra.tgz -C /tmp/u "$(basename "$r")"; cp "$r/version.json" /tmp/v/
+          }
+          ahora() { curl -s -m 3 http://localhost:4317/api/version | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["version"], d["estado"], d["mensaje"] or "")' 2>/dev/null || echo cerrada; }
+          pulsar() {
+            curl -s -X POST http://localhost:4317/api/version/actualizar > /dev/null
+            for i in $(seq 200); do sleep 2; v="$(ahora)"; case "$v" in "$1"*) echo "$((i*2)) s: $v"; return 0;; esac; done
+            echo "no llegó: $v"; cat /tmp/umbra2.txt; return 1
+          }
+          version 9.1; (cd /tmp/v && python3 -m http.server 8791 --bind 127.0.0.1 > /dev/null 2>&1 &)
+          (env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin UMBRA_VERSIONES=http://127.0.0.1:8791 bash "$HOME/Desktop/Umbra Studio.command" > /tmp/umbra2.txt 2>&1 &)
+          for i in $(seq 60); do [ "$(ahora)" != cerrada ] && break; sleep 1; done; ahora
+          pulsar '9.1 quieta'; tail -1 ~/Umbra/iniciar.command | grep 9.1; grep hola ~/Umbra/datos/prueba.txt; test -x ~/Umbra/iniciar.command
+          version 9.2 rota; pulsar '9.1 error'; tail -1 ~/Umbra/iniciar.command | grep 9.1
+          grep -vE '^$|dist/' /tmp/umbra2.txt | tail -60
+          pkill -f src/index.ts; sleep 2
       - name: Pruebas del servidor
         if: '!cancelled()'
         run: |
           cd ~/Umbra && . scripts/entorno_mac.sh && cd apps/server
-          for t in cola motor nube entrada herramientas lanzador borrado; do (npx tsx test/$t.test.ts > /tmp/$t.txt 2>&1; echo $? > /tmp/$t.cod) & done; wait
-          mal=0; for t in cola motor nube entrada herramientas lanzador borrado; do c=$(cat /tmp/$t.cod); echo "$t: $c"; [ $c = 0 ] || { mal=1; tail -30 /tmp/$t.txt; }; done; exit $mal
+          pruebas='cola motor motores nube entrada herramientas lanzador borrado actualizar'
+          for t in $pruebas; do (npx tsx test/$t.test.ts > /tmp/$t.txt 2>&1; echo $? > /tmp/$t.cod) & done; wait
+          mal=0; for t in $pruebas; do c=$(cat /tmp/$t.cod); echo "$t: $c"; [ $c = 0 ] || { mal=1; tail -30 /tmp/$t.txt; }; done; exit $mal
       - name: Vídeo real dibujado en el navegador
         if: '!cancelled()'
         run: |

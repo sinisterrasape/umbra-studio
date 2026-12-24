@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { actualizar, resumenVersion } from '../actualizar.js';
 import { DATOS_DIR } from '../config.js';
 import { db } from '../db.js';
 import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
@@ -213,8 +214,10 @@ export class Conector {
     const solicitudes = (db.prepare('SELECT solicitud FROM nube_solicitudes').all() as { solicitud: string }[]).map((x) => x.solicitud);
     const cambiados = solicitudes.map((s) => { const estado = estadoDe(s); return { estado, h: huellaDe(estado) }; }).filter((x) => this.enviados.get(x.estado.solicitud) !== x.h).slice(0, 20);
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
-    const r = await this.pedir<{ ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados });
+    const r = await this.pedir<{ ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion() });
     this.esperan = r.esperan ?? null;
+    // Lo ha pedido su dueño desde la web o el celular.
+    if (r.actualizar) actualizar();
     for (const x of cambiados) {
       if (x.estado.estado === 'borrada') for (const t of ['nube_solicitudes', 'nube_archivos', 'nube_pedidos']) db.prepare(`DELETE FROM ${t} WHERE solicitud = ?`).run(x.estado.solicitud);
       else this.enviados.set(x.estado.solicitud, x.h);
@@ -226,7 +229,7 @@ export class Conector {
       this.subiendo = true;
       void this.subirTodo(solicitudes, r.libre).catch((e) => this.fallo(e)).finally(() => { this.subiendo = false; });
     }
-    return r.ordenes.length > 0;
+    return r.ordenes.length > 0 || !!r.actualizar;
   }
 
   personas() { return this.pedir<unknown[]>('GET', '/personas'); }

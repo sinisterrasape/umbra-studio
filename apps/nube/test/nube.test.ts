@@ -118,6 +118,23 @@ try {
     assert.equal((await pc('GET', '/nodo/personas')).d.find((x: any) => x.nombre === 'Leo').encendido, true);
     assert.equal((await dueno('DELETE', '/usuarios/leo@ejemplo.test')).s, 200);
   });
+  await prueba('versión: cada uno ve la suya y solo actualiza su PC', async () => {
+    const ultima = JSON.parse(fs.readFileSync(path.join(raiz, '../../version.json'), 'utf8')).version as string;
+    const con = (version: object | undefined) => sync({ version }), umbra = async () => (await dueno('GET', '/estado')).d.pc.umbra;
+    const vieja = { version: '1.0.1', estado: 'quieta', mensaje: null, pendiente: true };
+    await con(undefined); assert.equal((await umbra()).estado, 'manual'); assert.equal((await dueno('POST', '/equipo/actualizar')).s, 409);
+    assert.equal((await con({ version: '<b>', estado: 'x' })).s, 200); assert.equal((await umbra()).estado, 'manual');
+    assert.equal((await con({ ...vieja, version: ultima, pendiente: false })).d.actualizar, false); assert.equal((await umbra()).estado, 'al_dia');
+    assert.equal((await con(vieja)).d.actualizar, false); assert.equal((await umbra()).estado, 'vieja');
+    assert.equal((await ana('POST', '/equipo/actualizar')).s, 409, 'sin PC propio no hay nada que actualizar'); assert.equal((await umbra()).estado, 'vieja');
+    assert.equal((await dueno('POST', '/equipo/actualizar')).s, 200); assert.equal((await umbra()).estado, 'pedida');
+    assert.equal((await con(vieja)).d.actualizar, true); assert.equal((await con(vieja)).d.actualizar, true, 'se repite hasta que el PC lo cuenta');
+    assert.equal((await con({ ...vieja, estado: 'esperando' })).s, 200); assert.equal((await umbra()).estado, 'en_marcha');
+    await con({ ...vieja, estado: 'error', mensaje: 'Falló' }); const e = await umbra(); assert.equal(e.estado, 'error'); assert.equal(e.mensaje, 'Falló');
+    assert.equal((await con({ ...vieja, estado: 'error' })).d.actualizar, false, 'un fallo no se repite solo');
+    await dueno('POST', '/equipo/actualizar'); assert.equal((await con({ ...vieja, estado: 'error' })).d.actualizar, true, 'reintentar llega al PC');
+    await con({ ...vieja, version: ultima, pendiente: false }); assert.equal((await umbra()).estado, 'al_dia');
+  });
   await prueba('links no admitidos', async () => {
     for (const o of ['http://youtube.com/x', 'https://127.0.0.1/x', 'https://youtube.com.malo.test/x', 'https://a@youtube.com/x', 'https://youtube.com:8443/x']) assert.equal((await dueno('POST', '/solicitudes', nuevo(o))).s, 400, o);
     assert.equal((await dueno('POST', '/solicitudes', { ...nuevo(), estilo: 'ref' })).s, 400);

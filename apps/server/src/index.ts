@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { crearApp } from './api/app.js';
+import { iniciarVersion } from './actualizar.js';
 import { DATOS_DIR, PORT } from './config.js';
 import { iniciarNube } from './nube/conector.js';
 
@@ -19,6 +20,7 @@ const app = crearApp();
 const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
   console.log(`Umbra Studio by ShadowYield Networks — listo en http://localhost:${PORT}`);
   console.log('Deja esta ventana abierta mientras uses la plataforma (cerrarla la apaga; los proyectos no se pierden).');
+  iniciarVersion();
   iniciarNube();
 });
 servidor.on('error', (e: NodeJS.ErrnoException) => {

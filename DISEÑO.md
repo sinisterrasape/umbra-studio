@@ -325,3 +325,13 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 - **Narrador:** la voz es `clon-<12 hex>`. Los generadores de cada estilo, si la ven, llaman a `scripts/umbra_clon.py` (`UMBRA_SCRIPTS`,
   `UMBRA_URL`), que pide el audio a Umbra. Con otra voz no cambia nada. Los doblajes siguen con Microsoft. Un estilo nuevo con narrador
   necesita ese mismo desvío.
+
+## Actualizaciones (2026-12-24)
+
+- `version.json` es la versión publicada. Para publicar otra: subir el número y las novedades (en lenguaje sencillo), pasar la prueba de Mac (rama `mac`), `git push` a master y desplegar `apps/nube`. Sin subir el número, nadie recibe el cambio.
+- `apps/server/src/actualizar.ts` la compara con la de GitHub cada hora, descarga el paquete en `datos/actualizacion/nueva`, espera a que no haya vídeos, trabajos ni voces en marcha y se cierra.
+- `iniciar.cmd` / `iniciar.command` llaman entonces a `scripts/aplicar.mjs` (el de la versión nueva) y vuelven a abrir Umbra. Copia lo que cambia, borra solo lo que vino con la versión anterior y nunca toca `datos/`, `proyectos/` ni lo añadido por la persona. Después pone al día yt-dlp, voces y estilos.
+- Si falla la instalación, se cierra la ventana a medias o la versión nueva no abre, vuelve sola a la anterior y lo cuenta.
+- Con `.git` (el PC del dueño) no se descarga nada: si hay commits nuevos, el botón solo vuelve a abrir Umbra.
+- Botón en Ajustes de Umbra y en la Cuenta de la web o el celular. El dueño ve la versión de cada uno, sin poder cambiarla.
+- Las Umbra anteriores a la 1.1 no tienen botón: la primera vez se actualizan a mano.

@@ -23,6 +23,8 @@ npm test         # pruebas con Workers, D1 y R2 locales
 
 En `apps/server`: `npx tsx test/nube.test.ts`.
 
+- **Versión de Umbra** (`src/version.ts`, `web/src/Umbra.tsx`): cada PC cuenta la suya en `/sync` y se compara con `version.json`, que va dentro del Worker: hay que desplegar con cada versión. El botón solo deja una orden en `equipos.actualizar`; el PC decide cuándo y de dónde se descarga. Nadie puede actualizar el PC de otra persona, tampoco el dueño.
+
 ## Publicada
 
 `https://umbra-studio.shadowyield.workers.dev`. Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).

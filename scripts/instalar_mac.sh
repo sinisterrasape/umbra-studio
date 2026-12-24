@@ -17,10 +17,12 @@ principal() {
   [ "$(uname -s)" = Darwin ] || fin 'Este instalador es para Mac. En Windows, abre iniciar.cmd.'
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || fin 'Este Mac tiene procesador Intel y Umbra necesita un chip de Apple (M1 o posterior).'
   [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || fin 'Hace falta macOS 14 o posterior: actualízalo en Ajustes del Sistema → General → Actualización de software.'
-  [ "$(df -g "$HOME" | awk 'NR==2 {print $4}')" -ge 12 ] || fin 'Hacen falta 12 GB libres en el disco.'
-  curl -s -o /dev/null http://localhost:4317/api/salud && fin 'Umbra está abierta: cierra su ventana y vuelve a pegar la línea.'
+  [ -n "${UMBRA_COMPLEMENTOS:-}" ] || [ "$(df -g "$HOME" | awk 'NR==2 {print $4}')" -ge 12 ] || fin 'Hacen falta 12 GB libres en el disco.'
+  [ -z "${UMBRA_COMPLEMENTOS:-}" ] && curl -s -o /dev/null http://localhost:4317/api/salud && fin 'Umbra está abierta: cierra su ventana y vuelve a pegar la línea.'
 
   tmp="$(mktemp -d)"; trap 'hdiutil detach -quiet "$tmp/disco" 2>/dev/null; rm -rf "$tmp"' EXIT
+  # Con UMBRA_COMPLEMENTOS (lo usa scripts/aplicar.mjs) Umbra ya está copiada: solo se ponen al día programas y estilos.
+  if [ -z "${UMBRA_COMPLEMENTOS:-}" ]; then
   echo "Umbra Studio by ShadowYield Networks: se instala en $destino"
   echo 'La primera vez descarga unos 3 GB. Deja esta ventana abierta hasta que ponga «Listo».'
 
@@ -30,6 +32,7 @@ principal() {
   [ -e "$destino/.git" ] && fin "$destino es una copia de desarrollo (tiene .git): no la toco."
   if [ -n "$(ls -A "$destino")" ] && [ ! -f "$destino/scripts/instalar_mac.sh" ]; then fin "Ya existe la carpeta $destino con otras cosas: cámbiale el nombre y repite."; fi
   rsync -a --delete --exclude=/datos --exclude=/proyectos --exclude=/.herramientas --exclude=node_modules --exclude=dist "$tmp/umbra/" "$destino/" || fin 'No se pudo copiar Umbra.'
+  fi
   cd "$destino" || fin "No se puede abrir $destino"
   mkdir -p datos proyectos .herramientas
   . scripts/entorno_mac.sh
@@ -46,7 +49,7 @@ principal() {
   fi
 
   paso 'Instalando las piezas de Umbra…'
-  npm ci --no-audit --no-fund --loglevel=error </dev/null || fin 'No se pudieron instalar las piezas de Umbra. Repite.'
+  [ -n "${UMBRA_COMPLEMENTOS:-}" ] || npm ci --no-audit --no-fund --loglevel=error </dev/null || fin 'No se pudieron instalar las piezas de Umbra. Repite.'
   python -m pip install -q --disable-pip-version-check -U 'yt-dlp[default]' edge-tts numpy curl_cffi faster-whisper </dev/null || fin 'No se pudieron instalar los módulos de Python. Repite.'
   python -m pip install -q --disable-pip-version-check piper-tts </dev/null || avisos+=('Piper (voz de respaldo, opcional)')
 
@@ -82,6 +85,8 @@ principal() {
     [ -f "$voz/$f" ] && continue
     bajar "https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/dmitri/medium/$f" "$voz/$f.parcial" && mv "$voz/$f.parcial" "$voz/$f" || { avisos+=('Voz rusa de respaldo (opcional)'); break; }
   done
+
+  [ -n "${UMBRA_COMPLEMENTOS:-}" ] && return 0
 
   # Doble clic para abrir Umbra. macOS puede preguntar si Terminal puede usar el escritorio.
   chmod +x iniciar.command scripts/instalar_mac.sh

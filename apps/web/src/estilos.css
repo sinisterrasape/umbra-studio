@@ -339,3 +339,5 @@ label.permiso { display: flex; gap: 10px; align-items: center; font-family: var(
 .personas-espera h2 { color: var(--aviso); }
 .pc-on { color: var(--ok); }
 @media (max-width: 640px) { .personas li { grid-template-columns: 1fr; } .barra nav { flex-wrap: wrap; } }
+.version-nueva { border-color: var(--aviso); }
+.version-nueva h2 { color: var(--aviso); }

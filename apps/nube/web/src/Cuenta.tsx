@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, useSondeo, type Cuenta as Datos, type Estado, type Persona } from './api';
 import { Avatar, COLORES } from './Avatar';
+import { TuUmbra, VersionDe } from './Umbra';
 
 const dia = (f: string) => new Date(f).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 const hora = (f: string) => new Date(f).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
@@ -67,6 +68,8 @@ export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; est
         <a href="#/app">App y avisos</a>
       </nav>
 
+      <TuUmbra umbra={e.pc.umbra} alCambiar={alCambiar} />
+
       <h2>Perfil</h2>
       <form className="n-formulario" onSubmit={guardar}>
         <label htmlFor="nombre">Nombre de usuario</label>
@@ -132,7 +135,7 @@ export function Usuarios({ alCambiar }: { alCambiar: () => Promise<void> }) {
               <span className="n-nombre">{quien(p)}</span>
               {p.nombre && <span className="suave">{p.correo}</span>}
               {estado === 'pendiente' ? <>{p.mensaje && <span>«{p.mensaje}»</span>}<span className="suave">Lo pidió el {hora(p.creado)}</span></>
-                : <span className="suave">{p.pedidos} pedidos, {p.terminados} terminados. {p.pc ? 'Con PC.' : 'Sin PC.'} {p.visto ? `Entró el ${hora(p.visto)}.` : 'Aún no ha entrado.'}</span>}
+                : <span className="suave">{p.pedidos} pedidos, {p.terminados} terminados. {p.pc ? 'Con PC.' : 'Sin PC.'} {p.visto ? `Entró el ${hora(p.visto)}.` : 'Aún no ha entrado.'} <VersionDe umbra={p.umbra} /></span>}
             </div>
             <div className="n-acciones">
               {estado === 'activo' ? <button className="secundario" disabled={ocupado} onClick={() => quitar(p)}>Quitar acceso</button> : <button disabled={ocupado} onClick={() => poner(p, 'activo')}>{estado === 'pendiente' ? 'Aceptar' : 'Devolver acceso'}</button>}

@@ -33,7 +33,7 @@ export interface Archivo {
 }
 export interface Orden { id: number; solicitud: string; tipo: string; datos: string; estado: string }
 
-export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string }
+export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string; version: string | null; actualizar: string | null }
 
 /** Error con un mensaje para el usuario. */
 export class Fallo extends Error {

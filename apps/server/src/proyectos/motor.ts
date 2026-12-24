@@ -644,6 +644,9 @@ export function cancelar(id: string) {
   cancelarTrabajos(id);
 }
 
+/** ¿Hay algún vídeo haciéndose o borrándose? */
+export const algunoTrabajando = () => ocupados.size > 0 || borrando.size > 0;
+
 export function trabajando(id: string) {
   return ocupados.has(id);
 }

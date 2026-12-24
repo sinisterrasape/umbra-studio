@@ -32,12 +32,13 @@ assert.deepEqual(catalogo().estilos.map((e) => e.id), ['prueba']);
 const ordenes: unknown[] = [], estados: any[] = [], resultados: any[] = [], subidos: string[] = [], dias: number[] = [];
 let bytes = 0, catalogos = 0, esperan: number | undefined;
 const contestadas: unknown[] = [];
+let version: any;
 const nube = http.createServer((q, r) => {
   const trozos: Buffer[] = [];
   q.on('data', (d) => trozos.push(d)); q.on('end', () => {
     const cuerpo = Buffer.concat(trozos), di = (x: unknown) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
     if (q.headers.authorization !== 'Bearer clave') { r.statusCode = 403; return di({ error: 'no' }); }
-    if (q.url === '/api/nodo/sync') { const b = JSON.parse(cuerpo.toString()); estados.push(...b.estados); resultados.push(...b.resultados); return di({ ordenes: ordenes.splice(0), pedirCatalogo: !catalogos, libre: 1e9, esperan }); }
+    if (q.url === '/api/nodo/sync') { const b = JSON.parse(cuerpo.toString()); version = b.version; estados.push(...b.estados); resultados.push(...b.resultados); return di({ ordenes: ordenes.splice(0), pedirCatalogo: !catalogos, libre: 1e9, esperan }); }
     if (q.url === '/api/nodo/personas') return di([{ correo: 'ana@ejemplo.test' }]);
     if (q.url?.startsWith('/api/nodo/personas/')) { contestadas.push([decodeURIComponent(q.url.slice(19)), JSON.parse(cuerpo.toString())]); return di({}); }
     if (q.url === '/api/nodo/catalogo') { catalogos++; return di({}); }
@@ -55,6 +56,7 @@ const crear = { id: 1, solicitud: 's1', tipo: 'crear', datos: { estilo: 'prueba'
 ordenes.push(crear);
 await hasta('guion por aprobar', () => ultimo()?.detalle?.fase === 'guion' && ultimo().detalle.estado === 'esperando' && !ultimo().detalle.trabajando);
 assert.match(ultimo().documento.texto, /Documento falso/);
+assert.match(version.version, /^\d+\.\d+/); assert.equal(version.estado, 'quieta');
 assert.deepEqual(resultados[0], { orden: 1, ok: true, mensaje: null });
 ordenes.push(crear, { id: 2, solicitud: 's2', tipo: 'crear', datos: { estilo: 'prueba', origen: 'C:\\Windows\\win.ini' } }, { id: 3, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'otra' } });
 await hasta('rechazos', () => resultados.some((x) => x.orden === 3));

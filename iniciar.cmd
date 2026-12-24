@@ -5,6 +5,7 @@ rem Con "auto" (inicio con Windows, scripts\inicio_automatico.ps1) no abre el na
 rem Antes de arrancar comprueba las herramientas e instala solo las que falten (scripts\instalar.ps1).
 title Umbra Studio by ShadowYield Networks
 cd /d "%~dp0"
+set "ACT=datos\actualizacion"
 curl.exe -s -o nul http://localhost:4317/api/salud
 if %errorlevel%==0 (
   if not "%~1"=="auto" start "" http://localhost:4317
@@ -24,9 +25,15 @@ if errorlevel 1 (
   pause >nul
   exit /b 1
 )
+if exist "%ACT%\probando.json" node scripts\aplicar.mjs arranque
 if not exist node_modules\playwright-core call npm install
 if not "%~1"=="auto" start "" /b node apps\server\scripts\abrir-navegador.mjs
+set "UMBRA_LANZADOR=1"
 call npm start
+rem Umbra se ha cerrado para actualizarse o volver a abrirse. Cada linea va entera: este archivo tambien puede cambiar.
+if exist "%ACT%\lista.json" (node "%ACT%\nueva\scripts\aplicar.mjs" aplicar & del /q "%ACT%\lista.json" 2>nul & "%~f0" auto & exit /b)
+if exist "%ACT%\probando.json" (node scripts\aplicar.mjs revertir & del /q "%ACT%\probando.json" 2>nul & "%~f0" auto & exit /b)
+if exist "%ACT%\reiniciar" (del /q "%ACT%\reiniciar" & "%~f0" auto & exit /b)
 echo.
 echo La plataforma se ha detenido. Pulsa una tecla para cerrar esta ventana.
 pause >nul

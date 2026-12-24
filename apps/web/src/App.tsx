@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { sonar, useSonidoActivo } from './sonido';
+import { actualizando, useVersion } from './componentes/Version';
 import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
 import { Inicio } from './paginas/Inicio';
@@ -40,6 +41,17 @@ export function App() {
   const ruta = useRuta();
   const viva = useConexion();
   const esperan = useEsperan();
+  const version = useVersion();
+  // Al volver de una actualización, esta página sigue siendo la vieja: se recarga.
+  const primera = useRef('');
+  const cambiando = version?.estado === 'reiniciando' || (!viva && actualizando(version));
+  const reinicio = useRef(false);
+  useEffect(() => {
+    if (cambiando) reinicio.current = true;
+    if (!version) return;
+    primera.current ||= version.version;
+    if (version.version !== primera.current || (reinicio.current && viva && !cambiando)) location.reload();
+  }, [version, viva, cambiando]);
   const [sonido, alternarSonido] = useSonidoActivo();
   // Clic de máquina recreativa en cualquier botón.
   useEffect(() => {
@@ -69,11 +81,12 @@ export function App() {
           <a href="#/estilos">Estilos</a>
           <a href="#/voces">Voces</a>
           {esperan !== null && <a href="#/personas">Personas{esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b>}</a>}
-          <a href="#/ajustes">Ajustes</a>
+          <a href="#/ajustes">Ajustes{version?.nueva && !actualizando(version) && <b className="cuantos" title="Hay una versión nueva de Umbra">Nueva</b>}</a>
           <button className="sonido" onClick={alternarSonido} aria-pressed={sonido} title={sonido ? 'Silenciar sonidos' : 'Activar sonidos'}>{sonido ? '♪ Sonido on' : '♪ Sonido off'}</button>
         </nav>
       </header>
-      {!viva && (
+      {cambiando && <div className="caida">Umbra se está actualizando y se vuelve a abrir sola. Puede tardar unos minutos: no cierres su ventana.</div>}
+      {!viva && !cambiando && (
         <div className="caida">
           La plataforma está cerrada. Ábrela con <b>iniciar.cmd</b> en Windows o <b>Umbra Studio</b> en Mac: esta página se
           reconecta sola y tus proyectos siguen donde estaban.
