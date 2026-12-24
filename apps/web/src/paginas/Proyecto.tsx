@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { marked } from 'marked';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
-import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
+import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { VistaArchivo, VistaMedio, esMedio } from '../componentes/Medio';
 import { PanelImagenes } from '../componentes/PanelImagenes';
@@ -101,7 +101,7 @@ export function PaginaProyecto({ id }: { id: string }) {
         <div>
           <PanelFase d={d} f={seleccionada} esActual={seleccionada.nombre === actual.nombre} recargar={cargar} />
         </div>
-        <Chat eventos={eventos} trabajando={d.trabajando} />
+        <Chat ia={d.motor.nombre} eventos={eventos} trabajando={d.trabajando} />
       </div>
     </section>
   );
@@ -132,10 +132,10 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
 
   return (
     <div className="panel">
-      <h2>{ICONO[f.estado]} {f.titulo} <small className="suave">{TEXTO_ESTADO[f.estado]}{f.modelo ? ` · ${f.modelo}` : ''}</small></h2>
+      <h2>{ICONO[f.estado]} {f.titulo} <small className="suave">{TEXTO_ESTADO[f.estado]}{f.modelo ? ` · ${d.motor.id === 'claude' ? f.modelo : d.motor.nombre}` : ''}</small></h2>
       {f.mensaje && <p className={problema ? 'error' : 'suave'}>{f.mensaje}</p>}
-      {f.estado === 'sin_sesion' && esActual && <ReconectarYSeguir onConectado={() => accion('reintentar')} />}
-      {f.estado === 'limite' && <p className="aviso">Nada se pierde: cuando se libere el límite de tu suscripción, pulsa «Reintentar» y Claude continuará en la misma conversación.</p>}
+      {f.estado === 'sin_sesion' && esActual && <ReconectarYSeguir motor={d.motor.id} onConectado={() => accion('reintentar')} />}
+      {f.estado === 'limite' && <p className="aviso">Nada se pierde: cuando se libere el límite de tu cuenta, pulsa «Reintentar» y {d.motor.nombre} continuará en la misma conversación.</p>}
 
       {f.nombre === 'entrada' && f.estado === 'hecha' && (
         <>
@@ -167,7 +167,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
           {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}
           {puedeCambios && (
             <div className="cambios">
-              <textarea rows={4} value={texto} placeholder={f.imagenes && f.estado === 'esperando' ? 'Pide otra imagen o que cambie un prompt (las ya subidas se conservan)…' : f.estado === 'esperando' ? 'Responde a las preguntas o describe los cambios que quieres…' : 'Indica a Claude cómo corregirlo (recibe también el error)…'} onChange={(e) => setTexto(e.target.value)} />
+              <textarea rows={4} value={texto} placeholder={f.imagenes && f.estado === 'esperando' ? 'Pide otra imagen o que cambie un prompt (las ya subidas se conservan)…' : f.estado === 'esperando' ? 'Responde a las preguntas o describe los cambios que quieres…' : 'Indica a la IA cómo corregirlo (recibe también el error)…'} onChange={(e) => setTexto(e.target.value)} />
               <button className="secundario" disabled={ocupado || !texto.trim()} onClick={() => accion('cambios', { texto })}>✎ Pedir cambios</button>
             </div>
           )}
@@ -235,11 +235,11 @@ function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => vo
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const actual = d.fases.find((f) => f.nombre === d.proyecto.fase_actual);
-  // si la fase actual ya pasó por Claude (o es solo local) y espera, se rehace con las nuevas opciones
+  // si la fase actual ya pasó por la IA (o es solo local) y espera, se rehace con las nuevas opciones
   const rehace = actual && actual.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(actual.estado) && (!actual.modelo || actual.rondas > 0) ? actual : null;
   async function guardar() {
     if (!editando) return;
-    if (rehace && !confirm(rehace.modelo ? `Al guardar, Claude rehará la fase «${rehace.titulo}» con las nuevas opciones (usa tu suscripción). ¿Seguir?` : `Al guardar se repetirá «${rehace.titulo}» con las nuevas opciones. ¿Seguir?`)) return;
+    if (rehace && !confirm(rehace.modelo ? `Al guardar, la IA rehará la fase «${rehace.titulo}» con las nuevas opciones (gasta uso de tu cuenta). ¿Seguir?` : `Al guardar se repetirá «${rehace.titulo}» con las nuevas opciones. ¿Seguir?`)) return;
     setOcupado(true);
     setError('');
     try {
@@ -285,7 +285,7 @@ function Documento({ id, ruta, clave }: { id: string; ruta: string; clave?: stri
   );
 }
 
-function Chat({ eventos, trabajando }: { eventos: Evento[]; trabajando: boolean }) {
+function Chat({ ia, eventos, trabajando }: { ia: string; eventos: Evento[]; trabajando: boolean }) {
   const caja = useRef<HTMLDivElement>(null);
   const [verHerramientas, setVerHerramientas] = useState(true);
   useEffect(() => {
@@ -301,26 +301,26 @@ function Chat({ eventos, trabajando }: { eventos: Evento[]; trabajando: boolean 
         <label className="suave"><input type="checkbox" checked={verHerramientas} onChange={(e) => setVerHerramientas(e.target.checked)} /> herramientas</label>
       </div>
       <div className="chat-cuerpo" ref={caja}>
-        {visibles.map((e) => <Linea key={e.id} e={e} verHerramientas={verHerramientas} />)}
+        {visibles.map((e) => <Linea key={e.id} ia={ia} e={e} verHerramientas={verHerramientas} />)}
       </div>
     </aside>
   );
 }
 
-function Linea({ e, verHerramientas }: { e: Evento; verHerramientas: boolean }) {
+function Linea({ ia, e, verHerramientas }: { ia: string; e: Evento; verHerramientas: boolean }) {
   const hora = new Date(e.ts).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' });
   const x = e.datos;
   switch (e.tipo) {
     case 'claude':
       if (x.tipo === 'texto') return <div className="msg claude"><div className="md" dangerouslySetInnerHTML={{ __html: marked.parse(x.texto as string) as string }} /></div>;
       if (x.tipo === 'herramienta') return verHerramientas ? <div className="msg herr">» {x.nombre} <code>{x.detalle}</code></div> : null;
-      if (x.tipo === 'inicio') return <div className="msg sis">{hora} · Claude ({x.modelo}) empieza</div>;
+      if (x.tipo === 'inicio') return <div className="msg sis">{hora} · {x.ia ?? ia}{x.modelo ? ` (${x.modelo})` : ''} empieza</div>;
       return <div className="msg sis">{x.texto}</div>;
     case 'usuario': return <div className="msg usuario">{x.texto}</div>;
     case 'fase': return <div className="msg sis">{hora} · {e.fase}: {TEXTO_ESTADO[x.estado] ?? x.estado}</div>;
     case 'progreso': return <div className="msg prog">{x.comando ? <code>{x.comando}</code> : null} {x.texto}</div>;
     case 'trabajo': return <div className={`msg trab t-${x.estado}`}>{x.estado === 'cola' ? '…' : x.estado === 'ok' ? '✔' : '✖'} <code>{x.nombre}</code>{x.estado === 'error' && x.resumen ? <pre>{x.resumen}</pre> : null}</div>;
-    case 'resultado': return <div className={`msg sis ${x.ok ? '' : 'error'}`}>{hora} · Claude terminó{x.duracionMs ? ` en ${Math.round(x.duracionMs / 1000)} s` : ''}{x.turnos ? `, ${x.turnos} turnos` : ''}{x.ok ? '' : `: ${x.texto}`}</div>;
+    case 'resultado': return <div className={`msg sis ${x.ok ? '' : 'error'}`}>{hora} · {x.ia ?? ia} terminó{x.duracionMs ? ` en ${Math.round(x.duracionMs / 1000)} s` : ''}{x.turnos ? `, ${x.turnos} turnos` : ''}{x.ok ? '' : `: ${x.texto}`}</div>;
     case 'terminado': return <div className="msg ok">★ {x.texto}</div>;
     case 'aviso': return <div className="msg sis">{x.texto}</div>;
     case 'opciones': return <div className="msg usuario"><pre>{x.texto}</pre></div>;
@@ -329,8 +329,8 @@ function Linea({ e, verHerramientas }: { e: Evento; verHerramientas: boolean }) 
 }
 
 /** Fase parada por falta de sesión: botón para iniciar sesión y, en cuanto hay sesión, reintenta sola. */
-function ReconectarYSeguir({ onConectado }: { onConectado: () => void }) {
-  const sesion = useSesionClaude();
+function ReconectarYSeguir({ motor, onConectado }: { motor: string; onConectado: () => void }) {
+  const sesion = useSesionIA(motor);
   const hecho = useRef(false);
   useEffect(() => {
     if (sesion.estado?.sesion && !hecho.current) {

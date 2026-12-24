@@ -70,7 +70,7 @@ export async function avisar(env: Entorno, correo: string, avisos: Aviso[]) {
   return r.reduce((n, x) => n + x, 0);
 }
 
-const FALLOS: Record<string, string> = { error: 'Algo falló. Ábrelo para verlo y reintentar.', limite: 'Claude llegó a su límite de uso.', sin_sesion: 'Claude no tiene la sesión iniciada en tu ordenador.', interrumpida: 'Se interrumpió. Ábrelo para continuar.' };
+const FALLOS: Record<string, string> = { error: 'Algo falló. Ábrelo para verlo y reintentar.', limite: 'Tu IA llegó a su límite de uso.', sin_sesion: 'Tu IA no está conectada en tu ordenador.', interrumpida: 'Se interrumpió. Ábrelo para continuar.' };
 interface Marcha { fase?: string; estado?: string; fases?: { nombre: string; titulo: string }[] }
 
 /** Qué cambios de estado merecen un aviso: te toca revisar, terminado o falló. */

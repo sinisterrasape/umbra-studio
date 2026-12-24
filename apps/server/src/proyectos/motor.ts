@@ -5,11 +5,13 @@ import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
 import { emitir } from '../eventos.js';
 import { ahora } from '../util.js';
-import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaClaude, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
+import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaIA, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { esClon } from '../voces/clones.js';
-import { lanzarClaude, type ResultadoClaude } from '../claude/lanzador.js';
+import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
+import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
+import type { ResultadoIA } from '../motores/tipos.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
 import { prepararEntrada, prepararIdea, prepararMedio, esLink, MAX_IDEA, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
 
@@ -20,6 +22,8 @@ export interface Proyecto {
   carpeta: string; fase_actual: string | null; estado: string; creado: string;
   /** OpcionesEntrega en JSON (idioma, voz, formatos e idiomas adicionales). */
   opciones: string | null;
+  /** Motor de IA que lleva el proyecto; cambia si se agota. null = Claude, los de antes de poder elegir. */
+  motor: string | null;
 }
 export interface Fase {
   proyecto_id: string; nombre: string; orden: number; estado: EstadoFase; sesion_id: string | null;
@@ -28,6 +32,13 @@ export interface Fase {
 
 const enMarcha = new Map<string, ChildProcess>();
 const ocupados = new Set<string>();
+const pausas = new Map<string, () => void>();
+/** Espera ese tiempo; false si el usuario cancela mientras tanto. */
+const pausa = (id: string, ms: number) => new Promise<boolean>((resolve) => {
+  const fin = (sigue: boolean) => { clearTimeout(t); pausas.delete(id); resolve(sigue); };
+  const t = setTimeout(() => fin(true), ms);
+  pausas.set(id, () => fin(false));
+});
 /** Proyectos que se están borrando: no se puede lanzar nada en ellos. */
 export const borrando = new Set<string>();
 
@@ -99,7 +110,7 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   const carpeta = path.join(PROYECTOS_DIR, id);
   const p: Proyecto = {
     id, titulo, estilo: e.id, origen: datos.subida ? '' : origen, tipo_origen: datos.subida ? 'subida' : idea ? 'idea' : esLink(origen) ? 'link' : 'archivo',
-    carpeta, fase_actual: 'entrada', estado: 'pendiente', creado: fecha.toISOString(), opciones: JSON.stringify(opciones),
+    carpeta, fase_actual: 'entrada', estado: 'pendiente', creado: fecha.toISOString(), opciones: JSON.stringify(opciones), motor: ordenMotores()[0].id,
   };
   const r = rutas(p);
   for (const d of [r.entrada, r.logs]) fs.mkdirSync(d, { recursive: true });
@@ -111,8 +122,8 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
     });
   } else fs.mkdirSync(r.trabajo, { recursive: true });
   db.transaction(() => {
-    db.prepare('INSERT INTO proyectos (id, titulo, estilo, origen, tipo_origen, carpeta, fase_actual, estado, creado, opciones) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .run(p.id, p.titulo, p.estilo, p.origen, p.tipo_origen, p.carpeta, p.fase_actual, p.estado, p.creado, p.opciones);
+    db.prepare('INSERT INTO proyectos (id, titulo, estilo, origen, tipo_origen, carpeta, fase_actual, estado, creado, opciones, motor) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .run(p.id, p.titulo, p.estilo, p.origen, p.tipo_origen, p.carpeta, p.fase_actual, p.estado, p.creado, p.opciones, p.motor);
     fasesDe(e).forEach((n, i) => db.prepare('INSERT INTO fases (proyecto_id, nombre, orden) VALUES (?, ?, ?)').run(id, n, i));
   })();
   emitir(id, null, 'aviso', { texto: `Proyecto creado con el estilo ${e.nombre}.` });
@@ -191,7 +202,7 @@ export async function cambiarMedio(id: string, nombre: string, cuerpo: ReadableS
   const primera = fasesDe(e)[1];
   const f = fase(id, primera);
   // La primera fase aún no pasó de Claude (límite, sin sesión…): usará el archivo nuevo cuando se reintente.
-  if (usaClaude(e.fases[primera]) && (!f.rondas || !f.etapa || f.etapa === 'claude')) return { rehecha: null };
+  if (usaIA(e.fases[primera]) && (!f.rondas || !f.etapa || f.etapa === 'claude')) return { rehecha: null };
   for (const n of fasesDe(e).slice(2)) {
     db.prepare("UPDATE fases SET estado = 'pendiente', mensaje = NULL, etapa = NULL WHERE proyecto_id = ? AND nombre = ?").run(id, n);
   }
@@ -235,21 +246,28 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   const elegidas = leerOpciones(p.opciones);
   escribirOpciones(rutas(p).trabajo, elegidas);
   const f = fase(id, nombre);
+  // Un proyecto que aún no ha usado la IA empieza con la primera conectada.
+  if (usaIA(cfg) && fases(id).every((x) => !x.sesion_id && !x.rondas)) {
+    const m = await siguienteMotor(new Set(), e.herramientas_permitidas);
+    if (m && m.id !== motorDe(p.motor).id) ponerMotor(p, m.id);
+  }
+  // «claude» es el nombre interno de la etapa de la IA, sea cual sea el motor (así siguen valiendo los proyectos guardados).
   let etapa = f.etapa ?? 'claude';
   // Reintentar tras un fallo local sigue desde el comando que falló («local:N»); un comentario del usuario siempre vuelve a Claude.
   if (opciones.comentario || !opciones.continuar || etapa === 'claude') etapa = 'claude';
   // Fase solo local (sin «modelo»): nunca llama a Claude.
-  if (!usaClaude(cfg)) etapa = etapa === 'claude' ? 'local:0' : etapa;
+  if (!usaIA(cfg)) etapa = etapa === 'claude' ? 'local:0' : etapa;
   const desde = etapa.startsWith('local:') ? Number(etapa.slice(6)) || 0 : 0;
   if (etapa.startsWith('local')) etapa = 'local';
 
   if (etapa === 'claude') {
-    ponerFase(id, nombre, { estado: 'en_curso', etapa: 'claude', mensaje: 'Claude está trabajando…' });
-    const r = await turnoClaude(p, e, nombre, cfg, f, opciones);
+    ponerFase(id, nombre, { estado: 'en_curso', etapa: 'claude', mensaje: `${motorDe(p.motor).nombre} está trabajando…` });
+    const r = await turnoConRelevo(p, e, nombre, cfg, f, opciones);
     if (!r.ok) {
+      const ia = motorDe(p.motor);
       const estado: EstadoFase = r.limite ? 'limite' : r.sinSesion ? 'sin_sesion' : r.cancelado ? 'interrumpida' : 'error';
-      const mensaje = r.limite ? `Se alcanzó el límite de uso de la suscripción. Reanuda cuando se libere el límite. (${r.texto})`
-        : r.sinSesion ? 'Claude Code no tiene sesión iniciada. Pulsa «Iniciar sesión en Claude»: en cuanto entres con tu cuenta, la fase continúa sola.'
+      const mensaje = r.limite ? `${ia.nombre} no puede seguir ahora (límite de uso o servidores saturados). Pulsa «Reintentar» más tarde. (${r.texto})`
+        : r.sinSesion ? `${ia.nombre} no está conectado. Conéctalo aquí: en cuanto entres con tu cuenta, la fase continúa sola.`
         : r.texto;
       return ponerFase(id, nombre, { estado, mensaje });
     }
@@ -278,7 +296,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
       if (!t.ok) {
         return ponerFase(id, nombre, {
           estado: t.cancelado ? 'interrumpida' : 'error',
-          mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que Claude lo corrija (recibe este error) o «Reintentar» para seguir desde este comando.`,
+          mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que la IA lo corrija (recibe este error) o «Reintentar» para seguir desde este comando.`,
         });
       }
     }
@@ -305,6 +323,14 @@ export function entregablesDe(cfg: FaseEstilo | undefined, o: OpcionesEntrega): 
 function instruccionInicial(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo): string {
   const r = rutas(p);
   const extra = comandosDe(cfg, leerOpciones(p.opciones));
+  const ordenes = ordenesPermitidas(e.herramientas_permitidas).map((x) => `\`${x.orden}${x.resto ? ' …' : ''}\``);
+  // Las instrucciones de los estilos nombran las herramientas de Claude Code: a los demás motores se les traducen.
+  const traduccion = motorDe(p.motor).id === 'claude' ? '' : `
+Las instrucciones nombran herramientas de otro programa; usa las tuyas equivalentes: Read = abrir un archivo o **ver** una imagen, Grep y Glob =
+buscar, Write y Edit = escribir archivos, WebSearch y WebFetch = buscar en internet. Donde pidan un subagente, hazlo tú.
+${ordenes.length ? `${motorDe(p.motor).consola?.(ordenes.join(', ')) ?? `En la consola solo puedes ejecutar: ${ordenes.join(', ')}.`} Una orden cada vez, sin encadenar ni redirigir.` : 'No puedes ejecutar órdenes de consola.'}
+Escribe solo dentro de la carpeta de trabajo.
+`;
   return `Trabajas dentro de Umbra Studio (by ShadowYield Networks): estilo «${e.nombre}», fase «${cfg.titulo ?? nombre}», proyecto «${p.titulo}».
 
 Modo no interactivo: nadie puede contestarte durante esta ejecución. Si necesitas una decisión del usuario, termina y
@@ -316,7 +342,7 @@ Rutas:
 - Material de entrada (solo lectura; empieza por RESUMEN.md): ${r.entrada}
 - Skill del estilo (solo lectura, no la modifiques): ${rutaSkill(e)}
 - ESTADO.md de la carpeta de trabajo es lo único que pasa a la fase siguiente: léelo al empezar y déjalo al día al terminar (máximo 40 líneas).
-${extra.length ? `- Al terminar tú, la plataforma ejecutará en su cola local, en este orden: ${extra.join(' → ')}. No los lances tú.\n` : ''}${cfg.documento ? `- El usuario aprobará leyendo ${cfg.documento}.\n` : ''}
+${extra.length ? `- Al terminar tú, la plataforma ejecutará en su cola local, en este orden: ${extra.join(' → ')}. No los lances tú.\n` : ''}${cfg.documento ? `- El usuario aprobará leyendo ${cfg.documento}.\n` : ''}${traduccion}
 Respuesta final corta (máximo 10 líneas), en español.
 
 --- Lo que el usuario eligió para este vídeo (fabrica solo esto) ---
@@ -328,8 +354,37 @@ ${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}
 ${fs.readFileSync(path.join(e.dir, cfg.instrucciones!), 'utf8')}`;
 }
 
-async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean }): Promise<ResultadoClaude> {
-  const r = rutas(p);
+function ponerMotor(p: Proyecto, id: string | null) {
+  p.motor = id;
+  db.prepare('UPDATE proyectos SET motor = ? WHERE id = ?').run(id, p.id);
+}
+
+/** Hace el turno y, si la IA llega a su límite, lo sigue la siguiente conectada. Si ninguna puede, todo queda como estaba. */
+async function turnoConRelevo(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean }): Promise<ResultadoIA> {
+  const primero = p.motor, sesion = db.prepare('UPDATE fases SET sesion_id = ? WHERE proyecto_id = ? AND nombre = ?');
+  const primera = await turnoIA(p, e, nombre, cfg, f, o);
+  const antes = fases(p.id), usados = new Set([motorDe(p.motor).id]);
+  let r = primera;
+  while (r.limite || (usados.size > 1 && r.sinSesion)) {
+    const anterior = motorDe(p.motor), m = await siguienteMotor(usados, e.herramientas_permitidas);
+    if (!m) {
+      if (usados.size === 1) return r;
+      ponerMotor(p, primero);
+      for (const x of antes) sesion.run(x.sesion_id, p.id, x.nombre);
+      return { ...primera, texto: `Tampoco pueden seguir: ${[...usados].slice(1).map((x) => motorDe(x).nombre).join(', ')}.` };
+    }
+    usados.add(m.id);
+    ponerMotor(p, m.id);
+    for (const x of antes) sesion.run(null, p.id, x.nombre); // las conversaciones de una IA no valen en otra
+    emitir(p.id, nombre, 'aviso', { texto: `${anterior.nombre} no puede seguir ahora (límite de uso o servidores saturados): continúa ${m.nombre}.` });
+    ponerFase(p.id, nombre, { mensaje: `${m.nombre} está trabajando…` });
+    r = await turnoIA(p, e, nombre, cfg, { ...f, sesion_id: null, rondas: 1 }, { comentario: o.comentario, relevo: true });
+  }
+  return r;
+}
+
+async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean; relevo?: boolean }): Promise<ResultadoIA> {
+  const r = rutas(p), ia = motorDe(p.motor);
   let prompt: string;
   let resume: string | undefined;
   if (f.sesion_id && (o.comentario || o.continuar)) {
@@ -340,30 +395,50 @@ async function turnoClaude(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEsti
       : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
     prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
   } else {
-    prompt = instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');
+    // Con rondas y sin conversación: la fase la empezó otra IA.
+    prompt = instruccionInicial(p, e, nombre, cfg) + (f.rondas ? '\n\n--- Aviso ---\n\nOtra IA ya trabajó en esta fase: mira primero lo que hay en la carpeta de trabajo, aprovecha lo que esté bien y termina lo que falte.' : '') + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');
   }
-  if (o.comentario) emitir(p.id, nombre, 'usuario', { texto: o.comentario });
-  const correr = (prompt: string, resume?: string) => {
-    const { proceso, resultado } = lanzarClaude({
-      cwd: r.trabajo, prompt, resume, modelo: cfg.modelo!, esfuerzo: cfg.esfuerzo!,
+  if (o.comentario && !o.relevo) emitir(p.id, nombre, 'usuario', { texto: o.comentario });
+  const turno = (prompt: string, resume?: string, reserva?: number) => {
+    const { proceso, resultado } = lanzarTurno(ia, {
+      cwd: r.trabajo, prompt, resume, reserva, modelo: cfg.modelo!, esfuerzo: cfg.esfuerzo!,
       herramientas: e.herramientas_permitidas, carpetasExtra: [r.entrada, rutaSkill(e)],
-      logFile: path.join(r.logs, `claude-${nombre}.jsonl`),
+      logFile: path.join(r.logs, `${ia.id}-${nombre}.jsonl`),
       onEvento: (ev) => {
         if (ev.tipo === 'inicio') ponerFase(p.id, nombre, { sesion_id: ev.sesionId });
-        emitir(p.id, nombre, 'claude', ev as unknown as Record<string, unknown>);
+        emitir(p.id, nombre, 'claude', (ev.tipo === 'inicio' ? { ...ev, motor: ia.id, ia: ia.nombre } : ev) as unknown as Record<string, unknown>);
       },
     });
-    enMarcha.set(p.id, proceso);
+    if (proceso) enMarcha.set(p.id, proceso);
     return resultado.finally(() => enMarcha.delete(p.id));
+  };
+  // Con los planes gratis: espera si es un límite por minuto y, si el modelo está saturado o sin cuota, sigue la misma
+  // conversación con los de reserva del motor.
+  const correr = async (prompt: string, resume?: string) => {
+    let res = await turno(prompt, resume), reserva = -1, esperas = 0;
+    while (!res.ok && !res.cancelado && !res.sinSesion) {
+      const t = ia.espera?.exec(res.texto), segundos = t ? Number(t[1] ?? 0) * 60 + Number(t[2]) : Infinity;
+      if (segundos <= 120 && esperas++ < 15) {
+        emitir(p.id, nombre, 'aviso', { texto: `${ia.nombre}: límite por minuto. Sigo en ${Math.ceil(segundos)} s.` });
+        if (!(await pausa(p.id, segundos * 1000 + 1500))) return { ...res, limite: false, cancelado: true, texto: 'Cancelado por el usuario.' };
+      } else if (ia.saturado?.test(res.texto) && ia.reserva?.[reserva + 1]) {
+        emitir(p.id, nombre, 'aviso', { texto: `Ese modelo de ${ia.nombre} está saturado o sin cuota: sigo con ${ia.reserva[++reserva]}.` });
+      } else break;
+      const sesion = res.sesionId ?? resume, modelo = reserva < 0 ? undefined : reserva;
+      res = await turno(sesion ? `${prompt}\n\n(Si ya habías empezado, continúa donde lo dejaste.)` : prompt, sesion, modelo);
+      if (!res.ok && sesion && ia.sesionPerdida.test(res.texto)) res = await turno(prompt, undefined, modelo);
+    }
+    if (!res.ok && !res.limite && ia.saturado?.test(res.texto)) res = { ...res, limite: true, texto: 'Sus servidores están saturados: espera unos minutos.' };
+    return res;
   };
   let res = await correr(prompt, resume);
   // La sesión anterior ya no existe (p. ej. borrada): empezar limpia con las instrucciones y el comentario.
-  if (!res.ok && resume && /no conversation found|session.*not found/i.test(res.texto)) {
+  if (!res.ok && resume && ia.sesionPerdida.test(res.texto)) {
     emitir(p.id, nombre, 'aviso', { texto: 'La sesión anterior no está disponible: empiezo una nueva para esta fase.' });
     res = await correr(instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : ''));
   }
   ponerFase(p.id, nombre, { rondas: fase(p.id, nombre).rondas + 1 });
-  emitir(p.id, nombre, 'resultado', { ok: res.ok, texto: res.texto, costeUsd: res.costeUsd, duracionMs: res.duracionMs, turnos: res.turnos });
+  emitir(p.id, nombre, 'resultado', { ia: ia.nombre, ok: res.ok, texto: res.texto, costeUsd: res.costeUsd, duracionMs: res.duracionMs, turnos: res.turnos });
   return res;
 }
 
@@ -493,19 +568,19 @@ export function repetirLocal(id: string) {
 export function pedirCambios(id: string, texto: string) {
   if (!texto.trim()) throw new Error('Escribe qué quieres cambiar');
   const f = faseActual(id);
-  if (f.nombre === 'entrada') throw new Error('La fase de entrada no usa a Claude: pulsa Reintentar');
+  if (f.nombre === 'entrada') throw new Error('La fase de entrada no usa la IA: pulsa Reintentar');
   if (!['esperando', 'error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('Espera a que termine la fase');
   const e = cargarEstilo(proyecto(id)!.estilo)!;
-  if (usaClaude(e.fases[f.nombre])) return lanzar(id, f.nombre, { comentario: texto.trim() });
+  if (usaIA(e.fases[f.nombre])) return lanzar(id, f.nombre, { comentario: texto.trim() });
   // Fase solo local: el cambio lo hace la última fase anterior con Claude; desde ahí se repite todo.
   const orden = fasesDe(e);
-  const destino = orden.slice(1, orden.indexOf(f.nombre)).reverse().find((n) => usaClaude(e.fases[n]));
-  if (!destino) throw new Error('Esta fase no usa a Claude y no hay ninguna anterior que lo haga: pulsa Reintentar');
+  const destino = orden.slice(1, orden.indexOf(f.nombre)).reverse().find((n) => usaIA(e.fases[n]));
+  if (!destino) throw new Error('Esta fase no usa la IA y no hay ninguna anterior que lo haga: pulsa Reintentar');
   if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
   for (const n of orden.slice(orden.indexOf(destino) + 1)) {
     db.prepare("UPDATE fases SET estado = 'pendiente', mensaje = NULL, etapa = NULL WHERE proyecto_id = ? AND nombre = ?").run(id, n);
   }
-  emitir(id, f.nombre, 'aviso', { texto: `«${e.fases[f.nombre].titulo ?? f.nombre}» no usa a Claude: el cambio lo hace «${e.fases[destino].titulo ?? destino}» y se repite desde ahí.` });
+  emitir(id, f.nombre, 'aviso', { texto: `«${e.fases[f.nombre].titulo ?? f.nombre}» no usa la IA: el cambio lo hace «${e.fases[destino].titulo ?? destino}» y se repite desde ahí.` });
   const error = f.estado === 'error' && f.mensaje ? `\n\nÚltimo error de «${e.fases[f.nombre].titulo ?? f.nombre}»:\n${f.mensaje}` : '';
   lanzar(id, destino, { comentario: texto.trim() + error });
 }
@@ -553,7 +628,7 @@ export function cambiarOpciones(id: string, nuevas: Partial<OpcionesEntrega>): {
   escribirOpciones(rutas(p).trabajo, o);
   const info = infoOpciones(e);
   emitir(id, f.nombre, 'opciones', { texto: `Opciones de entrega cambiadas:\n${resumenOpciones(o, info)}` });
-  const local = f.nombre !== 'entrada' && !usaClaude(e.fases[f.nombre]);
+  const local = f.nombre !== 'entrada' && !usaIA(e.fases[f.nombre]);
   const rehacer = f.nombre !== 'entrada' && ['esperando', 'error', 'interrumpida'].includes(f.estado) && (local || f.rondas > 0);
   if (rehacer && local) lanzar(id, f.nombre); // fase solo local: se repiten sus comandos con las nuevas opciones
   else if (rehacer) {
@@ -565,6 +640,7 @@ export function cambiarOpciones(id: string, nuevas: Partial<OpcionesEntrega>): {
 export function cancelar(id: string) {
   const h = enMarcha.get(id);
   if (h) matarArbol(h);
+  pausas.get(id)?.();
   cancelarTrabajos(id);
 }
 

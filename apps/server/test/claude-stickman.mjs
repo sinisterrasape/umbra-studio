@@ -1,5 +1,6 @@
 // Claude simulado para stickman.test.ts: escribe lo que pediría cada fase y delega la respuesta en claude-falso.mjs.
 import fs from 'node:fs';
+if (process.argv[2] === 'auth') { process.stdout.write(JSON.stringify({ loggedIn: process.env.FAKE_MODO !== 'sesion', authMethod: 'simulado' })); process.exit(0); }
 const linea = (texto, destacar = []) => ({ texto, dibujo: 'acción de prueba', destacar });
 const lineas = [linea('¿Mañana empiezo?', ['mañana']), linea('Prueba así: cinco minutos.'), linea('¡Y listo!')];
 const meta = (titulo) => ({ titulo, descripcion: 'Descripción de prueba.', hashtags: ['#prueba'], etiquetas: ['prueba'] });

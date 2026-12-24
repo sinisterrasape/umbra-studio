@@ -25,7 +25,7 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
       <p><a href="#/">← Vídeos</a></p>
       <h1>{admin ? 'Los PC' : 'Mi PC'}</h1>
       {error && <p className="error" role="alert">{error}</p>}
-      <p>{e.pc.encendido ? <span className="n-on">● Tu PC está encendido y listo.</span> : e.pc.conectado ? `○ Tu PC está apagado o tiene Umbra cerrada (${visto(e.pc.visto)}).` : 'Los vídeos se hacen en tu PC y con tu cuenta de Claude. Conéctalo una vez y después podrás pedirlos y revisarlos desde cualquier sitio.'}</p>
+      <p>{e.pc.encendido ? <span className="n-on">● Tu PC está encendido y listo.</span> : e.pc.conectado ? `○ Tu PC está apagado o tiene Umbra cerrada (${visto(e.pc.visto)}).` : 'Los vídeos se hacen en tu PC y con tu cuenta de IA. Conéctalo una vez y después podrás pedirlos y revisarlos desde cualquier sitio.'}</p>
 
       {!admin && !e.pc.encendido && <>
         <div className="n-sistema" role="group" aria-label="Tu ordenador">
@@ -42,7 +42,7 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
             <li><b>Instala Umbra.</b> <a href="https://github.com/sinisterrasape/umbra-studio" target="_blank" rel="noreferrer">Descárgala de GitHub</a> (botón «Code», «Download ZIP»), descomprímela y abre <code>iniciar.cmd</code>. La primera vez instala lo que falta y tarda unos minutos.</li>
             <li><b>Instala los estilos.</b> En la misma carpeta, abre <code>instalar-estilos.cmd</code>. Descarga unos 900 MB, una sola vez.</li>
           </>}
-          <li><b>Inicia sesión en Claude</b> dentro de Umbra. Necesitas una suscripción de pago.</li>
+          <li><b>Conecta tu IA</b> dentro de Umbra, en Ajustes: Claude, Google Antigravity, ChatGPT o Gemini. Si no pagas ninguna, Google Antigravity es la mejor opción gratis.</li>
           <li><b>Crea tu código</b> con el botón de abajo y pégalo en Umbra, en Ajustes, «Web de Umbra».</li>
         </ol>
       </>}

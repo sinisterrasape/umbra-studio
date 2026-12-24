@@ -50,7 +50,7 @@ export function PanelImagenes({ d, f, archivo, recargar }: { d: DetalleProyecto;
       await new Promise((s) => setTimeout(s, 400));
     }
   }
-  // Con la prueba ya hecha, cambiar una imagen no la rehace sola: se ofrece repetirla (sin gastar uso de Claude).
+  // Con la prueba ya hecha, cambiar una imagen no la rehace sola: se ofrece repetirla (sin gastar uso de la IA).
   const actual = d.fases.find((x) => x.nombre === d.proyecto.fase_actual);
   const repetible = actual && xs.some((x) => x.subida && x.subida > (actual.actualizado ?? '')) && actual.nombre !== f.nombre && ['esperando', 'error', 'interrumpida'].includes(actual.estado) && !!actual.etapa && actual.etapa !== 'claude';
 

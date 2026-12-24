@@ -3,7 +3,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/sinisterrasape/umbra-studio/master/scripts/instalar_mac.sh | bash
 # Todo queda en ~/Umbra (salvo Claude Code, que usa su instalador oficial, y el acceso directo del escritorio).
 # No pide la contraseña del Mac. Se puede repetir: actualiza Umbra, hace lo que falte y conserva proyectos y datos.
-# No toca las credenciales de Claude: la sesión se inicia después, desde Umbra.
+# No toca credenciales: la IA se elige y se conecta después, en Umbra > Ajustes.
 
 fin() { echo; echo "✖ $1" >&2; exit 1; }
 paso() { echo; echo "» $1"; }

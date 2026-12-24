@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
-import { borrando, cancelar, proyecto, rutas, trabajando, type Proyecto } from './motor.js';
+import { motorDe } from '../motores/index.js';
+import { borrando, cancelar, fases, proyecto, rutas, trabajando, type Proyecto } from './motor.js';
 
 const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
 const mismaRuta = (a: string, b: string) =>
@@ -43,6 +44,22 @@ export function carpetaHistorialClaude(p: Pick<Proyecto, 'id' | 'carpeta'>): str
   return dir;
 }
 
+/** Conversaciones del proyecto que otros motores guardan en archivos con el id de la sesión en el nombre. */
+export function archivosDeSesion(p: Pick<Proyecto, 'id' | 'motor'>): string[] {
+  // Las fases guardan la última conversación; las de las IA que se agotaron por el camino están en los eventos.
+  const usadas = new Map(fases(p.id).map((f) => [f.sesion_id, motorDe(p.motor)]));
+  for (const { datos } of db.prepare("SELECT datos FROM eventos WHERE proyecto_id = ? AND tipo = 'claude' AND datos LIKE '%\"motor\"%'").all(p.id) as { datos: string }[]) {
+    const d = JSON.parse(datos);
+    if (d.tipo === 'inicio') usadas.set(d.sesionId, motorDe(d.motor));
+  }
+  return [...usadas].flatMap(([sesion, m]) => {
+    if (!m.historial || !sesion || !/^[\w-]{16,}$/.test(sesion)) return [];
+    const { base, parte } = m.historial(sesion);
+    if (!fs.existsSync(base)) return [];
+    return fs.readdirSync(base, { recursive: true, withFileTypes: true }).filter((f) => f.isFile() && f.name.includes(parte)).map((f) => path.join(f.parentPath, f.name));
+  });
+}
+
 async function tamano(dir: string): Promise<{ bytes: number; archivos: number }> {
   let bytes = 0, archivos = 0;
   const pila = [dir];
@@ -71,7 +88,7 @@ export async function tamanoProyecto(id: string) {
 
 /**
  * Borrado completo: detiene lo que esté en marcha, borra la carpeta del proyecto (entrada, trabajo con renders
- * y node_modules, logs), el historial de Claude Code de ese proyecto y sus filas de la base de datos.
+ * y node_modules, logs), el historial de la IA de ese proyecto y sus filas de la base de datos.
  * Si la carpeta no se puede borrar, la base de datos se conserva para poder reintentarlo.
  */
 export async function borrarProyecto(id: string): Promise<{ bytes: number; archivos: number }> {
@@ -79,7 +96,7 @@ export async function borrarProyecto(id: string): Promise<{ bytes: number; archi
   if (!p) throw new Error('No existe el proyecto');
   if (borrando.has(id)) throw new Error('El proyecto ya se está borrando');
   const dir = carpetaSeguraDeProyecto(p); // valida antes de tocar nada
-  const historial = carpetaHistorialClaude(p);
+  const historial = carpetaHistorialClaude(p), sesiones = archivosDeSesion(p);
   borrando.add(id);
   try {
     if (trabajando(id)) {
@@ -97,6 +114,7 @@ export async function borrarProyecto(id: string): Promise<{ bytes: number; archi
       if (fs.existsSync(dir)) throw new Error(`No se pudo borrar del todo ${dir} (¿algún archivo abierto en otro programa?)`);
     }
     if (historial) await fs.promises.rm(historial, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
+    for (const f of sesiones) await fs.promises.rm(f, { force: true, maxRetries: 5, retryDelay: 300 });
     db.transaction(() => {
       for (const tabla of ['eventos', 'trabajos', 'fases']) db.prepare(`DELETE FROM ${tabla} WHERE proyecto_id = ?`).run(id);
       db.prepare('DELETE FROM proyectos WHERE id = ?').run(id);

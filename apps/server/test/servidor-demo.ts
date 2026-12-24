@@ -52,6 +52,6 @@ enlazar(path.join(dir, '../../../datos/skills'), path.join(tmp, 'datos/skills'))
 fs.copyFileSync(path.join(reales, 'grupos.json'), path.join(galeria, 'grupos.json'));
 Object.assign(process.env, {
   PLATAFORMA_ESTILOS: galeria, PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'),
-  PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_PORT: '4318',
+  PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_CHATGPT_FAKE: path.join(dir, 'motores-falsos.mjs'), FAKE_SESION: path.join(tmp, 'sesion-chatgpt'), PLATAFORMA_PORT: '4318',
 });
 await import('../src/index.js');

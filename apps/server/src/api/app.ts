@@ -11,7 +11,9 @@ import { estadoCola } from '../jobs/cola.js';
 import { db } from '../db.js';
 import * as motor from '../proyectos/motor.js';
 import { borrarProyecto, tamanoProyecto } from '../proyectos/borrado.js';
-import { abrirInicioSesion, estadoSesion } from '../claude/sesion.js';
+import { elegirPrimera, fichaMotor, iniciarSesion, instalarMotor, motorActivo, motorDe, ordenMotores, primeraElegida } from '../motores/index.js';
+import { guardarClaveGemini } from '../motores/gemini.js';
+import { ponerClave } from '../claves.js';
 import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
 import { imagenesDe } from '../proyectos/imagenes.js';
 import { muestraDeVoz } from '../proyectos/muestras.js';
@@ -57,7 +59,7 @@ function detalleProyecto(id: string) {
   const trabajos = db.prepare('SELECT id, fase, nombre, recurso, estado, codigo, creado, inicio, fin FROM trabajos WHERE proyecto_id = ? ORDER BY id DESC LIMIT 50').all(id);
   const editable = motor.opcionesEditables(id);
   return {
-    proyecto: p, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
+    proyecto: p, motor: { id: motorDe(p.motor).id, nombre: motorDe(p.motor).nombre }, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
     narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
   };
@@ -69,10 +71,6 @@ export function crearApp() {
   app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
 
   app.get('/api/salud', (c) => c.json({ ok: true }));
-  app.get('/api/claude/sesion', async (c) => c.json(await estadoSesion()));
-  app.post('/api/claude/login', (c) => {
-    try { abrirInicioSesion(); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 500); }
-  });
 
   // Idiomas y voces para elegir (con la frase de su muestra) y opciones por defecto.
   app.get('/api/idiomas', (c) => c.json({ idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO }));
@@ -88,6 +86,26 @@ export function crearApp() {
   };
   app.use('/api/clones/*', soloUmbra);
   app.use('/api/nube', soloUmbra);
+  app.use('/api/motores/*', soloUmbra);
+
+  // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
+  app.get('/api/motores', async (c) => c.json({ primera: primeraElegida(), motores: await Promise.all(ordenMotores().map(fichaMotor)) }));
+  app.put('/api/motores', async (c) => {
+    try { elegirPrimera((await c.req.json<{ primera: string | null }>()).primera); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/motores/:id', async (c) => {
+    try { const id = c.req.param('id'); return c.json(await fichaMotor(id === 'activo' ? await motorActivo() : motorDe(id))); } catch (e) { return c.json(error(e), 404); }
+  });
+  app.post('/api/motores/:id/login', (c) => {
+    try { iniciarSesion(motorDe(c.req.param('id'))); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/motores/:id/instalar', (c) => {
+    try { instalarMotor(motorDe(c.req.param('id'))); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/motores/gemini/clave', async (c) => {
+    try { await guardarClaveGemini((await c.req.json<{ clave?: string }>()).clave ?? ''); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/motores/gemini/clave', (c) => { ponerClave('gemini'); return c.json({ ok: true }); });
 
   // Conexión con la web de Umbra.
   app.get('/api/nube', (c) => c.json(nube.estadoNube()));

@@ -13,10 +13,6 @@ process.env.UMBRA_URL = `http://127.0.0.1:${PORT}`;
 process.env.UMBRA_SCRIPTS = path.join(ROOT, 'apps', 'server', 'scripts');
 export const WEB_DIST = path.join(ROOT, 'apps', 'web', 'dist');
 
-/** Ejecutable de Claude Code. PLATAFORMA_CLAUDE_FAKE=ruta.js sustituye el CLI por un simulador (pruebas). */
-export const CLAUDE_BIN = process.env.PLATAFORMA_CLAUDE_BIN ?? 'claude';
-export const CLAUDE_FAKE = process.env.PLATAFORMA_CLAUDE_FAKE;
-
 /** Recursos de la cola: 1 trabajo de GPU a la vez y hasta 8 de CPU. */
 export const LIMITES = { gpu: 1, cpu: 8 } as const;
 

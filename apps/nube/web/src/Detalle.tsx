@@ -15,7 +15,7 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
   const [texto, setTexto] = useState('');
   const [fallo, setFallo] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  // El documento lo escribe Claude a partir de textos de internet: se limpia antes de mostrarlo.
+  // El documento lo escribe la IA a partir de textos de internet: se limpia antes de mostrarlo.
   const html = useMemo(() => (v?.documento ? DOMPurify.sanitize(marked.parse(v.documento.texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'] }) : ''), [v?.documento?.texto]);
   if (!v) return error ? <p className="error">{error}</p> : <p className="suave">Cargando…</p>;
 

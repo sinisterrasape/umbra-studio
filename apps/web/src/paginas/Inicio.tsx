@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { DialogoBorrar } from '../componentes/BorrarProyecto';
 import { Bloques } from '../componentes/Bloques';
-import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
+import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { TEXTO_ESTADO, type EstiloResumen, type EstadoFase, type Grupo, type Proyecto } from '../tipos';
 
 type ProyectoLista = Proyecto & { fases: { nombre: string; estado: EstadoFase }[] };
@@ -42,7 +42,7 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
   const [proyectos, setProyectos] = useState<ProyectoLista[]>([]);
   const [error, setError] = useState('');
   const [aBorrar, setABorrar] = useState<ProyectoLista | null>(null);
-  const sesion = useSesionClaude();
+  const sesion = useSesionIA();
   useEffect(() => {
     api<EstiloResumen[]>('/api/estilos').then(setEstilos, (e) => setError(String(e)));
     api<Grupo[]>('/api/grupos').then(setGrupos, () => {});

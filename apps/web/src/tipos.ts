@@ -44,7 +44,7 @@ export interface RespuestaVoces { voces: VozCatalogo[]; clones: Clon[]; clonacio
 export interface Catalogo { idiomas: Idioma[]; porDefecto: OpcionesEntrega }
 export interface Evento { id: number; fase: string | null; tipo: string; datos: Record<string, any>; ts: string }
 export interface DetalleProyecto {
-  proyecto: Proyecto; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
+  proyecto: Proyecto; motor: { id: string; nombre: string }; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
   opciones: OpcionesEntrega; opcionesEditables: boolean; opcionesMotivo: string | null; formatos: string[];
   narrador: boolean; campos: CampoOpcion[]; entrada: 'video' | 'medio' | 'idea';
   /** Imagen o clip que usa el proyecto (entrada/medio.<ext>), solo con entrada «medio» */
@@ -57,5 +57,5 @@ export const ICONO: Record<EstadoFase, string> = {
 };
 export const TEXTO_ESTADO: Record<string, string> = {
   pendiente: 'pendiente', en_curso: 'trabajando', esperando: 'espera tu aprobación', hecha: 'hecha', error: 'error',
-  limite: 'límite de uso', sin_sesion: 'sin sesión de Claude', interrumpida: 'interrumpida', terminado: 'terminado', nuevo: 'nuevo',
+  limite: 'límite de uso', sin_sesion: 'IA sin conectar', interrumpida: 'interrumpida', terminado: 'terminado', nuevo: 'nuevo',
 };

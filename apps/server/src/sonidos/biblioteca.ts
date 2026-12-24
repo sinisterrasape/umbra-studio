@@ -4,11 +4,11 @@
 // La clave la escribe el usuario en Ajustes y se guarda en datos/claves.json (fuera de git); nunca se devuelve entera.
 import fs from 'node:fs';
 import path from 'node:path';
+import { leerClaves, ponerClave } from '../claves.js';
 import { DATOS_DIR } from '../config.js';
 import { ejecutar } from '../util.js';
 
 export const SONIDOS_DIR = process.env.PLATAFORMA_SONIDOS ?? path.join(DATOS_DIR, 'sonidos');
-const CLAVES = path.join(DATOS_DIR, 'claves.json');
 const CATALOGO = () => path.join(SONIDOS_DIR, 'catalogo.json');
 /** Base de la API (PLATAFORMA_FREESOUND_URL la sustituye en las pruebas). */
 const API = () => (process.env.PLATAFORMA_FREESOUND_URL ?? 'https://freesound.org').replace(/\/$/, '');
@@ -87,9 +87,6 @@ export interface Sonido {
 export interface Catalogo { nota: string; actualizado: string; sonidos: Sonido[] }
 
 // --- Clave ---
-function leerClaves(): Record<string, string> {
-  try { return JSON.parse(fs.readFileSync(CLAVES, 'utf8')); } catch { return {}; }
-}
 const clave = () => leerClaves().freesound ?? '';
 export const hayClave = () => !!clave();
 
@@ -101,13 +98,9 @@ export async function guardarClave(nueva: string) {
   if (!r) throw new Error('No se pudo conectar con Freesound: revisa la conexión');
   if (r.status === 401 || r.status === 403) throw new Error('Freesound rechaza la clave: copia el «Client secret/Api key» de freesound.org/apiv2/apply');
   if (!r.ok) throw new Error(`Freesound respondió ${r.status}: inténtalo más tarde`);
-  fs.mkdirSync(DATOS_DIR, { recursive: true });
-  fs.writeFileSync(CLAVES, JSON.stringify({ ...leerClaves(), freesound: k }, null, 2), 'utf8');
+  ponerClave('freesound', k);
 }
-export function borrarClave() {
-  const { freesound: _, ...resto } = leerClaves();
-  fs.writeFileSync(CLAVES, JSON.stringify(resto, null, 2), 'utf8');
-}
+export const borrarClave = () => ponerClave('freesound');
 
 // --- Catálogo ---
 export function leerCatalogo(): Catalogo {

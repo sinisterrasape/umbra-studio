@@ -3,7 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { ejecutar } from './util.js';
 import { INSTALAR, instalado } from './voces/motor.js';
-import { CLAUDE_BIN, PROYECTOS_DIR } from './config.js';
+import { PROYECTOS_DIR } from './config.js';
+import { motorActivo } from './motores/index.js';
 
 export interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
 
@@ -14,17 +15,10 @@ async function version(id: string, nombre: string, cmd: string, args: string[], 
   return { id, nombre, ok: r.codigo === 0, detalle: r.codigo === 0 ? primeraLinea(r.salida || r.error) : 'No encontrado en el PATH', obligatoria };
 }
 
-/** Comprueba Claude Code sin tocar sus credenciales: solo `claude --version` y `claude auth status`. */
-async function claude(): Promise<Herramienta> {
-  const v = await ejecutar(CLAUDE_BIN, ['--version'], { timeoutMs: 20000 });
-  if (v.codigo !== 0) return { id: 'claude', nombre: 'Claude Code', ok: false, detalle: 'No está instalado (https://claude.com/claude-code)', obligatoria: true };
-  const a = await ejecutar(CLAUDE_BIN, ['auth', 'status'], { timeoutMs: 20000 });
-  let sesion = false;
-  try { sesion = JSON.parse(a.salida).loggedIn === true; } catch { /* formato desconocido */ }
-  return {
-    id: 'claude', nombre: 'Claude Code', ok: sesion, obligatoria: true,
-    detalle: `${primeraLinea(v.salida)} · ${sesion ? 'sesión iniciada' : 'SIN sesión: abre una terminal, ejecuta «claude» y usa /login'}`,
-  };
+/** El motor de IA elegido en Ajustes, sin tocar sus credenciales. */
+async function ia(): Promise<Herramienta> {
+  const m = await motorActivo(), s = await m.estado();
+  return { id: 'ia', nombre: `Motor de IA: ${m.nombre}`, ok: s.sesion, obligatoria: true, detalle: s.sesion ? s.detalle : `${s.detalle}: conéctalo en «Motor de IA»` };
 }
 
 async function gpu(): Promise<Herramienta> {
@@ -64,7 +58,7 @@ function espacio(): Herramienta {
 
 export async function comprobarHerramientas(): Promise<Herramienta[]> {
   return Promise.all([
-    claude(),
+    ia(),
     version('node', 'Node.js', process.execPath, ['--version']),
     version('ffmpeg', 'FFmpeg', 'ffmpeg', ['-version']),
     version('ffprobe', 'FFprobe', 'ffprobe', ['-version']),

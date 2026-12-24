@@ -35,7 +35,7 @@ export function DialogoBorrar({ proyecto, onCerrar, onBorrado }: {
         <h2>✖ ¿Borrar este proyecto?</h2>
         <p><b>{proyecto.titulo}</b></p>
         <p>Se eliminarán <b>para siempre</b> todos sus archivos: el vídeo descargado, audios, imágenes, guiones, renders,
-          pruebas, la entrega final, los temporales y el historial de Claude de este proyecto. <b>No se puede deshacer.</b></p>
+          pruebas, la entrega final, los temporales y el historial de la IA en este proyecto (el de Google Antigravity se borra desde su programa). <b>No se puede deshacer.</b></p>
         <p className="suave">{info ? `${info.archivos.toLocaleString('es')} archivos · ${legible(info.bytes)}` : 'Calculando tamaño…'}</p>
         {info?.trabajando && <p className="aviso">! El proyecto está trabajando ahora mismo: se detendrá antes de borrarlo.</p>}
         {error && <p className="error">{error}</p>}

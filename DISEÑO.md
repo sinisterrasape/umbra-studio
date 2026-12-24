@@ -9,13 +9,30 @@ idiomas y subtítulos). «100 vs 100» es el primer estilo; se irán añadiendo 
 | Tema | Decisión |
 |---|---|
 | Usuarios | Primero solo el autor en su PC; diseñada desde el principio para repartirla con un instalador. |
-| Motor de IA | **La suscripción de Claude del usuario**, a través de Claude Code instalado y con sesión iniciada en su PC. Sin clave de API. |
+| Motor de IA | **El que elija cada usuario en Ajustes, con su cuenta** (2026-12-24): Claude, ChatGPT (Codex), Google Antigravity o Gemini con clave gratis. Ver «Motores de IA». |
 | Estilos | Cada estilo = una skill + una ficha `estilo.json`. Añadir un estilo no toca el código de la plataforma. |
 | Entrada | Link de cualquier plataforma (YouTube, Instagram, Facebook, TikTok…) o un archivo de vídeo local. |
 | Sistema | Windows primero. Mac y Linux, más adelante. |
 | Ubicación | `C:\Users\Usuario\Downloads\JOSE\PLATAFORMA`, repositorio propio, separado del canal. |
 
-## Motor: Claude Code en modo no interactivo
+## Motores de IA
+
+`apps/server/src/motores/`: un archivo por motor (`tipos.ts` define la interfaz común) y `comun.ts` lanza el turno y lee sus
+eventos. Orden (`MOTORES`): Claude, Antigravity, ChatGPT, Gemini; en Ajustes se puede poner otra la primera (`datos/motor.json`). Un
+proyecto empieza con la primera conectada (`proyectos.motor`) y, si llega a su límite, la siguiente continúa la fase con lo que
+haya en la carpeta (`turnoConRelevo`). Si ninguna puede, espera con la que iba. Los estilos con conectores (`mcp__…`) solo usan Claude. Los estilos no cambian:
+`modelo` solo lo usa Claude, `esfuerzo` se traduce y `herramientas_permitidas` se convierte en los permisos de cada programa.
+
+| Motor | Programa | Permisos |
+|---|---|---|
+| Claude | `claude -p` | `--allowedTools` |
+| ChatGPT | `codex exec --json` | zona aislada `workspace-write`, sin red y sin la configuración personal; las órdenes del estilo, con la herramienta propia `ordenes-mcp.mjs` (la zona aislada no puede abrir Python ni el navegador) |
+| Google Antigravity | `agy --output-format stream-json` | reglas `permissions.allow` solo para esa ejecución |
+| Gemini | `gemini --output-format stream-json`, carpeta propia en `datos/gemini` | archivo de política; si el modelo está saturado, sigue con los de reserva |
+
+Con un motor que no es Claude, la instrucción añade a qué equivalen las herramientas que nombran las fases.
+
+## Motor original: Claude Code en modo no interactivo
 
 La plataforma no llama a la API: lanza el programa oficial `claude` que el usuario instaló y en el que inició sesión
 con su cuenta, igual que si lo escribiera en una terminal:

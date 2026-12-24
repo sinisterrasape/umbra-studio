@@ -19,7 +19,7 @@ export function ConexionWeb() {
   return (
     <div className="panel">
       <h2>Web de Umbra</h2>
-      <p className="suave">Pide y revisa vídeos desde cualquier sitio. Los hace este PC, con tu Claude, mientras Umbra esté abierta.</p>
+      <p className="suave">Pide y revisa vídeos desde cualquier sitio. Los hace este PC, con tu motor de IA, mientras Umbra esté abierta.</p>
       {e?.conectado ? (
         <>
           <p>✔ Conectado a <a href={e.url!} target="_blank" rel="noreferrer">{e.url}</a></p>

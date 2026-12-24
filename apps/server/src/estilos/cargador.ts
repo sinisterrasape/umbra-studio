@@ -181,7 +181,7 @@ export function cargarEstilos(): Estilo[] {
 /** Lo que necesitan las opciones de entrega de un estilo (formatos, narrador y campos propios). */
 export const infoOpciones = (e?: Estilo): InfoOpciones => ({ formatos: e?.entrega?.formatos, narrador: e?.narrador, campos: e?.opciones });
 /** ¿La fase llama a Claude? */
-export const usaClaude = (f?: FaseEstilo) => !!f?.modelo;
+export const usaIA = (f?: FaseEstilo) => !!f?.modelo;
 
 export function estilo(id: string): Estilo | undefined {
   return cargarEstilos().find((e) => e.id === id);

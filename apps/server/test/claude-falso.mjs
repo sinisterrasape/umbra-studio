@@ -1,6 +1,7 @@
 // Simulador de `claude -p --output-format stream-json` para pruebas sin gastar la suscripción.
 // FAKE_MODO=ok (por defecto) | limite | sesion
 import { randomUUID } from 'node:crypto';
+if (process.argv[2] === 'auth') { process.stdout.write(JSON.stringify({ loggedIn: process.env.FAKE_MODO !== 'sesion', authMethod: 'simulado' })); process.exit(0); }
 let prompt = '';
 process.stdin.setEncoding('utf8');
 process.stdin.on('data', (d) => (prompt += d));
@@ -10,7 +11,7 @@ process.stdin.on('end', async () => {
   const sesion = i >= 0 ? args[i + 1] : randomUUID();
   const out = (o) => process.stdout.write(JSON.stringify(o) + '\n');
   out({ type: 'system', subtype: 'init', session_id: sesion, model: args[args.indexOf('--model') + 1], cwd: process.cwd() });
-  const modo = process.env.FAKE_MODO ?? 'ok';
+  const modo = process.env.FAKE_AGOTADAS?.includes('claude') ? 'limite' : process.env.FAKE_MODO ?? 'ok';
   if (process.env.FAKE_ESPERA) await new Promise((r) => setTimeout(r, Number(process.env.FAKE_ESPERA)));
   if (modo === 'limite') {
     out({ type: 'result', subtype: 'success', is_error: true, api_error_status: 429, session_id: sesion, result: "You've hit your usage limit · resets 7pm" });

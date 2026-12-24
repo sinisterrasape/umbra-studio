@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Bloques } from '../../../web/src/componentes/Bloques';
 import { api, quedan, tamano, type Estado, type Video } from './api';
 
-const FASE: Record<string, string> = { en_curso: 'trabajando', esperando: 'te toca revisar', error: 'falló', limite: 'límite de Claude', sin_sesion: 'Claude sin sesión', interrumpida: 'interrumpido', pendiente: 'en cola', hecha: 'siguiente fase' };
+const FASE: Record<string, string> = { en_curso: 'trabajando', esperando: 'te toca revisar', error: 'falló', limite: 'IA sin cuota por ahora', sin_sesion: 'IA sin conectar', interrumpida: 'interrumpido', pendiente: 'en cola', hecha: 'siguiente fase' };
 export function textoEstado(v: Video, pc: boolean) {
   if (v.estado === 'en_espera') return 'esperando a que se conecte un PC';
   if (v.estado === 'enviada') return pc ? 'enviado al PC' : 'en cola: el PC está apagado';
@@ -31,12 +31,12 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
     <>
       <p><a className="boton" href="#/nuevo">+ Nuevo vídeo</a></p>
       {error && <p className="error" role="alert">{error}</p>}
-      {!admin && !e.pc.conectado && <p className="aviso">Para hacer vídeos necesitas conectar tu PC, con tu Claude. <a href="#/pc">Ver cómo</a></p>}
+      {!admin && !e.pc.conectado && <p className="aviso">Para hacer vídeos necesitas conectar tu PC, con tu cuenta de IA. <a href="#/pc">Ver cómo</a></p>}
       {!e.solicitudes.length && <p>Todavía no hay vídeos. Pulsa «Nuevo vídeo» para pedir el primero.</p>}
       {grupos.filter(([, l]) => l.length).map(([titulo, lista]) => (
         <section key={titulo}>
           <h2>{titulo} <small className="suave">{lista.length}</small></h2>
-          {titulo === 'En espera' && <p className="suave">{admin ? 'Cada persona hace sus vídeos en su PC y con su Claude. Empezarán solos cuando conecte el suyo.' : <>Empezarán solos cuando <a href="#/pc">conectes tu PC</a>.</>}</p>}
+          {titulo === 'En espera' && <p className="suave">{admin ? 'Cada persona hace sus vídeos en su PC y con su cuenta de IA. Empezarán solos cuando conecte el suyo.' : <>Empezarán solos cuando <a href="#/pc">conectes tu PC</a>.</>}</p>}
           <ul className="n-lista">
             {lista.map((v) => {
               const archivos = e.archivos.filter((a) => a.solicitud === v.id && a.estado === 'listo');

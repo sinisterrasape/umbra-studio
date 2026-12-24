@@ -113,7 +113,7 @@ app.post('/solicitudes', async (c) => {
     .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES).run();
   if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
   await db.prepare('UPDATE usuarios SET pedidos = pedidos + 1 WHERE correo = ?').bind(u.correo).run();
-  // Va directo al PC de quien lo pide, con su Claude, nunca al de otra persona. Sin PC conectado, espera a que lo conecte.
+  // Va directo al PC de quien lo pide, con su cuenta de IA, nunca al de otra persona. Sin PC conectado, espera a que lo conecte.
   if (u.admin || await db.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(u.correo).first()) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones });
   return c.json({ id }, 201);
 });

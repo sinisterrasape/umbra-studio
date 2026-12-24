@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
-import { PasoSesion, useSesionClaude } from '../componentes/SesionClaude';
+import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { OpcionesEntregaEditor, camposOk, porDefectoDe, useCatalogo } from '../componentes/OpcionesEntrega';
 import { VistaArchivo, esMedio } from '../componentes/Medio';
 import type { EstiloResumen, OpcionesEntrega, Proyecto } from '../tipos';
@@ -21,8 +21,8 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   const [opciones, setOpciones] = useState<OpcionesEntrega | null>(null);
   useEffect(() => { if (catalogo && estilo && !opciones) setOpciones(porDefectoDe(catalogo, estilo)); }, [catalogo, estilo]);
   const opcionesOk = !!opciones && (opciones.horizontal || opciones.vertical) && camposOk(opciones, estilo?.opciones);
-  const sesion = useSesionClaude();
-  // Un estilo sin ninguna fase con Claude no necesita la sesión.
+  const sesion = useSesionIA();
+  // Un estilo sin ninguna fase con IA no necesita la sesión.
   const conectado = !!sesion.estado?.sesion || (!!estilo && !estilo.fases.some((f) => f.modelo));
   const medio = estilo?.entrada === 'medio';
   const idea = estilo?.entrada === 'idea';
@@ -92,7 +92,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}
       {error && <p className="error">{error}</p>}
       <p>
-        <button disabled={!!enviando || (!archivo && !origen.trim()) || (medio && (esLink || !medioOk)) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu cuenta de Claude'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
+        <button disabled={!!enviando || (!archivo && !origen.trim()) || (medio && (esLink || !medioOk)) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu motor de IA'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
       </p>
       {estilo && (
         <p className="suave">Fases: {['Entrada (local)', ...estilo.fases.map((f) => `${f.titulo} (${f.modelo ?? 'local'}${f.pausa ? ', con pausa' : ''})`)].join(' → ')}</p>

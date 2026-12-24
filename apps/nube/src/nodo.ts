@@ -9,7 +9,7 @@ import { ahora, Fallo, type Archivo, type Entorno, type Orden, type Solicitud } 
 export const nodo = new Hono<{ Bindings: Entorno; Variables: { correo: string } }>();
 nodo.use('*', async (c, next) => { c.set('correo', await exigirNodo(c.env, c.req.raw)); await next(); });
 
-// La barrera: cada PC solo ve y cambia lo que pidió su propio dueño. Nada de una persona llega al Claude de otra.
+// La barrera: cada PC solo ve y cambia lo que pidió su propio dueño. Nada de una persona llega a la IA de otra.
 const MIAS = 'SELECT id FROM solicitudes WHERE propia = 1 AND correo = ?';
 async function subidaMia(env: Entorno, correo: string, id: string) {
   const a = await env.DB.prepare(`SELECT * FROM archivos WHERE id = ? AND estado = 'subiendo' AND solicitud IN (${MIAS})`).bind(id, correo).first<Archivo>();

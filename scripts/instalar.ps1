@@ -1,7 +1,7 @@
 ﻿# Umbra Studio by ShadowYield Networks: comprueba las herramientas e instala solo las que faltan.
 # Lo llama iniciar.cmd en cada arranque. Si todo está instalado, termina en un momento sin descargar nada.
 # Programas: winget (incluido en Windows 10/11). Módulos de Python: pip. Voz rusa de Piper: Hugging Face (rhasspy/piper-voices).
-# No toca las credenciales de Claude: iniciar sesión es un paso manual («claude» y luego /login).
+# No toca credenciales: la IA se elige y se conecta después, en Umbra > Ajustes.
 param([string]$ArchivoPath = '')
 
 $ErrorActionPreference = 'Continue'
@@ -132,7 +132,7 @@ if ($faltanVoz) {
 Write-Host "`n=== Resumen ===" -ForegroundColor Cyan
 $resumen | ForEach-Object { Write-Host $_ -ForegroundColor $(if ($_.StartsWith('✔')) { 'Green' } else { 'Yellow' }) }
 if ($claudeNuevo) {
-  Write-Host "`n! Falta un paso tuyo: inicia sesión en Claude. Abre una terminal, ejecuta «claude» y usa /login." -ForegroundColor Yellow
+  Write-Host "`n! Falta un paso tuyo: abre Umbra, ve a Ajustes > Motor de IA y conecta tu cuenta (Claude, ChatGPT o Google)." -ForegroundColor Yellow
 }
 Write-Host ''
 
