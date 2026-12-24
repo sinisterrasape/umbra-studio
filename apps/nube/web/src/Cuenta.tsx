@@ -1,0 +1,146 @@
+import { useState, type FormEvent } from 'react';
+import { api, useSondeo, type Cuenta as Datos, type Estado, type Persona } from './api';
+import { Avatar, COLORES } from './Avatar';
+
+const dia = (f: string) => new Date(f).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+const hora = (f: string) => new Date(f).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+const SALIR = '/cdn-cgi/access/logout';
+
+function useHacer(despues: () => Promise<unknown>) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  const hacer = async (f: () => Promise<unknown>) => {
+    setOcupado(true); setError('');
+    let bien = true;
+    try { await f(); await despues(); } catch (x) { setError((x as Error).message); bien = false; }
+    setOcupado(false);
+    return bien;
+  };
+  return { ocupado, error, hacer };
+}
+
+/** Lo que ve quien ha entrado con su correo pero todavía no tiene acceso. */
+export function Puerta({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Promise<void> }) {
+  const [nombre, setNombre] = useState('');
+  const [mensaje, setMensaje] = useState('');
+  const { ocupado, error, hacer } = useHacer(alCambiar);
+  const pedir = (e: FormEvent) => { e.preventDefault(); void hacer(() => api('/cuenta/solicitar', 'POST', { nombre, mensaje })); };
+  return (
+    <section className="n-puerta">
+      <img src="/app/icono-192.png" alt="" width={96} height={96} />
+      {c.estado === 'nuevo' && <>
+        <h1>Pide acceso</h1>
+        <p>Umbra Studio es un espacio privado. Dinos quién eres y el administrador decidirá si puedes entrar.</p>
+        <form onSubmit={pedir}>
+          <label htmlFor="nombre">Nombre de usuario</label>
+          <input id="nombre" required minLength={2} maxLength={20} autoComplete="nickname" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+          <label htmlFor="mensaje">Mensaje (opcional)</label>
+          <textarea id="mensaje" rows={3} maxLength={200} value={mensaje} onChange={(e) => setMensaje(e.target.value)} placeholder="Ej.: soy Laura, amiga de Marcos." />
+          {error && <p className="error" role="alert">{error}</p>}
+          <button disabled={ocupado}>Pedir acceso</button>
+        </form>
+      </>}
+      {c.estado === 'pendiente' && <><h1>Solicitud enviada</h1><p>{c.nombre}, el administrador tiene que aceptarla. Esta pantalla se abrirá sola cuando lo haga; también puedes cerrarla y volver más tarde.</p></>}
+      {c.estado === 'bloqueado' && <><h1>Sin acceso</h1><p>Esta cuenta no tiene acceso a Umbra Studio. Si crees que es un error, habla con el administrador.</p></>}
+      <p className="suave n-puerta-pie">Has entrado como {c.correo}. <a href={SALIR}>Usar otro correo</a></p>
+    </section>
+  );
+}
+
+export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; estado: Estado; alCambiar: () => Promise<void> }) {
+  const [nombre, setNombre] = useState(c.nombre ?? '');
+  const [color, setColor] = useState(c.color ?? 'cian');
+  const [guardado, setGuardado] = useState(false);
+  const [borrando, setBorrando] = useState(false);
+  const [confirmar, setConfirmar] = useState('');
+  const perfil = useHacer(alCambiar), borrado = useHacer(alCambiar);
+  const cambiado = nombre.trim() !== (c.nombre ?? '') || color !== c.color;
+  const guardar = async (x: FormEvent) => { x.preventDefault(); setGuardado(await perfil.hacer(() => api('/cuenta', 'PUT', { nombre, color }))); };
+  const clave = c.nombre ?? c.correo;
+  return (
+    <>
+      <div className="n-perfil"><Avatar correo={c.correo} color={color} lado={88} /><div><h1>{c.nombre ?? 'Tu cuenta'}</h1><p className="suave">{c.correo}</p>{c.admin && <p className="n-on">Administrador</p>}</div></div>
+
+      <nav className="n-menu" aria-label="Ajustes">
+        {c.admin && <a href="#/usuarios">Usuarios {!!c.espera && <b className="n-cuantos">{c.espera} {c.espera === 1 ? 'solicitud' : 'solicitudes'}</b>}</a>}
+        <a href="#/pc">{c.admin ? 'Los PC' : 'Mi PC'}</a>
+        <a href="#/app">App y avisos</a>
+      </nav>
+
+      <h2>Perfil</h2>
+      <form className="n-formulario" onSubmit={guardar}>
+        <label htmlFor="nombre">Nombre de usuario</label>
+        <input id="nombre" required minLength={2} maxLength={20} autoComplete="nickname" value={nombre} onChange={(x) => { setNombre(x.target.value); setGuardado(false); }} />
+        <fieldset className="n-opciones"><legend>Color</legend><div className="n-colores">
+          {Object.entries(COLORES).map(([id, valor]) => <button type="button" key={id} aria-label={id} aria-pressed={color === id} style={{ background: valor }} onClick={() => { setColor(id); setGuardado(false); }} />)}
+        </div></fieldset>
+        {perfil.error && <p className="error" role="alert">{perfil.error}</p>}
+        <button disabled={perfil.ocupado || !cambiado}>{guardado && !cambiado ? 'Guardado' : 'Guardar'}</button>
+      </form>
+
+      <h2>Tus datos</h2>
+      <dl className="n-datos">
+        <div><dt>Correo</dt><dd>{c.correo}</dd></div>
+        <div><dt>Vídeos pedidos</dt><dd>{c.pedidos}</dd></div>
+        <div><dt>Vídeos terminados</dt><dd>{c.terminados}</dd></div>
+        <div><dt>Estilo que más usas</dt><dd>{c.estilo ?? 'Ninguno todavía'}</dd></div>
+        <div><dt>Tu ordenador</dt><dd>{e.pc.encendido ? <span className="n-on">Encendido</span> : e.pc.conectado ? `Apagado${e.pc.visto ? `, visto el ${hora(e.pc.visto)}` : ''}` : <a href="#/pc">Sin conectar</a>}</dd></div>
+        <div><dt>Con acceso desde</dt><dd>{c.desde && dia(c.desde)}</dd></div>
+        <div><dt>Última entrada</dt><dd>{c.visto ? hora(c.visto) : 'Ahora'}</dd></div>
+      </dl>
+
+      <div className="acciones"><a className="boton secundario" href={SALIR}>Cerrar sesión</a></div>
+
+      {!c.admin && <section className="n-peligro">
+        <h2>Eliminar cuenta</h2>
+        <p>Se borran de la web tu cuenta, tu historial y las copias de tus vídeos. Los que están en tu ordenador no se tocan. Para volver tendrás que pedir acceso otra vez.</p>
+        {!borrando ? <button className="borrar" onClick={() => setBorrando(true)}>Eliminar mi cuenta</button> : <form className="n-formulario" onSubmit={(x) => { x.preventDefault(); void borrado.hacer(() => api('/cuenta', 'DELETE')).then((ok) => { if (ok) location.hash = '#/'; }); }}>
+          <label htmlFor="confirmar">Escribe «{clave}» para confirmar. No se puede deshacer.</label>
+          <input id="confirmar" autoComplete="off" autoCapitalize="none" value={confirmar} onChange={(x) => setConfirmar(x.target.value)} />
+          {borrado.error && <p className="error" role="alert">{borrado.error}</p>}
+          <div className="acciones"><button className="peligro" disabled={borrado.ocupado || confirmar.trim() !== clave}>Eliminar para siempre</button><button type="button" className="secundario" onClick={() => { setBorrando(false); setConfirmar(''); }}>Cancelar</button></div>
+        </form>}
+      </section>}
+    </>
+  );
+}
+
+/** Solo para el dueño: quién puede entrar. */
+export function Usuarios({ alCambiar }: { alCambiar: () => Promise<void> }) {
+  const { dato, error, pedir } = useSondeo<Persona[]>('/usuarios', 15_000);
+  const { ocupado, error: fallo, hacer } = useHacer(() => Promise.all([pedir(), alCambiar()]));
+  const poner = (p: Persona, estado: string) => hacer(() => api(`/usuarios/${encodeURIComponent(p.correo)}`, 'PUT', { estado }));
+  const quien = (p: Persona) => p.nombre ?? p.correo;
+  const quitar = (p: Persona) => { if (confirm(`¿Quitar el acceso a ${quien(p)}? Dejará de entrar ahora mismo. Su historial se conserva y puedes devolvérselo cuando quieras.`)) void poner(p, 'bloqueado'); };
+  const eliminar = (p: Persona) => { if (confirm(`¿Eliminar la cuenta de ${quien(p)}? Se borran de la web su historial y sus copias, y no se puede deshacer. Los vídeos de su ordenador no se tocan. Podrá volver a pedir acceso.`)) void hacer(() => api(`/usuarios/${encodeURIComponent(p.correo)}`, 'DELETE')); };
+  const grupos: [string, Persona['estado']][] = [['Quieren entrar', 'pendiente'], ['Con acceso', 'activo'], ['Sin acceso', 'bloqueado']];
+  return (
+    <>
+      <p><a href="#/cuenta">← Cuenta</a></p>
+      <h1>Usuarios</h1>
+      <p>Cualquiera puede pedir entrar con su correo, pero solo entra quien tú aceptas.</p>
+      {(error || fallo) && <p className="error" role="alert">{fallo || error}</p>}
+      {!dato && !error && <p className="suave">Cargando…</p>}
+      {dato && !dato.length && <p>Todavía no hay nadie más. Comparte el enlace <b className="n-direccion">{location.host}</b> y aquí aparecerán las solicitudes.</p>}
+      {dato && grupos.map(([titulo, estado]) => {
+        const l = dato.filter((p) => p.estado === estado);
+        return l.length > 0 && <section key={estado}>
+          <h2>{titulo} <small className="suave">{l.length}</small></h2>
+          <ul className="n-lista n-usuarios">{l.map((p) => <li key={p.correo}>
+            <Avatar correo={p.correo} color={p.color} />
+            <div className="n-info">
+              <span className="n-nombre">{quien(p)}</span>
+              {p.nombre && <span className="suave">{p.correo}</span>}
+              {estado === 'pendiente' ? <>{p.mensaje && <span>«{p.mensaje}»</span>}<span className="suave">Lo pidió el {hora(p.creado)}</span></>
+                : <span className="suave">{p.pedidos} pedidos, {p.terminados} terminados. {p.pc ? 'Con PC.' : 'Sin PC.'} {p.visto ? `Entró el ${hora(p.visto)}.` : 'Aún no ha entrado.'}</span>}
+            </div>
+            <div className="n-acciones">
+              {estado === 'activo' ? <button className="secundario" disabled={ocupado} onClick={() => quitar(p)}>Quitar acceso</button> : <button disabled={ocupado} onClick={() => poner(p, 'activo')}>{estado === 'pendiente' ? 'Aceptar' : 'Devolver acceso'}</button>}
+              {estado === 'pendiente' ? <button className="borrar" disabled={ocupado} onClick={() => poner(p, 'bloqueado')}>Rechazar</button> : <button className="borrar" disabled={ocupado} onClick={() => eliminar(p)}>Eliminar</button>}
+            </div>
+          </li>)}</ul>
+        </section>;
+      })}
+    </>
+  );
+}

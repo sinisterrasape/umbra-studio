@@ -61,12 +61,12 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
         {!e.equipos.length && <p>Nadie ha conectado su PC todavía. Cada persona lo hace desde «Conectar mi PC», arriba a la derecha.</p>}
         <ul className="n-lista">
           {e.equipos.map((x) => <li key={x.correo}>
-            <div className="n-info">{x.correo}</div>
+            <div className="n-info"><span>{x.nombre ?? x.correo}</span>{x.nombre && <span className="suave">{x.correo}</span>}</div>
             <div className="n-marcha"><span className={x.encendido ? 'n-on' : 'suave'}>{x.encendido ? '● encendido' : `○ apagado, ${visto(x.visto)}`}</span></div>
             <div className="n-acciones"><button className="borrar" disabled={ocupado} onClick={() => quitar(x.correo)}>Desconectar</button></div>
           </li>)}
         </ul>
-        <p className="suave">Para quitarle la entrada a alguien, bórralo de la lista de correos de Cloudflare y desconecta aquí su PC.</p>
+        <p className="suave">Para quitarle la entrada a alguien, ve a <a href="#/usuarios">Usuarios</a>.</p>
       </section>}
     </>
   );

@@ -71,6 +71,29 @@ try {
     assert.equal((await dueno('POST', '/nodo/sync', {})).s, 403);
     assert.equal((await como(null, { authorization: 'Bearer otra' })('POST', '/nodo/sync', {})).s, 403);
   });
+  await prueba('cualquiera pide acceso, pero solo entra quien acepta el dueño', async () => {
+    const cerrado = async (q: typeof ana) => { for (const [m, r, b] of [['GET', '/estado'], ['GET', '/catalogo'], ['POST', '/solicitudes', {}], ['POST', '/equipo'], ['GET', '/archivos/x'], ['GET', '/avisos'], ['POST', '/avisos', {}], ['PUT', '/cuenta', { nombre: 'Colado', color: 'cian' }], ['DELETE', '/cuenta']] as [string, string, unknown?][]) assert.equal((await q(m, r, b)).s, 403, `${m} ${r}`); };
+    await cerrado(ana);
+    assert.equal((await ana('GET', '/cuenta')).d.estado, 'nuevo');
+    assert.equal((await ana('GET', '/usuarios')).s, 403);
+    for (const nombre of ['', 'a', 'x'.repeat(21), '<b>hola</b>', 5]) assert.equal((await ana('POST', '/cuenta/solicitar', { nombre })).s, 400, String(nombre));
+    assert.equal((await ana('POST', '/cuenta/solicitar', { nombre: ' Ána  P ', mensaje: 'Hola', estado: 'activo' })).s, 201);
+    assert.equal((await ana('POST', '/cuenta/solicitar', { nombre: 'Otra' })).s, 409);
+    assert.equal((await luis('POST', '/cuenta/solicitar', { nombre: 'ana p' })).s, 409, 'nadie se hace pasar por otro');
+    assert.equal((await luis('POST', '/cuenta/solicitar', { nombre: 'Luis' })).s, 201);
+    assert.equal((await ana('GET', '/cuenta')).d.estado, 'pendiente'); await cerrado(ana);
+    for (const q of [ana, luis]) { assert.equal((await q('PUT', `/usuarios/${ANA}`, { estado: 'activo' })).s, 403); }
+    assert.equal((await dueno('GET', '/cuenta')).d.espera, 2);
+    const l = (await dueno('GET', '/usuarios')).d; assert.deepEqual(l.map((x: any) => x.nombre).sort(), ['Luis', 'Ána P']); assert.equal(l.find((x: any) => x.correo === ANA).mensaje, 'Hola');
+    for (const x of [ANA, LUIS]) assert.equal((await dueno('PUT', `/usuarios/${x}`, { estado: 'activo' })).s, 200);
+    assert.equal((await ana('GET', '/estado')).s, 200); assert.equal((await ana('GET', '/cuenta')).d.estado, 'activo');
+    assert.equal((await ana('GET', '/usuarios')).s, 404); assert.equal((await ana('PUT', `/usuarios/${LUIS}`, { estado: 'bloqueado' })).s, 404); assert.equal((await ana('DELETE', `/usuarios/${LUIS}`)).s, 404);
+    for (const [m, b] of [['PUT', { estado: 'bloqueado' }], ['DELETE', undefined]] as const) assert.equal((await dueno(m, `/usuarios/${DUENO}`, b)).s, 404, 'el dueño no puede quedarse fuera');
+    assert.equal((await dueno('DELETE', '/cuenta')).s, 403);
+    assert.equal((await ana('PUT', '/cuenta', { nombre: 'Luis', color: 'rosa' })).s, 409); assert.equal((await ana('PUT', '/cuenta', { nombre: 'Ana', color: 'x' })).s, 400);
+    assert.equal((await ana('PUT', '/cuenta', { nombre: 'Ana', color: 'rosa' })).s, 200);
+    const c = (await ana('GET', '/cuenta')).d; assert.equal(c.nombre, 'Ana'); assert.equal(c.color, 'rosa');
+  });
   await prueba('otra página no puede dar órdenes', async () => assert.equal((await como(DUENO, { origin: 'https://malo.test' })('POST', '/solicitudes', nuevo())).s, 403));
   await prueba('el PC se conecta y publica el catálogo', async () => {
     assert.equal((await dueno('GET', '/estado')).d.pc.encendido, false);
@@ -251,12 +274,41 @@ try {
     assert.match(suyo.recibidos[3].texto, /final\.mp4/);
     assert.equal((await dueno('DELETE', `/archivos/${r.d.id}`)).s, 200);
     assert.equal(otro.recibidos.length, 0);
+    assert.equal((await como('eva@ejemplo.test')('POST', '/cuenta/solicitar', { nombre: 'Eva' })).s, 201); await llegan(suyo.recibidos, 5);
+    assert.deepEqual(suyo.recibidos.pop(), { ruta: '#/usuarios', titulo: 'Eva quiere entrar', texto: 'eva@ejemplo.test' });
     assert.equal((await ana('POST', '/avisos/quitar', { endpoint: (aparato as any).endpoint })).s, 200);
     assert.equal((await dueno('POST', '/avisos/probar')).s, 200, 'nadie quita el aparato de otro'); await llegan(suyo.recibidos, 5);
     suyo.desinstalar();
     assert.equal((await dueno('POST', '/avisos/probar')).s, 409); await llegan(suyo.recibidos, 6);
     assert.equal((await dueno('POST', '/avisos/probar')).s, 409); await llegan(suyo.recibidos, 6);
     suyo.cerrar(); otro.cerrar();
+  });
+  await prueba('quitar el acceso corta la web y su PC, y se puede devolver', async () => {
+    const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString());
+    const pcLuis = como(null, { authorization: `Bearer ${d.clave}` }), vuelta = () => pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [] });
+    assert.equal((await vuelta()).s, 200);
+    const antes = (await luis('GET', '/estado')).d.solicitudes.length; assert.ok(antes);
+    assert.equal((await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'bloqueado' })).s, 200);
+    assert.equal((await luis('GET', '/estado')).s, 403); assert.equal((await vuelta()).s, 403);
+    assert.equal((await luis('POST', '/cuenta/solicitar', { nombre: 'Luis2' })).s, 409, 'no puede volver a pedirlo'); assert.equal((await luis('DELETE', '/cuenta')).s, 403);
+    await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'activo' });
+    assert.equal((await luis('GET', '/estado')).d.solicitudes.length, antes); assert.equal((await vuelta()).s, 200);
+  });
+  await prueba('eliminar la cuenta borra todo lo suyo y nada más', async () => {
+    const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString());
+    const pcLuis = como(null, { authorization: `Bearer ${d.clave}` });
+    const [s] = (await luis('GET', '/estado')).d.solicitudes, mios = (await dueno('GET', '/estado')).d.solicitudes.filter((x: any) => x.correo !== LUIS).length;
+    await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [{ solicitud: s.id, titulo: 'L', estado: 'terminada', detalle: {}, documento: null }], resultados: [] });
+    await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [{ solicitud: s.id, titulo: 'L', estado: 'terminada', detalle: {}, documento: null }], resultados: [] });
+    const c = (await luis('GET', '/cuenta')).d; assert.equal(c.terminados, 1, 'cada vídeo cuenta una vez'); assert.equal(c.pedidos, 5); assert.equal(c.estilo, 'Demo');
+    const r = await pcLuis('POST', '/nodo/archivos', { solicitud: s.id, ruta: 'l.mp4', tam: 10 }), p = await pcLuis('PUT', `/nodo/archivos/${r.d.id}/1`, new Uint8Array(10));
+    await pcLuis('POST', `/nodo/archivos/${r.d.id}/fin`, { partes: [p.d] }); assert.equal((await luis('GET', `/archivos/${r.d.id}`)).s, 200);
+    const usado = (await dueno('GET', '/estado')).d.espacio.usado;
+    assert.equal((await luis('DELETE', '/cuenta')).s, 200);
+    assert.equal((await luis('GET', '/cuenta')).d.estado, 'nuevo'); assert.equal((await luis('GET', '/estado')).s, 403);
+    assert.equal((await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [] })).s, 403); assert.equal((await dueno('GET', `/archivos/${r.d.id}`)).s, 404);
+    const e = (await dueno('GET', '/estado')).d; assert.equal(e.solicitudes.length, mios); assert.ok(!e.solicitudes.some((x: any) => x.correo === LUIS)); assert.equal(e.espacio.usado, usado - 10);
+    assert.equal((await dueno('DELETE', '/usuarios/eva@ejemplo.test')).s, 200); assert.equal((await dueno('GET', '/usuarios')).d.length, 1);
   });
   await prueba('la versión nueva sustituye a la vieja', async () => {
     assert.equal((await subir('out/grande.mp4', 1000)).s, 200);

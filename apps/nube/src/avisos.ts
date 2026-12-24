@@ -3,7 +3,7 @@
 import { importJWK, SignJWT, type JWK } from 'jose';
 import type { Entorno } from './tipos';
 
-export interface Aviso { id?: string; titulo: string; texto: string }
+export interface Aviso { id?: string; ruta?: string; titulo: string; texto: string }
 const SERVICIOS = /^(fcm\.googleapis\.com|[\w-]+\.push\.apple\.com|([\w-]+\.)*push\.services\.mozilla\.com|[\w.-]+\.notify\.windows\.com)$/;
 
 /** Solo se llama a los servicios de avisos conocidos: nadie puede usar la web para llamar a otra dirección. */

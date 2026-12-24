@@ -55,7 +55,7 @@ export async function exigirNodo(env: Entorno, req: Request): Promise<string> {
   const huella = await huellaClave(clave);
   if (env.ADMIN_CORREO && env.NODO_CLAVE && env.NODO_CLAVE.length >= 32 && (local || token === env.NODO_ACCESO_ID) && huella === await huellaClave(env.NODO_CLAVE)) return env.ADMIN_CORREO.trim().toLowerCase();
   if (!local && (!env.CONOCIDOS_ACCESO_ID || token !== env.CONOCIDOS_ACCESO_ID)) throw no();
-  const correo = await env.DB.prepare('SELECT correo FROM equipos WHERE clave = ?').bind(huella).first<string>('correo');
+  const correo = await env.DB.prepare("SELECT correo FROM equipos WHERE clave = ? AND correo IN (SELECT correo FROM usuarios WHERE estado = 'activo')").bind(huella).first<string>('correo');
   if (!correo) throw no();
   return correo;
 }

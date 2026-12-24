@@ -9,6 +9,8 @@ export type EstadoVideo = 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 
 export interface Video {
   id: string; correo: string; estilo: string; estilo_nombre: string; titulo: string; estado: EstadoVideo;
   detalle: Detalle | null; aviso: string | null; sin_espacio: boolean; mia: boolean; creado: string;
+  /** Nombre de quien lo pidió (solo en la lista). */
+  persona?: string | null;
   /** ¿Está encendido el PC que hace este vídeo? (solo en la lista) */
   pc?: boolean;
 }
@@ -17,8 +19,19 @@ export interface Espacio { total: number; usado: number; libre: number; lleno: b
 export interface Estado {
   usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null };
   /** Los PC de los demás; solo los ve el dueño. */
-  equipos: { correo: string; encendido: boolean; visto: string | null }[];
+  equipos: { correo: string; nombre: string | null; encendido: boolean; visto: string | null }[];
   espacio: Espacio; solicitudes: Video[]; archivos: Archivo[]; ordenes: string[];
+}
+export interface Cuenta {
+  correo: string; admin: boolean; estado: 'nuevo' | 'pendiente' | 'activo' | 'bloqueado'; nombre: string | null;
+  /** Lo demás solo llega con la cuenta activa. */
+  color?: string; pedidos?: number; terminados?: number; estilo?: string | null; desde?: string; visto?: string | null;
+  /** Solicitudes de acceso sin contestar (solo el dueño). */
+  espera?: number;
+}
+export interface Persona {
+  correo: string; nombre: string | null; color: string; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
+  pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null; pc: string | null;
 }
 export interface Opciones { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, never>; estilo?: Record<string, string | number>; recomendaciones?: string }
 export interface VideoCompleto extends Video { origen: string; propia: boolean; orden: string | null; documento: { fase: string; titulo: string; texto: string } | null; archivos: Archivo[] }

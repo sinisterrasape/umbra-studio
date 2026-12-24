@@ -35,6 +35,7 @@ nodo.post('/sync', async (c) => {
     if (e.estado === 'borrada') {
       lote.push(db.prepare("UPDATE solicitudes SET estado = 'anulada', aviso = 'El proyecto se borró en el PC', actualizado = ? WHERE id = ? AND propia = 1 AND correo = ?").bind(t, e.solicitud, yo));
     } else {
+      if (e.estado === 'terminada') lote.push(db.prepare(`UPDATE usuarios SET terminados = terminados + 1 WHERE correo = ?1 AND EXISTS (SELECT 1 FROM solicitudes WHERE id = ?2 AND propia = 1 AND correo = ?1 AND estado NOT IN ('terminada', 'anulada'))`).bind(yo, e.solicitud));
       lote.push(db.prepare("UPDATE solicitudes SET estado = ?, titulo = ?, detalle = ?, documento = ?, actualizado = ? WHERE id = ? AND propia = 1 AND correo = ? AND estado != 'anulada'")
         .bind(e.estado === 'terminada' ? 'terminada' : 'en_marcha', String(e.titulo).slice(0, 200), JSON.stringify(e.detalle), e.documento ? JSON.stringify(e.documento) : null, t, e.solicitud, yo));
     }

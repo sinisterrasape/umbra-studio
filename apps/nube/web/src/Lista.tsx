@@ -45,7 +45,7 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
                 <li key={v.id} className={toca ? 'toca' : ''}>
                   <div className="n-info">
                     <a href={`#/v/${v.id}`}>{v.titulo}</a>
-                    <span className="suave">{v.mia ? 'Tú' : v.correo} · {v.estilo_nombre}</span>
+                    <span className="suave">{v.mia ? 'Tú' : v.persona ?? v.correo} · {v.estilo_nombre}</span>
                   </div>
                   <div className="n-marcha">
                     {v.detalle && v.estado === 'en_marcha' && <Bloques estados={v.detalle.fases.map((f) => f.estado)} />}

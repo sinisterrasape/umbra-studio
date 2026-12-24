@@ -82,6 +82,7 @@ export function Celular() {
 
   return (
     <>
+      <p><a href="#/cuenta">← Cuenta</a></p>
       <h1>App y avisos</h1>
       <div className="n-app"><img src="/app/icono-192.png" alt="Icono de Umbra Studio" width={96} height={96} /><p>Pide, revisa y descarga tus vídeos desde el celular. Los hace tu ordenador, que tiene que estar encendido y con Umbra abierta.</p></div>
 
@@ -111,8 +112,6 @@ export function Celular() {
           {activos ? <><button disabled={ocupado} onClick={probar}>Enviar un aviso de prueba</button><button className="borrar" disabled={ocupado} onClick={quitar}>Desactivar</button></>
             : <button disabled={ocupado || activos === null} onClick={activar}>Activar avisos</button>}
         </div>}
-      <h2>Sesión</h2>
-      <p><a href="/cdn-cgi/access/logout">Salir de mi cuenta</a></p>
     </>
   );
 }

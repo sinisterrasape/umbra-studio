@@ -5,6 +5,7 @@ import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
 import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
+import { cuenta, exigirActivo, usuarios } from './usuarios';
 import { ahora, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
 
 const MAX_PENDIENTES = 5;
@@ -35,6 +36,11 @@ app.use('*', async (c, next) => {
   await next();
 });
 
+// Quien no tiene la cuenta activa solo llega a /cuenta. Todo lo que se registre debajo queda cerrado.
+app.route('/cuenta', cuenta);
+app.use('*', async (c, next) => { await exigirActivo(c); await next(); });
+app.route('/usuarios', usuarios);
+
 async function solicitudDe(env: Entorno, u: Usuario, id: string): Promise<Solicitud> {
   const s = await env.DB.prepare('SELECT * FROM solicitudes WHERE id = ?').bind(id).first<Solicitud>();
   // Lo de otra persona responde igual que lo que no existe.
@@ -53,12 +59,12 @@ app.get('/estado', async (c) => {
   const filtro = u.admin ? '' : ' WHERE correo = ?1';
   const con = (q: string) => (u.admin ? db.prepare(q) : db.prepare(q).bind(u.correo));
   const [equipos, lista, archivos, ordenes] = await Promise.all([
-    con(`SELECT correo, visto, creado FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado'>>(),
-    con(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado FROM solicitudes${filtro} ORDER BY creado DESC LIMIT 200`).all<Solicitud>(),
+    con(`SELECT correo, visto, creado, (SELECT nombre FROM usuarios u WHERE u.correo = equipos.correo) AS nombre FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado'> & { nombre: string | null }>(),
+    con(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes${filtro} ORDER BY creado DESC LIMIT 200`).all<Solicitud>(),
     con(`SELECT * FROM archivos${u.admin ? '' : ' WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'} ORDER BY creado`).all<Archivo>(),
     con(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada')${u.admin ? '' : ' AND solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'}`).all<{ solicitud: string }>(),
   ]);
-  const pcs = new Map(equipos.results.map((e) => [e.correo, { correo: e.correo, visto: e.visto, encendido: encendido(e.visto) }]));
+  const pcs = new Map(equipos.results.map((e) => [e.correo, { correo: e.correo, nombre: e.nombre, visto: e.visto, encendido: encendido(e.visto) }]));
   return c.json({
     usuario: u, espacio: await espacio(c.env),
     // Cada uno ve su PC; el dueño, además, la lista de todos.
@@ -106,6 +112,7 @@ app.post('/solicitudes', async (c) => {
     SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, 'en_espera', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('en_espera', 'enviada')) < ?10`)
     .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES).run();
   if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
+  await db.prepare('UPDATE usuarios SET pedidos = pedidos + 1 WHERE correo = ?').bind(u.correo).run();
   // Va directo al PC de quien lo pide, con su Claude, nunca al de otra persona. Sin PC conectado, espera a que lo conecte.
   if (u.admin || await db.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(u.correo).first()) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones });
   return c.json({ id }, 201);

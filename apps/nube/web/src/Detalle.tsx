@@ -42,7 +42,7 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
     <article>
       <p><a href="#/">← Vídeos</a></p>
       <h1>{v.titulo}</h1>
-      <p className="suave">{v.mia ? 'Tú' : v.correo} · {v.estilo_nombre}</p>
+      <p className="suave">{v.mia ? 'Tú' : estado.solicitudes.find((x) => x.id === id)?.persona ?? v.correo} · {v.estilo_nombre}</p>
       <div className="etapa-cab">{d && <Bloques grande estados={d.fases.map((f) => f.estado)} />}<b>{textoEstado(v, pc)}</b></div>
       {v.orden && <p className="aviso">{ORDEN[v.orden]}: {pc ? 'el PC lo recibe en unos segundos.' : 'queda en cola hasta que se encienda el PC.'}</p>}
       {(fallo || error) && <p className="error" role="alert">{fallo || error}</p>}

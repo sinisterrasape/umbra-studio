@@ -5,7 +5,7 @@ D1 (base de datos), R2 (vídeos, 10 GB) y Access (entrada con código al correo)
 
 - **El PC llama a la web, nunca al revés**: `apps/server/src/nube/conector.ts` pregunta cada 10 s. Sin `datos/nube.json`, Umbra funciona como siempre.
 - **Cada vídeo lo hace el PC de quien lo pidió, con su Claude**. Sale sin aprobación de nadie: `src/envio.ts` crea la orden al pedirlo o, si aún no hay PC, al conectarlo. El dueño ve los vídeos de todos y puede quitarlos de la web, pero no dar órdenes sobre ellos. `/api/nodo/*` solo deja a cada PC ver y cambiar lo de su dueño (`MIAS`): no quitar esa barrera, el Claude de una persona no puede atender a otra.
-- **Entrada**: Access filtra y el Worker vuelve a comprobar su firma. Los PC necesitan además un token de servicio y su propia clave (la del dueño, `NODO_CLAVE`; las demás, guardadas como huella en `equipos`). Sin configurar, responde 503 a todos.
+- **Entrada**: Access comprueba que el correo es de quien entra (código) y el Worker vuelve a comprobar su firma. **Quién tiene acceso lo decide la web**: cualquiera puede pedirlo y solo `ADMIN_CORREO` lo acepta, lo quita o elimina la cuenta (`src/usuarios.ts`). Todo lo que se registre en `index.ts` después de `exigirActivo` queda cerrado a quien no esté aceptado, y también su PC. Los PC necesitan además un token de servicio y su propia clave (la del dueño, `NODO_CLAVE`; las demás, guardadas como huella en `equipos`). Sin configurar, responde 503 a todos.
 - **Desde la web** solo valen ideas y links https de YouTube, Instagram, Facebook o TikTok. Lo comprueban la web y el PC.
 - **Espacio**: los vídeos se quedan en el PC de cada uno. A la web se sube sola la vista previa que hay que revisar (3 días); de la entrega, solo lo que se pide con «Traer» (1 día). Se reserva antes de subir (máximo 9,8 de 10 GB).
 - **App del celular**: es esta misma web, instalable (`publico/`: ficha, iconos y `sw.js`, que solo muestra avisos y no guarda nada). El celular manda y descarga; el vídeo lo hace el PC.
@@ -27,8 +27,8 @@ En `apps/server`: `npx tsx test/nube.test.ts`.
 
 `https://umbra-studio.shadowyield.workers.dev`. Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).
 
-- **Dar o quitar entrada a alguien:** Cloudflare → Zero Trust → Controles de Access → Políticas → «Umbra: personas».
+- **Dar o quitar entrada a alguien:** en la web, Cuenta → Usuarios. En Access, «Umbra: personas» admite cualquier correo; el plan gratuito tiene 50 plazas y cada correo que entra, aunque no se le acepte, ocupa una (se liberan en Zero Trust, en los usuarios del equipo).
 - **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.
-- **PC de los conocidos:** un segundo token de servicio en la misma política y `node conectar.mjs conocidos`. Cada persona crea su código en «Mi PC» y lo pega en Umbra → Ajustes. Para echar a alguien: quitar su correo en Access y desconectar su PC en la web.
+- **PC de los conocidos:** un segundo token de servicio en la misma política y `node conectar.mjs conocidos`. Cada persona crea su código en «Mi PC» y lo pega en Umbra → Ajustes. Para echar a alguien: Cuenta → Usuarios → «Quitar acceso».
 - **Desconectar este PC:** borrar `datos/nube.json` y el token de servicio.
 - Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID`, `CONOCIDOS_ACCESO_SECRETO` y `AVISOS_CLAVE` (se crea sin mostrarla con `node clave-avisos.mjs`).
