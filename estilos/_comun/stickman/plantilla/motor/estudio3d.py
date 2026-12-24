@@ -8,7 +8,7 @@ import letras
 
 MOTOR = Path(__file__).resolve().parent; TRABAJO = MOTOR.parent
 MAX_SUB = {'horizontal': 20, 'vertical': 15}
-LETRA = 'C:/Windows/Fonts/ariblk.ttf'
+LETRA = next((p for p in ('C:/Windows/Fonts/ariblk.ttf', '/System/Library/Fonts/Supplemental/Arial Black.ttf') if os.path.exists(p)), 'C:/Windows/Fonts/ariblk.ttf')
 ORO, BLANCO = (255, 200, 52), (255, 255, 255)
 def lienzo(f, tam): return Image.new('RGB', tam)
 def _carpeta(f, tam): return TRABAJO / f'out/cuadros/{f}_{max(tam)}'

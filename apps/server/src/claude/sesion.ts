@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-import { CLAUDE_BIN } from '../config.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { CLAUDE_BIN, DATOS_DIR } from '../config.js';
 import { ejecutar } from '../util.js';
 
 export interface SesionClaude { instalado: boolean; sesion: boolean; metodo?: string; detalle: string }
@@ -34,7 +36,11 @@ export function abrirInicioSesion(): void {
     // El script va entre comillas para que sus «&» los ejecute la ventana nueva y no el cmd que la abre.
     spawn('cmd.exe', ['/d', '/c', 'start', `"${titulo}"`, 'cmd.exe', '/d', '/c', `"${script}"`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref();
   } else if (process.platform === 'darwin') {
-    spawn('osascript', ['-e', `tell application "Terminal" to do script "${orden}"`], { detached: true, stdio: 'ignore' }).unref();
+    // Un .command se abre en Terminal sin pedir permiso para controlarla. La ventana nueva no hereda el PATH.
+    const f = path.join(DATOS_DIR, 'iniciar-sesion.command');
+    const texto = (s: string) => `'${s.replaceAll("'", `'\\''`)}'`;
+    fs.writeFileSync(f, `#!/bin/bash\nexport PATH=${texto(process.env.PATH ?? '')}\nclear\necho 'Se abrirá el navegador para iniciar sesión en Claude con tu suscripción.'\necho\n${texto(CLAUDE_BIN)} auth login --claudeai\necho\necho 'Ya puedes cerrar esta ventana y volver a Umbra.'\n`, { mode: 0o755 });
+    spawn('open', [f], { detached: true, stdio: 'ignore' }).unref();
   } else {
     spawn('x-terminal-emulator', ['-e', orden], { detached: true, stdio: 'ignore' }).unref();
   }

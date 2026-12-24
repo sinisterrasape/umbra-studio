@@ -1,0 +1,59 @@
+# Instala Umbra en un Mac limpio con la misma línea que usa una persona y dibuja vídeos reales (Claude simulado).
+name: Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [mac]
+permissions:
+  contents: read
+jobs:
+  instalar:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      UMBRA_RAMA: ${{ github.ref_name }}
+      UMBRA_ABRIR: '0'
+      PLATAFORMA_DATOS_REAL: /Users/runner/Umbra/datos
+    steps:
+      - name: Quitar lo que un Mac recién comprado no tiene
+        run: |
+          sudo rm -rf '/Applications/Google Chrome.app' '/Applications/Microsoft Edge.app'
+          sw_vers; sysctl -n machdep.cpu.brand_string; df -h ~ | tail -1
+      - name: Instalar
+        run: curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/instalar_mac.sh" | env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin UMBRA_RAMA="$UMBRA_RAMA" UMBRA_ABRIR=0 bash
+      - name: Repetir la instalación conserva los datos
+        run: |
+          echo hola > ~/Umbra/datos/prueba.txt
+          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/instalar_mac.sh" | bash > repetir.txt 2>&1 || { cat repetir.txt; exit 1; }
+          tail -3 repetir.txt; grep hola ~/Umbra/datos/prueba.txt; du -sh ~/Umbra
+      - name: Abrir con el acceso del escritorio
+        run: |
+          (env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin bash "$HOME/Desktop/Umbra Studio.command" > umbra.txt 2>&1 &)
+          for i in $(seq 60); do curl -s -o /dev/null http://localhost:4317/api/salud && break; sleep 1; done
+          cat umbra.txt
+          curl -s http://localhost:4317/api/herramientas | python3 -c 'import sys,json; h=json.load(sys.stdin)["herramientas"]; [print("ok " if x["ok"] else "NO ", x["nombre"], "|", x["detalle"]) for x in h]; sys.exit(any(x["obligatoria"] and not x["ok"] and x["id"]!="claude" for x in h))'
+          curl -s http://localhost:4317/api/estilos | python3 -c 'import sys,json; e=json.load(sys.stdin); m=[x for x in e if x["errores"]]; print(len(e),"estilos,",len(m),"con error",m[:1]); sys.exit(bool(m))'
+          curl -s http://localhost:4317/api/claude/sesion; echo
+          curl -s -X POST http://localhost:4317/api/claude/login; echo; bash -n ~/Umbra/datos/iniciar-sesion.command
+          pkill -f src/index.ts
+      - name: Pruebas del servidor
+        if: '!cancelled()'
+        run: |
+          cd ~/Umbra && . scripts/entorno_mac.sh && cd apps/server
+          for t in cola motor nube entrada herramientas lanzador borrado; do (npx tsx test/$t.test.ts > /tmp/$t.txt 2>&1; echo $? > /tmp/$t.cod) & done; wait
+          mal=0; for t in cola motor nube entrada herramientas lanzador borrado; do c=$(cat /tmp/$t.cod); echo "$t: $c"; [ $c = 0 ] || { mal=1; tail -30 /tmp/$t.txt; }; done; exit $mal
+      - name: Vídeo real dibujado en el navegador
+        if: '!cancelled()'
+        run: |
+          cd ~/Umbra && . scripts/entorno_mac.sh && cd apps/server
+          npx tsx test/biblioteca.test.ts acuarela --conservar 2>&1 | grep -v 'guía, ejemplo' | tee /tmp/biblioteca.txt; c=${PIPESTATUS[0]}
+          d="$(sed -n 's/^Carpeta: //p' /tmp/biblioteca.txt)"; mkdir -p /tmp/muestra
+          for v in "$d"/out/video*.mp4; do ffmpeg -v error -ss 3 -i "$v" -frames:v 1 "/tmp/muestra/$(basename "$v").jpg"; done; exit $c
+      - name: Vídeo real con personajes 3D (Blender)
+        if: '!cancelled()'
+        run: |
+          cd ~/Umbra && . scripts/entorno_mac.sh && cd apps/server
+          npx tsx test/stickman.test.ts 3d
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: muestra, path: /tmp/muestra, if-no-files-found: ignore }

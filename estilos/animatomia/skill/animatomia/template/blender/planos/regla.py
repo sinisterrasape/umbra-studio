@@ -59,10 +59,12 @@ def regla(largo_cm=32, ancho_cm=4.0, grosor_cm=0.35, color="#F2B705"):
         tx.data.align_x = "CENTER"
         tx.data.align_y = "CENTER"
         tx.data.extrude = 0.0004
-        try:
-            tx.data.font = bpy.data.fonts.load("C:/Windows/Fonts/arialbd.ttf", check_existing=True)
-        except Exception:
-            pass
+        for fuente in ("C:/Windows/Fonts/arialbd.ttf", "/System/Library/Fonts/Supplemental/Arial Bold.ttf"):
+            try:
+                tx.data.font = bpy.data.fonts.load(fuente, check_existing=True)
+                break
+            except Exception:
+                pass
         C.asignar(tx, negro)
     return r
 

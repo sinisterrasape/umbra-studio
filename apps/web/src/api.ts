@@ -1,5 +1,5 @@
 /** Mensaje claro cuando el servidor local está apagado (en vez de «Failed to fetch»). */
-export const SIN_SERVIDOR = 'La plataforma no responde: está cerrada. Ábrela con iniciar.cmd (los proyectos no se pierden) y vuelve a intentarlo.';
+export const SIN_SERVIDOR = 'La plataforma no responde: está cerrada. Ábrela con iniciar.cmd en Windows o «Umbra Studio» en Mac (los proyectos no se pierden) y vuelve a intentarlo.';
 
 export async function api<T>(ruta: string, init?: RequestInit): Promise<T> {
   let r: Response;

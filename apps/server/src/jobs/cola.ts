@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../db.js';
@@ -116,7 +116,7 @@ async function correr({ id, p, resolve }: Pendiente) {
 
 const cancelados = new Set<number>();
 
-/** Cancela los trabajos de un proyecto (en cola y en marcha). En Windows mata el árbol de procesos. */
+/** Cancela los trabajos de un proyecto (en cola y en marcha). Mata el árbol de procesos entero. */
 export function cancelarTrabajos(proyectoId: string) {
   for (let i = enCola.length - 1; i >= 0; i--) {
     const t = enCola[i];
@@ -137,7 +137,16 @@ export function cancelarTrabajos(proyectoId: string) {
 
 export function matarArbol(h: ChildProcess) {
   if (process.platform === 'win32' && h.pid) spawn('taskkill', ['/pid', String(h.pid), '/T', '/F'], { windowsHide: true });
-  else h.kill('SIGTERM');
+  else if (h.pid) {
+    // En Mac los programas que lanzó el trabajo (ffmpeg, Blender) no mueren con él: se paran uno a uno.
+    const hijos = new Map<number, number[]>();
+    for (const l of (spawnSync('ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8' }).stdout ?? '').split('\n')) {
+      const [pid, padre] = l.trim().split(/\s+/).map(Number);
+      if (pid) hijos.set(padre, [...(hijos.get(padre) ?? []), pid]);
+    }
+    const parar = (pid: number) => { for (const x of hijos.get(pid) ?? []) parar(x); try { process.kill(pid, 'SIGTERM'); } catch { /* ya terminó */ } };
+    parar(h.pid);
+  }
 }
 
 export function estadoCola() {

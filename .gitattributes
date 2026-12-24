@@ -4,3 +4,5 @@
 *.png binary
 *.wav binary
 *.mp4 binary
+*.command text eol=lf
+*.sh text eol=lf

@@ -71,7 +71,7 @@ export function App() {
       </header>
       {!viva && (
         <div className="caida">
-          La plataforma está cerrada. Ábrela con <b>iniciar.cmd</b> (doble clic en la carpeta PLATAFORMA): esta página se
+          La plataforma está cerrada. Ábrela con <b>iniciar.cmd</b> en Windows o <b>Umbra Studio</b> en Mac: esta página se
           reconecta sola y tus proyectos siguen donde estaban.
         </div>
       )}
