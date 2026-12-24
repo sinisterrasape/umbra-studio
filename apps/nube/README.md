@@ -23,7 +23,7 @@ En `apps/server`: `npx tsx test/nube.test.ts`.
 
 ## Publicada
 
-`https://umbra-studio.jasinisterra2001.workers.dev`. Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).
+`https://umbra-studio.shadowyield.workers.dev`. Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).
 
 - **Dar o quitar entrada a alguien:** Cloudflare → Zero Trust → Controles de Access → Políticas → «Umbra: personas».
 - **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.

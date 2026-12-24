@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const URL_WEB = 'https://umbra-studio.jasinisterra2001.workers.dev';
+const URL_WEB = 'https://umbra-studio.shadowyield.workers.dev';
 const conocidos = process.argv[2] === 'conocidos';
 const datos = process.argv[2] && path.resolve(process.argv[2]);
 if (!conocidos && (!datos || !fs.existsSync(path.join(datos, 'plataforma.db')))) { console.error('Indica la carpeta «datos» de Umbra.'); process.exit(1); }
