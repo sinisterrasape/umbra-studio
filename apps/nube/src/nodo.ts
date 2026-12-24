@@ -39,9 +39,9 @@ nodo.post('/sync', async (c) => {
     }
   }
   await db.batch(lote);
-  // Lo que se aprobó antes de que esta persona conectara su PC sale ahora.
+  // Lo que se pidió antes de que esta persona conectara su PC sale ahora.
   const espera = await db.prepare("SELECT * FROM solicitudes WHERE correo = ? AND estado = 'en_espera' ORDER BY creado LIMIT 10").bind(yo).all<Solicitud>();
-  for (const s of espera.results) await enviar(c.env, s, 'en_espera').catch((e) => { if (!(e instanceof Fallo)) throw e; });
+  for (const s of espera.results) await enviar(c.env, s).catch((e) => { if (!(e instanceof Fallo)) throw e; });
   // Se entregan también las ya entregadas sin respuesta (el PC pudo apagarse): él sabe cuáles hizo y no las repite.
   const { results } = await db.prepare(`UPDATE ordenes SET estado = 'entregada' WHERE estado IN ('pendiente', 'entregada')
     AND solicitud IN (${MIAS}) RETURNING id, solicitud, tipo, datos`).bind(yo).all<Orden>();

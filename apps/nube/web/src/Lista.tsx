@@ -4,8 +4,7 @@ import { api, quedan, tamano, type Estado, type Video } from './api';
 
 const FASE: Record<string, string> = { en_curso: 'trabajando', esperando: 'te toca revisar', error: 'falló', limite: 'límite de Claude', sin_sesion: 'Claude sin sesión', interrumpida: 'interrumpido', pendiente: 'en cola', hecha: 'siguiente fase' };
 export function textoEstado(v: Video, pc: boolean) {
-  if (v.estado === 'pendiente') return 'esperando aprobación';
-  if (v.estado === 'en_espera') return 'aprobado, en espera';
+  if (v.estado === 'en_espera') return 'esperando a que se conecte un PC';
   if (v.estado === 'enviada') return pc ? 'enviado al PC' : 'en cola: el PC está apagado';
   if (v.estado === 'anulada') return 'anulado';
   if (v.estado === 'error') return 'no se pudo empezar';
@@ -25,8 +24,8 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
   const { admin } = e.usuario;
   const de = (...s: Video['estado'][]) => e.solicitudes.filter((v) => s.includes(v.estado));
   const grupos: [string, Video[]][] = [
-    [admin ? 'Por aprobar' : 'Esperando aprobación', de('pendiente')], ['En marcha', de('enviada', 'en_marcha')],
-    ['Aprobados, en espera', de('en_espera')], ['Terminados', de('terminada')], ['Anulados', de('anulada', 'error')],
+    ['En marcha', de('enviada', 'en_marcha')],
+    ['En espera', de('en_espera')], ['Terminados', de('terminada')], ['Anulados', de('anulada', 'error')],
   ];
   return (
     <>
@@ -37,7 +36,7 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
       {grupos.filter(([, l]) => l.length).map(([titulo, lista]) => (
         <section key={titulo}>
           <h2>{titulo} <small className="suave">{lista.length}</small></h2>
-          {titulo === 'Aprobados, en espera' && <p className="suave">{admin ? 'Cada persona hace sus vídeos en su PC y con su Claude. Empezarán solos cuando conecte el suyo.' : <>Empezarán solos cuando <a href="#/pc">conectes tu PC</a>.</>}</p>}
+          {titulo === 'En espera' && <p className="suave">{admin ? 'Cada persona hace sus vídeos en su PC y con su Claude. Empezarán solos cuando conecte el suyo.' : <>Empezarán solos cuando <a href="#/pc">conectes tu PC</a>.</>}</p>}
           <ul className="n-lista">
             {lista.map((v) => {
               const archivos = e.archivos.filter((a) => a.solicitud === v.id && a.estado === 'listo');
@@ -55,8 +54,7 @@ export function Lista({ estado: e, alCambiar }: { estado: Estado; alCambiar: () 
                     {v.sin_espacio && <span className="error">Sin espacio para subirlo</span>}
                   </div>
                   <div className="n-acciones">
-                    {v.estado === 'pendiente' && admin && <button disabled={!!ocupado} onClick={() => hacer(v.id, () => api(`/solicitudes/${v.id}/aceptar`, 'POST'))}>Aprobar</button>}
-                    {['pendiente', 'en_espera', 'enviada'].includes(v.estado) && <button className="secundario" disabled={!!ocupado} onClick={() => hacer(v.id, () => api(`/solicitudes/${v.id}/anular`, 'POST'))}>Anular</button>}
+                    {['en_espera', 'enviada'].includes(v.estado) && <button className="secundario" disabled={!!ocupado} onClick={() => hacer(v.id, () => api(`/solicitudes/${v.id}/anular`, 'POST'))}>Anular</button>}
                     {['anulada', 'error'].includes(v.estado) && <button className="borrar" disabled={!!ocupado} onClick={() => hacer(v.id, () => api(`/solicitudes/${v.id}`, 'DELETE'))}>Quitar</button>}
                     {toca && <a className="boton" href={`#/v/${v.id}`}>Revisar</a>}
                     {((v.estado === 'en_marcha' && !toca) || v.estado === 'terminada') && <a className="boton" href={`#/v/${v.id}`}>Ver</a>}

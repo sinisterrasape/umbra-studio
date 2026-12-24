@@ -89,8 +89,8 @@ export function Nuevo({ estado }: { estado: Estado }) {
       <label htmlFor="notas">Recomendaciones (opcional)</label>
       <textarea id="notas" rows={3} maxLength={3000} value={o.recomendaciones ?? ''} onChange={(e) => poner({ recomendaciones: e.target.value })} placeholder="Tono, colores, qué evitar…" />
       {error && <p className="error" role="alert">{error}</p>}
-      <p><button disabled={enviando || estado.espacio.lleno || !origen.trim() || !(o.horizontal || o.vertical)}>{estado.usuario.admin ? 'Crear vídeo' : 'Enviar solicitud'}</button></p>
-      <p className="suave">{estado.usuario.admin ? (estado.pc.encendido ? 'Tu PC empieza en unos segundos.' : 'Tu PC está apagado: empezará cuando lo enciendas.') : 'El dueño de la web la aprobará o la anulará. Aprobada, la hace tu PC con tu Claude.'}</p>
+      <p><button disabled={enviando || estado.espacio.lleno || !origen.trim() || !(o.horizontal || o.vertical)}>Crear vídeo</button></p>
+      <p className="suave">{estado.pc.encendido ? 'Tu PC empieza en unos segundos.' : estado.pc.conectado || estado.usuario.admin ? 'Tu PC está apagado o tiene Umbra cerrada: empezará cuando la abras.' : <>Empezará cuando <a href="#/pc">conectes tu PC</a>.</>}</p>
     </form>
   );
 }

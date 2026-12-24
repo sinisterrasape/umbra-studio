@@ -102,11 +102,11 @@ app.post('/solicitudes', async (c) => {
   const titulo = (typeof b.titulo === 'string' && b.titulo.trim()) || (/^https?:/i.test(primera) ? 'Vídeo nuevo' : primera);
   const id = crypto.randomUUID(), t = ahora(), opciones = JSON.stringify(b.opciones), corto = titulo.slice(0, 80);
   const r = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado)
-    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, 'pendiente', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('pendiente', 'en_espera')) < ?10`)
+    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, 'en_espera', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('en_espera', 'enviada')) < ?10`)
     .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES).run();
   if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
-  // Lo del dueño va directo a su PC. Lo de otra persona espera a que él lo apruebe.
-  if (u.admin) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones }, 'pendiente');
+  // Va directo al PC de quien lo pide, con su Claude, nunca al de otra persona. Sin PC conectado, espera a que lo conecte.
+  if (u.admin || await db.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(u.correo).first()) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones });
   return c.json({ id }, 201);
 });
 
@@ -122,22 +122,13 @@ async function pasar(env: Entorno, id: string, de: string[], a: string) {
   if (!r.meta.changes) throw new Fallo(409, 'Ese vídeo ya cambió de estado: actualiza la página');
 }
 
-app.post('/solicitudes/:id/aceptar', async (c) => {
-  const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
-  if (!u.admin) throw new Fallo(403, 'Solo el dueño de la web puede aprobar');
-  // Se hace en el PC y con el Claude de quien lo pidió, nunca en el del dueño. Sin PC conectado, espera.
-  if (await c.env.DB.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(s.correo).first()) await enviar(c.env, s, 'pendiente');
-  else await pasar(c.env, s.id, ['pendiente'], 'en_espera');
-  return c.json({ ok: true });
-});
-
 app.post('/solicitudes/:id/anular', async (c) => {
   const s = await solicitudDe(c.env, c.get('usuario'), c.req.param('id'));
   if (s.estado === 'enviada') {
     const r = await c.env.DB.prepare("UPDATE ordenes SET estado = 'anulada' WHERE solicitud = ? AND tipo = 'crear' AND estado = 'pendiente'").bind(s.id).run();
     if (!r.meta.changes) throw new Fallo(409, 'El PC ya lo está empezando: cancélalo cuando aparezca en marcha');
   }
-  await pasar(c.env, s.id, ['pendiente', 'en_espera', 'enviada'], 'anulada');
+  await pasar(c.env, s.id, ['en_espera', 'enviada'], 'anulada');
   return c.json({ ok: true });
 });
 

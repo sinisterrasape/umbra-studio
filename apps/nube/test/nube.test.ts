@@ -57,12 +57,8 @@ try {
   });
 
   let deAna = '', mio = '';
-  await prueba('lo de otra persona espera, nunca llega al PC del dueño', async () => {
+  await prueba('sin PC conectado espera, y nunca llega al PC del dueño', async () => {
     deAna = (await ana('POST', '/solicitudes', nuevo())).d.id;
-    assert.equal((await ana('GET', `/solicitudes/${deAna}`)).d.estado, 'pendiente');
-    assert.equal((await ana('POST', `/solicitudes/${deAna}/aceptar`)).s, 403);
-    assert.equal((await dueno('POST', `/solicitudes/${deAna}/aceptar`)).s, 200);
-    assert.equal((await dueno('POST', `/solicitudes/${deAna}/aceptar`)).s, 409);
     assert.equal((await ana('GET', `/solicitudes/${deAna}`)).d.estado, 'en_espera');
     assert.equal((await dueno('POST', `/solicitudes/${deAna}/orden`, { tipo: 'aprobar', fase: 'x' })).s, 403);
     assert.deepEqual((await sync()).d.ordenes, []);
@@ -147,10 +143,12 @@ try {
     const vuelta = (p: typeof ana, x: object = {}) => p('POST', '/nodo/sync', { huella: 'h2', estados: [], resultados: [], ...x });
     assert.equal((await dueno('POST', '/equipo')).s, 403);
     const pcAna = await conectar(ana), pcLuis = await conectar(luis);
-    // Lo de Ana ya estaba aprobado: sale al conectar su PC, solo hacia el suyo.
-    assert.deepEqual((await vuelta(pcLuis)).d.ordenes, []);
+    // Lo que pidieron antes sale al conectar cada PC, solo hacia el suyo.
+    const deLuis = (await luis('GET', '/estado')).d.solicitudes.map((s: any) => s.id).sort();
+    assert.deepEqual((await vuelta(pcLuis)).d.ordenes.map((o: any) => o.solicitud).sort(), deLuis);
+    assert.equal((await luis('POST', '/solicitudes', nuevo())).s, 409, 'sigue el máximo de 5 sin empezar');
     const os = (await vuelta(pcAna)).d.ordenes;
-    assert.deepEqual(os.map((o: any) => [o.solicitud, o.tipo]), [[deAna, 'crear']]);
+    assert.equal(os.length, 2); assert.equal(os[0].solicitud, deAna); assert.ok(os.every((o: any) => o.tipo === 'crear'));
     assert.deepEqual((await sync()).d.ordenes, []);
     // El PC de Luis y el del dueño no pueden responder, cambiar ni subir nada de Ana.
     const falso = { resultados: [{ orden: os[0].id, ok: true, mensaje: null }], estados: [{ solicitud: deAna, titulo: 'Robado', estado: 'terminada', detalle: {}, documento: null }] };
@@ -172,10 +170,13 @@ try {
     }
     assert.equal((await pcAna('PUT', `/nodo/archivos/${sube}/1`, new Uint8Array(10))).s, 200);
     assert.equal((await pcAna('DELETE', `/nodo/archivos/${sube}`)).s, 200);
-    // Con el PC conectado, lo nuevo sigue esperando la aprobación del dueño, y al aprobarlo sale una sola vez.
-    const otra = (await ana('GET', '/estado')).d.solicitudes.find((s: any) => s.estado === 'pendiente').id;
-    assert.ok(!(await vuelta(pcAna)).d.ordenes.some((o: any) => o.solicitud === otra));
-    assert.equal((await Promise.all([1, 2, 3].map(() => dueno('POST', `/solicitudes/${otra}/aceptar`)))).filter((r) => r.s === 200).length, 1);
+    // Con el PC conectado, lo nuevo sale solo, sin permiso del dueño y una sola vez.
+    const otra = (await ana('POST', '/solicitudes', nuevo())).d.id;
+    assert.equal((await ana('GET', `/solicitudes/${otra}`)).d.estado, 'enviada');
+    assert.ok(!(await sync()).d.ordenes.some((o: any) => o.solicitud === otra));
+    // El dueño ve lo de Ana, pero solo puede quitarlo de la web cuando ya no está en marcha.
+    assert.ok((await dueno('GET', '/estado')).d.solicitudes.some((s: any) => s.id === otra));
+    assert.equal((await dueno('DELETE', `/solicitudes/${deAna}`)).s, 409);
     assert.equal((await vuelta(pcAna)).d.ordenes.filter((o: any) => o.solicitud === otra).length, 1);
     // Quién ve qué PC, y desconectar.
     assert.deepEqual((await dueno('GET', '/estado')).d.equipos.map((e: any) => e.correo).sort(), [ANA, LUIS]);

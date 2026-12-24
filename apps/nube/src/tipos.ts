@@ -21,7 +21,7 @@ export interface Entorno {
   TOPE_BYTES?: string;
 }
 
-export type EstadoSolicitud = 'pendiente' | 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
+export type EstadoSolicitud = 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
 export interface Solicitud {
   id: string; correo: string; propia: number; estilo: string; estilo_nombre: string; titulo: string; origen: string; opciones: string;
   estado: EstadoSolicitud; detalle: string | null; documento: string | null; aviso: string | null; sin_espacio: number; creado: string; actualizado: string;

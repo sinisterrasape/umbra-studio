@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
 export interface Detalle { fase: string; estado: EstadoFase; mensaje: string | null; trabajando: boolean; videos: boolean; fases: { nombre: string; titulo: string; estado: EstadoFase }[] }
-export type EstadoVideo = 'pendiente' | 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
+export type EstadoVideo = 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
 export interface Video {
   id: string; correo: string; estilo: string; estilo_nombre: string; titulo: string; estado: EstadoVideo;
   detalle: Detalle | null; aviso: string | null; sin_espacio: boolean; mia: boolean; creado: string;
