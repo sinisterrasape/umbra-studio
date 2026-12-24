@@ -8,7 +8,10 @@ permissions:
   contents: read
 jobs:
   instalar:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-15, macos-14, macos-latest] }
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     env:
       UMBRA_RAMA: ${{ github.ref_name }}
@@ -56,4 +59,4 @@ jobs:
           npx tsx test/stickman.test.ts 3d
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: muestra, path: /tmp/muestra, if-no-files-found: ignore }
+        with: { name: 'muestra-${{ matrix.mac }}', path: /tmp/muestra, if-no-files-found: ignore }
