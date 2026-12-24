@@ -1,0 +1,10 @@
+{
+  "id": "/", "name": "Umbra Studio", "short_name": "Umbra Studio", "description": "Pide, revisa y descarga tus vídeos. By ShadowYield Networks.",
+  "lang": "es", "start_url": "/", "scope": "/", "display": "standalone", "background_color": "#000000", "theme_color": "#000000", "categories": ["productivity"],
+  "icons": [
+    { "src": "/app/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/app/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/app/icono-recortable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [{ "name": "Nuevo vídeo", "url": "/#/nuevo", "icons": [{ "src": "/app/icono-192.png", "sizes": "192x192" }] }]
+}

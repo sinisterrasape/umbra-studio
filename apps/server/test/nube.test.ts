@@ -29,7 +29,7 @@ for (const o of ['https://www.youtube.com/watch?v=abc', 'Por qué dejamos todo p
 assert.ok(origenRechazado('Una idea', 'video'));
 assert.deepEqual(catalogo().estilos.map((e) => e.id), ['prueba']);
 
-const ordenes: unknown[] = [], estados: any[] = [], resultados: any[] = [], subidos: string[] = [];
+const ordenes: unknown[] = [], estados: any[] = [], resultados: any[] = [], subidos: string[] = [], dias: number[] = [];
 let bytes = 0, catalogos = 0;
 const nube = http.createServer((q, r) => {
   const trozos: Buffer[] = [];
@@ -38,7 +38,7 @@ const nube = http.createServer((q, r) => {
     if (q.headers.authorization !== 'Bearer clave') { r.statusCode = 403; return di({ error: 'no' }); }
     if (q.url === '/api/nodo/sync') { const b = JSON.parse(cuerpo.toString()); estados.push(...b.estados); resultados.push(...b.resultados); return di({ ordenes: ordenes.splice(0), pedirCatalogo: !catalogos, libre: 1e9 }); }
     if (q.url === '/api/nodo/catalogo') { catalogos++; return di({}); }
-    if (q.url === '/api/nodo/archivos') { subidos.push(JSON.parse(cuerpo.toString()).ruta); return di({ id: 'a1', parte: 4000 }); }
+    if (q.url === '/api/nodo/archivos') { const b = JSON.parse(cuerpo.toString()); subidos.push(b.ruta); dias.push(b.dias); return di({ id: 'a1', parte: 4000 }); }
     if (q.method === 'PUT') { bytes += cuerpo.length; return di({ partNumber: 1, etag: 'e' }); }
     di({});
   });
@@ -65,15 +65,24 @@ assert.equal(bytes, fs.statSync(path.join(motor.proyectos()[0].carpeta, 'trabajo
 await c.vuelta(); await c.vuelta();
 assert.equal(subidos.length, 1, 'no se vuelve a subir lo mismo');
 ordenes.push({ id: 5, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'prueba' } });
-await hasta('ZIP subido', () => subidos.length === 2);
-assert.deepEqual(subidos, ['out.mp4', 'Entrega_Final.zip'], 'la entrega sube el ZIP y conserva la vista previa');
+await hasta('entrega por aprobar', () => ultimo()?.detalle?.fase === 'entrega' && ultimo().detalle.enPc.length === 2);
+await c.vuelta(); await c.vuelta();
+assert.deepEqual(subidos, ['out.mp4'], 'la entrega se queda en el PC hasta que se pide');
+assert.deepEqual(ultimo().detalle.enPc.map((x: any) => [x.ruta, x.pedido]), [['final.mp4', false], ['Entrega_Final.zip', false]]);
+ordenes.push({ id: 51, solicitud: 's1', tipo: 'traer', datos: { ruta: '../estado.json' } }, { id: 52, solicitud: 's1', tipo: 'traer', datos: { ruta: 'final.mp4' } });
+await hasta('vídeo final traído', () => subidos.length === 2);
+assert.equal(subidos[1], 'final.mp4'); assert.equal(dias.at(-1), 1); assert.equal(dias[0], 3);
+await hasta('rechazo', () => resultados.some((x) => x.orden === 51));
+assert.match(resultados.find((x) => x.orden === 51).mensaje, /ya no está/);
 ordenes.push({ id: 6, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'entrega' } });
 await hasta('terminado', () => ultimo()?.estado === 'terminada');
 await c.vuelta(); await c.vuelta();
 assert.equal(subidos.length, 2);
-ordenes.push({ id: 7, solicitud: 's1', tipo: 'resubir', datos: {} });
-await hasta('resubido', () => subidos.length === 4);
-assert.deepEqual(subidos.slice(2).sort(), ['Entrega_Final.zip', 'final.mp4'], 'sin vista previa se sube también el vídeo final');
+ordenes.push({ id: 7, solicitud: 's1', tipo: 'traer', datos: { ruta: 'final.mp4' } }, { id: 8, solicitud: 's1', tipo: 'traer', datos: { ruta: 'Entrega_Final.zip' } });
+await hasta('traído otra vez, ya caducado', () => subidos.length === 4);
+assert.deepEqual(subidos.slice(2).sort(), ['Entrega_Final.zip', 'final.mp4']);
+await c.vuelta(); await c.vuelta();
+assert.equal(subidos.length, 4);
 // Umbra se cerró a mitad de una orden: al volver no se repite y se avisa.
 db.prepare('INSERT INTO nube_ordenes (orden) VALUES (9)').run();
 new Conector({ url: 'http://127.0.0.1:1', clave: 'x' });

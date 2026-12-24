@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
-export interface Detalle { fase: string; estado: EstadoFase; mensaje: string | null; trabajando: boolean; videos: boolean; fases: { nombre: string; titulo: string; estado: EstadoFase }[] }
+export interface Detalle { fase: string; estado: EstadoFase; mensaje: string | null; trabajando: boolean; videos: boolean;
+  /** Lo que está guardado en el ordenador y se puede traer. Las versiones antiguas de Umbra no lo mandan. */
+  enPc?: { ruta: string; tam: number; pedido: boolean }[];
+  fases: { nombre: string; titulo: string; estado: EstadoFase }[] }
 export type EstadoVideo = 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
 export interface Video {
   id: string; correo: string; estilo: string; estilo_nombre: string; titulo: string; estado: EstadoVideo;
@@ -9,7 +12,7 @@ export interface Video {
   /** ¿Está encendido el PC que hace este vídeo? (solo en la lista) */
   pc?: boolean;
 }
-export interface Archivo { id: string; solicitud: string; nombre: string; tipo: string; tam: number; estado: 'subiendo' | 'listo'; creado: string; caduca: string }
+export interface Archivo { id: string; solicitud: string; ruta: string; nombre: string; tipo: string; tam: number; estado: 'subiendo' | 'listo'; creado: string; caduca: string }
 export interface Espacio { total: number; usado: number; libre: number; lleno: boolean; dias: number }
 export interface Estado {
   usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null };
@@ -26,12 +29,15 @@ export interface Campo {
 export interface Estilo { id: string; nombre: string; descripcion: string; grupo?: string; entrada: 'video' | 'idea'; formatos: ('horizontal' | 'vertical')[]; narrador: boolean; campos: Campo[] }
 export interface Catalogo { estilos: Estilo[]; grupos: { id: string; nombre: string }[]; idiomas: { codigo: string; nombre: string; voces: { id: string; nombre: string; acento: string }[] }[] }
 
+/** Con la sesión caducada: la app instalada no tiene botón de recargar. */
+export const CADUCADA = 'Tu sesión ha caducado. Pulsa «Volver a entrar».';
+
 export async function api<T>(ruta: string, metodo = 'GET', cuerpo?: unknown): Promise<T> {
   let r: Response;
   // «manual»: con la sesión caducada, Cloudflare redirige a su página de entrada; hay que recargar para verla.
   try { r = await fetch(`/api${ruta}`, { method: metodo, redirect: 'manual', headers: cuerpo ? { 'content-type': 'application/json' } : {}, body: cuerpo ? JSON.stringify(cuerpo) : undefined }); }
   catch { throw new Error('No hay conexión con la web'); }
-  if (r.type === 'opaqueredirect') throw new Error('Tu sesión ha caducado: recarga la página para volver a entrar');
+  if (r.type === 'opaqueredirect') throw new Error(CADUCADA);
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((d as { error?: string }).error ?? `Error ${r.status}`);
   return d as T;

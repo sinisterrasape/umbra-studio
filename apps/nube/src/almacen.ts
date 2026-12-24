@@ -32,7 +32,7 @@ export async function borrarArchivo(env: Entorno, a: Archivo) {
 export const archivosDe = async (env: Entorno, solicitud: string) =>
   (await env.DB.prepare('SELECT * FROM archivos WHERE solicitud = ? ORDER BY creado').bind(solicitud).all<Archivo>()).results;
 
-export async function empezarSubida(env: Entorno, correo: string, d: { solicitud?: unknown; ruta?: unknown; tam?: unknown }) {
+export async function empezarSubida(env: Entorno, correo: string, d: { solicitud?: unknown; ruta?: unknown; tam?: unknown; dias?: unknown }) {
   const { solicitud, ruta, tam } = d;
   if (typeof solicitud !== 'string' || typeof ruta !== 'string' || ruta.length > 300 || !Number.isSafeInteger(tam) || (tam as number) <= 0) throw new Fallo(400, 'Archivo no válido');
   const nombre = ruta.split(/[\\/]/).pop()!;
@@ -42,7 +42,8 @@ export async function empezarSubida(env: Entorno, correo: string, d: { solicitud
   // La versión nueva sustituye a la anterior del mismo archivo.
   for (const a of await archivosDe(env, solicitud)) if (a.ruta === ruta) await borrarArchivo(env, a);
   const id = crypto.randomUUID();
-  const caduca = new Date(Date.now() + DIAS * 864e5).toISOString();
+  // Lo que se pide desde el celular dura 1 día; las vistas previas para revisar, 3.
+  const caduca = new Date(Date.now() + (d.dias === 1 ? 1 : DIAS) * 864e5).toISOString();
   const r = await env.DB.prepare(`INSERT INTO archivos (id, solicitud, ruta, nombre, tipo, tam, creado, caduca)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT COALESCE(SUM(tam), 0) FROM archivos) + ?6 <= ?9`)
     .bind(id, solicitud, ruta, nombre, tipo, tam, ahora(), caduca, util(env)).run();

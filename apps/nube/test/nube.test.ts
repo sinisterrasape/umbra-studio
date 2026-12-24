@@ -1,7 +1,9 @@
 // Prueba real de la web en local (workerd, D1 y R2 de verdad en una carpeta temporal): npm test
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -28,12 +30,38 @@ const como = (correo: string | null, extra: Record<string, string> = {}) => asyn
   return { s: r.status, d, h: r.headers };
 };
 const dueno = como(DUENO), ana = como(ANA), luis = como(LUIS), pc = como(null, { authorization: `Bearer ${CLAVE}` });
+const claveAvisos = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ format: 'jwk' });
+
+/** Un celular de mentira: recibe los avisos y los descifra como lo haría el navegador (RFC 8291). */
+function celular() {
+  const ecdh = crypto.createECDH('prime256v1'), auth = crypto.randomBytes(16); ecdh.generateKeys();
+  const recibidos: any[] = []; let codigo = 201;
+  const s = http.createServer((q, r) => {
+    const t: Buffer[] = []; q.on('data', (d) => t.push(d)); q.on('end', () => {
+      const b = Buffer.concat(t), salt = b.subarray(0, 16), suya = b.subarray(21, 86);
+      const hk = (k: Buffer, sal: Buffer, info: Buffer, n: number) => Buffer.from(crypto.hkdfSync('sha256', k, sal, info, n));
+      const ikm = hk(ecdh.computeSecret(suya), auth, Buffer.concat([Buffer.from('WebPush: info\0'), ecdh.getPublicKey(), suya]), 32);
+      const d = crypto.createDecipheriv('aes-128-gcm', hk(ikm, salt, Buffer.from('Content-Encoding: aes128gcm\0'), 16), hk(ikm, salt, Buffer.from('Content-Encoding: nonce\0'), 12));
+      d.setAuthTag(b.subarray(-16));
+      const claro = Buffer.concat([d.update(b.subarray(86, -16)), d.final()]);
+      assert.equal(claro.at(-1), 2); assert.equal(b[20], 65);
+      const [, jwt, k] = q.headers.authorization!.match(/^vapid t=(\S+), k=(\S+)$/)!, [h, c, f] = jwt.split('.');
+      const publica = crypto.createPublicKey({ key: { kty: 'EC', crv: 'P-256', x: claveAvisos.x, y: claveAvisos.y }, format: 'jwk' });
+      assert.ok(crypto.verify('sha256', Buffer.from(`${h}.${c}`), { key: publica, dsaEncoding: 'ieee-p1363' }, Buffer.from(f, 'base64url')), 'firma');
+      assert.equal(JSON.parse(Buffer.from(c, 'base64url').toString()).aud, `http://${q.headers.host}`); assert.equal(Buffer.from(k, 'base64url').length, 65);
+      recibidos.push(JSON.parse(claro.subarray(0, -1).toString())); r.statusCode = codigo; r.end();
+    });
+  });
+  return { recibidos, desinstalar: () => { codigo = 410; }, cerrar: () => s.close(),
+    abrir: () => new Promise<object>((ok) => s.listen(0, '127.0.0.1', () => ok({ endpoint: `http://127.0.0.1:${(s.address() as { port: number }).port}/x`, keys: { p256dh: ecdh.getPublicKey('base64url'), auth: auth.toString('base64url') } }))) };
+}
+const llegan = async (l: unknown[], n: number) => { for (let i = 0; i < 40 && l.length < n; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 200)); assert.equal(l.length, n); };
 let hechas = 0;
 const prueba = async (nombre: string, f: () => Promise<void>) => { await f(); hechas++; console.log(`  ✔ ${nombre}`); };
 
 try {
   execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'umbra', '--local', '--persist-to', tmp], { cwd: raiz, env: { ...process.env, CI: '1' }, stdio: 'pipe' });
-  await arrancar(PUERTO, { MODO_LOCAL: '1', ADMIN_CORREO: DUENO, NODO_CLAVE: CLAVE, TOPE_BYTES: '1000000' });
+  await arrancar(PUERTO, { MODO_LOCAL: '1', ADMIN_CORREO: DUENO, NODO_CLAVE: CLAVE, TOPE_BYTES: '1000000', AVISOS_CLAVE: JSON.stringify(claveAvisos) });
   const nuevo = (origen = 'Una idea') => ({ estilo: 'demo', titulo: 'T', origen, opciones: { horizontal: true } });
   const sync = (x: object = {}) => pc('POST', '/nodo/sync', { huella: 'h1', estados: [], resultados: [], ...x });
 
@@ -187,6 +215,48 @@ try {
     assert.equal((await vuelta(pcAna2)).s, 200);
     assert.equal((await dueno('DELETE', `/equipos/${ANA}`)).s, 200);
     assert.equal((await vuelta(pcAna2)).s, 403);
+  });
+  await prueba('traer al celular: solo lo que hay en su ordenador, y dura un día', async () => {
+    const estado = (enPc: object[], estado = 'terminada') => sync({ estados: [{ solicitud: mio, titulo: 'Ícaro', estado, detalle: { fase: 'entrega', estado: 'esperando', enPc, fases: [] }, documento: null }] });
+    await estado([{ ruta: 'final.mp4', tam: 1000, pedido: false }]);
+    const traer = (quien: typeof ana, ruta: string) => quien('POST', `/solicitudes/${mio}/orden`, { tipo: 'traer', ruta });
+    assert.equal((await traer(dueno, '../../datos/nube.json')).s, 404);
+    assert.equal((await traer(ana, 'final.mp4')).s, 404);
+    assert.equal((await traer(dueno, 'final.mp4')).s, 200);
+    const [o] = (await sync()).d.ordenes;
+    assert.equal(o.tipo, 'traer'); assert.equal(o.datos.ruta, 'final.mp4');
+    await sync({ resultados: [{ orden: o.id, ok: true, mensaje: null }] });
+    const r = await pc('POST', '/nodo/archivos', { solicitud: mio, ruta: 'final.mp4', tam: 10, dias: 1 });
+    const a = (await dueno('GET', `/solicitudes/${mio}`)).d.archivos.find((x: any) => x.id === r.d.id);
+    assert.equal(Math.round((Date.parse(a.caduca) - Date.parse(a.creado)) / 36e5), 24);
+    await pc('DELETE', `/nodo/archivos/${r.d.id}`);
+  });
+  await prueba('avisos: cifrados, solo a su dueño y una vez por cambio', async () => {
+    const suyo = celular(), otro = celular(), aparato = await suyo.abrir(), deOtro = await otro.abrir();
+    assert.match((await dueno('GET', '/avisos')).d.clave, /^[\w-]{87}$/);
+    for (const endpoint of ['https://malo.test/x', 'http://fcm.googleapis.com/x', 'https://fcm.googleapis.com.malo.test/x', 'https://192.168.1.1/x']) assert.equal((await dueno('POST', '/avisos', { ...aparato, endpoint })).s, 400, endpoint);
+    assert.equal((await dueno('POST', '/avisos', aparato)).s, 201);
+    assert.equal((await ana('POST', '/avisos', deOtro)).s, 201);
+    const id = (await dueno('POST', '/solicitudes', nuevo())).d.id;
+    const marcha = (fase: string, e: string, estado = 'en_marcha') => sync({ estados: [{ solicitud: id, titulo: 'Ícaro', estado, detalle: { fase, estado: e, fases: [{ nombre: 'guion', titulo: 'Guion' }] }, documento: null }] });
+    await marcha('guion', 'en_curso'); await marcha('guion', 'esperando'); await llegan(suyo.recibidos, 1);
+    assert.deepEqual(suyo.recibidos[0], { id, titulo: 'Ícaro', texto: 'Te toca revisar: Guion.' });
+    await marcha('guion', 'esperando'); await marcha('entrega', 'en_curso'); await marcha('entrega', 'limite'); await llegan(suyo.recibidos, 2);
+    assert.match(suyo.recibidos[1].texto, /límite/);
+    await marcha('entrega', 'esperando', 'terminada'); await marcha('entrega', 'esperando', 'terminada'); await llegan(suyo.recibidos, 3);
+    assert.equal(suyo.recibidos[2].texto, 'Tu vídeo está terminado.');
+    const r = await pc('POST', '/nodo/archivos', { solicitud: id, ruta: 'final.mp4', tam: 10, dias: 1 });
+    const p = await pc('PUT', `/nodo/archivos/${r.d.id}/1`, new Uint8Array(10));
+    await pc('POST', `/nodo/archivos/${r.d.id}/fin`, { partes: [p.d] }); await llegan(suyo.recibidos, 4);
+    assert.match(suyo.recibidos[3].texto, /final\.mp4/);
+    assert.equal((await dueno('DELETE', `/archivos/${r.d.id}`)).s, 200);
+    assert.equal(otro.recibidos.length, 0);
+    assert.equal((await ana('POST', '/avisos/quitar', { endpoint: (aparato as any).endpoint })).s, 200);
+    assert.equal((await dueno('POST', '/avisos/probar')).s, 200, 'nadie quita el aparato de otro'); await llegan(suyo.recibidos, 5);
+    suyo.desinstalar();
+    assert.equal((await dueno('POST', '/avisos/probar')).s, 409); await llegan(suyo.recibidos, 6);
+    assert.equal((await dueno('POST', '/avisos/probar')).s, 409); await llegan(suyo.recibidos, 6);
+    suyo.cerrar(); otro.cerrar();
   });
   await prueba('la versión nueva sustituye a la vieja', async () => {
     assert.equal((await subir('out/grande.mp4', 1000)).s, 200);

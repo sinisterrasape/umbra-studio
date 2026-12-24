@@ -1,5 +1,6 @@
 // Web de Umbra: cuentas (Cloudflare Access), cola de solicitudes, decisiones del dueño del PC y vídeos.
 import { Hono } from 'hono';
+import { avisar, clavePublica, servicioValido } from './avisos';
 import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
 import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
@@ -45,7 +46,7 @@ const publica = (s: Solicitud, u: Usuario) => {
   return { ...r, detalle: s.detalle ? JSON.parse(s.detalle) : null, mia: s.correo === u.correo, sin_espacio: !!s.sin_espacio };
 };
 const encendido = (visto: string | null | undefined) => !!visto && Date.now() - Date.parse(visto) < 45_000;
-const archivoPublico = ({ id, solicitud, nombre, tipo, tam, estado, creado, caduca }: Archivo) => ({ id, solicitud, nombre, tipo, tam, estado, creado, caduca });
+const archivoPublico = ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado, caduca }: Archivo) => ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado, caduca });
 
 app.get('/estado', async (c) => {
   const u = c.get('usuario'), db = c.env.DB;
@@ -135,14 +136,16 @@ app.post('/solicitudes/:id/anular', async (c) => {
 app.post('/solicitudes/:id/orden', async (c) => {
   const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
   if (s.correo !== u.correo || !s.propia) throw new Fallo(403, 'No puedes dar órdenes sobre este vídeo');
-  const b = await c.req.json<{ tipo?: string; fase?: string; texto?: string }>();
-  if (!b.tipo || !['aprobar', 'cambios', 'reintentar', 'cancelar', 'resubir'].includes(b.tipo)) throw new Fallo(400, 'Orden no válida');
+  const b = await c.req.json<{ tipo?: string; fase?: string; texto?: string; ruta?: string }>();
+  if (!b.tipo || !['aprobar', 'cambios', 'reintentar', 'cancelar', 'resubir', 'traer'].includes(b.tipo)) throw new Fallo(400, 'Orden no válida');
   if (b.tipo === 'cambios' && (!b.texto?.trim() || b.texto.length > 5000)) throw new Fallo(400, 'Escribe qué quieres cambiar (máximo 5.000 caracteres)');
-  if (!['en_marcha', 'terminada'].includes(s.estado) || (s.estado === 'terminada' && b.tipo !== 'resubir')) throw new Fallo(409, 'Ahora no se puede hacer eso');
-  if (b.tipo !== 'resubir' && typeof b.fase !== 'string') throw new Fallo(400, 'Falta la fase');
+  const copia = ['resubir', 'traer'].includes(b.tipo);
+  if (b.tipo === 'traer' && !(JSON.parse(s.detalle ?? '{}') as { enPc?: { ruta: string }[] }).enPc?.some((x) => x.ruta === b.ruta)) throw new Fallo(404, 'Ese archivo ya no está en el ordenador');
+  if (!['en_marcha', 'terminada'].includes(s.estado) || (s.estado === 'terminada' && !copia)) throw new Fallo(409, 'Ahora no se puede hacer eso');
+  if (!copia && typeof b.fase !== 'string') throw new Fallo(400, 'Falta la fase');
   const r = await c.env.DB.prepare(`INSERT INTO ordenes (solicitud, tipo, datos, creado) SELECT ?1, ?2, ?3, ?4
     WHERE NOT EXISTS (SELECT 1 FROM ordenes WHERE solicitud = ?1 AND estado IN ('pendiente', 'entregada') AND (?2 != 'cancelar' OR tipo = 'cancelar'))`)
-    .bind(s.id, b.tipo, JSON.stringify({ fase: b.fase, texto: b.texto?.trim() }), ahora()).run();
+    .bind(s.id, b.tipo, JSON.stringify({ fase: b.fase, texto: b.texto?.trim(), ruta: b.tipo === 'traer' ? b.ruta : undefined }), ahora()).run();
   if (!r.meta.changes) throw new Fallo(409, 'Ya hay una orden en camino para este vídeo');
   return c.json({ ok: true });
 });
@@ -170,6 +173,30 @@ app.delete('/equipos/:correo', async (c) => {
   if (correo !== u.correo && !u.admin) throw new Fallo(404, 'No existe ese PC');
   if (u.admin && correo === u.correo) throw new Fallo(403, 'Para desconectar tu PC, borra datos/nube.json');
   await c.env.DB.prepare('DELETE FROM equipos WHERE correo = ?').bind(correo).run();
+  return c.json({ ok: true });
+});
+
+/** Avisos al celular: cada persona apunta sus propios aparatos y solo recibe lo de sus vídeos. */
+app.get('/avisos', (c) => c.json({ clave: clavePublica(c.env) }));
+app.post('/avisos', async (c) => {
+  const u = c.get('usuario'), db = c.env.DB;
+  const b = await c.req.json<{ endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } }>();
+  const { p256dh, auth } = b.keys ?? {};
+  if (typeof b.endpoint !== 'string' || b.endpoint.length > 1000 || !servicioValido(b.endpoint, esLocal(c.env, c.req.raw)) || typeof p256dh !== 'string' || !/^[\w-]{87}=?$/.test(p256dh) || typeof auth !== 'string' || !/^[\w-]{22}(==)?$/.test(auth)) throw new Fallo(400, 'Este aparato no admite avisos');
+  await db.batch([
+    db.prepare('INSERT INTO avisos (endpoint, correo, p256dh, auth, creado) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (endpoint) DO UPDATE SET correo = ?2, p256dh = ?3, auth = ?4, creado = ?5').bind(b.endpoint, u.correo, p256dh, auth, ahora()),
+    // Como mucho, los cinco aparatos más recientes de cada persona.
+    db.prepare('DELETE FROM avisos WHERE correo = ?1 AND endpoint NOT IN (SELECT endpoint FROM avisos WHERE correo = ?1 ORDER BY creado DESC LIMIT 5)').bind(u.correo),
+  ]);
+  return c.json({ ok: true }, 201);
+});
+app.post('/avisos/quitar', async (c) => {
+  await c.env.DB.prepare('DELETE FROM avisos WHERE endpoint = ? AND correo = ?').bind((await c.req.json<{ endpoint?: string }>()).endpoint ?? '', c.get('usuario').correo).run();
+  return c.json({ ok: true });
+});
+app.post('/avisos/probar', async (c) => {
+  const n = await avisar(c.env, c.get('usuario').correo, [{ titulo: 'Umbra Studio', texto: 'Los avisos funcionan en este celular.' }]);
+  if (!n) throw new Fallo(409, 'El aviso no salió. Desactiva los avisos y vuelve a activarlos.');
   return c.json({ ok: true });
 });
 

@@ -10,17 +10,18 @@ import * as motor from '../proyectos/motor.js';
 import { IDIOMAS, leerOpciones, type OpcionesEntrega } from '../proyectos/opciones.js';
 
 export interface ConfigNube { url: string; clave: string; accesoId?: string; accesoSecreto?: string }
-interface Orden { id: number; solicitud: string; tipo: string; datos: { estilo?: string; titulo?: string; origen?: string; opciones?: Partial<OpcionesEntrega>; fase?: string; texto?: string } }
+interface Orden { id: number; solicitud: string; tipo: string; datos: { estilo?: string; titulo?: string; origen?: string; opciones?: Partial<OpcionesEntrega>; fase?: string; texto?: string; ruta?: string } }
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS nube_solicitudes (solicitud TEXT PRIMARY KEY, proyecto TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS nube_ordenes (orden INTEGER PRIMARY KEY, ok INTEGER, mensaje TEXT, avisada INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS nube_archivos (solicitud TEXT NOT NULL, ruta TEXT NOT NULL, huella TEXT NOT NULL, PRIMARY KEY (solicitud, ruta));
+CREATE TABLE IF NOT EXISTS nube_pedidos (solicitud TEXT NOT NULL, ruta TEXT NOT NULL, PRIMARY KEY (solicitud, ruta));
 `);
 
 const CADA = Number(process.env.UMBRA_NUBE_CADA ?? 10_000);
 const SUBIBLE = /\.(mp4|webm|mov|mp3|jpg|png|webp|txt|srt|zip)$/i;
-const ZIP = /\.zip$/i, VIDEO = /\.(mp4|webm|mov)$/i;
+const ZIP = /\.zip$/i;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
 
 const ARCHIVO = path.join(DATOS_DIR, 'nube.json');
@@ -78,6 +79,19 @@ const proyectoDe = (solicitud: string) => {
   return f && motor.proyecto(f.proyecto);
 };
 
+/** Lo que la fase actual tiene listo para ver o descargar. Vacío mientras se trabaja. */
+function resultadosDe(p: motor.Proyecto) {
+  const f = motor.fases(p.id).find((x) => x.nombre === p.fase_actual);
+  if (!f || motor.trabajando(p.id) || !(f.estado === 'esperando' || p.estado === 'terminado')) return [];
+  return motor.entregablesDe(estilo(p.estilo)?.fases[f.nombre], leerOpciones(p.opciones)).filter((r) => SUBIBLE.test(r)).flatMap((ruta) => {
+    const archivo = motor.rutaSegura(p, ruta);
+    if (!archivo) return [];
+    const s = fs.statSync(archivo);
+    return s.size ? [{ ruta, archivo, tam: s.size, huella: `${s.size}-${s.mtimeMs}` }] : [];
+  });
+}
+const pedidosDe = (solicitud: string) => (db.prepare('SELECT ruta FROM nube_pedidos WHERE solicitud = ?').all(solicitud) as { ruta: string }[]).map((x) => x.ruta);
+
 function ejecutar(o: Orden) {
   const d = o.datos;
   if (o.tipo === 'crear') {
@@ -93,6 +107,13 @@ function ejecutar(o: Orden) {
   const p = proyectoDe(o.solicitud);
   if (!p) throw new Error('El proyecto ya no está en el PC');
   if (o.tipo === 'resubir') { db.prepare('DELETE FROM nube_archivos WHERE solicitud = ?').run(o.solicitud); return; }
+  // Desde el celular piden una copia. Solo puede ser uno de los resultados de la fase, nunca otro archivo del PC.
+  if (o.tipo === 'traer') {
+    if (!resultadosDe(p).some((r) => r.ruta === d.ruta)) throw new Error('Ese archivo ya no está en el ordenador');
+    db.prepare('DELETE FROM nube_archivos WHERE solicitud = ? AND ruta = ?').run(o.solicitud, d.ruta);
+    db.prepare('INSERT OR IGNORE INTO nube_pedidos (solicitud, ruta) VALUES (?, ?)').run(o.solicitud, d.ruta);
+    return;
+  }
   // La orden se dio mirando una fase: si el vídeo ya va por otra, no vale.
   if (p.fase_actual !== d.fase) throw new Error('El vídeo ya iba por otra fase: revísalo otra vez');
   if (o.tipo === 'aprobar') motor.aprobar(p.id);
@@ -121,6 +142,7 @@ function estadoDe(solicitud: string) {
   const actual = fases.find((f) => f.nombre === p.fase_actual);
   // El documento de la fase actual o, si no tiene, el último que se escribió.
   const hasta = fases.slice(0, fases.findIndex((f) => f.nombre === p.fase_actual) + 1).filter((f) => f.estado !== 'pendiente' && f.estado !== 'en_curso');
+  const pedidos = pedidosDe(solicitud);
   let documento: { fase: string; titulo: string; texto: string } | null = null;
   for (const f of hasta.reverse()) {
     const cfg = e?.fases[f.nombre], ruta = cfg?.documento && motor.rutaSegura(p, cfg.documento);
@@ -131,33 +153,28 @@ function estadoDe(solicitud: string) {
     detalle: {
       fase: p.fase_actual, estado: actual?.estado ?? 'pendiente', mensaje: actual?.mensaje?.slice(0, 4000) ?? null, trabajando: motor.trabajando(p.id),
       videos: !!actual && motor.entregablesDe(e?.fases[actual.nombre], leerOpciones(p.opciones)).some((r) => SUBIBLE.test(r) && !!motor.rutaSegura(p, r)),
+      enPc: resultadosDe(p).map(({ ruta, tam }) => ({ ruta, tam, pedido: pedidos.includes(ruta) })),
       fases: fases.map((f) => ({ nombre: f.nombre, titulo: f.nombre === 'entrada' ? 'Entrada' : e?.fases[f.nombre]?.titulo ?? f.nombre, estado: f.estado })),
     },
   };
 }
 
-interface Pendiente { solicitud: string; ruta: string; archivo: string; tam: number; huella: string }
+interface Pendiente { solicitud: string; ruta: string; archivo: string; tam: number; huella: string; dias: number }
 /**
- * Lo que espera revisión o ya está terminado y aún no está en la web. En la entrega se sube el ZIP, que lo lleva todo
- * (vídeos finales, subtítulos, título y descripción), y se deja la vista previa anterior para verlo en el navegador:
- * los vídeos finales sueltos ocuparían el doble. Solo se suben si no hay vista previa.
+ * Lo que hay que mandar a la web. Los vídeos se quedan en este PC: para revisar una fase se sube su vista previa (3 días),
+ * y de la entrega final solo lo que se pide desde la web o el celular (1 día).
  */
 function porSubir(solicitud: string): { faltan: Pendiente[]; sobran: boolean } {
-  const p = proyectoDe(solicitud);
-  const f = p && motor.fases(p.id).find((x) => x.nombre === p.fase_actual);
-  if (!p || !f || motor.trabajando(p.id) || !(f.estado === 'esperando' || p.estado === 'terminado')) return { faltan: [], sobran: false };
-  const todas = motor.entregablesDe(estilo(p.estilo)?.fases[f.nombre], leerOpciones(p.opciones)).filter((r) => SUBIBLE.test(r));
+  const p = proyectoDe(solicitud), todas = p ? resultadosDe(p) : [];
+  if (!todas.length) return { faltan: [], sobran: false };
   const subidos = db.prepare('SELECT ruta, huella FROM nube_archivos WHERE solicitud = ?').all(solicitud) as { ruta: string; huella: string }[];
-  const zip = todas.some((r) => ZIP.test(r)), previa = subidos.some((x) => VIDEO.test(x.ruta) && !todas.includes(x.ruta));
-  const rutas = zip && previa ? todas.filter((r) => !VIDEO.test(r)) : todas;
-  const faltan: Pendiente[] = [];
-  for (const ruta of rutas) {
-    const archivo = motor.rutaSegura(p, ruta);
-    if (!archivo) continue;
-    const s = fs.statSync(archivo), huella = `${s.size}-${s.mtimeMs}`;
-    if (s.size && !subidos.some((x) => x.ruta === ruta && x.huella === huella)) faltan.push({ solicitud, ruta, archivo, tam: s.size, huella });
-  }
-  return { faltan, sobran: !zip && subidos.some((x) => !rutas.includes(x.ruta)) };
+  const entrega = todas.some((r) => ZIP.test(r.ruta)), pedidos = pedidosDe(solicitud);
+  // En la entrega, lo que ya se trajo y ha cambiado después se renueva: no se queda una copia vieja.
+  const tocan = entrega ? todas.filter((r) => pedidos.includes(r.ruta) || subidos.some((x) => x.ruta === r.ruta)) : todas;
+  return {
+    faltan: tocan.filter((r) => !subidos.some((x) => x.ruta === r.ruta && x.huella === r.huella)).map((r) => ({ ...r, solicitud, dias: entrega ? 1 : 3 })),
+    sobran: !entrega && subidos.some((x) => !todas.some((r) => r.ruta === x.ruta)),
+  };
 }
 
 export class Conector {
@@ -196,7 +213,7 @@ export class Conector {
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
     const r = await this.pedir<{ ordenes: Orden[]; pedirCatalogo: boolean; libre: number }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados });
     for (const x of cambiados) {
-      if (x.estado.estado === 'borrada') db.prepare('DELETE FROM nube_solicitudes WHERE solicitud = ?').run(x.estado.solicitud);
+      if (x.estado.estado === 'borrada') for (const t of ['nube_solicitudes', 'nube_archivos', 'nube_pedidos']) db.prepare(`DELETE FROM ${t} WHERE solicitud = ?`).run(x.estado.solicitud);
       else this.enviados.set(x.estado.solicitud, x.h);
     }
     for (const x of resultados) db.prepare('UPDATE nube_ordenes SET avisada = 1 WHERE orden = ?').run(x.orden);
@@ -230,7 +247,7 @@ export class Conector {
   private sinSitio = new Set<string>();
 
   private async subir(a: Pendiente) {
-    const { id, parte } = await this.pedir<{ id: string; parte: number }>('POST', '/archivos', { solicitud: a.solicitud, ruta: a.ruta, tam: a.tam });
+    const { id, parte } = await this.pedir<{ id: string; parte: number }>('POST', '/archivos', { solicitud: a.solicitud, ruta: a.ruta, tam: a.tam, dias: a.dias });
     try {
       const archivo = await fs.openAsBlob(a.archivo);
       const partes: unknown[] = [];
@@ -241,6 +258,7 @@ export class Conector {
       throw e;
     }
     db.prepare('INSERT OR REPLACE INTO nube_archivos (solicitud, ruta, huella) VALUES (?, ?, ?)').run(a.solicitud, a.ruta, a.huella);
+    db.prepare('DELETE FROM nube_pedidos WHERE solicitud = ? AND ruta = ?').run(a.solicitud, a.ruta);
   }
 
   private fallo(e: unknown) {

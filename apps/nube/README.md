@@ -7,7 +7,9 @@ D1 (base de datos), R2 (vídeos, 10 GB) y Access (entrada con código al correo)
 - **Cada vídeo lo hace el PC de quien lo pidió, con su Claude**. Sale sin aprobación de nadie: `src/envio.ts` crea la orden al pedirlo o, si aún no hay PC, al conectarlo. El dueño ve los vídeos de todos y puede quitarlos de la web, pero no dar órdenes sobre ellos. `/api/nodo/*` solo deja a cada PC ver y cambiar lo de su dueño (`MIAS`): no quitar esa barrera, el Claude de una persona no puede atender a otra.
 - **Entrada**: Access filtra y el Worker vuelve a comprobar su firma. Los PC necesitan además un token de servicio y su propia clave (la del dueño, `NODO_CLAVE`; las demás, guardadas como huella en `equipos`). Sin configurar, responde 503 a todos.
 - **Desde la web** solo valen ideas y links https de YouTube, Instagram, Facebook o TikTok. Lo comprueban la web y el PC.
-- **Espacio**: se reserva antes de subir (máximo 9,8 de 10 GB). Los vídeos se borran a los 3 días; los originales siguen en el PC. Al terminar se sube el ZIP de entrega y se conserva la vista previa.
+- **Espacio**: los vídeos se quedan en el PC de cada uno. A la web se sube sola la vista previa que hay que revisar (3 días); de la entrega, solo lo que se pide con «Traer» (1 día). Se reserva antes de subir (máximo 9,8 de 10 GB).
+- **App del celular**: es esta misma web, instalable (`publico/`: ficha, iconos y `sw.js`, que solo muestra avisos y no guarda nada). El celular manda y descarga; el vídeo lo hace el PC.
+- **Avisos**: `src/avisos.ts` los cifra y los manda a los aparatos de su dueño cuando toca revisar, termina, llega una copia o falla. Se firman con `AVISOS_CLAVE`; si se cambia, cada persona tiene que activarlos otra vez.
 
 ## Probar en local
 
@@ -29,4 +31,4 @@ En `apps/server`: `npx tsx test/nube.test.ts`.
 - **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.
 - **PC de los conocidos:** un segundo token de servicio en la misma política y `node conectar.mjs conocidos`. Cada persona crea su código en «Mi PC» y lo pega en Umbra → Ajustes. Para echar a alguien: quitar su correo en Access y desconectar su PC en la web.
 - **Desconectar este PC:** borrar `datos/nube.json` y el token de servicio.
-- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID` y `CONOCIDOS_ACCESO_SECRETO`.
+- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID`, `CONOCIDOS_ACCESO_SECRETO` y `AVISOS_CLAVE` (se crea sin mostrarla con `node clave-avisos.mjs`).

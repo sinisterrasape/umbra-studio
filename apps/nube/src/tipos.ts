@@ -15,6 +15,8 @@ export interface Entorno {
   ACCESO_EQUIPO?: string;
   /** Audiencia (AUD) de la aplicación de Access. */
   ACCESO_AUD?: string;
+  /** Clave privada (JWK P-256) con la que se firman los avisos al celular. Sin ella, no hay avisos. */
+  AVISOS_CLAVE?: string;
   /** Solo .dev.vars: identidades de prueba en localhost. */
   MODO_LOCAL?: string;
   /** Solo pruebas: capacidad del almacén en bytes. */

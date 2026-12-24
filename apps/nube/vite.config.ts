@@ -5,10 +5,11 @@ import react from '@vitejs/plugin-react';
 
 const aqui = import.meta.dirname, estilos = path.join(aqui, '../../estilos'), dist = path.join(aqui, 'dist');
 
-/** Miniaturas de los estilos (mini/<id>.jpg) y cabeceras de seguridad de la página. */
+/** App instalable (publico/), miniaturas de los estilos (mini/<id>.jpg) y cabeceras de seguridad de la página. */
 const extras: Plugin = {
   name: 'umbra-extras',
   closeBundle() {
+    fs.cpSync(path.join(aqui, 'publico'), dist, { recursive: true });
     const mini = path.join(dist, 'mini');
     fs.mkdirSync(mini, { recursive: true });
     for (const d of fs.readdirSync(estilos)) {

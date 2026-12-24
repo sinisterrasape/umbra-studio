@@ -1,5 +1,6 @@
 // Lo que habla el PC. Él llama siempre (cada pocos segundos): la nube nunca se conecta al PC.
 import { Hono } from 'hono';
+import { avisar, avisosDe } from './avisos';
 import { archivosDe, borrarArchivo, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
 import { enviar } from './envio';
 import { exigirNodo } from './identidad';
@@ -38,7 +39,10 @@ nodo.post('/sync', async (c) => {
         .bind(e.estado === 'terminada' ? 'terminada' : 'en_marcha', String(e.titulo).slice(0, 200), JSON.stringify(e.detalle), e.documento ? JSON.stringify(e.documento) : null, t, e.solicitud, yo));
     }
   }
+  // Se compara con lo que había antes de guardar: cada cambio avisa una sola vez.
+  const avisos = await avisosDe(c.env, yo, b.estados ?? []);
   await db.batch(lote);
+  if (avisos.length) c.executionCtx.waitUntil(avisar(c.env, yo, avisos));
   // Lo que se pidió antes de que esta persona conectara su PC sale ahora.
   const espera = await db.prepare("SELECT * FROM solicitudes WHERE correo = ? AND estado = 'en_espera' ORDER BY creado LIMIT 10").bind(yo).all<Solicitud>();
   for (const s of espera.results) await enviar(c.env, s).catch((e) => { if (!(e instanceof Fallo)) throw e; });
@@ -59,7 +63,16 @@ nodo.put('/catalogo', async (c) => {
 
 nodo.post('/archivos', async (c) => c.json(await empezarSubida(c.env, c.get('correo'), await c.req.json())));
 nodo.put('/archivos/:id/:parte', async (c) => c.json(await subirParte(c.env, await subidaMia(c.env, c.get('correo'), c.req.param('id')), Number(c.req.param('parte')), c.req.raw)));
-nodo.post('/archivos/:id/fin', async (c) => { await terminarSubida(c.env, await subidaMia(c.env, c.get('correo'), c.req.param('id')), (await c.req.json<{ partes: R2UploadedPart[] }>()).partes); return c.json({ ok: true }); });
+nodo.post('/archivos/:id/fin', async (c) => {
+  const a = await subidaMia(c.env, c.get('correo'), c.req.param('id'));
+  await terminarSubida(c.env, a, (await c.req.json<{ partes: R2UploadedPart[] }>()).partes);
+  // Una copia pedida desde el celular tarda en llegar: se avisa al terminar.
+  if (Date.parse(a.caduca) - Date.parse(a.creado) <= 864e5 + 1000) {
+    const titulo = await c.env.DB.prepare('SELECT titulo FROM solicitudes WHERE id = ?').bind(a.solicitud).first<string>('titulo');
+    c.executionCtx.waitUntil(avisar(c.env, c.get('correo'), [{ id: a.solicitud, titulo: titulo ?? 'Umbra Studio', texto: `Ya puedes ver y descargar ${a.nombre}` }]));
+  }
+  return c.json({ ok: true });
+});
 nodo.delete('/archivos/:id', async (c) => { await borrarArchivo(c.env, await subidaMia(c.env, c.get('correo'), c.req.param('id'))); return c.json({ ok: true }); });
 /** Al rehacer una fase, fuera las versiones que ya no valen. */
 nodo.delete('/solicitudes/:id/archivos', async (c) => {
