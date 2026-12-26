@@ -35,4 +35,4 @@ En `apps/server`: `npx tsx test/nube.test.ts`.
 - **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.
 - **PC de los conocidos:** un segundo token de servicio en la misma política y `node conectar.mjs conocidos`. Cada persona crea su código en «Mi PC» y lo pega en Umbra → Ajustes. Para echar a alguien: Cuenta → Usuarios → «Quitar acceso».
 - **Desconectar este PC:** borrar `datos/nube.json` y el token de servicio.
-- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID`, `CONOCIDOS_ACCESO_SECRETO` y `AVISOS_CLAVE` (se crea sin mostrarla con `node clave-avisos.mjs`).
+- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID`, `CONOCIDOS_ACCESO_SECRETO`, `YOUTUBE_APP` (`npx wrangler secret put YOUTUBE_APP < ../../datos/youtube-app.json`) y `AVISOS_CLAVE` (se crea sin mostrarla con `node clave-avisos.mjs`).

@@ -261,8 +261,9 @@ export class Conector {
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
     const foto = fotoPublisher(), hf = huellaDe(foto);
     const respuestas = (db.prepare('SELECT respuesta FROM nube_publisher WHERE avisada = 0 AND respuesta IS NOT NULL LIMIT 5').all() as { respuesta: string }[]).map((x) => JSON.parse(x.respuesta) as Respuesta);
-    const r = await this.pedir<{ publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), publisher: { respuestas, ...(hf === this.publisher ? {} : { estado: foto }) } });
+    const r = await this.pedir<{ youtubeApp?: string; publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), publisher: { respuestas, ...(canales.listo() ? {} : { sinApp: true }), ...(hf === this.publisher ? {} : { estado: foto }) } });
     for (const x of respuestas) db.prepare('UPDATE nube_publisher SET avisada = 1 WHERE orden = ?').run(x.id);
+    if (typeof r.youtubeApp === 'string') try { canales.guardarAplicacion(r.youtubeApp); } catch (e) { this.fallo(e); }
     const pub = r.publisher; // una web anterior no lo manda
     this.publisher = pub && !pub.falta ? hf : '';
     this.prisa = !!pub?.prisa;

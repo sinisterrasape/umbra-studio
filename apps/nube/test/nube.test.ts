@@ -56,12 +56,13 @@ function celular() {
     abrir: () => new Promise<object>((ok) => s.listen(0, '127.0.0.1', () => ok({ endpoint: `http://127.0.0.1:${(s.address() as { port: number }).port}/x`, keys: { p256dh: ecdh.getPublicKey('base64url'), auth: auth.toString('base64url') } }))) };
 }
 const llegan = async (l: unknown[], n: number) => { for (let i = 0; i < 40 && l.length < n; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 200)); assert.equal(l.length, n); };
+const APP = JSON.stringify({ installed: { client_id: 'umbra-app', client_secret: 'secreto-de-app' } });
 let hechas = 0;
 const prueba = async (nombre: string, f: () => Promise<void>) => { await f(); hechas++; console.log(`  ✔ ${nombre}`); };
 
 try {
   execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'umbra', '--local', '--persist-to', tmp], { cwd: raiz, env: { ...process.env, CI: '1' }, stdio: 'pipe' });
-  await arrancar(PUERTO, { MODO_LOCAL: '1', ADMIN_CORREO: DUENO, NODO_CLAVE: CLAVE, TOPE_BYTES: '1000000', AVISOS_CLAVE: JSON.stringify(claveAvisos) });
+  await arrancar(PUERTO, { MODO_LOCAL: '1', ADMIN_CORREO: DUENO, NODO_CLAVE: CLAVE, TOPE_BYTES: '1000000', AVISOS_CLAVE: JSON.stringify(claveAvisos), YOUTUBE_APP: APP });
   const nuevo = (origen = 'Una idea') => ({ estilo: 'demo', titulo: 'T', origen, opciones: { horizontal: true } });
   const sync = (x: object = {}) => pc('POST', '/nodo/sync', { huella: 'h1', estados: [], resultados: [], ...x });
 
@@ -329,12 +330,18 @@ try {
     const p = (x = {}) => ({ id: 'pub1', proyecto: 'gatos', formato: 'largo', canal: 'UC1', estado: 'cola', mensaje: null, titulo: 'Gatos', modo: 'fecha', cuando: Date.now() + 864e5, fecha: 'lun, 4 ene, 18:00', privacidad: null, creado: new Date().toISOString(), miniatura: false, ...x });
     const estado = (publicaciones: object[], canal = 'conectado') => ({ listo: true, canales: [{ id: 'UC1', nombre: 'Curiosidades', usuario: '@c', color: 0, estado: canal, programados: 1 }], listos: [{ proyecto: 'gatos', titulo: 'Gatos', formato: 'short', canales: [] }], publicaciones });
     const suyo = celular(), otro = celular();
-    await luis('POST', '/avisos', await suyo.abrir()); await dueno('POST', '/avisos', await otro.abrir());
+    const aparatoLuis = await suyo.abrir(); await luis('POST', '/avisos', aparatoLuis); await dueno('POST', '/avisos', await otro.abrir());
     const r0 = await vuelta({ estado: estado([p()]) }); assert.equal(r0.falta, false); assert.equal(r0.nueva, true, 'el PC manda las miniaturas');
     const lista = (await luis('GET', '/publisher/publicaciones')).d; assert.equal(lista.pc, true); assert.equal(lista.publicaciones[0].titulo, 'Gatos'); assert.equal(lista.listos[0].foto, false);
     assert.equal((await luis('GET', '/publisher/canales')).d.canales[0].nombre, 'Curiosidades');
     for (let i = 0; i < 20 && !(await vuelta()).prisa; i++) await new Promise((r) => setTimeout(r, 100));
     assert.equal((await vuelta()).prisa, true, 'mientras se mira, el PC pregunta más');
+    // La credencial de Umbra: solo al PC que dice que le falta; nunca al navegador, ni a quien no tiene la cuenta activa.
+    const conApp = (q: typeof pcLuis, sinApp?: unknown) => q('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [], publisher: { sinApp } });
+    assert.equal((await conApp(pcLuis, true)).d.youtubeApp, APP); assert.equal((await conApp(pcLuis)).d.youtubeApp, undefined); assert.equal(sinPublisher.d.youtubeApp, undefined);
+    assert.equal((await conApp(como(null, { authorization: 'Bearer otra' }), true)).s, 403); assert.equal((await conApp(luis, true)).s, 403, 'el navegador no');
+    await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'bloqueado' }); const fuera = await conApp(pcLuis, true); assert.equal(fuera.s, 403); assert.equal(fuera.d.youtubeApp, undefined); await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'activo' }); await luis('POST', '/avisos', aparatoLuis);
+    for (const r of ['/estado', '/cuenta', '/publisher/canales', '/publisher/publicaciones']) assert.ok(!JSON.stringify((await luis('GET', r)).d).includes('secreto-de-app'));
     // Miniaturas: solo imágenes, solo de lo que está en la lista y solo para su dueño.
     const poner = (clave: string, datos: string) => pcLuis('PUT', '/nodo/publisher/fotos', { clave, datos });
     assert.equal((await poner('pub1', foto64)).s, 200); assert.equal((await poner('gatos-short', foto64)).s, 200); assert.equal((await poner('ajena', foto64)).s, 200);

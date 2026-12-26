@@ -12,7 +12,7 @@ const bytes = (b64: string) => Uint8Array.from(atob(b64), (x) => x.charCodeAt(0)
 const claves = (f: Foto) => [...f.publicaciones.map((x) => x.id), ...f.listos.map((l) => `${l.proyecto}-${l.formato}`)];
 
 // ---- Lo que habla el PC, dentro de /sync
-export interface DePc { estado?: Foto; respuestas?: { id: string; ok: boolean; datos?: unknown; mensaje?: string }[] }
+export interface DePc { sinApp?: boolean; estado?: Foto; respuestas?: { id: string; ok: boolean; datos?: unknown; mensaje?: string }[] }
 export async function sincronizar(env: Entorno, yo: string, b: DePc | undefined): Promise<{ salida: object; avisos: Aviso[] }> {
   const db = env.DB, lote: D1PreparedStatement[] = [], avisos: Aviso[] = [];
   const antes = await db.prepare('SELECT publisher, mirando FROM equipos WHERE correo = ?').bind(yo).first<{ publisher: string | null; mirando: string | null }>();

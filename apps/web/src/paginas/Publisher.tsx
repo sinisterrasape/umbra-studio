@@ -49,7 +49,7 @@ function Canales() {
       {error && <p className="error" role="alert">{error}</p>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       {!datos && !error && <p className="suave">Cargando…</p>}
-      {datos && !datos.listo && <div className="panel"><p>Publisher todavía no está preparado en este equipo.</p></div>}
+      {datos && !datos.listo && <div className="panel">{EN_PC ? <p>Falta conectar este equipo a la web de Umbra: hazlo en <a href="#/ajustes">Ajustes</a> y Publisher se prepara solo en unos segundos. Si ya está conectado, espera un momento.</p> : <p>Abre Umbra en tu ordenador, con la última versión: Publisher se prepara solo.</p>}</div>}
       {datos && (datos.listo || canales.length > 0) && (
         <div className="panel">
           <h2>Canales</h2>
@@ -73,6 +73,7 @@ function Canales() {
             <>
               <p><Conectar texto={canales.length ? '+ Conectar otro canal' : '+ Conectar un canal'} /></p>
               <p className="suave">Se abre la página de Google para que elijas cuenta y canal. Umbra nunca ve tu contraseña, y el permiso se guarda cifrado solo en este equipo.</p>
+              <p className="suave">Si Google avisa de que no ha verificado la aplicación, es normal en aplicaciones pequeñas: comprueba que pone «Umbra Studio», pulsa «Configuración avanzada» y continúa. Marca todos los permisos que pida.</p>
             </>
           )}
         </div>

@@ -381,7 +381,9 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 **Pasos** (un commit por paso; parar antes de tocar Google, la web publicada o un canal real)
 1. ✔ Diseño de las pantallas.
 2. ✔ Proyecto de Google Cloud, con el usuario, y página de privacidad y condiciones (`apps/publica`: Worker aparte, solo archivos, porque la web está cerrada con
-   Access). La credencial de escritorio va en `datos/youtube-app.json`, nunca en el repositorio, que es público; falta decidir cómo llega a los PC de los conocidos.
+   Access). La credencial de escritorio va en `datos/youtube-app.json`, nunca en el repositorio, que es público; la web se la da sola a cada PC
+   conectado con la cuenta activa que no la tiene (secreto `YOUTUBE_APP`, en `/api/nodo/sync`; aprobado 2026-12-26). Nunca llega al navegador ni al celular. Desde ese día la
+   aplicación está «En producción» en Google: cada persona conecta sus canales sin que el dueño apruebe correos.
 3. ✔ Canales: conectar varios, desconectar; Windows y Mac (en Mac, sin probar). El permiso va cifrado en la base (AES-256-GCM) y su llave la guarda
    DPAPI o el Llavero (`cofre.ts`). Un canal que lleva 7 días sin permiso se olvida solo.
 4. ✔ Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts (falta la prueba real). Miniatura y subtítulos van cuando

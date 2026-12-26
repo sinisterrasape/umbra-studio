@@ -64,7 +64,9 @@ nodo.post('/sync', async (c) => {
   const huella = await db.prepare('SELECT huella FROM equipos WHERE correo = ?').bind(yo).first('huella');
   // Solo el PC del dueño sabe que lo es y cuánta gente espera respuesta.
   const esperan = esDueno(c.env, yo) ? Number(await db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'").first('n')) : undefined;
-  return c.json({ esperan, publisher: pub?.salida, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
+  // Solo a un PC con la cuenta activa, y solo si dice que le falta. Al navegador y al celular no llega nunca.
+  const youtubeApp = b.publisher?.sinApp === true ? c.env.YOUTUBE_APP : undefined;
+  return c.json({ esperan, youtubeApp, publisher: pub?.salida, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
 });
 
 nodo.put('/catalogo', async (c) => {

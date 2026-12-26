@@ -36,6 +36,13 @@ function aplicacion(): { client_id: string; client_secret: string } {
   } catch { /* falta o está rota */ }
   throw new Error('Publisher todavía no está preparado en este equipo');
 }
+/** La manda la web a los PC conectados que no la tienen. Nunca sustituye a una que ya funciona. */
+export function guardarAplicacion(texto: string) {
+  if (listo()) return;
+  const i = JSON.parse(texto)?.installed;
+  if (typeof i?.client_id !== 'string' || typeof i?.client_secret !== 'string' || !i.client_id || !i.client_secret) throw new Error('La credencial de YouTube que mandó la web no es válida');
+  fs.writeFileSync(path.join(DATOS_DIR, 'youtube-app.json'), JSON.stringify({ installed: { client_id: i.client_id, client_secret: i.client_secret } }), { mode: 0o600 });
+}
 export const listo = () => { try { return !!aplicacion(); } catch { return false; } };
 
 export const canales = () => db.prepare('SELECT id, nombre, usuario, color, estado FROM canales ORDER BY rowid').all() as Omit<Fila, 'permiso' | 'desde'>[];

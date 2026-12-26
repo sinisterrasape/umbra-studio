@@ -267,7 +267,7 @@ assert.ok(!fs.readdirSync(path.join(tmp, 'datos/publisher')).some((x) => x.endsW
 // ---- Desde el celular: el conector de verdad contra una web simulada
 {
   const { Conector } = await import('../src/nube/conector.js');
-  const mandado: string[] = [], fotos: string[] = [], respuestas: any[] = []; let cola: any[] = [], estado: any = null, vieja = false, conocido = false;
+  const mandado: string[] = [], fotos: string[] = [], respuestas: any[] = []; let manda = ''; let cola: any[] = [], estado: any = null, vieja = false, conocido = false;
   const web = http.createServer((q, r) => { const t: Buffer[] = []; q.on('data', (d) => t.push(d)); q.on('end', () => {
     const texto = Buffer.concat(t).toString(), b = texto ? JSON.parse(texto) : {}, di = (x: unknown) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
     if (q.url === '/api/nodo/publisher/fotos') { fotos.push(b.clave); assert.ok(b.datos.startsWith('/9j/') && b.datos.length < 80_000); return di({}); }
@@ -275,13 +275,19 @@ assert.ok(!fs.readdirSync(path.join(tmp, 'datos/publisher')).some((x) => x.endsW
     mandado.push(texto); if (vieja) return di({ ordenes: [], libre: 0 });
     if (b.publisher.estado) estado = b.publisher.estado; respuestas.push(...b.publisher.respuestas);
     const nueva = !conocido; conocido = true;
-    di({ ordenes: [], libre: 0, publisher: { ordenes: cola.splice(0), falta: false, nueva, prisa: false } });
+    di({ ordenes: [], libre: 0, ...(b.publisher.sinApp ? { youtubeApp: manda } : {}), publisher: { ordenes: cola.splice(0), falta: false, nueva, prisa: false } });
   }); });
   await new Promise<void>((r) => web.listen(0, '127.0.0.1', r));
   const con = new Conector({ url: `http://127.0.0.1:${(web.address() as { port: number }).port}`, clave: 'clave-de-la-web' });
   let nOrden = 0;
   const orden = async (tipo: string, datos: unknown) => { const id = `o${++nOrden}`; cola.push({ id, tipo, datos }); await con.vuelta(); await con.vuelta(); const r = respuestas.find((x) => x.id === id); assert.ok(r, tipo); return r; };
   const p20 = proyecto(), antesDe = g.videos.length;
+  // A un equipo sin la credencial se la manda la web; una que no vale no se guarda, y la que ya hay no se toca.
+  const app_ = path.join(tmp, 'datos/youtube-app.json'), lista = async () => (await pedir('canales')).d.listo;
+  fs.rmSync(app_); assert.equal(await lista(), false);
+  for (manda of ['{}', 'x', '{"installed":{"client_id":"a"}}']) { await con.vuelta(); assert.ok(!fs.existsSync(app_)); }
+  manda = APP_FALSA; await con.vuelta(); assert.equal(await lista(), true); await con.vuelta(); assert.ok(!JSON.parse(mandado.at(-1)!).publisher.sinApp);
+  assert.ok(!mandado.join().includes(JSON.parse(APP_FALSA).installed.client_secret), 'el PC nunca la devuelve');
   vieja = true; await con.vuelta(); await con.vuelta(); vieja = false; // una web anterior no sabe de Publisher
   await con.vuelta(); await con.vuelta();
   assert.ok(!JSON.parse(mandado.at(-1)!).publisher.estado, 'sin cambios no se manda otra vez');
