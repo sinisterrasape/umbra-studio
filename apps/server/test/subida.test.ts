@@ -236,8 +236,8 @@ const id13 = await subir(datos(proyecto(), { modo: 'fecha', cuando: manana }));
 await hasta(id13, (x) => x.mensaje);
 assert.match((await fechar(id13, { modo: 'privado' })).d.error, /subiendo/);
 db.prepare('UPDATE publicaciones SET cuando = ?, hasta = NULL WHERE id = ?').run(Date.now() - 1, id13);
-const antes13 = g.videos.length; g.fallo = () => null; iniciarSubidas();
-assert.match((await hasta(id13, (x) => x.estado === 'error')).mensaje, /Elige otra fecha/); assert.equal(g.videos.length, antes13);
+const antes13 = g.videos.length; iniciarSubidas(); // la conexión sigue cortada: un reintento ya en marcha no puede terminar
+assert.match((await hasta(id13, (x) => x.estado === 'error')).mensaje, /Elige otra fecha/); assert.equal(g.videos.length, antes13); g.fallo = () => null;
 await fechar(id13, { modo: 'fecha', cuando: manana });
 await hasta(id13, (x) => x.estado === 'lista'); assert.equal(Date.parse((await nubeDe(id13)).cuerpo.status.publishAt), manana);
 
