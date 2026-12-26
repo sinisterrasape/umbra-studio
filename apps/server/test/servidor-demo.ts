@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_FALSA, googleFalso } from './google-falso.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const tmp = path.join(os.tmpdir(), 'plataforma-demo');
@@ -50,7 +51,11 @@ for (const d of fs.readdirSync(reales, { withFileTypes: true })) if (d.isDirecto
 for (const d of ['demo', 'demo-bucle']) enlazar(path.join(tmp, 'estilos', d), path.join(galeria, d));
 enlazar(path.join(dir, '../../../datos/skills'), path.join(tmp, 'datos/skills'));
 fs.copyFileSync(path.join(reales, 'grupos.json'), path.join(galeria, 'grupos.json'));
+// Publisher contra un Google simulado.
+const { g } = await googleFalso();
+fs.writeFileSync(path.join(tmp, 'datos/youtube-app.json'), APP_FALSA);
 Object.assign(process.env, {
+  UMBRA_GOOGLE: g.url,
   PLATAFORMA_ESTILOS: galeria, PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'),
   PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_CHATGPT_FAKE: path.join(dir, 'motores-falsos.mjs'), FAKE_SESION: path.join(tmp, 'sesion-chatgpt'), PLATAFORMA_PORT: '4318',
 });

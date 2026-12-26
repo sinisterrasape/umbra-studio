@@ -371,7 +371,8 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 1. ✔ Diseño de las pantallas.
 2. ✔ Proyecto de Google Cloud, con el usuario, y página de privacidad y condiciones (`apps/publica`: Worker aparte, solo archivos, porque la web está cerrada con
    Access). La credencial de escritorio va en `datos/youtube-app.json`, nunca en el repositorio, que es público; falta decidir cómo llega a los PC de los conocidos.
-3. Canales: conectar varios, desconectar; Windows y Mac.
+3. Canales: conectar varios, desconectar; Windows y Mac. Hecho; falta el canal real y Mac. El permiso va cifrado en la base (AES-256-GCM) y su llave la guarda
+   DPAPI o el Llavero (`cofre.ts`). Un canal que lleva 7 días sin permiso se olvida solo.
 4. Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts.
 5. Programación y calendario en el PC; repartir varios vídeos; los dos modos de audio.
 6. Celular, con avisos.

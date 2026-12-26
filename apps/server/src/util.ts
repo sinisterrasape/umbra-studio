@@ -2,8 +2,8 @@ import { spawn, type SpawnOptions } from 'node:child_process';
 
 export interface ResultadoProceso { codigo: number; salida: string; error: string }
 
-/** Ejecuta un programa sin shell y devuelve su salida completa (para comandos cortos). */
-export function ejecutar(cmd: string, args: string[], opts: SpawnOptions & { timeoutMs?: number } = {}): Promise<ResultadoProceso> {
+/** Ejecuta un programa sin shell y devuelve su salida completa (para comandos cortos). «entrada» va por stdin: no se ve en la lista de procesos. */
+export function ejecutar(cmd: string, args: string[], { entrada, ...opts }: SpawnOptions & { timeoutMs?: number; entrada?: string } = {}): Promise<ResultadoProceso> {
   return new Promise((resolve) => {
     let salida = '', error = '';
     let hijo;
@@ -13,6 +13,7 @@ export function ejecutar(cmd: string, args: string[], opts: SpawnOptions & { tim
       resolve({ codigo: -1, salida: '', error: String(e) });
       return;
     }
+    if (entrada !== undefined) { hijo.stdin?.on('error', () => { /* se cerró antes de leerla: lo dice el código */ }); hijo.stdin?.end(entrada); }
     const t = opts.timeoutMs ? setTimeout(() => hijo.kill(), opts.timeoutMs) : undefined;
     hijo.stdout?.on('data', (d) => (salida += d));
     hijo.stderr?.on('data', (d) => (error += d));

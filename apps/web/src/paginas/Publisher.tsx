@@ -1,0 +1,96 @@
+// Publisher → Canales: los canales de YouTube conectados en este PC. El permiso se da en la página de Google, en otra pestaña.
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api';
+import { sonar } from '../sonido';
+
+interface Canal { id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
+const COLORES = ['#22e6ff', '#ff8fc7', '#b79bff', '#ffd23f', '#4dff8a', '#ff9d4d', '#8fb8ff', '#e6e6e6'];
+
+function Conectar({ texto }: { texto: string }) {
+  return <a className="boton" href="/api/publisher/conectar" target="_blank" rel="noreferrer">{texto}</a>;
+}
+
+export function Publisher() {
+  const [datos, setDatos] = useState<{ listo: boolean; canales: Canal[] } | null>(null);
+  const [quitar, setQuitar] = useState<Canal | null>(null);
+  const [aviso, setAviso] = useState('');
+  const [error, setError] = useState('');
+  const pedir = useCallback(() => api<{ listo: boolean; canales: Canal[] }>('/api/publisher/canales').then((d) => { setDatos(d); setError(''); }, (e: Error) => setError(e.message)), []);
+  // Al volver de la pestaña de Google, el canal nuevo aparece solo.
+  useEffect(() => {
+    void pedir();
+    const t = setInterval(() => void pedir(), 4000);
+    window.addEventListener('focus', pedir);
+    return () => { clearInterval(t); window.removeEventListener('focus', pedir); };
+  }, [pedir]);
+  const canales = datos?.canales ?? [];
+  return (
+    <>
+      <h1>Publisher</h1>
+      <p className="suave">Los canales de YouTube donde Umbra podrá subir tus vídeos.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      {aviso && <p className="aviso" role="status">{aviso}</p>}
+      {!datos && !error && <p className="suave">Cargando…</p>}
+      {datos && !datos.listo && <div className="panel"><p>Publisher todavía no está preparado en este equipo.</p></div>}
+      {datos && (datos.listo || canales.length > 0) && (
+        <div className="panel">
+          <h2>Canales</h2>
+          {canales.length > 0 && (
+            <ul className="personas canales">
+              {canales.map((c) => (
+                <li key={c.id}>
+                  <div><b><i className="canal-color" style={{ background: COLORES[c.color % COLORES.length] }} />{c.nombre}</b>{c.usuario && <span className="suave">{c.usuario}</span>}</div>
+                  <div>{c.estado === 'conectado' ? <span className="pc-on">✔ Conectado</span> : <><span className="aviso">Hay que volver a conectarlo</span><span className="suave">Si no, se quita de aquí a los 7 días.</span></>}</div>
+                  <div className="acciones">
+                    {c.estado === 'caducado' && <Conectar texto="Conectar" />}
+                    <button className="secundario" onClick={() => { setAviso(''); setQuitar(c); }}>Desconectar</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          {!canales.length && <p>Aún no hay ningún canal conectado.</p>}
+          {datos.listo && (
+            <>
+              <p><Conectar texto={canales.length ? '+ Conectar otro canal' : '+ Conectar un canal'} /></p>
+              <p className="suave">Se abre la página de Google para que elijas cuenta y canal. Umbra nunca ve tu contraseña, y el permiso se guarda cifrado solo en este equipo.</p>
+            </>
+          )}
+        </div>
+      )}
+      {quitar && <DialogoQuitar canal={quitar} onCerrar={() => setQuitar(null)} onListo={(a) => { setQuitar(null); setAviso(a ?? ''); void pedir(); }} />}
+    </>
+  );
+}
+
+function DialogoQuitar({ canal, onCerrar, onListo }: { canal: Canal; onCerrar: () => void; onListo: (aviso: string | null) => void }) {
+  const [ocupado, setOcupado] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !ocupado) onCerrar(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [ocupado, onCerrar]);
+  const quitar = async () => {
+    setOcupado(true); setError('');
+    try {
+      const { aviso } = await api<{ aviso: string | null }>(`/api/publisher/canales/${encodeURIComponent(canal.id)}`, { method: 'DELETE' });
+      sonar('ok'); onListo(aviso);
+    } catch (e) { setError((e as Error).message); setOcupado(false); sonar('error'); }
+  };
+  return (
+    <div className="velo" onClick={() => !ocupado && onCerrar()}>
+      <div className="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="quitar-canal" onClick={(e) => e.stopPropagation()}>
+        <h2 id="quitar-canal">¿Desconectar este canal?</h2>
+        <p><b>{canal.nombre}</b></p>
+        <p>Umbra retira el permiso en Google y borra lo que guarda de este canal. El canal y sus vídeos en YouTube no cambian.</p>
+        <p className="suave">Si tienes más canales de la misma cuenta de Google, puede que haya que volver a conectarlos.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="acciones">
+          <button className="secundario" disabled={ocupado} onClick={onCerrar} autoFocus>Cancelar</button>
+          <button className="peligro" disabled={ocupado} onClick={() => void quitar()}>{ocupado ? 'Desconectando…' : 'Desconectar'}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

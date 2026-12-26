@@ -21,6 +21,7 @@ import { muestraDeVoz } from '../proyectos/muestras.js';
 import * as clones from '../voces/clones.js';
 import { INSTALAR, instalado } from '../voces/motor.js';
 import * as nube from '../nube/conector.js';
+import * as canales from '../publisher/canales.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -92,6 +93,20 @@ export function crearApp() {
   app.use('/api/clones/*', soloUmbra);
   app.use('/api/nube/*', soloUmbra);
   app.use('/api/motores/*', soloUmbra);
+  app.use('/api/publisher/*', soloUmbra);
+
+  // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
+  app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales() }); });
+  app.get('/api/publisher/conectar', (c) => {
+    try { return c.redirect(canales.empezar()); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
+  });
+  app.get('/api/publisher/vuelta', async (c) => {
+    c.header('Cache-Control', 'no-store'); c.header('Referrer-Policy', 'no-referrer');
+    try { return c.html(canales.paginaVuelta(`«${await canales.terminar(c.req.query())}» está conectado`, true)); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
+  });
+  app.delete('/api/publisher/canales/:id', async (c) => {
+    try { return c.json({ aviso: await canales.desconectar(c.req.param('id')) }); } catch (e) { return c.json(error(e), 404); }
+  });
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
   app.get('/api/motores', async (c) => c.json({ primera: primeraElegida(), motores: await Promise.all(ordenMotores().map(fichaMotor)) }));

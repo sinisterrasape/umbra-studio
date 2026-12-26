@@ -7,6 +7,7 @@ import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
+import { Publisher } from './paginas/Publisher';
 import { Voces } from './paginas/Voces';
 
 function useRuta() {
@@ -66,6 +67,7 @@ export function App() {
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
+  else if (seccion === 'publisher') pagina = <Publisher />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
@@ -79,6 +81,7 @@ export function App() {
         <nav>
           <a href="#/">Inicio</a>
           <a href="#/estilos">Estilos</a>
+          <a href="#/publisher">Publisher</a>
           <a href="#/voces">Voces</a>
           {esperan !== null && <a href="#/personas">Personas{esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b>}</a>}
           <a href="#/ajustes">Ajustes{version?.nueva && !actualizando(version) && <b className="cuantos" title="Hay una versión nueva de Umbra">Nueva</b>}</a>
