@@ -1,0 +1,10 @@
+{
+  // Página pública de Umbra (qué es, privacidad y condiciones): la exigen Google y YouTube. Va aparte de la web, que está
+  // cerrada con Access, para no abrirle ninguna puerta. Solo archivos: sin código, base de datos ni secretos.
+  // Publicar, desde apps/nube: npx wrangler deploy -c ../publica/wrangler.jsonc
+  "name": "umbra-studio-info",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": { "directory": "./sitio" }
+}

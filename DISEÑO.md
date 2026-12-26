@@ -369,7 +369,8 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 
 **Pasos** (un commit por paso; parar antes de tocar Google, la web publicada o un canal real)
 1. ✔ Diseño de las pantallas.
-2. Proyecto de Google Cloud, con el usuario, y página de privacidad y condiciones.
+2. Proyecto de Google Cloud, con el usuario, y página de privacidad y condiciones (`apps/publica`: Worker aparte, solo archivos, porque la web está cerrada con
+   Access). La credencial de escritorio va en `datos/youtube-app.json`, nunca en el repositorio, que es público; falta decidir cómo llega a los PC de los conocidos.
 3. Canales: conectar varios, desconectar; Windows y Mac.
 4. Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts.
 5. Programación y calendario en el PC; repartir varios vídeos; los dos modos de audio.
