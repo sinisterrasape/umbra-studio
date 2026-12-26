@@ -1,17 +1,24 @@
-:root { color-scheme: dark; --texto: #d4d8e2; --suave: #9aa1b2; --acento: #22e6ff; --borde: #3a3f4d; }
+@font-face { font-family: 'Inter'; src: url('/inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root { color-scheme: light dark; --fondo: #f2f2f7; --texto: #0b0b0e; --suave: #48484f; --acento: #0058b8; --panel: rgba(255, 255, 255, .76); --borde: rgba(0, 0, 0, .18); --luces: .5; }
+@media (prefers-color-scheme: dark) { :root { --fondo: #000; --texto: #fff; --suave: #b4b4bc; --acento: #7dbdff; --panel: rgba(28, 28, 32, .76); --borde: rgba(255, 255, 255, .26); --luces: .38; } }
 * { box-sizing: border-box; }
-body { margin: 0; background: #000; color: var(--texto); font: 17px/1.65 system-ui, -apple-system, 'Segoe UI', sans-serif; }
-a { color: var(--acento); }
-a:focus-visible { outline: 2px dashed #ffd23f; outline-offset: 3px; }
-header { border-bottom: 3px solid var(--borde); }
-header div, main, footer { max-width: 720px; margin: 0 auto; padding: 18px 20px; }
-header div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
-header .marca { display: inline-flex; align-items: center; gap: 10px; margin-right: auto; color: var(--acento); font: 700 18px/1.3 ui-monospace, Consolas, monospace; text-decoration: none; }
-header img { width: 30px; height: 30px; }
-main { padding-top: 34px; padding-bottom: 50px; }
-h1, h2 { color: var(--acento); font-family: ui-monospace, Consolas, monospace; line-height: 1.3; }
-h1 { font-size: 28px; margin: 0 0 6px; }
-h2 { font-size: 19px; margin: 38px 0 8px; }
+html { background: var(--fondo); }
+body { margin: 0; color: var(--texto); font: 17px/1.6 'Inter', -apple-system, 'Segoe UI', sans-serif; }
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: var(--luces);
+  background: radial-gradient(circle at 12% 12%, #ff9a6b 0, transparent 34%), radial-gradient(circle at 60% 100%, #6a5cff 0, transparent 40%), radial-gradient(circle at 96% 8%, #2ac3e0 0, transparent 36%); }
+a { color: var(--acento); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid #0a7aff; outline-offset: 3px; border-radius: 4px; }
+header, main, footer { width: min(760px, 100% - 28px); margin: 0 auto; }
+header { position: sticky; top: 12px; z-index: 1; margin-top: 12px; border: 1px solid var(--borde); border-radius: 26px; background: var(--panel); -webkit-backdrop-filter: blur(16px) saturate(180%); backdrop-filter: blur(16px) saturate(180%); }
+header div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; padding: 11px 20px; font-size: 15px; }
+header a { text-decoration: none; font-weight: 500; }
+header .marca { display: inline-flex; align-items: center; gap: 9px; margin-right: auto; color: var(--texto); font-weight: 650; font-size: 17px; }
+header img { width: 28px; height: 28px; border-radius: 7px; }
+main { margin-top: 18px; padding: 26px 28px 32px; border: 1px solid var(--borde); border-radius: 26px; background: var(--panel); }
+h1, h2 { color: var(--texto); letter-spacing: -.025em; line-height: 1.2; }
+h1 { font-size: 34px; margin: 0 0 8px; }
+h2 { font-size: 21px; margin: 34px 0 8px; }
 li { margin: 6px 0; }
 .fecha { color: var(--suave); margin-top: 0; }
-footer { border-top: 3px solid var(--borde); color: var(--suave); font-size: 15px; }
+footer { padding: 18px 28px 34px; color: var(--suave); font-size: 14px; }
+@media (max-width: 500px) { main { padding: 20px 18px 24px; } h1 { font-size: 29px; } }
