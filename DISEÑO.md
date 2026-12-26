@@ -380,7 +380,7 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
    en privado. Si la fecha pasa antes de empezar a subir, no se publica: pide otra. La fecha no se cambia mientras sube, porque viaja al empezar. El estado de
    cada vídeo se pone al día con YouTube al abrir y cada 6 horas (cumple los 30 días de la página de privacidad). Un vídeo por idioma no repite sus textos
    como traducción en el original; la imagen es la misma, con las letras del idioma original.
-6. ✔ Celular, con avisos (sin publicar todavía). Son las mismas pantallas del PC (`RutaPublisher.tsx`); `lugar.ts` cambia lo que es distinto. El PC manda a la web
+6. ✔ Celular, con avisos. Son las mismas pantallas del PC (`RutaPublisher.tsx`); `lugar.ts` cambia lo que es distinto. El PC manda a la web
    nombres de canal, títulos, fechas, estados y miniaturas pequeñas; la web le deja órdenes de una lista cerrada, que caducan a los 2 minutos y se hacen una vez como mucho.
    Conectar o quitar canales y añadir audios, solo en el PC. Avisa al quedar programado o subido, al publicarse, si falla y si hay que volver a conectar un canal.
 7. Prueba real con un vídeo privado (con permiso) y versión nueva para todos.
