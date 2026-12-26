@@ -35,7 +35,7 @@ export function Invitacion() {
       <p>Instala Umbra Studio en tu celular y ábrela como cualquier otra app.</p>
       <div className="n-invitacion-botones">
         <a className="boton" href="#/app">Instalar</a>
-        <button className="borrar" onClick={() => { localStorage.setItem('umbra_app', 'no'); setOculta(true); }}>Ahora no</button>
+        <button className="secundario" onClick={() => { localStorage.setItem('umbra_app', 'no'); setOculta(true); }}>Ahora no</button>
       </div>
     </aside>
   );

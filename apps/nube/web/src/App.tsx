@@ -8,14 +8,13 @@ import { MiPC } from './MiPC';
 import { Celular, Invitacion } from './Celular';
 import { Cuenta, Puerta, Usuarios } from './Cuenta';
 import { Avatar } from './Avatar';
+import { Barra, Icono } from '../../../web/src/componentes/Barra';
+import { Compas } from '../../../web/src/componentes/Logo';
 import { RutaPublisher } from '../../../web/src/paginas/RutaPublisher';
 
 const leer = () => location.hash.replace(/^#/, '') || '/';
 const Logo = () => (
-  <a className="logo" href="#/">
-    <span className="logo-nombre mono-pixel">Umbra Studio</span>
-    <span className="logo-firma"><img className="logo-simbolo" src="/marca/simbolo.png" alt="" /> ShadowYield Networks</span>
-  </a>
+  <a className="logo" href="#/" aria-label="Umbra Studio by ShadowYield Networks"><Compas className="logo-simbolo" /><span className="logo-nombre">Umbra Studio</span></a>
 );
 const Fallo = ({ error }: { error: string }) => (error ? <><p className="error" role="alert">{error}</p>{error === CADUCADA && <button onClick={() => location.reload()}>Volver a entrar</button>}</> : null);
 
@@ -34,15 +33,13 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
   const { dato: e, error, pedir } = useSondeo<Estado>('/estado');
   const pub = ruta === '/publisher' || ruta.startsWith('/publisher/');
   const video = ruta.match(/^\/v\/([\w-]+)$/)?.[1], deCuenta = ['/cuenta', '/app', '/usuarios'].includes(ruta);
-  const pendientes = c.espera ? <b className="n-cuantos" aria-label={`${c.espera} solicitudes de acceso`}>{c.espera}</b> : null;
+  const pendientes = c.espera ? <b className="cuantos" aria-label={`${c.espera} solicitudes de acceso`}>{c.espera}</b> : null;
   return (
     <>
       <header className="barra">
         <Logo />
         {e && <div className="n-cab">
-          <a className="n-ancho" href="#/publisher">Publisher</a>
           <a href="#/pc" className={e.pc.encendido ? 'n-on' : ''}>{e.pc.encendido ? '● PC encendido' : e.pc.conectado ? '○ PC apagado' : 'Conectar mi PC'}</a>
-          <a className="n-ancho n-yo" href="#/cuenta" title={c.correo}><Avatar correo={c.correo} color={c.color} lado={30} /><span className="n-correo">{c.nombre ?? c.correo}</span>{pendientes}</a>
         </div>}
       </header>
       <main>
@@ -57,12 +54,13 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
             : video ? <Detalle key={video} id={video} estado={e} alCambiar={pedir} /> : <Lista estado={e} alCambiar={pedir} />}
         </>}
       </main>
-      {e && <nav className="n-pie" aria-label="Secciones">
-        {([['/', '▤', 'Vídeos'], ['/nuevo', '+', 'Nuevo'], ['/publisher', '▲', 'Publisher'], ['/pc', '▣', 'Mi PC'], ['/cuenta', '', 'Cuenta']] as const).map(([r, i, n]) => {
-          const aqui = ruta === r || (r === '/' && !!video) || (r === '/cuenta' && deCuenta) || (r === '/publisher' && pub);
-          return <a key={r} href={`#${r}`} className={aqui ? 'aqui' : ''} aria-current={aqui ? 'page' : undefined}>{i ? <span aria-hidden="true">{i}</span> : <Avatar correo={c.correo} color={c.color} lado={26} />}{n}{r === '/cuenta' && pendientes}</a>;
-        })}
-      </nav>}
+      {e && <Barra destinos={[
+        { ruta: '/', nombre: 'Vídeos', icono: <Icono de="videos" />, aqui: ruta === '/' || !!video },
+        { ruta: '/nuevo', nombre: 'Nuevo', icono: <Icono de="nuevo" />, aqui: ruta === '/nuevo' },
+        { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: pub },
+        { ruta: '/pc', nombre: 'Mi PC', icono: <Icono de="pc" />, aqui: ruta === '/pc' },
+        { ruta: '/cuenta', nombre: 'Cuenta', icono: <Avatar correo={c.correo} color={c.color} lado={23} />, aqui: deCuenta, extra: pendientes },
+      ]} />}
     </>
   );
 }

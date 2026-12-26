@@ -67,7 +67,7 @@ export function Nuevo({ estado }: { estado: Estado }) {
   };
   return (
     <form className="estrecho" onSubmit={(e) => { e.preventDefault(); void enviar(); }}>
-      <p><button type="button" className="borrar" onClick={() => setEstilo(null)}>← Cambiar de estilo</button></p>
+      <p><button type="button" className="secundario" onClick={() => setEstilo(null)}>← Cambiar de estilo</button></p>
       <h1>{estilo.nombre}</h1>
       <p className="suave">{estilo.descripcion}</p>
       <label htmlFor="origen">{idea ? 'Tu idea, el guion o un link' : 'Link del vídeo de referencia'}</label>

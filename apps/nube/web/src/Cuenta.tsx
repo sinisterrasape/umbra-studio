@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api, useSondeo, type Cuenta as Datos, type Estado, type Persona } from './api';
 import { Avatar, COLORES } from './Avatar';
+import { ElegirModo } from '../../../web/src/componentes/ElegirModo';
 import { TuUmbra, VersionDe } from './Umbra';
 
 const dia = (f: string) => new Date(f).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -63,12 +64,15 @@ export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; est
       <div className="n-perfil"><Avatar correo={c.correo} color={color} lado={88} /><div><h1>{c.nombre ?? 'Tu cuenta'}</h1><p className="suave">{c.correo}</p>{c.admin && <p className="n-on">Administrador</p>}</div></div>
 
       <nav className="n-menu" aria-label="Ajustes">
-        {c.admin && <a href="#/usuarios">Usuarios {!!c.espera && <b className="n-cuantos">{c.espera} {c.espera === 1 ? 'solicitud' : 'solicitudes'}</b>}</a>}
+        {c.admin && <a href="#/usuarios">Usuarios {!!c.espera && <b className="cuantos">{c.espera} {c.espera === 1 ? 'solicitud' : 'solicitudes'}</b>}</a>}
         <a href="#/pc">{c.admin ? 'Los PC' : 'Mi PC'}</a>
         <a href="#/app">App y avisos</a>
       </nav>
 
       <TuUmbra umbra={e.pc.umbra} alCambiar={alCambiar} />
+
+      <h2>Apariencia</h2>
+      <ElegirModo />
 
       <h2>Perfil</h2>
       <form className="n-formulario" onSubmit={guardar}>

@@ -19,8 +19,6 @@
     "wrangler": "^4.177.0"
   },
   "dependencies": {
-    "@fontsource/press-start-2p": "^5.3.1",
-    "@fontsource/vt323": "^5.3.1",
     "dompurify": "^3.5.2",
     "hono": "^5.0.5",
     "jose": "^6.3.1",
