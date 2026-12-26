@@ -65,6 +65,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <h1>Nuevo vídeo · {estilo?.nombre ?? estiloId}</h1>
       {estilo && <p className="suave">{estilo.descripcion}</p>}
       <PasoSesion sesion={sesion} siempre />
+      <div className="panel">
       <label htmlFor="origen">{idea ? 'Tu idea, unas notas o el guion completo (también vale un link)' : medio ? 'Ruta de la imagen o del clip del bucle (máx. 10 s)' : 'Link del vídeo de referencia o ruta de un archivo local'}</label>
       {idea ? (
         <textarea id="origen" rows={7} maxLength={20000} value={origen} disabled={!!archivo} onChange={(e) => setOrigen(e.target.value)}
@@ -87,9 +88,12 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       {medio && !archivo && origen.trim() && !esLink && <p className="suave">Con una ruta no hay vista previa aquí: la verás en el proyecto. Para verla antes, arrastra el archivo.</p>}
       <label>Título (opcional)</label>
       <input value={titulo} placeholder={idea ? 'Se toma de tu idea si lo dejas vacío' : medio ? 'Se toma del nombre del archivo si lo dejas vacío' : 'Se toma del vídeo si lo dejas vacío'} onChange={(e) => setTitulo(e.target.value)} />
+      </div>
+      <div className="panel">
       <h2>Qué quieres que fabrique</h2>
       <p className="suave">Solo se hace lo que marques. Puedes cambiarlo hasta que apruebes la prueba.</p>
       {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}
+      </div>
       {error && <p className="error">{error}</p>}
       <p>
         <button disabled={!!enviando || (!archivo && !origen.trim()) || (medio && (esLink || !medioOk)) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu motor de IA'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>

@@ -1,4 +1,4 @@
-// Sonidos 8 bits generados al vuelo con Web Audio (onda cuadrada): sin archivos de audio.
+// Golpes de madera generados al vuelo con Web Audio: sin archivos de audio.
 import { useEffect, useState } from 'react';
 
 export type Sonido = 'moneda' | 'clic' | 'ok' | 'fase' | 'espera' | 'error' | 'fanfarria';
@@ -8,15 +8,16 @@ let ctx: AudioContext | null = null;
 let activo = localStorage.getItem(CLAVE) !== 'no';
 const oyentes = new Set<(v: boolean) => void>();
 
-// Notas [frecuencia Hz, duración s]
-const MELODIAS: Record<Sonido, [number, number][]> = {
-  moneda: [[988, 0.08], [1319, 0.35]],
-  clic: [[880, 0.04]],
-  ok: [[660, 0.07], [990, 0.1]],
-  fase: [[523, 0.08], [659, 0.08], [784, 0.12]],
-  espera: [[988, 0.07], [1319, 0.14]],
-  error: [[330, 0.12], [247, 0.12], [165, 0.22]],
-  fanfarria: [[523, 0.1], [659, 0.1], [784, 0.1], [1047, 0.18], [784, 0.08], [1047, 0.3]],
+// Golpes [semitonos sobre la nota base, segundo en que suena]
+const BASE = 330;
+const GOLPES: Record<Sonido, [number, number][]> = {
+  moneda: [[0, 0], [7, 0.1]],
+  clic: [[0, 0]],
+  ok: [[0, 0], [7, 0.1]],
+  fase: [[0, 0], [4, 0.11], [7, 0.22]],
+  espera: [[4, 0], [9, 0.14]],
+  error: [[0, 0], [-4, 0.16]],
+  fanfarria: [[0, 0], [4, 0.11], [7, 0.22], [12, 0.33]],
 };
 
 export function sonar(s: Sonido) {
@@ -24,19 +25,20 @@ export function sonar(s: Sonido) {
   try {
     ctx ??= new AudioContext();
     if (ctx.state === 'suspended') void ctx.resume();
-    let t = ctx.currentTime + 0.01;
-    for (const [f, d] of MELODIAS[s]) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.type = 'square';
-      o.frequency.value = f;
-      g.gain.setValueAtTime(0.06, t);
-      g.gain.setValueAtTime(0.06, t + d * 0.8);
-      g.gain.linearRampToValueAtTime(0, t + d);
-      o.connect(g).connect(ctx.destination);
-      o.start(t);
-      o.stop(t + d);
-      t += d;
+    const t0 = ctx.currentTime + 0.01, dura = s === 'clic' ? 0.12 : 0.16;
+    for (const [n, cuando] of GOLPES[s]) {
+      // La nota y un armónico suave, que le da el timbre seco.
+      for (const [veces, fuerza] of [[1, 0.13], [3, 0.035]]) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = t0 + cuando;
+        o.type = 'triangle';
+        o.frequency.value = BASE * 2 ** (n / 12) * veces;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(fuerza, t + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + dura);
+        o.connect(g).connect(ctx.destination);
+        o.start(t);
+        o.stop(t + dura + 0.02);
+      }
     }
   } catch { /* sin audio disponible: se ignora */ }
 }

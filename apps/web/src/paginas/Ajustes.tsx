@@ -4,12 +4,15 @@ import { BibliotecaSonidos } from '../componentes/BibliotecaSonidos';
 import { ElegirMotor } from '../componentes/MotorIA';
 import { PanelVersion } from '../componentes/Version';
 import { ConexionWeb } from '../componentes/ConexionWeb';
+import { ElegirModo } from '../componentes/ElegirModo';
+import { useSonidoActivo } from '../sonido';
 
 interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
 
 export function Ajustes() {
   const [datos, setDatos] = useState<{ herramientas: Herramienta[]; carpetaProyectos: string } | null>(null);
   const [error, setError] = useState('');
+  const [sonido, alternarSonido] = useSonidoActivo();
   const cargar = () => {
     setDatos(null);
     api<{ herramientas: Herramienta[]; carpetaProyectos: string }>('/api/herramientas').then(setDatos, (e) => setError(String(e)));
@@ -18,8 +21,15 @@ export function Ajustes() {
   return (
     <section>
       <h1>Ajustes</h1>
+      <div className="panel">
+        <h2>Apariencia y sonido</h2>
+        <div className="fila-ajuste"><span>Modo</span><ElegirModo /></div>
+        <label className="fila-ajuste">Sonidos<input type="checkbox" checked={sonido} onChange={alternarSonido} /></label>
+      </div>
       <PanelVersion />
       <ElegirMotor onCambio={cargar} />
+      <div className="panel">
+      <h2>Herramientas</h2>
       <p className="suave">Herramientas que usa la plataforma en este equipo.</p>
       {error && <p className="error">{error}</p>}
       {!datos ? <p>Comprobando…</p> : (
@@ -39,6 +49,7 @@ export function Ajustes() {
           <button onClick={cargar}>Volver a comprobar</button>
         </>
       )}
+      </div>
       <ConexionWeb />
       <BibliotecaSonidos />
     </section>

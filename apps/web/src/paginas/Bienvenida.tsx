@@ -1,15 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
+import { Compas } from '../componentes/Logo';
 import { sonar } from '../sonido';
 import type { EstiloResumen, Proyecto } from '../tipos';
 
-const cifra = (n: number, ancho: number) => String(n).padStart(ancho, '0');
-
-/** Pantalla de título: logo, lema, PRESS START y marcador. PRESS START (o Enter / Espacio) lleva a elegir estilo. */
+/** Portada: nombre, lema, Empezar y tres cifras. Empezar (o Enter / Espacio) lleva a elegir estilo. */
 export function Bienvenida() {
   const [proyectos, setProyectos] = useState<Proyecto[] | null>(null);
   const [estilos, setEstilos] = useState<EstiloResumen[] | null>(null);
-  const [arrancando, setArrancando] = useState(false);
   const yaArranco = useRef(false);
 
   useEffect(() => {
@@ -20,9 +18,8 @@ export function Bienvenida() {
   const empezar = () => {
     if (yaArranco.current) return;
     yaArranco.current = true;
-    setArrancando(true);
     sonar('moneda');
-    window.setTimeout(() => (location.hash = '#/estilos'), 550);
+    window.setTimeout(() => (location.hash = '#/estilos'), 260);
   };
 
   useEffect(() => {
@@ -37,15 +34,16 @@ export function Bienvenida() {
 
   return (
     <section className="bienvenida" aria-label="Umbra Studio by ShadowYield Networks">
-      <img src="/marca/logo.webp" alt="ShadowYield Networks" />
-      <h1 className="bienvenida-titulo">Umbra Studio</h1>
+      <Compas className="bienvenida-logo" />
+      <h1>Umbra Studio</h1>
+      <p className="firma">by ShadowYield Networks</p>
       <p className="lema">Vídeos por estilos a partir de una referencia</p>
-      <button className={`start ${arrancando ? 'destello' : 'parpadeo'}`} onClick={empezar} autoFocus>▶ Press start ◀</button>
+      <button className="start" onClick={empezar} autoFocus>Empezar</button>
       <p className="pista">Pulsa el botón, Enter o Espacio</p>
       <div className="marcador">
-        <a href="#/estilos">Partidas<b>{cifra(proyectos?.length ?? 0, 3)}</b></a>
-        <span>Hi-score<b>{cifra(proyectos?.filter((p) => p.estado === 'terminado').length ?? 0, 3)}</b></span>
-        <span>Estilos<b>{cifra(estilos?.length ?? 0, 2)}</b></span>
+        <a href="#/estilos"><b>{proyectos?.length ?? 0}</b>Proyectos</a>
+        <span><b>{proyectos?.filter((p) => p.estado === 'terminado').length ?? 0}</b>Terminados</span>
+        <span><b>{estilos?.length ?? 0}</b>Estilos</span>
       </div>
     </section>
   );

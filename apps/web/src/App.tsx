@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { sonar, useSonidoActivo } from './sonido';
+import { sonar } from './sonido';
+import { Barra, Icono } from './componentes/Barra';
+import { Compas } from './componentes/Logo';
 import { actualizando, useVersion } from './componentes/Version';
 import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
@@ -53,10 +55,9 @@ export function App() {
     primera.current ||= version.version;
     if (version.version !== primera.current || (reinicio.current && viva && !cambiando)) location.reload();
   }, [version, viva, cambiando]);
-  const [sonido, alternarSonido] = useSonidoActivo();
-  // Clic de máquina recreativa en cualquier botón.
+  // Un golpe suave en cualquier botón.
   useEffect(() => {
-    const f = (e: PointerEvent) => { if ((e.target as Element).closest?.('button:not(:disabled):not(.start), .boton')) sonar('clic'); };
+    const f = (e: PointerEvent) => { if ((e.target as Element).closest?.('button:not(:disabled):not(.start), .boton, .flotante a, input[type=checkbox]:not(:disabled)')) sonar('clic'); };
     document.addEventListener('pointerdown', f);
     return () => document.removeEventListener('pointerdown', f);
   }, []);
@@ -73,21 +74,9 @@ export function App() {
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
   return (
     <>
-      <header className="barra">
-        <a href="#/" className="logo" aria-label="Umbra Studio by ShadowYield Networks">
-          <span className="logo-nombre">▶ Umbra Studio</span>
-          <span className="logo-firma"><img src="/marca/simbolo.png?v=2" alt="" className="logo-simbolo" />by ShadowYield Networks</span>
-        </a>
-        <nav>
-          <a href="#/">Inicio</a>
-          <a href="#/estilos">Estilos</a>
-          <a href="#/publisher">Publisher</a>
-          <a href="#/voces">Voces</a>
-          {esperan !== null && <a href="#/personas">Personas{esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b>}</a>}
-          <a href="#/ajustes">Ajustes{version?.nueva && !actualizando(version) && <b className="cuantos" title="Hay una versión nueva de Umbra">Nueva</b>}</a>
-          <button className="sonido" onClick={alternarSonido} aria-pressed={sonido} title={sonido ? 'Silenciar sonidos' : 'Activar sonidos'}>{sonido ? '♪ Sonido on' : '♪ Sonido off'}</button>
-        </nav>
-      </header>
+      {seccion && <header className="barra">
+        <a href="#/" className="logo" aria-label="Umbra Studio by ShadowYield Networks"><Compas className="logo-simbolo" /><span className="logo-nombre">Umbra Studio</span></a>
+      </header>}
       {cambiando && <div className="caida">Umbra se está actualizando y se vuelve a abrir sola. Puede tardar unos minutos: no cierres su ventana.</div>}
       {!viva && !cambiando && (
         <div className="caida">
@@ -95,11 +84,16 @@ export function App() {
           reconecta sola y tus proyectos siguen donde estaban.
         </div>
       )}
-      <main>{pagina}</main>
-      <footer className="pie">
-        <img src="/marca/logo.webp" alt="ShadowYield Networks" className="pie-logo" />
-        <span>Umbra Studio · © {new Date().getFullYear()} ShadowYield Networks</span>
-      </footer>
+      <main><div className="pagina" key={seccion}>{pagina}</div></main>
+      <footer className="pie"><Compas className="logo-simbolo" /><span>Umbra Studio · © {new Date().getFullYear()} ShadowYield Networks</span></footer>
+      <Barra destinos={[
+        { ruta: '/', nombre: 'Inicio', icono: <Icono de="inicio" />, aqui: !seccion },
+        { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo', 'p'].includes(seccion) },
+        { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },
+        { ruta: '/voces', nombre: 'Voces', icono: <Icono de="voces" />, aqui: seccion === 'voces' },
+        ...(esperan !== null ? [{ ruta: '/personas', nombre: 'Personas', icono: <Icono de="personas" />, aqui: seccion === 'personas', extra: esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b> }] : []),
+        { ruta: '/ajustes', nombre: 'Ajustes', icono: <Icono de="ajustes" />, aqui: seccion === 'ajustes', extra: version?.nueva && !actualizando(version) && <b className="cuantos" title="Hay una versión nueva de Umbra">Nueva</b> },
+      ]} />
     </>
   );
 }

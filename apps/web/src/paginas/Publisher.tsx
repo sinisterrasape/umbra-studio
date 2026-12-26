@@ -4,10 +4,11 @@ import { api } from '../api';
 import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 import { Calendario } from '../componentes/Calendario';
+import { Dialogo } from '../componentes/Dialogo';
 import { PorPublicar } from '../componentes/PorPublicar';
 
 export interface Canal { programados: number; id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
-export const COLORES = ['#22e6ff', '#ff8fc7', '#b79bff', '#ffd23f', '#4dff8a', '#ff9d4d', '#8fb8ff', '#e6e6e6'];
+export const COLORES = ['#1597c9', '#e0408c', '#8a4dff', '#c98a00', '#2a9d47', '#d95b00', '#3f74e8', '#8e8e93'];
 
 function Conectar({ texto }: { texto: string }) {
   return <a className="boton" href="/api/publisher/conectar" target="_blank" rel="noreferrer">{texto}</a>;
@@ -84,11 +85,6 @@ function Canales() {
 function DialogoQuitar({ canal, onCerrar, onListo }: { canal: Canal; onCerrar: () => void; onListo: (aviso: string | null) => void }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !ocupado) onCerrar(); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [ocupado, onCerrar]);
   const quitar = async () => {
     setOcupado(true); setError('');
     try {
@@ -97,18 +93,15 @@ function DialogoQuitar({ canal, onCerrar, onListo }: { canal: Canal; onCerrar: (
     } catch (e) { setError((e as Error).message); setOcupado(false); sonar('error'); }
   };
   return (
-    <div className="velo" onClick={() => !ocupado && onCerrar()}>
-      <div className="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="quitar-canal" onClick={(e) => e.stopPropagation()}>
-        <h2 id="quitar-canal">¿Desconectar este canal?</h2>
-        <p><b>{canal.nombre}</b></p>
-        <p>Umbra retira el permiso en Google y borra lo que guarda de este canal, también sus subidas pendientes. El canal y sus vídeos en YouTube no cambian: los que ya tengan fecha se publicarán ese día.</p>
-        <p className="suave">Si tienes más canales de la misma cuenta de Google, puede que haya que volver a conectarlos.</p>
-        {error && <p className="error" role="alert">{error}</p>}
-        <div className="acciones">
-          <button className="secundario" disabled={ocupado} onClick={onCerrar} autoFocus>Cancelar</button>
-          <button className="peligro" disabled={ocupado} onClick={() => void quitar()}>{ocupado ? 'Desconectando…' : 'Desconectar'}</button>
-        </div>
+    <Dialogo titulo="¿Desconectar este canal?" peligro ocupado={ocupado} onCerrar={onCerrar}>
+      <p><b>{canal.nombre}</b></p>
+      <p>Umbra retira el permiso en Google y borra lo que guarda de este canal, también sus subidas pendientes. El canal y sus vídeos en YouTube no cambian: los que ya tengan fecha se publicarán ese día.</p>
+      <p className="suave">Si tienes más canales de la misma cuenta de Google, puede que haya que volver a conectarlos.</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <div className="acciones">
+        <button className="secundario" disabled={ocupado} onClick={onCerrar} autoFocus>Cancelar</button>
+        <button className="peligro" disabled={ocupado} onClick={() => void quitar()}>{ocupado ? 'Desconectando…' : 'Desconectar'}</button>
       </div>
-    </div>
+    </Dialogo>
   );
 }

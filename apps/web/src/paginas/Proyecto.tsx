@@ -43,7 +43,7 @@ export function PaginaProyecto({ id }: { id: string }) {
       ultimo = ev.id;
       setEventos((xs) => [...xs, ev].slice(-800));
       if (['fase', 'trabajo', 'terminado', 'resultado', 'documento', 'opciones'].includes(ev.tipo)) recargarPronto();
-      // Sonidos de partida: fase superada, espera de aprobación, error y final.
+      // Sonidos: fase superada, espera de aprobación, error y final.
       if (ev.tipo === 'terminado') sonar('fanfarria');
       else if (ev.tipo === 'fase' && ev.datos.estado === 'hecha') sonar('fase');
       else if (ev.tipo === 'fase' && ev.datos.estado === 'esperando') sonar('espera');
@@ -63,7 +63,7 @@ export function PaginaProyecto({ id }: { id: string }) {
 
   return (
     <section>
-      <p><a href="#/estilos">← Partidas</a></p>
+      <p><a href="#/estilos">← Proyectos</a></p>
       <h1>{d.proyecto.titulo}</h1>
       <p className="suave">
         {d.estiloNombre} · {d.proyecto.tipo_origen === 'link' ? <a href={d.proyecto.origen} target="_blank" rel="noreferrer">{d.proyecto.origen}</a> : d.proyecto.tipo_origen === 'idea' ? <span title={d.proyecto.origen}>idea: «{d.proyecto.origen.length > 120 ? `${d.proyecto.origen.slice(0, 120)}…` : d.proyecto.origen}»</span> : <code>{d.proyecto.origen || 'esperando archivo…'}</code>}
@@ -71,13 +71,13 @@ export function PaginaProyecto({ id }: { id: string }) {
       </p>
 
       <div className="etapa-cab">
-        <span>Stage <b>{d.fases.findIndex((f) => f.nombre === actual.nombre) + 1}/{d.fases.length}</b></span>
+        <span>Fase <b>{d.fases.findIndex((f) => f.nombre === actual.nombre) + 1}/{d.fases.length}</b></span>
         <Bloques grande estados={d.fases.map((f) => f.estado)} />
-        <span>{d.proyecto.estado === 'terminado' ? 'Stage clear' : TEXTO_ESTADO[actual.estado]}</span>
+        <span>{d.proyecto.estado === 'terminado' ? 'Terminado' : TEXTO_ESTADO[actual.estado]}</span>
       </div>
       <ol className="linea">
         {d.fases.map((f) => (
-          <li key={f.nombre} className={`paso e-${f.estado} ${f.nombre === seleccionada.nombre ? 'sel' : ''}`} onClick={() => setVista(f.nombre)}>
+          <li key={f.nombre} className={`paso e-${f.estado} ${f.nombre === seleccionada.nombre ? 'sel' : ''}`} role="button" tabIndex={0} aria-current={f.nombre === seleccionada.nombre ? 'step' : undefined} onClick={() => setVista(f.nombre)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setVista(f.nombre); } }}>
             <span className="icono">{ICONO[f.estado]}</span>
             <span>{f.titulo}</span>
             <small>{TEXTO_ESTADO[f.estado]}{f.rondas > 1 ? ` · ${f.rondas} rondas` : ''}</small>
@@ -90,7 +90,7 @@ export function PaginaProyecto({ id }: { id: string }) {
 
       {d.proyecto.estado === 'terminado' && (
         <div className="panel ok">
-          <h2>★ Stage clear · entrega lista</h2>
+          <h2>★ Terminado · entrega lista</h2>
           {ultima.entregables.filter((e) => e.existe).map((e) => (
             <p key={e.ruta}><a className="boton" href={archivo(id, e.ruta, true)}>⬇ Descargar {e.ruta.split('/').pop()}</a></p>
           ))}

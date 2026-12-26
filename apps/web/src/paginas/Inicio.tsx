@@ -54,7 +54,7 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
   const tarjetasGrupo = grupoId ? [] : grupos.map((g) => ({ g, n: (estilos ?? []).filter((e) => e.grupo === g.id).length })).filter((x) => x.n > 0);
   const originales = tarjetasGrupo.filter((x) => !x.g.categoria), categorias = tarjetasGrupo.filter((x) => x.g.categoria);
   const deEsteGrupo = new Set(visibles.map((e) => e.id));
-  const partidas = grupoId ? proyectos.filter((p) => deEsteGrupo.has(p.estilo)) : proyectos;
+  const misProyectos = grupoId ? proyectos.filter((p) => deEsteGrupo.has(p.estilo)) : proyectos;
   return (
     <>
       <section>
@@ -81,12 +81,12 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
         )}
       </section>
       <section>
-        <h2>Partidas guardadas</h2>
-        {partidas.length === 0 ? <p className="suave">Todavía no hay partidas. Elige un estilo para empezar.</p> : (
-          <table className="tabla">
+        <h2>Proyectos</h2>
+        {misProyectos.length === 0 ? <p className="suave">Todavía no hay proyectos. Elige un estilo para empezar.</p> : (
+          <table className="tabla proyectos">
             <thead><tr><th>Título</th><th>Estilo</th><th>Fases</th><th>Estado</th><th>Creado</th><th></th></tr></thead>
             <tbody>
-              {partidas.map((p) => (
+              {misProyectos.map((p) => (
                 <tr key={p.id} className="fila" onClick={() => (location.hash = `#/p/${p.id}`)}>
                   <td><a href={`#/p/${p.id}`}>{p.titulo}</a></td>
                   <td>{p.estilo}</td>

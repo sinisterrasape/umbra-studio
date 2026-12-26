@@ -159,5 +159,5 @@ export async function desconectar(id: string): Promise<string | null> {
 const escapar = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 /** Página corta que ve la persona al volver de Google. */
 export const paginaVuelta = (mensaje: string, bien: boolean) => `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Umbra Studio</title>
-<style>body{box-sizing:border-box;margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;background:#000;color:#d4d8e2;font:20px/1.4 monospace}h1{font-size:24px;color:${bien ? '#4dff8a' : '#ffd23f'}}</style>
+<style>body{box-sizing:border-box;margin:0;min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;color-scheme:light dark;font:18px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}h1{font-size:24px;color:${bien ? 'light-dark(#1f7a35,#5fd67c)' : 'light-dark(#8a5200,#ffc04d)'}}</style>
 <h1>${bien ? '✔ ' : ''}${escapar(mensaje)}.</h1><p>Ya puedes cerrar esta pestaña y volver a Umbra.</p></html>`;

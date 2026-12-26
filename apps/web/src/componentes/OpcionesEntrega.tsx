@@ -92,12 +92,12 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
       <div className="formatos">
         {formatos.includes('horizontal') && (
           <button type="button" className={`formato ${valor.horizontal ? 'sel' : ''}`} aria-pressed={valor.horizontal} onClick={() => cambiar({ horizontal: !valor.horizontal })}>
-            <span className="marco h" /> <span>{valor.horizontal ? '■' : '□'} Vídeo largo<br /><small>horizontal 16:9</small></span>
+            <span className="marco h" /> <span>Vídeo largo<br /><small>horizontal 16:9</small></span>
           </button>
         )}
         {formatos.includes('vertical') && (
           <button type="button" className={`formato ${valor.vertical ? 'sel' : ''}`} aria-pressed={valor.vertical} onClick={() => cambiar({ vertical: !valor.vertical })}>
-            <span className="marco v" /> <span>{valor.vertical ? '■' : '□'} Short<br /><small>vertical 9:16</small></span>
+            <span className="marco v" /> <span>Short<br /><small>vertical 9:16</small></span>
           </button>
         )}
       </div>
@@ -113,7 +113,7 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
       <h3>3 · Idiomas adicionales en el ZIP</h3>
       <p className="suave">Marca solo lo que necesites: cada doblaje suma tiempo de trabajo. Los textos dentro del vídeo quedan en el idioma principal.</p>
       <p>
-        <button type="button" className="secundario" onClick={() => todo(!todoMarcado)}>{todoMarcado ? '□ Quitar todo' : '■ Escoger todo'}</button>
+        <button type="button" className="secundario" onClick={() => todo(!todoMarcado)}>{todoMarcado ? 'Quitar todo' : 'Escoger todo'}</button>
       </p>
       <div className="tabla-scroll">
         <table className="tabla extras">
@@ -167,7 +167,7 @@ function Campo({ n, campo: c, valor, total, onChange }: { n: number; campo: Camp
       <div className="formatos" role={c.tipo === 'seleccion' ? 'radiogroup' : undefined} aria-label={c.titulo}>
         {(c.tipo === 'seleccion' ? c.valores ?? [] : c.sugerencias ?? []).map((x) => (
           <button key={x.valor} type="button" className={`formato ${valor === x.valor ? 'sel' : ''}`} aria-pressed={valor === x.valor} onClick={() => onChange(x.valor)}>
-            {valor === x.valor ? '■' : '□'} {x.texto}
+            {x.texto}
           </button>
         ))}
       </div>
@@ -250,7 +250,7 @@ function Voces({ idioma, idiomas, voz, onVoz }: { idioma: Idioma; idiomas: Idiom
         {cortas.map((v) => (
           <div key={v.id} className={`voz ${voz === v.id ? 'sel' : ''}`} role="radio" aria-checked={voz === v.id} tabIndex={0}
             onClick={() => onVoz(v.id)} onKeyDown={(e) => e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter') && (e.preventDefault(), onVoz(v.id))}>
-            <span className="voz-nombre">{voz === v.id ? '◉' : '○'} {v.nombre}</span>
+            <span className="voz-nombre">{v.nombre}</span>
             <small className="suave">{v.genero} · {v.acento}</small>
             <button type="button" className="secundario" onClick={(e) => { e.stopPropagation(); void r.escuchar(v.id, urlMuestra(v.id, idioma.codigo)); }}>{r.texto(v.id)}</button>
           </div>

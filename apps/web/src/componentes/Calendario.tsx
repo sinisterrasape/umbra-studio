@@ -130,9 +130,9 @@ export function Calendario() {
         <select aria-label="Formato" value={formato} onChange={(e) => setFormato(e.target.value as typeof formato)}><option value="">Largos y Shorts</option><option value="largo">Solo largos</option><option value="short">Solo Shorts</option></select>
       </div>
       {!estrecha && <div className="mandos">
-        <button className="secundario" aria-label="Anterior" onClick={() => mover(-1)}>◀</button>
+        <button className="secundario" aria-label="Anterior" onClick={() => mover(-1)}>‹</button>
         <h2>{titulo}</h2>
-        <button className="secundario" aria-label="Siguiente" onClick={() => mover(1)}>▶</button>
+        <button className="secundario" aria-label="Siguiente" onClick={() => mover(1)}>›</button>
         <button className="secundario" onClick={() => setAncla(new Date())}>Hoy</button>
         <div className="ops" role="group" aria-label="Vista"><button type="button" className="op" aria-pressed={!semana} onClick={() => ver(false)}>Mes</button><button type="button" className="op" aria-pressed={semana} onClick={() => ver(true)}>Semana</button></div>
       </div>}

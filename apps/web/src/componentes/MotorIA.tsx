@@ -85,7 +85,7 @@ export function PasoSesion({ sesion, siempre = false }: { sesion: Sesion; siempr
   if (m.sesion) return siempre ? <p className="sesion-ok">✔ Lo hará {m.nombre}. <a href="#/ajustes">Cambiar</a></p> : null;
   return (
     <div className="panel sesion">
-      <h3>! Conecta {m.nombre}</h3>
+      <h3>Conecta {m.nombre}</h3>
       <Conectar sesion={sesion} />
       <p className="suave">¿Prefieres otra IA? Elígela en <a href="#/ajustes">Ajustes</a>.</p>
     </div>
