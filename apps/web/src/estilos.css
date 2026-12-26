@@ -380,6 +380,13 @@ button.ev img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cov
 .bj { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px; border: 2px solid var(--borde); cursor: grab; font-family: var(--pantalla); font-size: 18px; color: var(--texto); text-transform: none; }
 .bj input { width: auto; margin-top: 4px; } .bj small { display: block; color: var(--suave); }
 .bandeja.ancha .lista { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+button.agenda { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: start; width: 100%; background: transparent; color: var(--texto); border: 0; border-bottom: 2px dashed #1c212c; box-shadow: none; padding: 12px 0; text-align: left; text-transform: none; white-space: normal; font-family: var(--pantalla); font-size: 20px; line-height: 1.2; } button.agenda:active:not(:disabled) { top: 0; box-shadow: none; }
+.agenda > span > * { display: block; margin-bottom: 3px; overflow-wrap: anywhere; } .agenda b { font-weight: 400; }
+.agenda .foto, .con-foto .foto, .bj .foto { display: block; width: 104px; height: 59px; object-fit: cover; background: #11151c; border: 2px solid var(--borde); flex: none; }
+.personas.con-foto li { grid-template-columns: 104px minmax(0, 1fr); gap: 4px 14px; align-items: start; justify-items: start; text-align: left; } .con-foto li > .foto { grid-row: 1 / span 3; } .con-foto li > :not(.foto) { grid-column: 2; margin: 0; } .con-foto li > div:empty { display: none; }
+.pasadas { margin: 18px 0; } .pasadas summary { cursor: pointer; color: var(--acento); font-size: 20px; }
+.publicar .grande { display: block; width: 100%; max-height: 420px; object-fit: contain; background: #000; border: 3px solid var(--borde); }
+button.enlace { background: none; border: 0; box-shadow: none; padding: 4px; color: var(--acento); font: inherit; text-transform: none; text-decoration: underline; } button.enlace:active:not(:disabled) { top: 0; box-shadow: none; }
 @media (max-width: 900px) { .cal { grid-template-columns: minmax(0, 1fr); } .mes { grid-template-columns: repeat(7, 104px); } .semana { grid-template-columns: 104px repeat(7, 104px); } }
 @media (max-width: 900px) { .publicar { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .subidas li { grid-template-columns: 1fr; } .subidas .acciones { justify-content: flex-start; } }

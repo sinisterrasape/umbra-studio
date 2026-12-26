@@ -27,11 +27,18 @@ const extras: Plugin = {
   },
 };
 
+/** Las pantallas de Publisher son las del PC (apps/web). Aquí hablan con la web: lugar.ts sustituye a su api.ts, sonido.ts y lugar.ts. */
+const publisher: Plugin = {
+  name: 'umbra-publisher',
+  enforce: 'pre',
+  resolveId: (id, de) => (/^\.\.?\/(api|lugar|sonido)$/.test(id) && de?.replaceAll('\\', '/').includes('/apps/web/src/') ? path.join(aqui, 'web/src/lugar.ts') : null),
+};
+
 export default defineConfig({
   root: path.join(aqui, 'web'),
   publicDir: path.join(aqui, '../web/public'),
   build: { outDir: dist, emptyOutDir: true },
   // El aspecto (estilos.css, Bloques) es el de apps/web; React, el de aquí.
   resolve: { dedupe: ['react', 'react-dom'] },
-  plugins: [react(), extras],
+  plugins: [publisher, react(), extras],
 });

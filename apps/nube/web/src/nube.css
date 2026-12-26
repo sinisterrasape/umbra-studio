@@ -60,7 +60,7 @@ h1 { overflow-wrap: anywhere; }
   .barra { padding-top: calc(12px + env(safe-area-inset-top)); }
   .barra .n-ancho, .barra .n-correo { display: none; }
   .n-almacen { margin-bottom: 18px; }
-  .n-pie { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(4, 1fr); background: #000; border-top: 3px solid var(--borde); padding-bottom: env(safe-area-inset-bottom); }
+  .n-pie { position: fixed; inset: auto 0 0; z-index: 20; display: grid; grid-template-columns: repeat(5, 1fr); background: #000; border-top: 3px solid var(--borde); padding-bottom: env(safe-area-inset-bottom); }
   .n-pie a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px; color: var(--suave); text-decoration: none; font-size: 18px; -webkit-tap-highlight-color: transparent; }
   .n-pie a span { font-size: 24px; line-height: 1; }
   .n-pie .aqui { color: var(--acento); box-shadow: inset 0 3px 0 var(--acento); }

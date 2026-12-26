@@ -84,7 +84,7 @@ export function Celular() {
     <>
       <p><a href="#/cuenta">← Cuenta</a></p>
       <h1>App y avisos</h1>
-      <div className="n-app"><img src="/app/icono-192.png" alt="Icono de Umbra Studio" width={96} height={96} /><p>Pide, revisa y descarga tus vídeos desde el celular. Los hace tu ordenador, que tiene que estar encendido y con Umbra abierta.</p></div>
+      <div className="n-app"><img src="/app/icono-192.png" alt="Icono de Umbra Studio" width={96} height={96} /><p>Pide, revisa, descarga y publica tus vídeos desde el celular. Los hace tu ordenador, que tiene que estar encendido y con Umbra abierta.</p></div>
 
       <h2>Instalar</h2>
       {instalada() ? <p className="n-on">Ya estás usando la app instalada.</p>
@@ -103,7 +103,7 @@ export function Celular() {
         : <p>Abre <b className="n-direccion">{location.host}</b> en tu celular y entra con tu correo. Allí verás cómo instalarla.</p>}
 
       <h2>Avisos</h2>
-      <p>Te avisa cuando te toca revisar, cuando un vídeo está terminado o listo para descargar, y cuando algo falla. Solo recibes los de tus vídeos.</p>
+      <p>Te avisa cuando te toca revisar, cuando un vídeo está terminado o listo para descargar, y cuando algo falla. También cuando un vídeo queda programado en YouTube, se publica o necesita algo. Solo recibes los de tus vídeos.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {mensaje && <p className="n-on" role="status">{mensaje}</p>}
       {iphone && !instalada() ? <p className="aviso">En iPhone, instala primero la app y activa los avisos desde ella.</p>

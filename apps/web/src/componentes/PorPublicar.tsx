@@ -1,7 +1,8 @@
 // Publisher → Por publicar: las subidas en marcha y hechas, y los vídeos terminados que aún no están en ningún canal.
 import { useState } from 'react';
 import { sonar } from '../sonido';
-import { cambiable, DialogoSubida, Estado, FORMATO, NombreCanal, quitarSubida, reintentarSubida, usarSubidas } from './Subidas';
+import { EN_PC } from '../lugar';
+import { cambiable, DialogoSubida, Estado, FORMATO, MiniaturaListo, NombreCanal, PcApagado, quitarSubida, reintentarSubida, usarSubidas } from './Subidas';
 
 export function PorPublicar() {
   const { d, error, pedir } = usarSubidas();
@@ -11,10 +12,30 @@ export function PorPublicar() {
   const canal = (id: string) => d.canales.find((c) => c.id === id);
   const listos = d.listos.filter((l) => !d.canales.length || d.canales.some((c) => !l.canales.includes(c.id))).sort((a, b) => Math.min(a.canales.length, 1) - Math.min(b.canales.length, 1));
   const elegida = d.publicaciones.find((s) => s.id === abierta);
+  // En el celular, lo que se puede publicar va primero.
+  const antes = !EN_PC && listos.some((l) => !l.canales.length);
+  const terminados = (
+    <div className="panel">
+      <h2>Vídeos terminados</h2>
+      {!listos.length && <p className="suave">{d.listos.length ? 'Ya están todos en tus canales.' : 'Cuando termines un vídeo en Umbra, aparecerá aquí.'}</p>}
+      <ul className={`personas canales ${EN_PC ? '' : 'con-foto'}`}>
+        {listos.map((l) => (
+          <li key={l.proyecto + l.formato}>
+            <MiniaturaListo l={l} />
+            <div>{EN_PC ? <a href={`#/p/${encodeURIComponent(l.proyecto)}`}>{l.titulo}</a> : <b>{l.titulo}</b>}<span className="suave">{FORMATO[l.formato]}</span></div>
+            <div>{l.canales.length > 0 && <span className="suave">Ya en {[...new Set(l.canales)].map((c) => canal(c)?.nombre).filter(Boolean).join(', ')}</span>}</div>
+            <div className="acciones">{d.canales.length > 0 && <a className="boton" href={`#/publisher/publicar/${encodeURIComponent(l.proyecto)}/${l.formato}`}>Publicar</a>}</div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
   return (
     <>
       {error && <p className="error" role="alert">{error}</p>}
+      <PcApagado d={d} />
       {!d.canales.length && <div className="panel"><p>Para publicar, primero <a href="#/publisher/canales">conecta un canal de YouTube</a>.</p></div>}
+      {antes && terminados}
       {d.publicaciones.length > 0 && (
         <div className="panel">
           <h2>Subidas</h2>
@@ -42,19 +63,7 @@ export function PorPublicar() {
           </ul>
         </div>
       )}
-      <div className="panel">
-        <h2>Vídeos terminados</h2>
-        {!listos.length && <p className="suave">{d.listos.length ? 'Ya están todos en tus canales.' : 'Cuando termines un vídeo en Umbra, aparecerá aquí.'}</p>}
-        <ul className="personas canales">
-          {listos.map((l) => (
-            <li key={l.proyecto + l.formato}>
-              <div><a href={`#/p/${encodeURIComponent(l.proyecto)}`}>{l.titulo}</a><span className="suave">{FORMATO[l.formato]}</span></div>
-              <div>{l.canales.length > 0 && <span className="suave">Ya en {[...new Set(l.canales)].map((c) => canal(c)?.nombre).filter(Boolean).join(', ')}</span>}</div>
-              <div className="acciones">{d.canales.length > 0 && <a className="boton" href={`#/publisher/publicar/${encodeURIComponent(l.proyecto)}/${l.formato}`}>Publicar</a>}</div>
-            </li>
-          ))}
-        </ul>
-      </div>
+      {!antes && terminados}
       {elegida && <DialogoSubida s={elegida} canales={d.canales} onCerrar={() => { setAbierta(''); void pedir(); }} />}
     </>
   );

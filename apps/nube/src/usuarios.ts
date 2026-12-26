@@ -3,6 +3,7 @@ import { Hono, type Context } from 'hono';
 import { archivosDe, borrarArchivo } from './almacen';
 import { avisar } from './avisos';
 import type { Usuario } from './identidad';
+import { olvidar } from './publisher';
 import { ahora, Fallo, type Entorno } from './tipos';
 import { umbraDe } from './version';
 
@@ -42,7 +43,7 @@ const libre = async (env: Entorno, clave: string, correo: string) => {
 async function eliminar(env: Entorno, correo: string) {
   const db = env.DB;
   // Primero se corta el acceso, también al PC: nada nuevo puede entrar mientras se borra.
-  await db.batch([db.prepare("UPDATE usuarios SET estado = 'bloqueado' WHERE correo = ?").bind(correo), db.prepare('DELETE FROM equipos WHERE correo = ?').bind(correo), db.prepare('DELETE FROM avisos WHERE correo = ?').bind(correo)]);
+  await db.batch([db.prepare("UPDATE usuarios SET estado = 'bloqueado' WHERE correo = ?").bind(correo), db.prepare('DELETE FROM equipos WHERE correo = ?').bind(correo), db.prepare('DELETE FROM avisos WHERE correo = ?').bind(correo), ...olvidar(db, correo)]);
   const { results } = await db.prepare('SELECT DISTINCT solicitud FROM archivos WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?)').bind(correo).all<{ solicitud: string }>();
   for (const s of results) for (const a of await archivosDe(env, s.solicitud)) await borrarArchivo(env, a);
   await db.batch([

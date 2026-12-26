@@ -1,6 +1,7 @@
 // Añadir los audios doblados a un vídeo que ya está en YouTube. Su API no lo permite: Umbra deja todo abierto y preparado.
 import { useState } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC } from '../lugar';
 import { usarSubidas } from '../componentes/Subidas';
 import { sonar } from '../sonido';
 
@@ -19,10 +20,11 @@ export function Audios({ id }: { id: string }) {
         <>
           <p><b>{s.titulo}</b></p>
           <p>{faltan ? `${faltan === 1 ? 'Falta 1 audio' : `Faltan ${faltan} audios`}. YouTube solo deja añadirlos a mano, así que Umbra te lo deja todo abierto y preparado.` : '✔ Todos los audios están añadidos.'}</p>
-          <div className="acciones">
+          {!EN_PC && faltan > 0 && <p className="aviso">Hazlo en tu ordenador: allí están los audios. Aquí puedes ver cuáles faltan y marcarlos.</p>}
+          {EN_PC && <div className="acciones">
             <a className="boton" href={`https://studio.youtube.com/video/${encodeURIComponent(s.video)}/translations`} target="_blank" rel="noreferrer">Abrir este vídeo en YouTube</a>
             <button className="secundario" disabled={ocupado} onClick={() => void hacer(() => postJson(`/api/publisher/publicaciones/${id}/audios/carpeta`, {}))}>{ocupado ? 'Preparando…' : 'Abrir la carpeta de audios'}</button>
-          </div>
+          </div>}
           {aviso && <p className="error" role="alert">{aviso}</p>}
           <div className="tabla-scroll">
             <table className="tabla">

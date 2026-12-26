@@ -316,6 +316,67 @@ try {
     assert.equal((await dueno('POST', '/avisos/probar')).s, 409); await llegan(suyo.recibidos, 6);
     suyo.cerrar(); otro.cerrar();
   });
+  await prueba('Publisher: el celular ve lo suyo, manda órdenes una vez y avisa de cada cambio una vez', async () => {
+    const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(40, 1)]), foto64 = JPG.toString('base64');
+    assert.equal((await luis('DELETE', `/equipos/${LUIS}`)).s, 200);
+    assert.equal((await luis('GET', '/publisher/publicaciones')).s, 409, 'sin PC');
+    const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString()), pcLuis = como(null, { authorization: `Bearer ${d.clave}` });
+    const sinPublisher = await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [] });
+    assert.equal(sinPublisher.s, 200, 'una Umbra anterior sigue funcionando'); assert.equal(sinPublisher.d.publisher, undefined);
+    assert.match((await luis('GET', '/publisher/publicaciones')).d.error, /actualízala/);
+    const vuelta = async (publisher: object = {}) => { const r = await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [], publisher }); assert.equal(r.s, 200, JSON.stringify(r.d)); return r.d.publisher; };
+    assert.equal((await vuelta()).falta, true);
+    const p = (x = {}) => ({ id: 'pub1', proyecto: 'gatos', formato: 'largo', canal: 'UC1', estado: 'cola', mensaje: null, titulo: 'Gatos', modo: 'fecha', cuando: Date.now() + 864e5, fecha: 'lun, 4 ene, 18:00', privacidad: null, creado: new Date().toISOString(), miniatura: false, ...x });
+    const estado = (publicaciones: object[], canal = 'conectado') => ({ listo: true, canales: [{ id: 'UC1', nombre: 'Curiosidades', usuario: '@c', color: 0, estado: canal, programados: 1 }], listos: [{ proyecto: 'gatos', titulo: 'Gatos', formato: 'short', canales: [] }], publicaciones });
+    const suyo = celular(), otro = celular();
+    await luis('POST', '/avisos', await suyo.abrir()); await dueno('POST', '/avisos', await otro.abrir());
+    const r0 = await vuelta({ estado: estado([p()]) }); assert.equal(r0.falta, false); assert.equal(r0.nueva, true, 'el PC manda las miniaturas');
+    const lista = (await luis('GET', '/publisher/publicaciones')).d; assert.equal(lista.pc, true); assert.equal(lista.publicaciones[0].titulo, 'Gatos'); assert.equal(lista.listos[0].foto, false);
+    assert.equal((await luis('GET', '/publisher/canales')).d.canales[0].nombre, 'Curiosidades');
+    for (let i = 0; i < 20 && !(await vuelta()).prisa; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal((await vuelta()).prisa, true, 'mientras se mira, el PC pregunta más');
+    // Miniaturas: solo imágenes, solo de lo que está en la lista y solo para su dueño.
+    const poner = (clave: string, datos: string) => pcLuis('PUT', '/nodo/publisher/fotos', { clave, datos });
+    assert.equal((await poner('pub1', foto64)).s, 200); assert.equal((await poner('gatos-short', foto64)).s, 200); assert.equal((await poner('ajena', foto64)).s, 200);
+    assert.equal((await poner('pub1', Buffer.from('<svg onload=x>').toString('base64'))).s, 400);
+    const img = await luis('GET', '/publisher/publicaciones/pub1/miniatura'); assert.equal(img.s, 200); assert.equal(img.h.get('content-type'), 'image/jpeg');
+    assert.equal((await luis('GET', '/publisher/listos/gatos/short/miniatura')).s, 200); assert.equal((await luis('GET', '/publisher/publicaciones/ajena/miniatura')).s, 404);
+    // Ni siquiera el dueño de la web ve lo de otra persona.
+    for (const q of [dueno, ana]) { assert.notEqual((await q('GET', '/publisher/publicaciones/pub1/miniatura')).s, 200); assert.ok(!JSON.stringify((await q('GET', '/publisher/publicaciones')).d).includes('Gatos')); }
+    assert.ok(!JSON.stringify([(await dueno('GET', '/estado')).d, (await dueno('GET', '/usuarios')).d]).includes('Curiosidades'));
+    assert.equal((await como(null)('GET', '/publisher/publicaciones')).s, 401);
+    assert.equal((await como(LUIS, { origin: 'https://malo.test' })('DELETE', '/publisher/publicaciones/pub1')).s, 403);
+    // Una orden: llega solo a su PC, y la respuesta vuelve a quien la pidió.
+    const orden = async (tipo: string) => { for (let i = 0; i < 40; i++) { const [o] = (await vuelta()).ordenes; if (o) { assert.equal(o.tipo, tipo); return o; } await new Promise((r) => setTimeout(r, 100)); } throw new Error('no llegó la orden'); };
+    const pide = luis('PUT', '/publisher/publicaciones/pub1/fecha', { id: 'otra', modo: 'privado' }), o = await orden('fecha');
+    assert.deepEqual(o.datos, { id: 'pub1', modo: 'privado' });
+    assert.deepEqual((await pc('POST', '/nodo/sync', { huella: 'h1', estados: [], resultados: [], publisher: { respuestas: [{ id: o.id, ok: true, datos: { colado: 1 } }] } })).d.publisher.ordenes, [], 'el PC de otro ni la ve ni la contesta');
+    assert.equal((await vuelta()).ordenes[0].id, o.id, 'sin respuesta, se repite');
+    assert.deepEqual((await vuelta({ respuestas: [{ id: o.id, ok: true, datos: { ok: true } }] })).ordenes, []); assert.deepEqual((await pide).d, { ok: true });
+    const mal = luis('POST', '/publisher/publicaciones/pub1/reintentar'), o2 = await orden('reintentar');
+    await vuelta({ respuestas: [{ id: o2.id, ok: false, mensaje: 'Ahora no' }] }); const rm = await mal; assert.equal(rm.s, 400); assert.equal(rm.d.error, 'Ahora no');
+    const mat = luis('GET', '/publisher/material/gatos/short'), o3 = await orden('material');
+    await vuelta({ respuestas: [{ id: o3.id, ok: true, datos: { formato: 'short', miniaturas: ['f1'], fotos: { f1: foto64 } } }] }); assert.deepEqual((await mat).d, { formato: 'short', miniaturas: ['f1'] });
+    assert.equal((await luis('GET', '/publisher/material/gatos/short/miniatura/f1')).s, 200); assert.notEqual((await dueno('GET', '/publisher/material/gatos/short/miniatura/f1')).s, 200);
+    assert.equal((await luis('PUT', '/publisher/material/gatos/short/miniatura', new Uint8Array(Buffer.from('no es una foto')))).s, 400);
+    const sube = luis('PUT', '/publisher/material/gatos/short/miniatura', new Uint8Array(JPG)), o4 = await orden('miniatura'); assert.equal(o4.datos.jpg, foto64);
+    await vuelta({ respuestas: [{ id: o4.id, ok: true, datos: { ok: true } }] }); assert.equal((await sube).s, 200); assert.equal((await luis('GET', '/publisher/material/gatos/short/miniatura/propia')).s, 200);
+    // Avisos: cada cambio, una vez y solo a su dueño.
+    const cuenta = async (x: object[], n: number, canal?: string) => { await vuelta({ estado: estado(x, canal) }); await vuelta({ estado: estado(x, canal) }); await llegan(suyo.recibidos, n); };
+    await cuenta([p({ estado: 'subiendo' })], 0); await cuenta([p({ estado: 'lista', privacidad: 'private' })], 1);
+    assert.deepEqual(suyo.recibidos[0], { ruta: '#/publisher', marca: 'pub1', titulo: 'Gatos', texto: 'Programado en «Curiosidades»: lun, 4 ene, 18:00. Ya puedes apagar el ordenador.' });
+    await cuenta([p({ estado: 'lista', privacidad: 'public' })], 2); assert.match(suyo.recibidos[1].texto, /publicado/);
+    await cuenta([p({ estado: 'lista', privacidad: 'public' }), p({ id: 'pub2', estado: 'error', mensaje: 'YouTube no aceptó el vídeo' })], 3); assert.equal(suyo.recibidos[2].texto, 'YouTube no aceptó el vídeo');
+    await cuenta([], 4, 'caducado'); assert.equal(suyo.recibidos[3].ruta, '#/publisher/canales');
+    assert.equal(otro.recibidos.length, 0, 'el dueño no recibe los de otros'); suyo.cerrar(); otro.cerrar();
+    assert.equal((await luis('GET', '/publisher/publicaciones/pub1/miniatura')).s, 404, 'lo que sale de la lista se borra');
+    // PC apagado: se dice, no se guarda la orden; lo último sigue a la vista. Pasados 28 días, se borra.
+    const sql = (q: string) => execFileSync(process.execPath, [wrangler, 'd1', 'execute', 'umbra', '--local', '--persist-to', tmp, '--command', q], { cwd: raiz, env: { ...process.env, CI: '1' }, stdio: 'pipe' });
+    sql(`UPDATE equipos SET visto = '2020-01-01T00:00:00.000Z' WHERE correo = '${LUIS}'`);
+    const ap = await luis('DELETE', '/publisher/publicaciones/pub2'); assert.equal(ap.s, 409); assert.match(ap.d.error, /apagado/); assert.equal((await luis('GET', '/publisher/publicaciones')).d.pc, false);
+    await fetch(`${URL_}/cdn-cgi/handler/scheduled`); let s = 200; for (let i = 0; i < 20 && s === 200; i++) { s = (await luis('GET', '/publisher/publicaciones')).s; await new Promise((r) => setTimeout(r, 200)); } assert.equal(s, 409);
+    assert.deepEqual((await vuelta()).ordenes, []); assert.equal((await vuelta()).falta, true, 'al volver, lo manda otra vez');
+  });
   await prueba('quitar el acceso corta la web y su PC, y se puede devolver', async () => {
     const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString());
     const pcLuis = como(null, { authorization: `Bearer ${d.clave}` }), vuelta = () => pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [] });

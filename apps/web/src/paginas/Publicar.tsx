@@ -1,6 +1,7 @@
 // Publicar un vídeo terminado en YouTube, todo en una página. Los textos llegan escritos desde la entrega y se pueden cambiar.
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC, prepararImagen } from '../lugar';
 import { CampoFecha, Cuando, faltaFecha, type Fecha } from '../componentes/Cuando';
 import { primeraMiniatura } from '../componentes/Repartir';
 import { NombreCanal } from '../componentes/Subidas';
@@ -46,6 +47,8 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
   const [ninos, setNinos] = useState<boolean | null>(null);
   const [sintetico, setSintetico] = useState<boolean | null>(null);
   const [derechos, setDerechos] = useState(false);
+  /** En el celular, los textos ya preparados están plegados. */
+  const [detalles, setDetalles] = useState(EN_PC);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const archivo = useRef<HTMLInputElement>(null);
@@ -53,6 +56,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
     api<Material>(base).then((x) => {
       const t = x.idiomas[0].textos;
       setM(x); setTitulo(t?.titulo ?? ''); setDescripcion(t?.descripcion ?? ''); setEtiquetas(t?.etiquetas.join(', ') ?? ''); setMini(primeraMiniatura(x.miniaturas));
+      if (!t?.titulo || letras(t.titulo) > 100 || letras(t.descripcion) > 5000 || largoEtiquetas(t.etiquetas) > 500) setDetalles(true);
       setAparte(Object.fromEntries(x.idiomas.slice(1).filter((i) => i.audio || i.video).map((i) => [i.codigo, { canal: '', cuando: null, titulo: i.textos?.titulo ?? '', descripcion: i.textos?.descripcion ?? '' }])));
     }, (e: Error) => setError(e.message));
     api<{ canales: Canal[] }>('/api/publisher/canales').then((d) => {
@@ -61,7 +65,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
     }, () => {});
   }, [base, pedido]);
 
-  if (!m) return <><p><a href="#/publisher">← Publisher</a></p><h1>Publicar en YouTube</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">Preparando el vídeo…</p>}</>;
+  if (!m) return <><p><a href="#/publisher">← Publisher</a></p><h1>Publicar en YouTube</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">{EN_PC ? 'Preparando el vídeo…' : 'Preguntando a tu ordenador… Puede tardar unos segundos.'}</p>}</>;
   const tags = lista(etiquetas), otros = m.idiomas.slice(1), short = m.vertical && m.segundos <= 180;
   const doblados = m.idiomas.slice(1).filter((i) => i.audio || i.video), suben = porIdioma ? doblados.filter((i) => aparte[i.codigo].canal && aparte[i.codigo].canal !== 'no') : [];
   const poner = (c: string, x: Partial<Aparte>) => setAparte({ ...aparte, [c]: { ...aparte[c], ...x } });
@@ -84,7 +88,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
     if (!f) return;
     setError('');
     try {
-      await api(`${base}/miniatura`, { method: 'PUT', body: f });
+      await api(`${base}/miniatura`, { method: 'PUT', body: await prepararImagen(f) });
       setM({ ...m, miniaturas: [...m.miniaturas.filter((x) => x !== 'propia'), 'propia'] }); setMini('propia'); setVersion(Date.now()); sonar('ok');
     } catch (e) { setError((e as Error).message); sonar('error'); }
     if (archivo.current) archivo.current.value = '';
@@ -104,10 +108,11 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
       <h1>Publicar en YouTube</h1>
       <div className="publicar">
         <div>
-          <video controls preload="metadata" src={`${base}/video`} />
+          {EN_PC ? <video controls preload="metadata" src={`${base}/video`} /> : mini && <img className="grande" src={`${base}/miniatura/${mini}?v=${version}`} alt="Miniatura elegida" />}
+          {!detalles && <p><b>{titulo}</b></p>}
           <p className="suave">{short ? 'Short' : 'Vídeo largo'} · {m.vertical ? '9:16' : '16:9'} · {duracion(m.segundos)}</p>
           {formato === 'short' && !short && <p className="aviso">Dura más de 3 minutos: YouTube lo tratará como un vídeo normal, no como un Short.</p>}
-          <label>Miniatura</label>
+          {detalles && <><label>Miniatura</label>
           <div className={`minis ${m.vertical ? 'altas' : ''}`}>
             {m.miniaturas.map((x, i) => (
               <button key={x} type="button" className={`mini ${mini === x ? 'sel' : ''}`} aria-pressed={mini === x} aria-label={x === 'propia' ? 'Mi imagen' : `Miniatura ${i + 1}`} onClick={() => setMini(x)}>
@@ -115,7 +120,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
               </button>
             ))}
             <button type="button" className="mini zona" onClick={() => archivo.current?.click()}>＋ La mía</button>
-          </div>
+          </div></>}
           <input ref={archivo} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => void subirMini(e.target.files?.[0])} />
         </div>
         <div>
@@ -125,7 +130,8 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
           ) : <p><a href="#/publisher/canales">Conecta un canal</a> para poder publicar.</p>}
           <label>Cuándo se publica</label>
           <Cuando valor={fecha} onValor={setFecha} />
-          <label htmlFor="p-titulo">Título <Cuenta n={letras(titulo)} max={100} /></label>
+          {!detalles && <p className="suave">Título, descripción, subtítulos y miniatura, ya preparados. <button type="button" className="enlace" onClick={() => setDetalles(true)}>Cambiar</button></p>}
+          {detalles && <><label htmlFor="p-titulo">Título <Cuenta n={letras(titulo)} max={100} /></label>
           <input id="p-titulo" value={titulo} onChange={(e) => setTitulo(e.target.value)} />
           <label htmlFor="p-desc">Descripción <Cuenta n={letras(descripcion)} max={5000} /></label>
           <textarea id="p-desc" rows={9} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
@@ -145,7 +151,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
               </tbody>
             </table>
           </div>
-          {otros.some((i) => i.textos) && <p className="suave">Si cambias el título o la descripción, las traducciones no cambian.</p>}
+          {otros.some((i) => i.textos) && <p className="suave">Si cambias el título o la descripción, las traducciones no cambian.</p>}</>}
           {doblados.length > 0 && (
             <>
               <h3>Audios en otros idiomas</h3>
@@ -185,7 +191,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
           <SiNo texto="¿Parece real sin serlo (hecho o cambiado con IA)?" ayuda="Por ejemplo, una persona o un hecho realista que no existió. Un dibujo o una animación claramente irreal no cuenta." valor={sintetico} onValor={setSintetico} />
           <label className="permiso"><input type="checkbox" checked={derechos} onChange={(e) => setDerechos(e.target.checked)} />Tengo los derechos para publicar este vídeo en este canal</label>
           {error && <p className="error" role="alert">{error}</p>}
-          <div className="acciones"><button disabled={!!falta || ocupado} onClick={() => void publicar()}>{ocupado ? 'Preparando…' : fecha.modo === 'fecha' ? `Programar${suben.length ? ` ${suben.length + 1} vídeos` : ''}` : fecha.modo === 'pronto' ? 'Publicar' : 'Subir a YouTube'}</button>{falta && <span className="suave">{falta}</span>}</div>
+          <div className="acciones"><button disabled={!!falta || ocupado} onClick={() => void publicar()}>{ocupado ? EN_PC ? 'Preparando…' : 'Enviando a tu ordenador…' : fecha.modo === 'fecha' ? `Programar${suben.length ? ` ${suben.length + 1} vídeos` : ''}` : fecha.modo === 'pronto' ? 'Publicar' : 'Subir a YouTube'}</button>{falta && <span className="suave">{falta}</span>}</div>
         </div>
       </div>
     </>

@@ -5,6 +5,7 @@ import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
 import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
+import { limpiarPublisher, olvidar, publisher } from './publisher';
 import { cuenta, exigirActivo, usuarios } from './usuarios';
 import { umbraDe } from './version';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
@@ -41,6 +42,7 @@ app.use('*', async (c, next) => {
 app.route('/cuenta', cuenta);
 app.use('*', async (c, next) => { await exigirActivo(c); await next(); });
 app.route('/usuarios', usuarios);
+app.route('/publisher', publisher);
 
 async function solicitudDe(env: Entorno, u: Usuario, id: string): Promise<Solicitud> {
   const s = await env.DB.prepare('SELECT * FROM solicitudes WHERE id = ?').bind(id).first<Solicitud>();
@@ -189,7 +191,7 @@ app.delete('/equipos/:correo', async (c) => {
   const u = c.get('usuario'), correo = c.req.param('correo').toLowerCase();
   if (correo !== u.correo && !u.admin) throw new Fallo(404, 'No existe ese PC');
   if (u.admin && correo === u.correo) throw new Fallo(403, 'Para desconectar tu PC, borra datos/nube.json');
-  await c.env.DB.prepare('DELETE FROM equipos WHERE correo = ?').bind(correo).run();
+  await c.env.DB.batch([c.env.DB.prepare('DELETE FROM equipos WHERE correo = ?').bind(correo), ...olvidar(c.env.DB, correo)]);
   return c.json({ ok: true });
 });
 
@@ -228,5 +230,5 @@ app.delete('/archivos/:id', async (c) => { await borrarArchivo(c.env, await arch
 
 export default {
   fetch: app.fetch,
-  scheduled: (_e, env, ctx) => { ctx.waitUntil(limpiar(env)); },
+  scheduled: (_e, env, ctx) => { ctx.waitUntil(limpiar(env)); ctx.waitUntil(limpiarPublisher(env.DB)); },
 } satisfies ExportedHandler<Entorno>;

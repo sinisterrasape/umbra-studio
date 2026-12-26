@@ -1,6 +1,7 @@
 // Lo que un vídeo terminado aporta a su publicación: archivo, textos y subtítulos por idioma y miniaturas propuestas.
 // No depende del estilo, sino de cómo lo deja en la entrega: «metadatos.txt» y .srt por carpeta de idioma (biblioteca y
 // Stickman), «metadatos_<código>.txt» (100 vs 100 y Animatomía) o un único out/metadatos.txt en Markdown.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
@@ -140,6 +141,20 @@ export async function material(id: string, formato: string): Promise<Material> {
 }
 
 // ---- Miniaturas
+/** Una miniatura pequeña, en base64, para la web. */
+export async function reducida(f: string, lado: number): Promise<string> {
+  const salida = path.join(CARPETA, 'miniaturas', `web-${crypto.randomUUID()}.jpg`);
+  try {
+    const r = await ejecutar('ffmpeg', ['-y', '-v', 'error', '-i', f, '-frames:v', '1', '-vf', `scale='min(${lado},iw)':'min(${lado},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2`, '-pix_fmt', 'yuvj420p', '-q:v', '6', '-f', 'mjpeg', salida], { timeoutMs: 30_000 });
+    if (r.codigo !== 0) throw new Error('No se pudo preparar la miniatura');
+    return fs.readFileSync(salida, 'base64');
+  } finally { fs.rmSync(salida, { force: true }); }
+}
+/** Lo que se enseña del material: sin rutas de este equipo ni subtítulos enteros. */
+export async function materialPublico(id: string, formato: string) {
+  const m = await material(id, formato), { video: _, zip: __, ...r } = m;
+  return { ...r, idiomas: m.idiomas.map((i) => ({ ...i, srt: !!i.srt, audio: !!i.audio, video: !!i.video })), miniaturas: await miniaturas(id, m) };
+}
 const rutaMini = (id: string, formato: string, cual: string) => path.join(CARPETA, 'miniaturas', `${id}-${formato}-${cual}.jpg`);
 /** YouTube admite JPG y PNG; se deja siempre en JPG y de tamaño razonable. */
 const aJpg = (entrada: string[], salida: string) => ejecutar('ffmpeg', ['-y', '-v', 'error', ...entrada, '-frames:v', '1', '-vf', "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", '-pix_fmt', 'yuvj420p', '-q:v', '3', '-f', 'mjpeg', salida], { timeoutMs: 60_000 });

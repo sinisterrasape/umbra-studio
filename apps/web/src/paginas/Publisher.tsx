@@ -1,6 +1,7 @@
 // Publisher: vídeos por publicar con sus subidas, calendario y canales de YouTube conectados en este PC.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 import { Calendario } from '../componentes/Calendario';
 import { PorPublicar } from '../componentes/PorPublicar';
@@ -36,7 +37,7 @@ function Canales() {
   // Al volver de la pestaña de Google, el canal nuevo aparece solo.
   useEffect(() => {
     void pedir();
-    const t = setInterval(() => void pedir(), 4000);
+    const t = setInterval(() => { if (!document.hidden) void pedir(); }, EN_PC ? 4000 : 15_000);
     window.addEventListener('focus', pedir);
     return () => { clearInterval(t); window.removeEventListener('focus', pedir); };
   }, [pedir]);
@@ -57,16 +58,17 @@ function Canales() {
                 <li key={c.id}>
                   <div><b><i className="canal-color" style={{ background: COLORES[c.color % COLORES.length] }} />{c.nombre}</b>{c.usuario && <span className="suave">{c.usuario}</span>}</div>
                   <div>{c.estado === 'conectado' ? <><span className="pc-on">✔ Conectado</span><span className="suave">{c.programados === 1 ? '1 vídeo programado' : `${c.programados} vídeos programados`}</span></> : <><span className="aviso">Hay que volver a conectarlo</span><span className="suave">Si no, se quita de aquí a los 7 días.</span></>}</div>
-                  <div className="acciones">
+                  {EN_PC && <div className="acciones">
                     {c.estado === 'caducado' && <Conectar texto="Conectar" />}
                     <button className="secundario" onClick={() => { setAviso(''); setQuitar(c); }}>Desconectar</button>
-                  </div>
+                  </div>}
                 </li>
               ))}
             </ul>
           )}
           {!canales.length && <p>Aún no hay ningún canal conectado.</p>}
-          {datos.listo && (
+          {!EN_PC && <p className="suave">Los canales se conectan y se desconectan en tu ordenador, en Umbra → Publisher → Canales. Allí se queda guardado el permiso.</p>}
+          {EN_PC && datos.listo && (
             <>
               <p><Conectar texto={canales.length ? '+ Conectar otro canal' : '+ Conectar un canal'} /></p>
               <p className="suave">Se abre la página de Google para que elijas cuenta y canal. Umbra nunca ve tu contraseña, y el permiso se guarda cifrado solo en este equipo.</p>

@@ -1,6 +1,7 @@
 // Lo que comparten «Por publicar» y el calendario: los datos, el estado de cada subida y la ventana para cambiar su fecha.
 import { useCallback, useEffect, useState } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC, REFRESCO } from '../lugar';
 import { bonita, recordarHora, type Modo } from '../fechas';
 import { COLORES, type Canal } from '../paginas/Publisher';
 import { sonar } from '../sonido';
@@ -13,8 +14,10 @@ export interface Subida {
   idioma: string; doblado: boolean; modo: Modo; cuando: number | null; privacidad: string | null; visto: number | null; empezada: boolean;
   audios: { codigo: string; nombre: string; archivo: string; hecho: boolean }[];
 }
-export interface Listo { proyecto: string; titulo: string; formato: 'largo' | 'short'; canales: string[] }
-export interface Datos { publicaciones: Subida[]; listos: Listo[]; canales: Canal[] }
+export interface Listo { proyecto: string; titulo: string; formato: 'largo' | 'short'; canales: string[]; foto?: boolean }
+export interface Datos { publicaciones: Subida[]; listos: Listo[]; canales: Canal[];
+  /** Solo en la web: si el PC que hace el trabajo está encendido. */
+  pc?: boolean }
 export const FORMATO = { largo: 'Vídeo largo', short: 'Short' };
 export const colorDe = (c?: Canal) => (c ? COLORES[c.color % COLORES.length] : 'var(--borde)');
 export const NombreCanal = ({ c }: { c: Canal }) => <><i className="canal-color" style={{ background: colorDe(c) }} />{c.nombre}</>;
@@ -28,10 +31,12 @@ export function usarSubidas() {
       setD({ ...p, canales: c.canales }); setError('');
     } catch (e) { setError((e as Error).message); }
   }, []);
-  useEffect(() => { void pedir(); const t = setInterval(() => void pedir(), 2500); return () => clearInterval(t); }, [pedir]);
+  useEffect(() => { void pedir(); const t = setInterval(() => { if (!document.hidden) void pedir(); }, REFRESCO); return () => clearInterval(t); }, [pedir]);
   return { d, error, pedir };
 }
 
+export const PcApagado = ({ d }: { d: Datos }) => (d.pc === false ? <p className="aviso">Tu ordenador está apagado o tiene Umbra cerrada: ves lo último que contó. Para publicar o cambiar algo, enciéndelo. Lo ya programado se publica igual.</p> : null);
+export const MiniaturaListo = ({ l }: { l: Listo }) => (EN_PC ? null : l.foto ? <img className="foto" src={`/api/publisher/listos/${encodeURIComponent(l.proyecto)}/${l.formato}/miniatura`} alt="" /> : <span className="foto" />);
 const paso = (s: Subida) => !!s.cuando && s.cuando <= Date.now();
 export function textoFecha(s: Subida): [string, string] {
   if (s.privacidad === 'borrado') return ['aviso', 'Ya no está en YouTube'];
@@ -49,7 +54,7 @@ export function Estado({ s }: { s: Subida }) {
       <p className={clase}>{texto}</p>
       {s.estado === 'cola' && <p className="suave">En cola</p>}
       {s.estado === 'subiendo' && <><p>Subiendo: {s.progreso} %</p><progress max={100} value={s.progreso} aria-label="Progreso de la subida" /></>}
-      {s.estado === 'procesando' && !s.mensaje && <p className="suave">YouTube lo está procesando. Deja este equipo encendido: faltan la miniatura y los subtítulos.</p>}
+      {s.estado === 'procesando' && !s.mensaje && <p className="suave">YouTube lo está procesando. Deja {EN_PC ? 'este equipo' : 'tu ordenador'} encendido: faltan la miniatura y los subtítulos.</p>}
       {s.estado === 'lista' && s.subtitulos.total > 0 && <p className="suave">Subtítulos: {s.subtitulos.hechos} de {s.subtitulos.total}</p>}
       {s.mensaje && <p className={s.estado === 'error' ? 'error' : 'aviso'} role={s.estado === 'error' ? 'alert' : undefined}>{s.mensaje}</p>}
       {s.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
@@ -65,7 +70,7 @@ export const cambiarFecha = async (id: string, f: Fecha & { canal?: string }) =>
 };
 export async function quitarSubida(s: Subida) {
   const sigue = s.modo === 'fecha' && !paso(s) ? 'El vídeo sigue en YouTube y se publicará en su fecha. Si no quieres que se publique, déjalo antes en privado.' : 'El vídeo sigue en YouTube: si quieres borrarlo, hazlo en YouTube Studio.';
-  if (!confirm(s.video ? `¿Quitar de la lista? ${sigue}` : '¿Cancelar esta subida? El vídeo sigue en este equipo.')) return false;
+  if (!confirm(s.video ? `¿Quitar de la lista? ${sigue}` : '¿Cancelar esta subida? El vídeo sigue en tu ordenador.')) return false;
   await api(`/api/publisher/publicaciones/${s.id}`, { method: 'DELETE' });
   return true;
 }

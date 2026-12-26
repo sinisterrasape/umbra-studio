@@ -24,7 +24,7 @@ import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import { abrirCarpeta } from '../util.js';
-import { guardarMiniatura, material, miniatura, miniaturas } from '../publisher/material.js';
+import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -113,8 +113,7 @@ export function crearApp() {
   // Publisher: lo que aporta cada vídeo terminado y las subidas.
   app.get('/api/publisher/material/:proyecto/:formato', async (c) => {
     try {
-      const { video, zip: _, ...m } = await material(c.req.param('proyecto'), c.req.param('formato'));
-      return c.json({ ...m, idiomas: m.idiomas.map((i) => ({ ...i, srt: !!i.srt, audio: !!i.audio, video: !!i.video })), miniaturas: await miniaturas(c.req.param('proyecto'), { ...m, video, zip: null }) });
+      return c.json(await materialPublico(c.req.param('proyecto'), c.req.param('formato')));
     } catch (e) { return c.json(error(e), 400); }
   });
   app.get('/api/publisher/material/:proyecto/:formato/video', async (c) => {

@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../db.js';
 import { ahora, ejecutar } from '../util.js';
-import { acceso, canales, ErrorGoogle, GOOGLE, olvidarAcceso, pedir, respuesta } from './canales.js';
+import { acceso, canales, ErrorGoogle, GOOGLE, olvidarAcceso, pedir, respuesta, revisar } from './canales.js';
 import { cifrar, descifrar } from './cofre.js';
 import { CARPETA, material, miniatura, miniaturas, sacarDeZip, videosDe, type Formato } from './material.js';
 import * as motor from '../proyectos/motor.js';
@@ -432,5 +432,10 @@ const acabar = carril("'procesando'", async (f) => {
 /** Al abrir Umbra: sigue con lo que quedó a medias. */
 export function iniciarSubidas() {
   limpiar(); void subir(); void acabar(); void sincronizar();
-  setInterval(() => void sincronizar(), 6 * 3_600_000).unref();
+  setInterval(() => { void sincronizar(); void revisar(); }, 6 * 3_600_000).unref();
+  // Cuando llega la hora de un vídeo, se mira si YouTube ya lo publicó: así sale el aviso.
+  setInterval(() => {
+    const t = Date.now();
+    if (db.prepare("SELECT 1 FROM publicaciones WHERE video IS NOT NULL AND modo = 'fecha' AND cuando BETWEEN ? AND ? AND COALESCE(privacidad, 'private') = 'private'").get(t - 3 * 3_600_000, t - 60_000)) void sincronizar();
+  }, 60_000).unref();
 }

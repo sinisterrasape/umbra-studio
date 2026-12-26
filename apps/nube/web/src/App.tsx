@@ -8,6 +8,7 @@ import { MiPC } from './MiPC';
 import { Celular, Invitacion } from './Celular';
 import { Cuenta, Puerta, Usuarios } from './Cuenta';
 import { Avatar } from './Avatar';
+import { RutaPublisher } from '../../../web/src/paginas/RutaPublisher';
 
 const leer = () => location.hash.replace(/^#/, '') || '/';
 const Logo = () => (
@@ -31,6 +32,7 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
   const [ruta, setRuta] = useState(leer);
   useEffect(() => { const f = () => { setRuta(leer()); scrollTo(0, 0); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const { dato: e, error, pedir } = useSondeo<Estado>('/estado');
+  const pub = ruta === '/publisher' || ruta.startsWith('/publisher/');
   const video = ruta.match(/^\/v\/([\w-]+)$/)?.[1], deCuenta = ['/cuenta', '/app', '/usuarios'].includes(ruta);
   const pendientes = c.espera ? <b className="n-cuantos" aria-label={`${c.espera} solicitudes de acceso`}>{c.espera}</b> : null;
   return (
@@ -38,6 +40,7 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
       <header className="barra">
         <Logo />
         {e && <div className="n-cab">
+          <a className="n-ancho" href="#/publisher">Publisher</a>
           <a href="#/pc" className={e.pc.encendido ? 'n-on' : ''}>{e.pc.encendido ? '● PC encendido' : e.pc.conectado ? '○ PC apagado' : 'Conectar mi PC'}</a>
           <a className="n-ancho n-yo" href="#/cuenta" title={c.correo}><Avatar correo={c.correo} color={c.color} lado={30} /><span className="n-correo">{c.nombre ?? c.correo}</span>{pendientes}</a>
         </div>}
@@ -49,14 +52,14 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
           {ruta === '/' && <Invitacion />}
           {ruta === '/' && ['vieja', 'manual', 'error'].includes(e.pc.umbra?.estado ?? '') && <p className="aviso">Hay una versión nueva de Umbra para tu ordenador. <a href="#/cuenta">Actualizar</a></p>}
           {(ruta === '/' || ruta === '/nuevo' || e.espacio.lleno) && <Almacen espacio={e.espacio} />}
-          {ruta === '/nuevo' ? <Nuevo estado={e} /> : ruta === '/pc' ? <MiPC estado={e} alCambiar={pedir} /> : ruta === '/app' ? <Celular />
+          {ruta === '/nuevo' ? <Nuevo estado={e} /> : ruta === '/pc' ? <MiPC estado={e} alCambiar={pedir} /> : pub ? <RutaPublisher partes={ruta.split('/').slice(2)} /> : ruta === '/app' ? <Celular />
             : ruta === '/cuenta' ? <Cuenta cuenta={c} estado={e} alCambiar={() => Promise.all([alCambiar(), pedir()]).then(() => {})} /> : ruta === '/usuarios' && c.admin ? <Usuarios alCambiar={alCambiar} />
             : video ? <Detalle key={video} id={video} estado={e} alCambiar={pedir} /> : <Lista estado={e} alCambiar={pedir} />}
         </>}
       </main>
       {e && <nav className="n-pie" aria-label="Secciones">
-        {([['/', '▤', 'Vídeos'], ['/nuevo', '+', 'Nuevo'], ['/pc', '▣', 'Mi PC'], ['/cuenta', '', 'Cuenta']] as const).map(([r, i, n]) => {
-          const aqui = ruta === r || (r === '/' && !!video) || (r === '/cuenta' && deCuenta);
+        {([['/', '▤', 'Vídeos'], ['/nuevo', '+', 'Nuevo'], ['/publisher', '▲', 'Publisher'], ['/pc', '▣', 'Mi PC'], ['/cuenta', '', 'Cuenta']] as const).map(([r, i, n]) => {
+          const aqui = ruta === r || (r === '/' && !!video) || (r === '/cuenta' && deCuenta) || (r === '/publisher' && pub);
           return <a key={r} href={`#${r}`} className={aqui ? 'aqui' : ''} aria-current={aqui ? 'page' : undefined}>{i ? <span aria-hidden="true">{i}</span> : <Avatar correo={c.correo} color={c.color} lado={26} />}{n}{r === '/cuenta' && pendientes}</a>;
         })}
       </nav>}

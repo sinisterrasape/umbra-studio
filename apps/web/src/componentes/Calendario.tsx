@@ -1,18 +1,27 @@
 // Publisher → Calendario: el mes entero, o la semana con una fila por canal. Los vídeos sin publicar se arrastran a un día,
 // o se pulsa el día; los ya programados se arrastran para cambiarlos de día.
-import { useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { EN_PC } from '../lugar';
 import { bonita, dia, hora, juntar, lunes, propuesta, sumarDias } from '../fechas';
 import type { Canal } from '../paginas/Publisher';
 import { sonar } from '../sonido';
 import { Dialogo } from './Dialogo';
 import { Repartir } from './Repartir';
-import { cambiable, cambiarFecha, colorDe, DialogoSubida, FORMATO, NombreCanal, usarSubidas, type Listo, type Subida } from './Subidas';
+import { cambiable, cambiarFecha, colorDe, DialogoSubida, FORMATO, MiniaturaListo, NombreCanal, PcApagado, textoFecha, usarSubidas, type Listo, type Subida } from './Subidas';
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const clave = (l: Listo) => `${l.proyecto}/${l.formato}`;
 const guardada = () => { try { return localStorage.getItem('umbra-calendario') === 'semana'; } catch { return false; } };
 
+const ESTRECHA = '(max-width: 700px)';
+function useEstrecha() {
+  const [si, setSi] = useState(() => matchMedia(ESTRECHA).matches);
+  useEffect(() => { const m = matchMedia(ESTRECHA), f = () => setSi(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
+  return si;
+}
+
 export function Calendario() {
+  const estrecha = useEstrecha();
   const { d, error, pedir } = usarSubidas();
   const [semana, setSemana] = useState(guardada);
   const [ancla, setAncla] = useState(() => new Date());
@@ -66,6 +75,28 @@ export function Calendario() {
       </div>
     );
   };
+  // En pantallas estrechas no hay cuadrícula: una lista por días.
+  const lista = (xs: Subida[]) => [...new Set(xs.map((s) => dia(s.cuando!)))].map((k) => (
+    <section key={k}>
+      <h3 className="cab">{new Date(`${k}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
+      {xs.filter((s) => dia(s.cuando!) === k).map((s) => {
+        const c = d.canales.find((x) => x.id === s.canal), [clase, texto] = s.estado === 'error' ? ['error', 'Revisar'] : s.estado === 'subiendo' ? ['', `Subiendo ${s.progreso} %`] : s.estado === 'cola' ? ['', 'En cola'] : s.privacidad === 'public' ? ['pc-on', 'Publicado'] : s.cuando! > Date.now() ? ['pc-on', 'Programado'] : textoFecha(s);
+        return (
+          <button key={s.id} type="button" className="agenda" onClick={() => setAbierta(s.id)}>
+            {s.miniatura ? <img className="foto" src={`/api/publisher/publicaciones/${s.id}/miniatura`} alt="" /> : <span className="foto" />}
+            <span><b>{s.titulo}</b><span>{c && <NombreCanal c={c} />}</span><span><span className="suave">{hora(s.cuando!)} · </span><span className={clase}>{texto}</span></span></span>
+          </button>
+        );
+      })}
+    </section>
+  ));
+  const proximas = visibles.filter((s) => dia(s.cuando!) >= hoy), pasadas = visibles.filter((s) => dia(s.cuando!) < hoy).reverse().slice(0, 30);
+  const agenda = (
+    <>
+      {proximas.length ? lista(proximas) : <p>No hay nada programado.</p>}
+      {pasadas.length > 0 && <details className="pasadas"><summary>Anteriores</summary>{lista(pasadas)}</details>}
+    </>
+  );
   const inicio = lunes(semana ? ancla : new Date(ancla.getFullYear(), ancla.getMonth(), 1)), dias = (n: number) => Array.from({ length: n }, (_, i) => sumarDias(inicio, i));
   const filas = Math.ceil((lunes(new Date(ancla.getFullYear(), ancla.getMonth() + 1, 0)).getTime() - inicio.getTime()) / (7 * 86_400_000) + 0.5);
   const elegida = d.publicaciones.find((s) => s.id === abierta);
@@ -80,31 +111,33 @@ export function Calendario() {
         {pendientes.map((l) => (
           <label key={clave(l)} className="bj" draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', `listo|${clave(l)}`)}>
             <input type="checkbox" checked={marcados.includes(clave(l))} onChange={(e) => setMarcados(e.target.checked ? [...marcados, clave(l)] : marcados.filter((x) => x !== clave(l)))} />
+            <MiniaturaListo l={l} />
             <span>{l.titulo}<small>{FORMATO[l.formato]}</small></span>
           </label>
         ))}
       </div>
-      {pendientes.length > 0 && <><p className="suave">Arrastra un vídeo a un día, pulsa ＋, o marca varios y repártelos.</p><button className="secundario" disabled={!elegidos.length || !d.canales.length} onClick={() => setRepartir(true)}>Repartir{elegidos.length ? ` ${elegidos.length}` : ''}</button></>}
+      {pendientes.length > 0 && <><p className="suave">{estrecha ? 'Marca uno o varios para programarlos de una vez.' : 'Arrastra un vídeo a un día, pulsa ＋, o marca varios y repártelos.'}</p><button className="secundario" disabled={!elegidos.length || !d.canales.length} onClick={() => setRepartir(true)}>Repartir{elegidos.length ? ` ${elegidos.length}` : ''}</button></>}
     </aside>
   );
   return (
     <>
       {error && <p className="error" role="alert">{error}</p>}
+      <PcApagado d={d} />
       {!d.canales.length && <div className="panel"><p>Para publicar, primero <a href="#/publisher/canales">conecta un canal de YouTube</a>.</p></div>}
       <div className="ops" style={{ margin: '14px 0' }}>
         <button type="button" className="op" aria-pressed={!canal} onClick={() => setCanal('')}>Todos los canales</button>
         {d.canales.map((c) => <button key={c.id} type="button" className="op" aria-pressed={canal === c.id} onClick={() => setCanal(c.id)}><NombreCanal c={c} /></button>)}
         <select aria-label="Formato" value={formato} onChange={(e) => setFormato(e.target.value as typeof formato)}><option value="">Largos y Shorts</option><option value="largo">Solo largos</option><option value="short">Solo Shorts</option></select>
       </div>
-      <div className="mandos">
+      {!estrecha && <div className="mandos">
         <button className="secundario" aria-label="Anterior" onClick={() => mover(-1)}>◀</button>
         <h2>{titulo}</h2>
         <button className="secundario" aria-label="Siguiente" onClick={() => mover(1)}>▶</button>
         <button className="secundario" onClick={() => setAncla(new Date())}>Hoy</button>
         <div className="ops" role="group" aria-label="Vista"><button type="button" className="op" aria-pressed={!semana} onClick={() => ver(false)}>Mes</button><button type="button" className="op" aria-pressed={semana} onClick={() => ver(true)}>Semana</button></div>
-      </div>
+      </div>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
-      <div className={semana ? '' : 'cal'}>
+      {estrecha ? <>{agenda}{bandeja}</> : <><div className={semana ? '' : 'cal'}>
         {!semana && bandeja}
         <div className="tabla-scroll">
           {semana ? (
@@ -120,8 +153,8 @@ export function Calendario() {
           )}
         </div>
       </div>
-      {semana && bandeja}
-      <p className="suave">Las horas son las de este equipo.</p>
+      {semana && bandeja}</>}
+      <p className="suave">Las horas son las de este {EN_PC ? 'equipo' : 'aparato'}.</p>
       {elegida && <DialogoSubida s={elegida} canales={d.canales} onCerrar={() => { setAbierta(''); void pedir(); }} />}
       {hueco && (
         <Dialogo titulo="¿Qué vídeo?" onCerrar={() => setHueco(null)}>

@@ -11,6 +11,8 @@ D1 (base de datos), R2 (vídeos, 10 GB) y Access (entrada con código al correo)
 - **App del celular**: es esta misma web, instalable (`publico/`: ficha, iconos y `sw.js`, que solo muestra avisos y no guarda nada). El celular manda y descarga; el vídeo lo hace el PC.
 - **Avisos**: `src/avisos.ts` los cifra y los manda a los aparatos de su dueño cuando toca revisar, termina, llega una copia o falla. Se firman con `AVISOS_CLAVE`; si se cambia, cada persona tiene que activarlos otra vez.
 
+- **Publisher** (`src/publisher.ts`): el PC cuenta en `/sync` sus canales, publicaciones y vídeos listos, sin el permiso de YouTube ni rutas; el celular le deja órdenes en `pedidos_pc` y espera la respuesta. Todo va por `correo`: nadie ve lo de otro, tampoco el dueño. Con el PC apagado no se guarda ninguna orden. Las órdenes y los textos se borran al día siguiente; lo demás, a los 28 días sin noticias del PC. Las pantallas son las de `apps/web`, con `web/src/lugar.ts` en lugar de su `api.ts`.
+
 ## Probar en local
 
 `.dev.vars` (no va a git) con `MODO_LOCAL=1`, `ADMIN_CORREO` y `NODO_CLAVE` (32 caracteres o más). Después:

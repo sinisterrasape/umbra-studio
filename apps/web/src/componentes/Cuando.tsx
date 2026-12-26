@@ -1,9 +1,10 @@
+import { EN_PC } from '../lugar';
 import { campo, dia, propuesta, sumarDias, type Modo } from '../fechas';
 
 export interface Fecha { modo: Modo | null; cuando: number | null }
 const MODOS: [Modo, string, string][] = [
   ['fecha', 'Elegir fecha', 'Se sube en privado y YouTube lo publica solo ese día, a tu hora.'],
-  ['pronto', 'Cuanto antes', 'Se publica una hora después de que YouTube lo procese. Deja este equipo encendido hasta que quede programado.'],
+  ['pronto', 'Cuanto antes', `Se publica una hora después de que YouTube lo procese. Deja ${EN_PC ? 'este equipo' : 'tu ordenador'} encendido hasta que quede programado.`],
   ['privado', 'Dejar en privado', 'Solo lo ves tú. Puedes ponerle fecha después.'],
 ];
 export const CampoFecha = ({ valor, onValor, nombre }: { valor: number | null; onValor: (t: number | null) => void; nombre: string }) => (

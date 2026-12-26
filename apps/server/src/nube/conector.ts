@@ -7,6 +7,9 @@ import { actualizar, resumenVersion } from '../actualizar.js';
 import { DATOS_DIR } from '../config.js';
 import { db } from '../db.js';
 import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
+import * as canales from '../publisher/canales.js';
+import { guardarMiniatura, material, materialPublico, miniatura, miniaturas, reducida } from '../publisher/material.js';
+import * as subida from '../publisher/subida.js';
 import * as motor from '../proyectos/motor.js';
 import { IDIOMAS, leerOpciones, type OpcionesEntrega } from '../proyectos/opciones.js';
 
@@ -18,6 +21,8 @@ CREATE TABLE IF NOT EXISTS nube_solicitudes (solicitud TEXT PRIMARY KEY, proyect
 CREATE TABLE IF NOT EXISTS nube_ordenes (orden INTEGER PRIMARY KEY, ok INTEGER, mensaje TEXT, avisada INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS nube_archivos (solicitud TEXT NOT NULL, ruta TEXT NOT NULL, huella TEXT NOT NULL, PRIMARY KEY (solicitud, ruta));
 CREATE TABLE IF NOT EXISTS nube_pedidos (solicitud TEXT NOT NULL, ruta TEXT NOT NULL, PRIMARY KEY (solicitud, ruta));
+CREATE TABLE IF NOT EXISTS nube_publisher (orden TEXT PRIMARY KEY, respuesta TEXT, avisada INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS nube_fotos (clave TEXT PRIMARY KEY);
 `);
 
 const CADA = Number(process.env.UMBRA_NUBE_CADA ?? 10_000);
@@ -178,6 +183,40 @@ function porSubir(solicitud: string): { faltan: Pendiente[]; sobran: boolean } {
   };
 }
 
+// ---- Publisher desde el celular
+interface OrdenPublisher { id: string; tipo: string; datos: any }
+interface Respuesta { id: string; ok: boolean; datos?: unknown; mensaje?: string }
+/** Lo que la web enseña: nombres de canal, títulos, fechas y estados. El permiso de YouTube nunca sale de este PC. */
+export function fotoPublisher() {
+  const fecha = (t: number) => new Date(t).toLocaleString('es', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+  return {
+    listo: canales.listo(), canales: canales.canales().map((c) => ({ ...c, programados: subida.programados(c.id) })), listos: subida.listos().slice(0, 100),
+    publicaciones: subida.publicaciones().slice(0, 100).map((p) => ({ ...p, miniatura: false, fecha: p.cuando && fecha(p.cuando) })),
+  };
+}
+/** Lista cerrada: conectar o desconectar canales y abrir carpetas solo se puede en el propio PC. */
+async function hacerPublisher({ tipo, datos: d }: OrdenPublisher): Promise<unknown> {
+  if (tipo === 'material') {
+    const m = await materialPublico(String(d.proyecto), String(d.formato));
+    return { ...m, fotos: Object.fromEntries(await Promise.all(m.miniaturas.map(async (x) => [x, await reducida(miniatura(d.proyecto, d.formato, x)!, 480)]))) };
+  }
+  if (tipo === 'miniatura') await guardarMiniatura(String(d.proyecto), String(d.formato), Buffer.from(String(d.jpg), 'base64'));
+  else if (tipo === 'publicar') return { ids: await subida.publicar(d) };
+  else if (tipo === 'fecha') await subida.cambiar(String(d.id), { modo: d.modo, cuando: d.cuando, canal: d.canal });
+  else if (tipo === 'audio') subida.marcarAudio(String(d.id), String(d.idioma), d.hecho === true);
+  else if (tipo === 'reintentar') subida.reintentar(String(d.id));
+  else if (tipo === 'quitar') subida.quitar(String(d.id));
+  else throw new Error('Actualiza Umbra en tu ordenador para hacer esto');
+  return { ok: true };
+}
+/** Como las demás órdenes: cada una, una vez como mucho. */
+export async function atenderPublisher(o: OrdenPublisher) {
+  if (!db.prepare('INSERT OR IGNORE INTO nube_publisher (orden) VALUES (?)').run(o.id).changes) { db.prepare('UPDATE nube_publisher SET avisada = 0 WHERE orden = ?').run(o.id); return; }
+  let r: Respuesta;
+  try { r = { id: o.id, ok: true, datos: await hacerPublisher(o) }; } catch (e) { r = { id: o.id, ok: false, mensaje: e instanceof Error ? e.message : String(e) }; }
+  db.prepare('UPDATE nube_publisher SET respuesta = ? WHERE orden = ?').run(JSON.stringify(r), o.id);
+}
+
 export class Conector {
   private enviados = new Map<string, string>();
   private subiendo = false;
@@ -189,7 +228,13 @@ export class Conector {
   constructor(readonly c: ConfigNube) {
     // Lo que se estaba haciendo cuando se cerró Umbra: no se sabe si llegó a hacerse, así que no se repite.
     db.prepare("UPDATE nube_ordenes SET ok = 0, mensaje = 'Umbra se cerró mientras hacía esto: compruébalo y repítelo si hace falta' WHERE ok IS NULL").run();
+    db.prepare("DELETE FROM nube_publisher WHERE avisada = 1").run();
+    db.prepare("UPDATE nube_publisher SET respuesta = json_object('id', orden, 'ok', json('false'), 'mensaje', 'Umbra se cerró mientras hacía esto: compruébalo en la lista antes de repetirlo') WHERE respuesta IS NULL").run();
   }
+  private publisher = '';
+  private conFotos = false;
+  /** Alguien mira Publisher en el celular. */
+  private prisa = false;
 
   private async pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
     const blob = cuerpo instanceof Blob;
@@ -214,7 +259,14 @@ export class Conector {
     const solicitudes = (db.prepare('SELECT solicitud FROM nube_solicitudes').all() as { solicitud: string }[]).map((x) => x.solicitud);
     const cambiados = solicitudes.map((s) => { const estado = estadoDe(s); return { estado, h: huellaDe(estado) }; }).filter((x) => this.enviados.get(x.estado.solicitud) !== x.h).slice(0, 20);
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
-    const r = await this.pedir<{ ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion() });
+    const foto = fotoPublisher(), hf = huellaDe(foto);
+    const respuestas = (db.prepare('SELECT respuesta FROM nube_publisher WHERE avisada = 0 AND respuesta IS NOT NULL LIMIT 5').all() as { respuesta: string }[]).map((x) => JSON.parse(x.respuesta) as Respuesta);
+    const r = await this.pedir<{ publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), publisher: { respuestas, ...(hf === this.publisher ? {} : { estado: foto }) } });
+    for (const x of respuestas) db.prepare('UPDATE nube_publisher SET avisada = 1 WHERE orden = ?').run(x.id);
+    const pub = r.publisher; // una web anterior no lo manda
+    this.publisher = pub && !pub.falta ? hf : '';
+    this.prisa = !!pub?.prisa;
+    if (pub?.nueva) db.prepare('DELETE FROM nube_fotos').run();
     this.esperan = r.esperan ?? null;
     // Lo ha pedido su dueño desde la web o el celular.
     if (r.actualizar) actualizar();
@@ -225,11 +277,32 @@ export class Conector {
     for (const x of resultados) db.prepare('UPDATE nube_ordenes SET avisada = 1 WHERE orden = ?').run(x.orden);
     if (r.pedirCatalogo) await this.pedir('PUT', '/catalogo', { huella, catalogo: cat });
     for (const o of r.ordenes) atender(o);
+    for (const o of pub?.ordenes ?? []) await atenderPublisher(o);
+    if (pub?.prisa) void subida.sincronizar(); // lo están mirando
+    if (pub && !pub.falta && !this.conFotos) {
+      this.conFotos = true;
+      void this.mandarFotos(foto).catch((e) => this.fallo(e)).finally(() => { this.conFotos = false; });
+    }
     if (!this.subiendo) {
       this.subiendo = true;
       void this.subirTodo(solicitudes, r.libre).catch((e) => this.fallo(e)).finally(() => { this.subiendo = false; });
     }
-    return r.ordenes.length > 0 || !!r.actualizar;
+    return r.ordenes.length > 0 || !!r.actualizar || !!pub?.ordenes.length;
+  }
+
+  /** Miniaturas de las listas, una sola vez cada una. */
+  private async mandarFotos(foto: ReturnType<typeof fotoPublisher>) {
+    const hay = new Set((db.prepare('SELECT clave FROM nube_fotos').all() as { clave: string }[]).map((x) => x.clave));
+    const todas: [string, () => Promise<string | null>][] = [
+      ...foto.publicaciones.map((p) => [p.id, async () => subida.imagenDe(p.id)] as [string, () => Promise<string | null>]),
+      ...foto.listos.map((l) => [`${l.proyecto}-${l.formato}`, async () => { const x = await miniaturas(l.proyecto, await material(l.proyecto, l.formato)); return miniatura(l.proyecto, l.formato, x.includes('propia') ? 'propia' : x[0]); }] as [string, () => Promise<string | null>]),
+    ];
+    for (const [clave, buscar] of todas) {
+      if (hay.has(clave)) continue;
+      const f = await buscar().catch(() => null), datos = f && await reducida(f, 240).catch(() => null);
+      if (datos) await this.pedir('PUT', '/publisher/fotos', { clave, datos });
+      db.prepare('INSERT OR IGNORE INTO nube_fotos (clave) VALUES (?)').run(clave);
+    }
   }
 
   personas() { return this.pedir<unknown[]>('GET', '/personas'); }
@@ -287,7 +360,7 @@ export class Conector {
         pronto = await this.vuelta();
         if (this.ultimoError) { console.log('Web de Umbra: conectada otra vez.'); this.ultimoError = ''; }
       } catch (e) { this.fallo(e); }
-      if (!this.parado) this.reloj = setTimeout(girar, pronto ? Math.min(CADA, 1500) : CADA);
+      if (!this.parado) this.reloj = setTimeout(girar, Math.min(CADA, pronto ? 1500 : this.prisa ? 3000 : CADA));
     };
     void girar();
   }

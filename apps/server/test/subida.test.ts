@@ -1,6 +1,7 @@
 // Subida de Publisher contra un YouTube simulado: npx tsx test/subida.test.ts
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -262,6 +263,53 @@ const x15 = pistas(ven.bytes);
 assert.deepEqual(x15.streams.map((s: any) => s.codec_name), ['h264', 'aac']); assert.ok(Math.abs(Number(x15.format.duration) - 2) < 0.1);
 assert.deepEqual([vpt.canal, Date.parse(vpt.cuerpo.status.publishAt)], ['UC1', manana]); assert.ok(vpt.bytes.equals(fs.readFileSync(ptv)));
 assert.ok(!fs.readdirSync(path.join(tmp, 'datos/publisher')).some((x) => x.endsWith('.mp4')), 'los vídeos unidos se borran al subirlos');
+
+// ---- Desde el celular: el conector de verdad contra una web simulada
+{
+  const { Conector } = await import('../src/nube/conector.js');
+  const mandado: string[] = [], fotos: string[] = [], respuestas: any[] = []; let cola: any[] = [], estado: any = null, vieja = false, conocido = false;
+  const web = http.createServer((q, r) => { const t: Buffer[] = []; q.on('data', (d) => t.push(d)); q.on('end', () => {
+    const texto = Buffer.concat(t).toString(), b = texto ? JSON.parse(texto) : {}, di = (x: unknown) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
+    if (q.url === '/api/nodo/publisher/fotos') { fotos.push(b.clave); assert.ok(b.datos.startsWith('/9j/') && b.datos.length < 80_000); return di({}); }
+    if (q.url !== '/api/nodo/sync') return di({});
+    mandado.push(texto); if (vieja) return di({ ordenes: [], libre: 0 });
+    if (b.publisher.estado) estado = b.publisher.estado; respuestas.push(...b.publisher.respuestas);
+    const nueva = !conocido; conocido = true;
+    di({ ordenes: [], libre: 0, publisher: { ordenes: cola.splice(0), falta: false, nueva, prisa: false } });
+  }); });
+  await new Promise<void>((r) => web.listen(0, '127.0.0.1', r));
+  const con = new Conector({ url: `http://127.0.0.1:${(web.address() as { port: number }).port}`, clave: 'clave-de-la-web' });
+  let nOrden = 0;
+  const orden = async (tipo: string, datos: unknown) => { const id = `o${++nOrden}`; cola.push({ id, tipo, datos }); await con.vuelta(); await con.vuelta(); const r = respuestas.find((x) => x.id === id); assert.ok(r, tipo); return r; };
+  const p20 = proyecto(), antesDe = g.videos.length;
+  vieja = true; await con.vuelta(); await con.vuelta(); vieja = false; // una web anterior no sabe de Publisher
+  await con.vuelta(); await con.vuelta();
+  assert.ok(!JSON.parse(mandado.at(-1)!).publisher.estado, 'sin cambios no se manda otra vez');
+  assert.ok(estado.listos.some((l: any) => l.proyecto === p20)); assert.ok(estado.publicaciones.length);
+  for (let i = 0; i < 200 && !fotos.includes(`${p20}-largo`); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.ok(fotos.includes(`${p20}-largo`)); assert.equal(new Set(fotos).size, fotos.length, 'cada miniatura, una vez');
+  const m20 = await orden('material', { proyecto: p20, formato: 'largo' });
+  assert.equal(m20.ok, true, JSON.stringify(m20).slice(0, 300)); assert.equal(m20.datos.idiomas[0].textos.titulo, 'Mi título'); assert.deepEqual(Object.keys(m20.datos.fotos), m20.datos.miniaturas);
+  assert.equal((await orden('publicar', datos(p20, { derechos: false }))).ok, false); assert.match((await orden('publicar', datos(p20, { modo: 'fecha', cuando: Date.now() - 1000 }))).mensaje, /./);
+  for (const t of ['conectar', 'desconectar', 'carpeta', 'x']) assert.equal((await orden(t, { id: 'UC1' })).ok, false, 'eso solo se hace en el PC');
+  assert.equal(g.videos.length, antesDe, 'nada se sube sin confirmarlo');
+  const pub = { id: 'fija', tipo: 'publicar', datos: datos(p20, { modo: 'fecha', cuando: manana }) };
+  cola.push(pub); await con.vuelta(); cola.push(pub); await con.vuelta(); await con.vuelta();
+  const [id20] = respuestas.find((x) => x.id === 'fija').datos.ids; await hasta(id20, (x) => x.estado === 'lista');
+  assert.equal(g.videos.length, antesDe + 1, 'una orden repetida no sube dos veces');
+  assert.equal(Date.parse((await nubeDe(id20)).cuerpo.status.publishAt), manana); await con.vuelta();
+  assert.equal(estado.publicaciones.find((x: any) => x.id === id20).estado, 'lista'); assert.ok(estado.publicaciones.find((x: any) => x.id === id20).fecha);
+  assert.equal((await orden('fecha', { id: id20, modo: 'privado' })).ok, true); assert.equal((await nubeDe(id20)).cuerpo.status.publishAt, undefined);
+  // Nada secreto ni de este equipo sale hacia la web.
+  const todo = mandado.join('\n') + JSON.stringify(m20), llave = fs.existsSync(path.join(tmp, 'datos/publisher.llave')) ? fs.readFileSync(path.join(tmp, 'datos/publisher.llave'), 'utf8').trim() : '';
+  for (const x of [...g.vivos.keys(), JSON.stringify(tmp).slice(1, -1), tmp, tmp.replaceAll('\\', '/'), os.homedir(), JSON.parse(APP_FALSA).installed.client_secret, 'clave-de-la-web', llave].filter(Boolean)) assert.ok(!todo.includes(x), 'se escapó un dato');
+  // Umbra se cerró a mitad: no se repite y se dice.
+  db.prepare("INSERT INTO nube_publisher (orden) VALUES ('rota')").run();
+  new Conector({ url: 'http://127.0.0.1:1', clave: 'x' }); await con.vuelta(); assert.match(respuestas.find((x) => x.id === 'rota').mensaje, /se cerró/);
+  for (let i = 0; i < 400 && (con as any).conFotos; i++) await new Promise((r) => setTimeout(r, 50)); // acaba las miniaturas antes de borrar la carpeta
+  assert.equal((con as any).conFotos, false);
+  web.close();
+}
 await pedir('canales/UC2', { method: 'DELETE' });
 await pedir('canales/UC1', { method: 'DELETE' });
 assert.equal((await pedir('publicaciones')).d.publicaciones.length, 0);

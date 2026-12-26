@@ -7,9 +7,7 @@ import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
-import { Audios } from './paginas/Audios';
-import { Publicar } from './paginas/Publicar';
-import { Publisher } from './paginas/Publisher';
+import { RutaPublisher } from './paginas/RutaPublisher';
 import { Voces } from './paginas/Voces';
 
 function useRuta() {
@@ -69,7 +67,7 @@ export function App() {
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
-  else if (seccion === 'publisher') pagina = param === 'audios' && resto[0] ? <Audios key={ruta} id={resto[0]} /> : param === 'publicar' && resto.length >= 2 ? <Publicar key={ruta} proyecto={decodeURIComponent(resto[0])} formato={resto[1]} dia={resto[2]} canal={resto[3]} /> : <Publisher pestana={param} />;
+  else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;

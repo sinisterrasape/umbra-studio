@@ -4,6 +4,7 @@ import { avisar, avisosDe } from './avisos';
 import { archivosDe, borrarArchivo, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
 import { enviar } from './envio';
 import { exigirNodo } from './identidad';
+import { guardarFoto, sincronizar, type DePc } from './publisher';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Orden, type Solicitud } from './tipos';
 import { listaDe } from './usuarios';
 import { alDia, atendida, limpiarVersion } from './version';
@@ -25,7 +26,7 @@ interface Resultado { orden: number; ok: boolean; mensaje: string | null }
 
 nodo.post('/sync', async (c) => {
   const db = c.env.DB, t = ahora(), yo = c.get('correo');
-  const b = await c.req.json<{ huella: string; estados: Estado[]; resultados: Resultado[]; version?: unknown }>();
+  const b = await c.req.json<{ huella: string; estados: Estado[]; resultados: Resultado[]; version?: unknown; publisher?: DePc }>();
   const version = limpiarVersion(b.version);
   // Se mira antes de guardar: tras un fallo, la orden de reintentar se entrega y se da por recibida en la misma vuelta.
   const pedida = await db.prepare('SELECT actualizar FROM equipos WHERE correo = ?').bind(yo).first('actualizar');
@@ -50,6 +51,9 @@ nodo.post('/sync', async (c) => {
   // Se compara con lo que había antes de guardar: cada cambio avisa una sola vez.
   const avisos = await avisosDe(c.env, yo, b.estados ?? []);
   await db.batch(lote);
+  // Las versiones anteriores de Umbra no hablan de Publisher.
+  const pub = b.publisher ? await sincronizar(c.env, yo, b.publisher) : null;
+  if (pub) avisos.push(...pub.avisos);
   if (avisos.length) c.executionCtx.waitUntil(avisar(c.env, yo, avisos));
   // Lo que se pidió antes de que esta persona conectara su PC sale ahora.
   const espera = await db.prepare("SELECT * FROM solicitudes WHERE correo = ? AND estado = 'en_espera' ORDER BY creado LIMIT 10").bind(yo).all<Solicitud>();
@@ -60,7 +64,7 @@ nodo.post('/sync', async (c) => {
   const huella = await db.prepare('SELECT huella FROM equipos WHERE correo = ?').bind(yo).first('huella');
   // Solo el PC del dueño sabe que lo es y cuánta gente espera respuesta.
   const esperan = esDueno(c.env, yo) ? Number(await db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'").first('n')) : undefined;
-  return c.json({ esperan, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
+  return c.json({ esperan, publisher: pub?.salida, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
 });
 
 nodo.put('/catalogo', async (c) => {
@@ -70,6 +74,8 @@ nodo.put('/catalogo', async (c) => {
   await c.env.DB.prepare('UPDATE equipos SET catalogo = ?, huella = ? WHERE correo = ?').bind(texto, b.huella, c.get('correo')).run();
   return c.json({ ok: true });
 });
+
+nodo.put('/publisher/fotos', async (c) => { await guardarFoto(c.env, c.get('correo'), await c.req.json()); return c.json({ ok: true }); });
 
 /**
  * El dueño ve a las personas en el Umbra de su PC y contesta las solicitudes. Ese PC no pide código, así que quitar el
