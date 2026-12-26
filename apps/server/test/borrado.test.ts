@@ -1,5 +1,4 @@
 // Borrado completo de proyectos y protección de rutas: npx tsx test/borrado.test.ts
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -74,8 +73,8 @@ intento('id con separador', { id: `${otro.id}\\..\\..`, carpeta: path.join(base,
 const fuera = path.join(tmp, 'fuera');
 fs.mkdirSync(fuera);
 fs.writeFileSync(path.join(fuera, 'importante.txt'), 'no borrar');
-execFileSync('cmd.exe', ['/d', '/c', 'mklink', '/J', path.join(base, 'trampa'), fuera]);
-intento('unión de Windows que apunta fuera', { id: 'trampa', carpeta: path.join(base, 'trampa') });
+fs.symlinkSync(fuera, path.join(base, 'trampa'), 'junction'); // unión en Windows, enlace en Mac
+intento('unión o enlace que apunta fuera', { id: 'trampa', carpeta: path.join(base, 'trampa') });
 db.prepare("INSERT INTO proyectos (id, titulo, estilo, origen, tipo_origen, carpeta, creado) VALUES ('trampa', 't', 'demo', '', 'archivo', ?, '')").run(path.join(base, 'trampa'));
 const r3 = await pedir('/api/proyectos/trampa', { method: 'DELETE' });
 ok(`DELETE de la unión → ${r3.status} y el archivo de fuera sigue ahí`, r3.status === 400 && fs.existsSync(path.join(fuera, 'importante.txt')));
