@@ -170,7 +170,7 @@ PLATAFORMA/
 
 ## Fuera del MVP
 
-Ollama u otros modelos locales, Mac y Linux, varios usuarios en la misma PC, publicación automática en redes.
+Ollama u otros modelos locales, Mac y Linux, varios usuarios en la misma PC. (La publicación en YouTube ya no: ver «Publisher».)
 
 ## Estilo «Positive Music» (diseño aprobado 2026-12-20)
 
@@ -335,3 +335,43 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 - Con `.git` (el PC del dueño) no se descarga nada: si hay commits nuevos, el botón solo vuelve a abrir Umbra.
 - Botón en Ajustes de Umbra y en la Cuenta de la web o el celular. El dueño ve la versión de cada uno, sin poder cambiarla.
 - Las Umbra anteriores a la 1.1 no tienen botón: la primera vez se actualizan a mano.
+
+## Publisher: publicar en YouTube (diseño aprobado 2026-12-26)
+
+El paso que sigue a la creación: con el vídeo terminado, se elige canal y fecha, y Umbra lo sube y lo programa. Solo con la API oficial
+(YouTube Data API v3 + OAuth); nunca automatizando YouTube Studio. Desde el PC y el celular, para el dueño y sus conocidos. TikTok, después.
+
+**Decisiones del usuario**
+- Sección «Publisher» con **Por publicar, Calendario y Canales**; la cola y el historial van dentro. En español.
+- **Publicar:** todo en una página (canal, fecha, textos ya rellenos, miniatura, idiomas, declaraciones).
+- **Calendario:** mes (con los pendientes al lado para arrastrarlos) y semana con una fila por canal; un botón cambia de uno a otro.
+- **Miniatura:** un fotograma propuesto o una imagen del usuario.
+- **Fecha:** si se elige, `publishAt` va en la propia subida y el PC se puede apagar al terminarla. Si no, una hora después de que YouTube
+  termine de procesar, con el PC encendido hasta que quede programado. Siempre se sube en privado.
+- **Idiomas:** título y descripción (`localizations`) y subtítulos (`captions.insert`), automáticos. Los **audios**, a elegir en cada vídeo:
+  - *Un solo vídeo, con ayuda:* la API no tiene cómo añadir pistas de audio. Umbra abre el vídeo en YouTube Studio y la carpeta de audios; la
+    persona los añade y lo marca. El canal necesita las funciones avanzadas, y hay que quitar antes el doblaje automático de ese idioma.
+  - *Un vídeo por idioma:* Umbra une vídeo y audio con ffmpeg y sube cada uno al canal elegido, sin pasos a mano.
+
+**Permisos y privacidad**
+- Cada canal se conecta una vez, en el PC (OAuth de aplicación de escritorio, `127.0.0.1`, PKCE y `state`). Una conexión = un canal: en la misma cuenta
+  de Google puede haber varios. El celular solo manda órdenes; el PC las ejecuta cuando está encendido.
+- El permiso se guarda **cifrado en el PC de cada persona** (DPAPI en Windows, Llavero en Mac). Nunca va a la web, al navegador, a los registros ni a una IA.
+- Alcance `youtube.force-ssl` (programar y subtítulos lo exigen). También permite borrar vídeos: Umbra no tendrá esa función.
+- Cada persona ve solo sus canales y publicaciones; el dueño de la web tampoco ve los de los demás.
+- Antes de subir se confirma: derechos, contenido para niños y contenido sintético. Al desconectar un canal se revoca y se borran sus datos.
+
+**Límites de Google (comprobados en su documentación el 2026-12-26)**
+- Por proyecto y entre todos: 100 subidas al día, y aparte 10.000 unidades: subtítulo 400, miniatura 50, cambio de fecha 50, consulta 1. Unos 25 subtítulos al
+  día en total: los que no quepan esperan en cola al día siguiente.
+- Sin verificar la aplicación: aviso al conectar y 100 personas en total. En modo «Testing» el permiso caduca a los 7 días: hay que pasarla a producción.
+- Desde el 2026-11-02 una aplicación sin verificar puede publicar en público. Hace falta una página pública de privacidad y condiciones con un contacto.
+
+**Pasos** (un commit por paso; parar antes de tocar Google, la web publicada o un canal real)
+1. ✔ Diseño de las pantallas.
+2. Proyecto de Google Cloud, con el usuario, y página de privacidad y condiciones.
+3. Canales: conectar varios, desconectar; Windows y Mac.
+4. Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts.
+5. Programación y calendario en el PC; repartir varios vídeos; los dos modos de audio.
+6. Celular, con avisos.
+7. Prueba real con un vídeo privado (con permiso) y versión nueva para todos.
