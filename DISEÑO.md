@@ -130,6 +130,17 @@ instrucciones breves de cada fase. La plataforma lo muestra solo en la galería 
 5. **Ajustes:** herramientas detectadas (`claude` con sesión iniciada, `node`, `ffmpeg`, `yt-dlp`, `python`, GPU),
    carpeta de proyectos y espacio libre.
 
+### Diseño visual (2026-12-26)
+
+Estilo Apple «Liquid Glass», elegido por el usuario pieza a pieza. Sustituye al de 8 bits.
+
+- **Dónde está:** `apps/web/src/estilos.css` (lo comparte la web; lo suyo, en `apps/nube/web/src/nube.css`) y `apps/publica/sitio/estilo.css`. Sin Tailwind ni librerías de componentes.
+- **Claro y oscuro:** `tema.ts` pone `data-tema` en `<html>`; automático o a elegir en Ajustes (web: Cuenta).
+- **Legibilidad (regla):** todo título, texto y control lleva color propio del tema, nunca heredado. Texto 4,5:1, también sobre las miniaturas.
+- **Navegación:** barra flotante abajo con píldora azul que se desliza. **Botones** de cristal: azul el principal, rojo el que borra. **Interruptores** que se pulsan o se arrastran: verde con ✓, gris con ×.
+- **Desenfoque** solo en la barra, los pies de tarjeta y las ventanas, para que vaya fluido. Las ventanas se dibujan en `body` (un padre con desenfoque las descolocaría).
+- **Letra** Inter, incluida en el proyecto. **Movimiento** elástico y corto; se apaga con «reducir movimiento».
+
 ## Arquitectura técnica
 
 - **Node + TypeScript** en todo: Remotion ya exige Node, así que no se añade un segundo entorno.

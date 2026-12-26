@@ -1,9 +1,10 @@
 {
-  "version": "1.2",
+  "version": "1.3",
   "fecha": "2026-12-26",
   "novedades": [
-    "Publisher: sube tus vídeos terminados a YouTube, o prográmalos, con títulos, descripción y subtítulos ya preparados.",
-    "Calendario de publicaciones y varios canales, también desde el celular, con avisos.",
-    "Publisher está en pruebas: por ahora solo funciona en los ordenadores y cuentas de Google que haya invitado el administrador."
+    "Umbra estrena diseño: cristal, luces y animaciones suaves, con letras más fáciles de leer.",
+    "Modo claro y oscuro: sigue el de tu equipo, o elígelo en Ajustes (en la web, en Cuenta).",
+    "Los apartados están ahora en una barra flotante, abajo, también en el celular.",
+    "Logo y sonidos nuevos. Los sonidos se apagan en Ajustes."
   ]
 }
