@@ -1,8 +1,8 @@
 {
-  "version": "1.4",
+  "version": "1.5",
   "fecha": "2026-12-26",
   "novedades": [
-    "Publisher ya es para todos: cada persona conecta sus propios canales de YouTube, sin pedir permiso a nadie.",
-    "Umbra se prepara sola para YouTube en cuanto tu ordenador está conectado a la web."
+    "Publisher: ahora puedes subir un vídeo en oculto y ponerle la fecha después, cuando quieras.",
+    "En oculto solo lo ve quien tenga el enlace. Al ponerle fecha queda en privado hasta ese día."
   ]
 }
