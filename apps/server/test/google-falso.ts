@@ -2,18 +2,19 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 
-export interface VideoFalso { id: string; canal: string; cuerpo: any; partes: string; bytes: Buffer; consultas: number; miniatura: Buffer | null; subtitulos: Record<string, string> }
+export interface VideoFalso { id: string; canal: string; cuerpo: any; partes: string; bytes: Buffer; consultas: number; publicado?: string; miniatura: Buffer | null; subtitulos: Record<string, string> }
 interface Sesion { canal: string; cuerpo: any; partes: string; tam: number; bytes: Buffer; video: VideoFalso | null }
 
 export async function googleFalso() {
   const g = {
     url: '', canal: { id: 'UC1', titulo: 'Curiosidades', usuario: '@curiosidades' } as { id: string; titulo: string; usuario: string } | null,
     negar: false, sinCasilla: false, vivos: new Map<string, NonNullable<typeof g.canal>>(), revocados: [] as string[], renovados: 0,
-    videos: [] as VideoFalso[], trozos: [] as string[], sesiones: new Map<string, Sesion>(), subtitulosPedidos: 0,
+    videos: [] as VideoFalso[], trozos: [] as string[], sesiones: new Map<string, Sesion>(), subtitulosPedidos: 0, cambios: 0,
     /** Decide si una petición falla: devuelve el código de error, 'cortar' (sin respuesta) o 'cortar-despues' (se atiende, pero la respuesta se pierde). */
     fallo: (_ruta: string, _metodo: string, _rango: string): [number, string] | 'cortar' | 'cortar-despues' | null => null,
     procesado: (_v: VideoFalso): any => ({ status: { uploadStatus: 'processed' }, processingDetails: { processingStatus: 'succeeded' } }),
   };
+  let serie = 0;
   const codigos = new Map<string, { reto: string; vuelta: string; canal: typeof g.canal }>(), pases = new Map<string, string>();
   const srv = http.createServer((q, r) => {
     const trozos: Buffer[] = [];
@@ -72,12 +73,21 @@ export async function googleFalso() {
         if (m && !s.video) {
           if (Number(m[1]) !== s.bytes.length || Number(m[2]) - Number(m[1]) + 1 !== crudo.length || Number(m[3]) !== s.tam || (crudo.length % 262_144 && Number(m[2]) !== s.tam - 1)) return di({ error: 'trozo malo' }, 400);
           s.bytes = Buffer.concat([s.bytes, crudo]);
-          if (s.bytes.length === s.tam) g.videos.push(s.video = { id: `v${g.videos.length + 1}`, canal: s.canal, cuerpo: s.cuerpo, partes: s.partes, bytes: s.bytes, consultas: 0, miniatura: null, subtitulos: {} });
+          if (s.bytes.length === s.tam) g.videos.push(s.video = { id: `v${++serie}`, canal: s.canal, cuerpo: s.cuerpo, partes: s.partes, bytes: s.bytes, consultas: 0, miniatura: null, subtitulos: {} });
         }
         if (s.video) return di({ id: s.video.id }, 201);
         return di({}, 308, s.bytes.length ? { range: `bytes=0-${s.bytes.length - 1}` } : {});
       }
-      if (u.pathname === '/youtube/v3/videos') { if (video) video.consultas++; return di({ items: video ? [g.procesado(video)] : [] }); }
+      if (u.pathname === '/youtube/v3/videos' && q.method === 'PUT') {
+        const { id, status } = JSON.parse(cuerpo), v = g.videos.find((x) => x.id === id && x.canal === canal);
+        if (!v) return di({ error: { errors: [{ reason: 'videoNotFound' }] } }, 404);
+        v.cuerpo.status = status; g.cambios++; // como el de verdad: lo que no se manda, se pierde
+        return di({});
+      }
+      if (u.pathname === '/youtube/v3/videos') {
+        const ids = u.searchParams.get('id')!.split(','), vs = g.videos.filter((v) => v.canal === canal && ids.includes(v.id));
+        return di({ items: vs.map((v) => { v.consultas++; const x = g.procesado(v); return { id: v.id, snippet: { publishedAt: v.publicado }, ...x, status: { ...v.cuerpo.status, ...x.status } }; }) });
+      }
       if (u.pathname === '/upload/youtube/v3/thumbnails/set' && video) { video.miniatura = crudo; return di({}); }
       if (u.pathname === '/upload/youtube/v3/captions') {
         g.subtitulosPedidos++;

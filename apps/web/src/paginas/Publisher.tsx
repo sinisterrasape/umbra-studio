@@ -1,25 +1,27 @@
-// Publisher: vídeos por publicar con sus subidas, y canales de YouTube conectados en este PC.
+// Publisher: vídeos por publicar con sus subidas, calendario y canales de YouTube conectados en este PC.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { sonar } from '../sonido';
+import { Calendario } from '../componentes/Calendario';
 import { PorPublicar } from '../componentes/PorPublicar';
 
-export interface Canal { id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
+export interface Canal { programados: number; id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
 export const COLORES = ['#22e6ff', '#ff8fc7', '#b79bff', '#ffd23f', '#4dff8a', '#ff9d4d', '#8fb8ff', '#e6e6e6'];
 
 function Conectar({ texto }: { texto: string }) {
   return <a className="boton" href="/api/publisher/conectar" target="_blank" rel="noreferrer">{texto}</a>;
 }
 
-export function Publisher({ canales }: { canales: boolean }) {
+const PESTANAS = { '': ['Por publicar', PorPublicar], calendario: ['Calendario', Calendario], canales: ['Canales', Canales] } as const;
+export function Publisher({ pestana }: { pestana?: string }) {
+  const actual = pestana && pestana in PESTANAS ? pestana as keyof typeof PESTANAS : '', Pagina = PESTANAS[actual][1];
   return (
     <>
       <h1>Publisher</h1>
       <nav className="pestanas" aria-label="Publisher">
-        <a href="#/publisher" aria-current={canales ? undefined : 'page'}>Por publicar</a>
-        <a href="#/publisher/canales" aria-current={canales ? 'page' : undefined}>Canales</a>
+        {Object.entries(PESTANAS).map(([k, [nombre]]) => <a key={k} href={`#/publisher${k && `/${k}`}`} aria-current={k === actual ? 'page' : undefined}>{nombre}</a>)}
       </nav>
-      {canales ? <Canales /> : <PorPublicar />}
+      <Pagina />
     </>
   );
 }
@@ -54,7 +56,7 @@ function Canales() {
               {canales.map((c) => (
                 <li key={c.id}>
                   <div><b><i className="canal-color" style={{ background: COLORES[c.color % COLORES.length] }} />{c.nombre}</b>{c.usuario && <span className="suave">{c.usuario}</span>}</div>
-                  <div>{c.estado === 'conectado' ? <span className="pc-on">✔ Conectado</span> : <><span className="aviso">Hay que volver a conectarlo</span><span className="suave">Si no, se quita de aquí a los 7 días.</span></>}</div>
+                  <div>{c.estado === 'conectado' ? <><span className="pc-on">✔ Conectado</span><span className="suave">{c.programados === 1 ? '1 vídeo programado' : `${c.programados} vídeos programados`}</span></> : <><span className="aviso">Hay que volver a conectarlo</span><span className="suave">Si no, se quita de aquí a los 7 días.</span></>}</div>
                   <div className="acciones">
                     {c.estado === 'caducado' && <Conectar texto="Conectar" />}
                     <button className="secundario" onClick={() => { setAviso(''); setQuitar(c); }}>Desconectar</button>
@@ -97,7 +99,7 @@ function DialogoQuitar({ canal, onCerrar, onListo }: { canal: Canal; onCerrar: (
       <div className="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="quitar-canal" onClick={(e) => e.stopPropagation()}>
         <h2 id="quitar-canal">¿Desconectar este canal?</h2>
         <p><b>{canal.nombre}</b></p>
-        <p>Umbra retira el permiso en Google y borra lo que guarda de este canal, también sus subidas pendientes. El canal y sus vídeos en YouTube no cambian.</p>
+        <p>Umbra retira el permiso en Google y borra lo que guarda de este canal, también sus subidas pendientes. El canal y sus vídeos en YouTube no cambian: los que ya tengan fecha se publicarán ese día.</p>
         <p className="suave">Si tienes más canales de la misma cuenta de Google, puede que haya que volver a conectarlos.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="acciones">

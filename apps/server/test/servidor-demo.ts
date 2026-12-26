@@ -53,6 +53,9 @@ enlazar(path.join(dir, '../../../datos/skills'), path.join(tmp, 'datos/skills'))
 fs.copyFileSync(path.join(reales, 'grupos.json'), path.join(galeria, 'grupos.json'));
 // Publisher contra un Google simulado.
 const { g } = await googleFalso();
+// Cada conexión da un canal distinto.
+const suyos = [['UC1', 'Curiosidades', '@curiosidades'], ['UC2', 'Curiosities EN', '@curiositiesen'], ['UC3', 'Mitos 3D', '@mitos3d']];
+Object.defineProperty(g, 'canal', { get: () => { const [id, titulo, usuario] = suyos[g.vivos.size % 3]; return { id, titulo, usuario }; } });
 fs.writeFileSync(path.join(tmp, 'datos/youtube-app.json'), APP_FALSA);
 Object.assign(process.env, {
   UMBRA_GOOGLE: g.url,

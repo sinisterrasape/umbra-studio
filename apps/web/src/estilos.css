@@ -360,6 +360,27 @@ button.mini:active:not(:disabled), button.op:active:not(:disabled) { top: 0; box
 .subidas .foto { width: 128px; height: 72px; object-fit: cover; border: 2px solid var(--borde); background: #11151c; }
 .subidas .acciones { margin: 0; justify-content: flex-end; }
 .subidas p { margin: 2px 0; overflow-wrap: anywhere; }
+input.fecha { width: auto; max-width: 100%; color-scheme: dark; }
+.ops select, .aparte select { width: auto; max-width: 100%; }
+.aparte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 12px 0; border-top: 2px dashed #1c212c; }
+.aparte b { min-width: 110px; } .aparte details { flex-basis: 100%; } .aparte summary { cursor: pointer; color: var(--acento); font: 20px var(--pantalla); text-transform: none; text-shadow: none; }
+.dialogo { max-height: calc(100dvh - 32px); overflow-y: auto; }
+.dialogo.sereno { border-color: var(--acento); } .dialogo.sereno h2 { color: var(--acento); text-shadow: none; overflow-wrap: anywhere; } .dialogo.ancho { max-width: 720px; }
+.lista { display: grid; gap: 8px; margin: 10px 0; } .lista button.op { text-align: left; }
+.mandos { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0; } .mandos h2 { margin: 0; } .mandos .ops { margin-left: auto; }
+.cal { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.mes { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.semana { display: grid; grid-template-columns: 130px repeat(7, minmax(0, 1fr)); gap: 3px; margin: 12px 0 20px; }
+.cab { color: var(--suave); padding: 4px; } .quien { display: flex; align-items: center; overflow-wrap: anywhere; }
+.dia { position: relative; display: flex; flex-direction: column; gap: 4px; background: var(--panel2); min-height: 118px; min-width: 0; padding: 4px; border: 2px solid transparent; }
+.dia i { font-style: normal; color: var(--suave); } .dia.fuera { opacity: .45; } .dia.pasado { background: #06080b; } .dia.hoy { border-color: var(--acento-osc); } .dia.sobre { border-color: var(--acento); }
+button.mas { margin: auto 0 0; background: transparent; color: var(--suave); box-shadow: none; border: 0; padding: 4px; font-size: 18px; } button.mas:hover, button.mas:focus-visible { color: var(--acento); } button.mas:active:not(:disabled) { top: 0; box-shadow: none; }
+button.ev { display: block; width: 100%; background: #111823; color: var(--texto); border: 0; border-left: 4px solid; box-shadow: none; padding: 4px; text-align: left; text-transform: none; font-family: var(--pantalla); font-size: 17px; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; }
+button.ev img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; margin-bottom: 4px; } button.ev span { display: block; } button.ev .nombre { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } button.ev:active:not(:disabled) { top: 0; box-shadow: none; }
+.bj { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 8px; border: 2px solid var(--borde); cursor: grab; font-family: var(--pantalla); font-size: 18px; color: var(--texto); text-transform: none; }
+.bj input { width: auto; margin-top: 4px; } .bj small { display: block; color: var(--suave); }
+.bandeja.ancha .lista { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+@media (max-width: 900px) { .cal { grid-template-columns: minmax(0, 1fr); } .mes { grid-template-columns: repeat(7, 104px); } .semana { grid-template-columns: 104px repeat(7, 104px); } }
 @media (max-width: 900px) { .publicar { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .subidas li { grid-template-columns: 1fr; } .subidas .acciones { justify-content: flex-start; } }
 .canal-color { display: inline-block; width: 12px; height: 12px; margin-right: 8px; }

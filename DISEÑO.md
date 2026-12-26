@@ -376,6 +376,9 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 4. ✔ Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts (falta la prueba real). Miniatura y subtítulos van cuando
    YouTube termina de procesar (los Shorts lo exigen): **para eso el PC debe seguir encendido** aunque el vídeo ya lleve su fecha. Los textos salen de la entrega
    (tres formatos, ver `material.ts`), con los créditos de música. Si no se sabe si el último trozo llegó, pregunta en vez de repetir.
-5. Programación y calendario en el PC; repartir varios vídeos; los dos modos de audio.
+5. ✔ Programación y calendario en el PC; repartir varios vídeos; los dos modos de audio (falta la prueba real). Se elige siempre: fecha, cuanto antes o dejar
+   en privado. Si la fecha pasa antes de empezar a subir, no se publica: pide otra. La fecha no se cambia mientras sube, porque viaja al empezar. El estado de
+   cada vídeo se pone al día con YouTube al abrir y cada 6 horas (cumple los 30 días de la página de privacidad). Un vídeo por idioma no repite sus textos
+   como traducción en el original; la imagen es la misma, con las letras del idioma original.
 6. Celular, con avisos.
 7. Prueba real con un vídeo privado (con permiso) y versión nueva para todos.

@@ -17,7 +17,7 @@ Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLAT
 const { crearApp } = await import('../src/api/app.js');
 const { db } = await import('../src/db.js');
 const { leerTextos, material } = await import('../src/publisher/material.js');
-const { iniciarSubidas, mananaEnGoogle, largoEtiquetas } = await import('../src/publisher/subida.js');
+const { iniciarSubidas, mananaEnGoogle, largoEtiquetas, sincronizar, carpetaAudios } = await import('../src/publisher/subida.js');
 const { borrarProyecto } = await import('../src/proyectos/borrado.js');
 const app = crearApp();
 const pedir = async (r: string, init?: RequestInit) => { const x = await app.request(`/api/publisher/${r}`, init); return { codigo: x.status, d: await x.json().catch(() => null) as any }; };
@@ -46,8 +46,8 @@ function proyecto(zip: Record<string, string> = ZIP) {
   db.prepare("INSERT INTO fases (proyecto_id, nombre, orden, estado) VALUES (?, 'entrega', 1, 'hecha')").run(id);
   return id;
 }
-const datos = (p: string, x = {}) => ({ proyecto: p, formato: 'largo', canal: 'UC1', titulo: 'Mi título', descripcion: 'Una descripción', etiquetas: ['uno', 'dos palabras'], miniatura: 'f2', ninos: false, sintetico: true, derechos: true, ...x });
-const subir = async (x: any) => { const r = await pedir('publicaciones', json(x)); assert.equal(r.codigo, 200, JSON.stringify(r.d)); return r.d.id as string; };
+const datos = (p: string, x = {}) => ({ proyecto: p, formato: 'largo', canal: 'UC1', titulo: 'Mi título', descripcion: 'Una descripción', etiquetas: ['uno', 'dos palabras'], miniatura: 'f2', ninos: false, sintetico: true, derechos: true, modo: 'privado', ...x });
+const subir = async (x: any) => { const r = await pedir('publicaciones', json(x)); assert.equal(r.codigo, 200, JSON.stringify(r.d)); return r.d.ids[0] as string; };
 
 // ---- Los tres formatos de metadatos
 assert.deepEqual(leerTextos('=== TITLE / TÍTULO ===\nA contra B\n\n=== ALTERNATIVE TITLES (A/B TEST) ===\nOtro\n\n=== DESCRIPTION / DESCRIPCIÓN ===\nGancho\n\nFin\n\n=== TAGS (25, por relevancia) ===\nx, y z\n\n=== AUDIO ===\nVoz: x\n'), { titulo: 'A contra B', descripcion: 'Gancho\n\nFin', etiquetas: ['x', 'y z'] });
@@ -55,7 +55,7 @@ for (const cab of ['# Título\nLluvia\n', '# Lluvia\n', '## Título\nLluvia\n'])
 const viejo = await material(proyecto({ '01_MASTER_VIDEO/subtitulos_master.srt': 'm', '02_IDIOMAS/02_Espanol/subtitulos_es.srt': 'largo es', '02_IDIOMAS/01_Ingles/subtitulos_short_en.srt': 'short en', '03_SHORTS/subtitulos_short_es.srt': 'short es',
   '02_IDIOMAS/02_Espanol/metadatos_es.txt': '=== TITLE / TÍTULO ===\nLargo\n\n=== DESCRIPTION / DESCRIPCIÓN ===\nD\n\n=== TAGS (25, por relevancia) ===\nx\n', '03_SHORTS/metadatos_shorts.txt': 'METADATOS DE SHORTS\n\n===== ES · 02_Espanol =====\nTítulo: Corto\nDescripción:\nDC\n\n#s\nComentario fijado: p\n\n===== EN · 01_Ingles =====\nTítulo: Tiny\nDescripción:\nDE\n\n#s\nComentario fijado: p\n' }), 'short');
 assert.equal(viejo.vertical, true);
-assert.deepEqual(viejo.idiomas, [{ codigo: 'es', nombre: 'Español', textos: { titulo: 'Corto', descripcion: 'DC\n\n#s', etiquetas: ['x'] }, srt: 'short es' }, { codigo: 'en', nombre: 'Inglés', textos: { titulo: 'Tiny', descripcion: 'DE\n\n#s', etiquetas: [] }, srt: 'short en' }]);
+assert.deepEqual(viejo.idiomas, [{ codigo: 'es', nombre: 'Español', textos: { titulo: 'Corto', descripcion: 'DC\n\n#s', etiquetas: ['x'] }, srt: 'short es', audio: null, video: null }, { codigo: 'en', nombre: 'Inglés', textos: { titulo: 'Tiny', descripcion: 'DE\n\n#s', etiquetas: [] }, srt: 'short en', audio: null, video: null }]);
 
 // ---- Lo que se rechaza antes de subir nada
 await conectar();
@@ -63,7 +63,7 @@ const p1 = proyecto();
 const mat = (await pedir(`material/${p1}/largo`)).d;
 assert.deepEqual([mat.miniaturas, mat.idiomas.map((i: any) => [i.codigo, i.srt])], [['f1', 'f2', 'f3'], [['es', true], ['en', true]]]);
 assert.match(mat.idiomas[0].textos.descripcion, /Kevin MacLeod/, 'los créditos de música van en la descripción');
-for (const [x, m] of [[{ derechos: false }, /derechos/], [{ ninos: null }, /preguntas/], [{ titulo: 'x'.repeat(101) }, /100/], [{ titulo: 'a<b' }, /signos/], [{ etiquetas: ['x'.repeat(501)] }, /500/], [{ canal: 'UC9' }, /canal/], [{ miniatura: 'f9' }, /miniatura/], [{ proyecto: 'nada' }, /terminado/]] as const) {
+for (const [x, m] of [[{ derechos: false }, /derechos/], [{ ninos: null }, /preguntas/], [{ titulo: 'x'.repeat(101) }, /100/], [{ titulo: 'a<b' }, /signos/], [{ etiquetas: ['x'.repeat(501)] }, /500/], [{ canal: 'UC9' }, /canal/], [{ miniatura: 'f9' }, /miniatura/], [{ proyecto: 'nada' }, /terminado/], [{ modo: undefined }, /cuándo/], [{ modo: 'fecha' }, /día/], [{ modo: 'fecha', cuando: Date.now() }, /10 minutos/], [{ doblajes: [{ idioma: 'en', canal: 'UC1', titulo: 'x', descripcion: '' }] }, /no tiene audio/]] as const) {
   const r = await pedir('publicaciones', json(datos(p1, x)));
   assert.equal(r.codigo, 400); assert.match(r.d.error, m);
 }
@@ -74,7 +74,7 @@ assert.equal((await pedir(`material/${p1}/largo/miniatura`, { method: 'PUT', hea
 // ---- Subida normal: por trozos, en privado, con todo; pulsar dos veces no duplica
 const [a, b] = await Promise.all([pedir('publicaciones', json(datos(p1))), pedir('publicaciones', json(datos(p1)))]);
 assert.deepEqual([a.codigo, b.codigo].sort(), [200, 400]);
-const id1 = (a.d.id ?? b.d.id) as string;
+const id1 = (a.d.ids ?? b.d.ids)[0] as string;
 const s1 = await hasta(id1, (x) => x.estado === 'lista');
 const v1 = g.videos[0];
 assert.ok(v1.bytes.equals(fs.readFileSync(base.largo)), 'el vídeo llega entero');
@@ -177,9 +177,95 @@ assert.equal((await pedir('publicaciones')).d.listos.find((x: any) => x.proyecto
 await hasta(await subir(datos(p10)), (x) => x.estado === 'lista');
 await borrarProyecto(p10);
 assert.equal(fs.readdirSync(path.join(tmp, 'datos/publisher/miniaturas')).some((x) => x.startsWith(`${p10}-`)), false);
+
+// ---- Con fecha: viaja en la propia subida. Cambiarla después conserva lo demás; quitarla lo deja en privado
+const HORA = 3_600_000, manana = Math.floor(Date.now() / 1000) * 1000 + 24 * HORA;
+const fechar = (id: string, x: unknown) => pedir(`publicaciones/${id}/fecha`, json(x, 'PUT'));
+const nubeDe = async (id: string) => g.videos.find((v) => v.id === (db.prepare('SELECT video FROM publicaciones WHERE id = ?').get(id) as any).video)!;
+const p11 = proyecto(), id11 = await subir(datos(p11, { modo: 'fecha', cuando: manana }));
+await hasta(id11, (x) => x.estado === 'lista');
+const v11 = await nubeDe(id11);
+assert.deepEqual([v11.cuerpo.status.privacyStatus, Date.parse(v11.cuerpo.status.publishAt), g.cambios], ['private', manana, 0]);
+v11.cuerpo.status.embeddable = false;
+assert.equal((await fechar(id11, { modo: 'fecha', cuando: manana + HORA })).codigo, 200);
+assert.deepEqual(v11.cuerpo.status, { privacyStatus: 'private', publishAt: new Date(manana + HORA).toISOString(), selfDeclaredMadeForKids: false, containsSyntheticMedia: true, embeddable: false });
+assert.match((await fechar(id11, { modo: 'fecha', cuando: Date.now() })).d.error, /10 minutos/);
+assert.equal((await fechar(id11, { modo: 'privado' })).codigo, 200);
+assert.equal(v11.cuerpo.status.publishAt, undefined); assert.equal((await una(id11)).cuando, null);
+await fechar(id11, { modo: 'pronto' });
+assert.ok(Math.abs((await una(id11)).cuando - Date.now() - HORA) < 5000);
+
+// ---- Al mirar YouTube: otra fecha puesta en Studio, publicado y borrado
+v11.cuerpo.status.publishAt = new Date(manana).toISOString(); await sincronizar(0);
+assert.equal((await una(id11)).cuando, manana);
+v11.cuerpo.status = { privacyStatus: 'public' }; v11.publicado = '2026-12-26T10:00:00Z'; await sincronizar(0);
+assert.deepEqual([(await una(id11)).privacidad, (await una(id11)).cuando], ['public', Date.parse(v11.publicado)]);
+assert.match((await fechar(id11, { modo: 'privado' })).d.error, /ya está publicado/);
+g.videos.splice(g.videos.indexOf(v11), 1); await sincronizar(0);
+assert.equal((await una(id11)).privacidad, 'borrado');
+
+// ---- «Cuanto antes»: una hora después de procesarse, aunque los subtítulos esperen a mañana
+g.fallo = (r) => (r.endsWith('/captions') ? [403, 'quotaExceeded'] : null);
+const id12 = await subir(datos(proyecto(), { modo: 'pronto' }));
+await hasta(id12, (x) => /mañana/.test(x.mensaje ?? ''));
+assert.ok(Math.abs(Date.parse((await nubeDe(id12)).cuerpo.status.publishAt) - Date.now() - HORA) < 10_000);
+g.fallo = () => null;
+
+// ---- La fecha pasó con el PC apagado: no se publica a deshora; al elegir otra, sigue. Mientras sube no se cambia
+g.fallo = (_r, m) => (m === 'PUT' ? 'cortar' : null);
+const id13 = await subir(datos(proyecto(), { modo: 'fecha', cuando: manana }));
+await hasta(id13, (x) => x.mensaje);
+assert.match((await fechar(id13, { modo: 'privado' })).d.error, /subiendo/);
+db.prepare('UPDATE publicaciones SET cuando = ?, hasta = NULL WHERE id = ?').run(Date.now() - 1, id13);
+const antes13 = g.videos.length; g.fallo = () => null; iniciarSubidas();
+assert.match((await hasta(id13, (x) => x.estado === 'error')).mensaje, /Elige otra fecha/); assert.equal(g.videos.length, antes13);
+await fechar(id13, { modo: 'fecha', cuando: manana });
+await hasta(id13, (x) => x.estado === 'lista'); assert.equal(Date.parse((await nubeDe(id13)).cuerpo.status.publishAt), manana);
+
+// ---- Audios. Dos canales; la entrega lleva inglés (audio) y portugués (vídeo entero, como los estilos sin narrador)
+const wav = path.join(tmp, 'en.wav'), m4a = path.join(tmp, 'en.m4a'), ptv = path.join(tmp, 'pt.mp4');
+for (const [f, hz] of [[wav, 440], [m4a, 550]] as const) assert.equal(spawnSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=${hz}:duration=2`, f]).status, 0);
+ff('320x180', ptv);
+const doblado = (audio: [string, string]) => {
+  const p = proyecto(), z = path.join(tmp, 'proyectos', p, 'trabajo/out/Entrega_Final.zip');
+  const r = spawnSync(py, ['-c', 'import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],"a",zipfile.ZIP_DEFLATED)\na=sys.argv[2:]\nfor k in range(0,len(a),2): z.write(a[k],a[k+1])\nz.close()', z, audio[0], audio[1], ptv, '04_Portugues/video.mp4']);
+  assert.equal(r.status, 0, String(r.stderr)); return p;
+};
+const pistas = (b: Buffer) => { const f = path.join(tmp, 'mirar.mp4'); fs.writeFileSync(f, b); return JSON.parse(spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'stream=codec_type,codec_name:format=duration', '-of', 'json', f]).stdout.toString()); };
+
+// Un solo vídeo: los audios quedan en una carpeta, iguales que en la entrega, y se van marcando
+const p14 = doblado([wav, '01_Ingles/audio_en.wav']), mat14 = (await pedir(`material/${p14}/largo`)).d;
+assert.deepEqual(mat14.idiomas.map((i: any) => [i.codigo, i.audio, i.video]), [['es', false, false], ['en', true, false], ['pt', false, true]]);
+assert.ok(!JSON.stringify(mat14).includes(path.basename(tmp)), 'no se enseñan rutas del equipo');
+const id14 = await subir(datos(p14));
+const s14 = await hasta(id14, (x) => x.estado === 'lista');
+assert.deepEqual(s14.audios, [{ codigo: 'en', nombre: 'Inglés', archivo: 'ingles_audio.wav', hecho: false }]);
+const dir14 = await carpetaAudios(id14);
+assert.ok(fs.readFileSync(path.join(dir14, 'ingles_audio.wav')).equals(fs.readFileSync(wav)));
+assert.equal((await pedir(`publicaciones/${id14}/audios/fr`, json({ hecho: true }, 'PUT'))).codigo, 400);
+await pedir(`publicaciones/${id14}/audios/en`, json({ hecho: true }, 'PUT'));
+assert.equal((await una(id14)).audios[0].hecho, true); assert.equal(fs.existsSync(dir14), false);
+
+// Un vídeo por idioma: misma imagen, otro audio, su canal, su fecha y solo sus textos
+g.canal = { id: 'UC2', titulo: 'Curiosities', usuario: '@en' }; await conectar();
+const p15 = doblado([m4a, '01_Ingles/video_audio.m4a']), t = { titulo: 'My title', descripcion: 'D' };
+const mal = await pedir('publicaciones', json(datos(p15, { doblajes: [{ idioma: 'en', canal: 'UC2', ...t }, { idioma: 'pt', canal: 'UC9', ...t }] })));
+assert.equal(mal.codigo, 400); assert.ok(!(await pedir('publicaciones')).d.publicaciones.some((x: any) => x.proyecto === p15), 'o todos o ninguno');
+const r15 = await pedir('publicaciones', json(datos(p15, { modo: 'fecha', cuando: manana, doblajes: [{ idioma: 'en', canal: 'UC2', cuando: manana + HORA, ...t }, { idioma: 'pt', canal: 'UC1', ...t }] })));
+assert.equal(r15.codigo, 200, JSON.stringify(r15.d)); assert.equal(r15.d.ids.length, 3);
+for (const id of r15.d.ids) await hasta(id, (x) => x.estado === 'lista');
+const [ves, ven, vpt] = await Promise.all(r15.d.ids.map(nubeDe));
+assert.equal(ves.cuerpo.localizations, undefined, 'lo que va en su propio vídeo no se repite como traducción');
+assert.deepEqual([ven.canal, ven.cuerpo.snippet.title, ven.cuerpo.snippet.defaultAudioLanguage, Date.parse(ven.cuerpo.status.publishAt)], ['UC2', 'My title', 'en', manana + HORA]);
+assert.deepEqual(ven.subtitulos, { en: ZIP['01_Ingles/video.srt'] });
+const x15 = pistas(ven.bytes);
+assert.deepEqual(x15.streams.map((s: any) => s.codec_name), ['h264', 'aac']); assert.ok(Math.abs(Number(x15.format.duration) - 2) < 0.1);
+assert.deepEqual([vpt.canal, Date.parse(vpt.cuerpo.status.publishAt)], ['UC1', manana]); assert.ok(vpt.bytes.equals(fs.readFileSync(ptv)));
+assert.ok(!fs.readdirSync(path.join(tmp, 'datos/publisher')).some((x) => x.endsWith('.mp4')), 'los vídeos unidos se borran al subirlos');
+await pedir('canales/UC2', { method: 'DELETE' });
 await pedir('canales/UC1', { method: 'DELETE' });
 assert.equal((await pedir('publicaciones')).d.publicaciones.length, 0);
-assert.deepEqual(fs.readdirSync(path.join(tmp, 'datos/publisher')), ['miniaturas']);
+assert.deepEqual(fs.readdirSync(path.join(tmp, 'datos/publisher')).filter((x) => x !== 'audios'), ['miniaturas']);
 assert.ok(g.videos.every((v) => v.cuerpo.status.privacyStatus === 'private'));
 
 cerrar();

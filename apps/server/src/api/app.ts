@@ -23,6 +23,7 @@ import { INSTALAR, instalado } from '../voces/motor.js';
 import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
+import { abrirCarpeta } from '../util.js';
 import { guardarMiniatura, material, miniatura, miniaturas } from '../publisher/material.js';
 
 const MIME: Record<string, string> = {
@@ -98,7 +99,7 @@ export function crearApp() {
   app.use('/api/publisher/*', soloUmbra);
 
   // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
-  app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales() }); });
+  app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales().map((x) => ({ ...x, programados: subida.programados(x.id) })) }); });
   app.get('/api/publisher/conectar', (c) => {
     try { return c.redirect(canales.empezar()); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
   });
@@ -112,8 +113,8 @@ export function crearApp() {
   // Publisher: lo que aporta cada vídeo terminado y las subidas.
   app.get('/api/publisher/material/:proyecto/:formato', async (c) => {
     try {
-      const { video, ...m } = await material(c.req.param('proyecto'), c.req.param('formato'));
-      return c.json({ ...m, idiomas: m.idiomas.map((i) => ({ ...i, srt: !!i.srt })), miniaturas: await miniaturas(c.req.param('proyecto'), { ...m, video }) });
+      const { video, zip: _, ...m } = await material(c.req.param('proyecto'), c.req.param('formato'));
+      return c.json({ ...m, idiomas: m.idiomas.map((i) => ({ ...i, srt: !!i.srt, audio: !!i.audio, video: !!i.video })), miniaturas: await miniaturas(c.req.param('proyecto'), { ...m, video, zip: null }) });
     } catch (e) { return c.json(error(e), 400); }
   });
   app.get('/api/publisher/material/:proyecto/:formato/video', async (c) => {
@@ -130,9 +131,18 @@ export function crearApp() {
       return c.json({ ok: true });
     } catch (e) { return c.json(error(e), 400); }
   });
-  app.get('/api/publisher/publicaciones', (c) => { subida.limpiar(); return c.json({ publicaciones: subida.publicaciones(), listos: subida.listos() }); });
+  app.get('/api/publisher/publicaciones', (c) => { subida.limpiar(); void subida.sincronizar(); return c.json({ publicaciones: subida.publicaciones(), listos: subida.listos() }); });
   app.post('/api/publisher/publicaciones', async (c) => {
-    try { return c.json({ id: await subida.publicar(await c.req.json()) }); } catch (e) { return c.json(error(e), 400); }
+    try { return c.json({ ids: await subida.publicar(await c.req.json()) }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/publisher/publicaciones/:id/fecha', async (c) => {
+    try { await subida.cambiar(c.req.param('id'), await c.req.json()); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/publisher/publicaciones/:id/audios/carpeta', async (c) => {
+    try { abrirCarpeta(await subida.carpetaAudios(c.req.param('id'))); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.put('/api/publisher/publicaciones/:id/audios/:idioma', async (c) => {
+    try { subida.marcarAudio(c.req.param('id'), c.req.param('idioma'), (await c.req.json()).hecho === true); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
   app.post('/api/publisher/publicaciones/:id/reintentar', (c) => {
     try { subida.reintentar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }

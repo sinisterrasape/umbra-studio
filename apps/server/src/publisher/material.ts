@@ -3,6 +3,7 @@
 // Stickman), «metadatos_<código>.txt» (100 vs 100 y Animatomía) o un único out/metadatos.txt en Markdown.
 import fs from 'node:fs';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import zlib from 'node:zlib';
 import { DATOS_DIR } from '../config.js';
 import { estilo } from '../estilos/cargador.js';
@@ -12,34 +13,48 @@ import { ejecutar } from '../util.js';
 
 export type Formato = 'largo' | 'short';
 export interface Textos { titulo: string; descripcion: string; etiquetas: string[] }
-export interface IdiomaMaterial { codigo: string; nombre: string; textos: Textos | null; srt: string | null }
+/** audio y video: el doblaje dentro del ZIP. Sin narrador no hay audio, sino un vídeo entero con sus textos traducidos. */
+export interface IdiomaMaterial { codigo: string; nombre: string; textos: Textos | null; srt: string | null; audio: string | null; video: string | null }
 export interface Material {
   formato: Formato; video: string; tam: number; fecha: number; segundos: number; vertical: boolean; hablado: boolean;
   /** El primero es el del vídeo. */
   idiomas: IdiomaMaterial[];
-  /** Hay audios doblados en la entrega. */
-  doblajes: boolean;
+  zip: string | null;
 }
 export const CARPETA = path.join(DATOS_DIR, 'publisher');
 
-/** Archivos de texto de un ZIP, por nombre. */
-export function textosDeZip(ruta: string): Map<string, string> {
-  const fd = fs.openSync(ruta, 'r');
-  const leer = (pos: number, n: number) => { const b = Buffer.alloc(n); return b.subarray(0, fs.readSync(fd, b, 0, n, pos)); };
-  try {
-    const tam = fs.fstatSync(fd).size, desde = Math.max(0, tam - 65_557), cola = leer(desde, tam - desde), fin = cola.lastIndexOf(Buffer.from('PK\x05\x06'));
-    if (fin < 0) throw new Error('La entrega (ZIP) está dañada');
-    const indice = leer(cola.readUInt32LE(fin + 16), cola.readUInt32LE(fin + 12)), r = new Map<string, string>();
-    for (let p = 0; p + 46 <= indice.length && indice.readUInt32LE(p) === 0x02014b50;) {
-      const largo = indice.readUInt16LE(p + 28), nombre = indice.toString('utf8', p + 46, p + 46 + largo).replaceAll('\\', '/');
-      if (/\.(txt|srt)$/i.test(nombre) && indice.readUInt32LE(p + 24) < 20_000_000) {
-        const pos = indice.readUInt32LE(p + 42), cab = leer(pos, 30), datos = leer(pos + 30 + cab.readUInt16LE(26) + cab.readUInt16LE(28), indice.readUInt32LE(p + 20));
-        r.set(nombre, (indice.readUInt16LE(p + 10) ? zlib.inflateRawSync(datos) : datos).toString('utf8').replace(/^\ufeff/, '').replace(/\r\n/g, '\n'));
-      }
-      p += 46 + largo + indice.readUInt16LE(p + 30) + indice.readUInt16LE(p + 32);
-    }
-    return r;
-  } finally { fs.closeSync(fd); }
+interface Entrada { nombre: string; pos: number; comprimido: number; tam: number; metodo: number }
+function leerDe(fd: number, pos: number, n: number) { const b = Buffer.alloc(n); return b.subarray(0, fs.readSync(fd, b, 0, n, pos)); }
+/** Índice de un ZIP (sin ZIP64: ninguna entrega llega a 4 GB por archivo). */
+function indiceZip(fd: number): Entrada[] {
+  const tam = fs.fstatSync(fd).size, desde = Math.max(0, tam - 65_557), cola = leerDe(fd, desde, tam - desde), fin = cola.lastIndexOf(Buffer.from('PK\x05\x06'));
+  if (fin < 0) throw new Error('La entrega (ZIP) está dañada');
+  const indice = leerDe(fd, cola.readUInt32LE(fin + 16), cola.readUInt32LE(fin + 12)), r: Entrada[] = [];
+  for (let p = 0; p + 46 <= indice.length && indice.readUInt32LE(p) === 0x02014b50;) {
+    const largo = indice.readUInt16LE(p + 28);
+    r.push({ nombre: indice.toString('utf8', p + 46, p + 46 + largo).replaceAll('\\', '/'), pos: indice.readUInt32LE(p + 42), comprimido: indice.readUInt32LE(p + 20), tam: indice.readUInt32LE(p + 24), metodo: indice.readUInt16LE(p + 10) });
+    p += 46 + largo + indice.readUInt16LE(p + 30) + indice.readUInt16LE(p + 32);
+  }
+  return r;
+}
+const inicioDatos = (fd: number, e: Entrada) => { const c = leerDe(fd, e.pos, 30); return e.pos + 30 + c.readUInt16LE(26) + c.readUInt16LE(28); };
+const conZip = <T,>(ruta: string, f: (fd: number) => T): T => { const fd = fs.openSync(ruta, 'r'); try { return f(fd); } finally { fs.closeSync(fd); } };
+
+/** Textos (.txt y .srt) de un ZIP, y nombres del resto. */
+export const leerZip = (ruta: string) => conZip(ruta, (fd) => {
+  const textos = new Map<string, string>(), otros: string[] = [];
+  for (const e of indiceZip(fd)) {
+    if (!/\.(txt|srt)$/i.test(e.nombre) || e.tam > 20_000_000) { otros.push(e.nombre); continue; }
+    const datos = leerDe(fd, inicioDatos(fd, e), e.comprimido);
+    textos.set(e.nombre, (e.metodo ? zlib.inflateRawSync(datos) : datos).toString('utf8').replace(/^\ufeff/, '').replace(/\r\n/g, '\n'));
+  }
+  return { textos, otros };
+});
+/** Saca un archivo del ZIP sin cargarlo en memoria. */
+export async function sacarDeZip(ruta: string, nombre: string, destino: string) {
+  const { e, desde } = conZip(ruta, (fd) => { const x = indiceZip(fd).find((y) => y.nombre === nombre); if (!x) throw new Error('El audio ya no está en la entrega'); return { e: x, desde: inicioDatos(fd, x) }; });
+  const origen = fs.createReadStream(ruta, { start: desde, end: desde + e.comprimido - 1 });
+  await (e.metodo ? pipeline(origen, zlib.createInflateRaw(), fs.createWriteStream(destino)) : pipeline(origen, fs.createWriteStream(destino)));
 }
 
 const lista = (s: string) => s.split(/[,\n]/).map((x) => x.replace(/^[\s*-]+/, '').trim()).filter(Boolean);
@@ -89,7 +104,7 @@ export async function material(id: string, formato: string): Promise<Material> {
   const s = medidas.streams?.[0];
   if (!s) throw new Error('No se pudo leer el vídeo final');
 
-  const textos = new Map<string, Textos>(), srt = new Map<string, string>();
+  const textos = new Map<string, Textos>(), srt = new Map<string, string>(), audios = new Map<string, string>(), videos = new Map<string, string>();
   const poner = (c: string, t: Textos | null) => { if (t && idioma(c)) textos.set(c, t); };
   const zip = motor.rutaSegura(p, 'out/Entrega_Final.zip'), suelto = motor.rutaSegura(p, 'out/metadatos.txt');
   // Sin narrador, el idioma de los textos es una opción del estilo.
@@ -98,8 +113,16 @@ export async function material(id: string, formato: string): Promise<Material> {
   if (zip) {
     const short = formato === 'short';
     let deShorts = new Map<string, Textos>();
-    for (const [nombre, txt] of textosDeZip(zip)) {
-      const base = path.posix.basename(nombre), carpeta = IDIOMAS.find((i) => i.carpeta === path.posix.basename(path.posix.dirname(nombre)))?.codigo;
+    const idiomaDe = (nombre: string) => IDIOMAS.find((i) => i.carpeta === path.posix.basename(path.posix.dirname(nombre)))?.codigo;
+    const { textos: txts, otros } = leerZip(zip);
+    for (const nombre of otros) {
+      const base = path.posix.basename(nombre), carpeta = idiomaDe(nombre);
+      const a = base.match(short ? /^audio_short_([a-z]{2})\.wav$/ : /^audio_([a-z]{2})\.wav$/)?.[1] ?? (base === (short ? 'short_audio.m4a' : 'video_audio.m4a') ? carpeta : undefined);
+      if (a && a !== principal && idioma(a)) audios.set(a, nombre);
+      if (carpeta && carpeta !== principal && base === (short ? 'short.mp4' : 'video.mp4')) videos.set(carpeta, nombre);
+    }
+    for (const [nombre, txt] of txts) {
+      const base = path.posix.basename(nombre), carpeta = idiomaDe(nombre);
       if (base === 'metadatos_shorts.txt') { deShorts = leerShorts(txt); continue; }
       const meta = base.match(/^metadatos_(\w+)\.txt$/)?.[1] ?? (base === 'metadatos.txt' ? carpeta : undefined);
       if (meta) poner(meta, leerTextos(txt));
@@ -108,11 +131,11 @@ export async function material(id: string, formato: string): Promise<Material> {
     }
     if (short) for (const [c, t] of deShorts) poner(c, { ...t, etiquetas: textos.get(c)?.etiquetas ?? [] });
   }
-  const st = fs.statSync(v.ruta), orden = [principal, ...IDIOMAS.map((i) => i.codigo).filter((c) => c !== principal && (textos.has(c) || srt.has(c)))];
+  const st = fs.statSync(v.ruta), orden = [principal, ...IDIOMAS.map((i) => i.codigo).filter((c) => c !== principal && (textos.has(c) || srt.has(c) || audios.has(c) || videos.has(c)))];
   return {
     formato: v.formato, video: v.ruta, tam: st.size, fecha: Math.floor(st.mtimeMs), segundos: Number(medidas.format?.duration ?? 0), vertical: s.height >= s.width, hablado,
-    idiomas: orden.map((c) => ({ codigo: c, nombre: idioma(c)?.nombre ?? c, textos: textos.get(c) ?? (c === principal ? { titulo: p.titulo, descripcion: '', etiquetas: [] } : null), srt: srt.get(c) ?? null })),
-    doblajes: Object.values(o.extras).some((x) => (formato === 'short' ? x.vertical : x.horizontal)),
+    idiomas: orden.map((c) => ({ codigo: c, nombre: idioma(c)?.nombre ?? c, textos: textos.get(c) ?? (c === principal ? { titulo: p.titulo, descripcion: '', etiquetas: [] } : null), srt: srt.get(c) ?? null, audio: audios.get(c) ?? null, video: videos.get(c) ?? null })),
+    zip,
   };
 }
 

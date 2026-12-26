@@ -22,4 +22,11 @@ export function ejecutar(cmd: string, args: string[], { entrada, ...opts }: Spaw
   });
 }
 
+/** Abre una carpeta en el explorador de archivos del equipo. */
+export function abrirCarpeta(dir: string) {
+  const p = spawn({ win32: 'explorer.exe', darwin: 'open' }[process.platform as string] ?? 'xdg-open', [dir], { detached: true, stdio: 'ignore' });
+  p.on('error', () => { /* sin explorador de archivos */ });
+  p.unref();
+}
+
 export const ahora = () => new Date().toISOString();
