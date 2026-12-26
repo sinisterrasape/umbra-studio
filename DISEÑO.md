@@ -358,7 +358,8 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 - **Calendario:** mes (con los pendientes al lado para arrastrarlos) y semana con una fila por canal; un botón cambia de uno a otro.
 - **Miniatura:** un fotograma propuesto o una imagen del usuario.
 - **Fecha:** si se elige, `publishAt` va en la propia subida y el PC se puede apagar al terminarla. Si no, una hora después de que YouTube
-  termine de procesar, con el PC encendido hasta que quede programado. Siempre se sube en privado.
+  termine de procesar, con el PC encendido hasta que quede programado. Se sube en privado, salvo «Subir en oculto» (2026-12-26): lo ve quien tenga el
+  enlace y la fecha se le pone después; al ponerla pasa a privado hasta ese día, porque YouTube solo programa vídeos privados.
 - **Idiomas:** título y descripción (`localizations`) y subtítulos (`captions.insert`), automáticos. Los **audios**, a elegir en cada vídeo:
   - *Un solo vídeo, con ayuda:* la API no tiene cómo añadir pistas de audio. Umbra abre el vídeo en YouTube Studio y la carpeta de audios; la
     persona los añade y lo marca. El canal necesita las funciones avanzadas, y hay que quitar antes el doblaje automático de ese idioma.

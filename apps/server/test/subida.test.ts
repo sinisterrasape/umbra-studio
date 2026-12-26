@@ -205,6 +205,24 @@ assert.match((await fechar(id11, { modo: 'privado' })).d.error, /ya está public
 g.videos.splice(g.videos.indexOf(v11), 1); await sincronizar(0);
 assert.equal((await una(id11)).privacidad, 'borrado');
 
+// ---- En oculto: sube así, sin fecha. Al ponérsela pasa a privado con la fecha en la misma petición y conserva lo demás; y vuelve
+const idO = await subir(datos(proyecto(), { modo: 'oculto', cuando: manana }));
+await hasta(idO, (x) => x.estado === 'lista');
+const vO = await nubeDe(idO), estO = () => [vO.cuerpo.status.privacyStatus, vO.cuerpo.status.publishAt];
+assert.deepEqual(estO(), ['unlisted', undefined]); assert.equal((await una(idO)).cuando, null);
+Object.assign(vO.cuerpo.status, { license: 'creativeCommon', embeddable: false }); let cambiosO = g.cambios;
+assert.equal((await fechar(idO, { modo: 'fecha', cuando: manana })).codigo, 200);
+assert.deepEqual(estO(), ['private', new Date(manana).toISOString()]); assert.equal(g.cambios, ++cambiosO);
+assert.deepEqual([vO.cuerpo.status.license, vO.cuerpo.status.embeddable, vO.cuerpo.status.containsSyntheticMedia], ['creativeCommon', false, true]);
+assert.deepEqual([(await una(idO)).modo, (await una(idO)).privacidad], ['fecha', 'private']);
+assert.equal((await fechar(idO, { modo: 'oculto' })).codigo, 200); assert.deepEqual(estO(), ['unlisted', undefined]);
+vO.cuerpo.status.privacyStatus = 'private'; await sincronizar(0); assert.equal((await una(idO)).modo, 'privado'); // cambiado en YouTube Studio
+vO.cuerpo.status.privacyStatus = 'unlisted'; await sincronizar(0); assert.deepEqual([(await una(idO)).modo, (await una(idO)).privacidad], ['oculto', 'unlisted']);
+g.fallo = (r, m) => (m === 'PUT' && r === '/youtube/v3/videos' ? [400, 'invalidPublishAt'] : null);
+assert.match((await fechar(idO, { modo: 'fecha', cuando: manana })).d.error, /nunca ha sido público/); assert.equal((await una(idO)).modo, 'oculto');
+g.fallo = () => null; vO.cuerpo.status.privacyStatus = 'public';
+assert.match((await fechar(idO, { modo: 'oculto' })).d.error, /ya está publicado/); assert.equal(vO.cuerpo.status.privacyStatus, 'public');
+
 // ---- «Cuanto antes»: una hora después de procesarse, aunque los subtítulos esperen a mañana
 g.fallo = (r) => (r.endsWith('/captions') ? [403, 'quotaExceeded'] : null);
 const id12 = await subir(datos(proyecto(), { modo: 'pronto' }));
@@ -320,7 +338,8 @@ await pedir('canales/UC2', { method: 'DELETE' });
 await pedir('canales/UC1', { method: 'DELETE' });
 assert.equal((await pedir('publicaciones')).d.publicaciones.length, 0);
 assert.deepEqual(fs.readdirSync(path.join(tmp, 'datos/publisher')).filter((x) => x !== 'audios'), ['miniaturas']);
-assert.ok(g.videos.every((v) => v.cuerpo.status.privacyStatus === 'private'));
+// Umbra no hace público nada por su cuenta (el de la prueba en oculto se cambió a mano)
+assert.ok(g.videos.every((v) => v === vO || v.cuerpo.status.privacyStatus === 'private'));
 
 cerrar();
 if (process.platform === 'darwin') spawnSync('security', ['delete-generic-password', '-s', 'Umbra Studio Publisher', '-a', fs.readFileSync(path.join(tmp, 'datos/publisher.llave'), 'utf8')]);

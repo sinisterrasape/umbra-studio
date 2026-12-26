@@ -6,6 +6,7 @@ const MODOS: [Modo, string, string][] = [
   ['fecha', 'Elegir fecha', 'Se sube en privado y YouTube lo publica solo ese día, a tu hora.'],
   ['pronto', 'Cuanto antes', `Se publica una hora después de que YouTube lo procese. Deja ${EN_PC ? 'este equipo' : 'tu ordenador'} encendido hasta que quede programado.`],
   ['privado', 'Dejar en privado', 'Solo lo ves tú. Puedes ponerle fecha después.'],
+  ['oculto', 'Subir en oculto', 'Solo lo ve quien tenga el enlace. Cuando quieras, le pones fecha aquí: hasta ese día queda en privado y el enlace deja de funcionar.'],
 ];
 export const CampoFecha = ({ valor, onValor, nombre }: { valor: number | null; onValor: (t: number | null) => void; nombre: string }) => (
   <input type="datetime-local" className="fecha" aria-label={nombre} value={valor ? campo(valor) : ''} min={campo(Date.now())} onChange={(e) => { const t = new Date(e.target.value).getTime(); onValor(Number.isFinite(t) ? t : null); }} />

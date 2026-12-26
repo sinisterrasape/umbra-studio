@@ -1,5 +1,5 @@
 // Fechas de publicación, siempre en la hora de este equipo.
-export type Modo = 'privado' | 'pronto' | 'fecha';
+export type Modo = 'privado' | 'oculto' | 'pronto' | 'fecha';
 const dos = (n: number) => String(n).padStart(2, '0');
 /** 2027-01-04 */
 export const dia = (t: number | Date) => { const d = new Date(t); return `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`; };

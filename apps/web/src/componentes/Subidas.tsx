@@ -40,8 +40,9 @@ export const MiniaturaListo = ({ l }: { l: Listo }) => (EN_PC ? null : l.foto ? 
 const paso = (s: Subida) => !!s.cuando && s.cuando <= Date.now();
 export function textoFecha(s: Subida): [string, string] {
   if (s.privacidad === 'borrado') return ['aviso', 'Ya no está en YouTube'];
-  if (s.privacidad === 'unlisted') return ['pc-on', '✔ En YouTube, oculto (solo con el enlace)'];
+  if (s.privacidad === 'unlisted') return ['', 'En YouTube, oculto (solo con el enlace)'];
   if (s.privacidad === 'public') return ['pc-on', `✔ Publicado${s.cuando ? `: ${bonita(s.cuando)}` : ''}`];
+  if (s.modo === 'oculto') return ['', s.video ? 'En YouTube, oculto (solo con el enlace)' : 'Quedará en oculto (solo con el enlace)'];
   if (s.modo === 'privado') return ['', s.video ? 'En YouTube, en privado' : 'Quedará en privado'];
   if (s.modo === 'pronto') return ['', 'Se publicará una hora después de que YouTube lo procese'];
   if (!paso(s) || !s.video) return [s.video ? 'pc-on' : '', `${s.video ? '✔ Programado' : 'Se publicará'}: ${bonita(s.cuando!)}`];
@@ -63,7 +64,7 @@ export function Estado({ s }: { s: Subida }) {
 }
 
 /** Aún se le puede cambiar la fecha. */
-export const cambiable = (s: Subida) => (s.video ? !['public', 'unlisted', 'borrado'].includes(s.privacidad ?? '') && !(s.modo === 'fecha' && paso(s)) : !s.empezada);
+export const cambiable = (s: Subida) => (s.video ? !['public', 'borrado'].includes(s.privacidad ?? '') && !(s.modo === 'fecha' && paso(s)) : !s.empezada);
 export const cambiarFecha = async (id: string, f: Fecha & { canal?: string }) => {
   await api(`/api/publisher/publicaciones/${id}/fecha`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(f) });
   if (f.modo === 'fecha' && f.cuando) recordarHora(f.cuando);

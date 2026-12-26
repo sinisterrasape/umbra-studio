@@ -52,7 +52,7 @@ export function avisosDe(antes: Foto, ahora_: Foto): Aviso[] {
     if (p.privacidad === 'public') { if (a && a.privacidad !== 'public') r.push({ ruta, marca, titulo: p.titulo, texto: `Ya está publicado en «${nombre(p.canal)}».` }); continue; }
     if (p.estado === a?.estado) continue;
     if (p.estado === 'error') r.push({ ruta, marca, titulo: p.titulo, texto: p.mensaje ?? 'No se pudo subir a YouTube. Ábrelo para verlo.' });
-    else if (p.estado === 'lista') r.push({ ruta, marca, titulo: p.titulo, texto: `${p.modo === 'fecha' && p.fecha ? `Programado en «${nombre(p.canal)}»: ${p.fecha}.` : `Ya está en «${nombre(p.canal)}», en privado.`}${quedan ? '' : ' Ya puedes apagar el ordenador.'}` });
+    else if (p.estado === 'lista') r.push({ ruta, marca, titulo: p.titulo, texto: `${p.modo === 'fecha' && p.fecha ? `Programado en «${nombre(p.canal)}»: ${p.fecha}.` : `Ya está en «${nombre(p.canal)}», en ${p.modo === 'oculto' ? 'oculto' : 'privado'}.`}${quedan ? '' : ' Ya puedes apagar el ordenador.'}` });
   }
   return r;
 }

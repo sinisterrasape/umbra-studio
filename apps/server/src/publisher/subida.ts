@@ -1,4 +1,4 @@
-// Sube a YouTube los vídeos terminados, siempre en privado y con su fecha de publicación si la hay: vídeo por trozos (si se corta,
+// Sube a YouTube los vídeos terminados, en privado (con su fecha de publicación, si la hay) o en oculto: vídeo por trozos (si se corta,
 // sigue donde iba y nunca lo duplica), espera a que YouTube lo procese, miniatura y subtítulos. Todo se apunta en la base: si Umbra se cierra, continúa.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -22,8 +22,9 @@ interface Datos {
   /** Un vídeo por idioma: de dónde sale. Se une justo antes de subirlo. */
   doblaje?: { zip: string; zipFecha: number; audio: string | null; video: string | null; original: string; originalFecha: number };
 }
-/** privado: sin fecha. pronto: una hora después de que YouTube lo procese; al ponerle la hora pasa a «fecha». */
-export type Modo = 'privado' | 'pronto' | 'fecha';
+/** privado y oculto (lo ve quien tenga el enlace): sin fecha; se le puede poner después. pronto: una hora después de que YouTube lo procese; al ponerle la hora pasa a «fecha». */
+export type Modo = 'privado' | 'oculto' | 'pronto' | 'fecha';
+const visible = (modo: Modo) => (modo === 'oculto' ? 'unlisted' : 'private');
 interface Fila {
   id: string; proyecto: string; canal: string; formato: Formato; estado: 'cola' | 'subiendo' | 'procesando' | 'lista' | 'error'; mensaje: string | null;
   archivo: string; tam: number; fecha: number; subido: number; sesion: string | null; cerrando: number; video: string | null;
@@ -74,7 +75,7 @@ function revisarTextos(t: { titulo: string; descripcion: string; etiquetas: stri
   return { titulo, descripcion, etiquetas };
 }
 function revisarFecha(modo: unknown, cuando: unknown): { modo: Modo; cuando: number | null } {
-  if (modo === 'privado' || modo === 'pronto') return { modo, cuando: null };
+  if (modo === 'privado' || modo === 'oculto' || modo === 'pronto') return { modo, cuando: null };
   if (modo !== 'fecha') throw new Error('Elige cuándo se publica');
   if (typeof cuando !== 'number' || !Number.isFinite(cuando)) throw new Error('Elige el día y la hora');
   if (cuando < Date.now() + 10 * 60_000) throw new Error('Elige una hora que llegue dentro de 10 minutos o más');
@@ -178,15 +179,15 @@ export function limpiar() {
 const PASADA = 'La fecha llegó antes de poder subirlo. Elige otra fecha';
 const estadoEn = async (canal: string, videos: string[], corte?: AbortSignal): Promise<any[]> =>
   (await pedir(`${GOOGLE.api}/videos?part=status,snippet&id=${videos.map(encodeURIComponent).join(',')}`, { headers: { authorization: `Bearer ${await acceso(canal)}` } }, corte)).items ?? [];
-/** Pone o quita la fecha de un vídeo que ya está en YouTube. videos.update borra lo que no se le manda: se repite lo que tenía. */
-async function fijar(f: Fila, cuando: number | null, corte?: AbortSignal) {
+/** Pone o quita la fecha de un vídeo que ya está en YouTube, o lo deja en oculto. YouTube solo admite fecha en privado: uno oculto pasa a privado a la vez. videos.update borra lo que no se le manda: se repite lo que tenía. */
+async function fijar(f: Fila, modo: Modo, cuando: number | null, corte?: AbortSignal) {
   const s = (await estadoEn(f.canal, [f.video!], corte))[0]?.status, d = JSON.parse(f.datos) as Datos;
   if (!s) throw new Fallo('El vídeo ya no está en YouTube');
-  if (s.privacyStatus !== 'private') { poner(f.id, { privacidad: s.privacyStatus, visto: Date.now() }); throw new Fallo('Este vídeo ya está publicado: la fecha no se puede cambiar'); }
+  if (s.privacyStatus === 'public') { poner(f.id, { privacidad: s.privacyStatus, visto: Date.now() }); throw new Fallo('Este vídeo ya está publicado: la fecha no se puede cambiar'); }
   const seguir = Object.fromEntries(['license', 'embeddable', 'publicStatsViewable'].filter((k) => s[k] !== undefined).map((k) => [k, s[k]]));
   await pedir(`${GOOGLE.api}/videos?part=status`, {
     method: 'PUT', headers: { authorization: `Bearer ${await acceso(f.canal)}`, 'content-type': 'application/json; charset=UTF-8' },
-    body: JSON.stringify({ id: f.video, status: { ...seguir, privacyStatus: 'private', selfDeclaredMadeForKids: s.selfDeclaredMadeForKids ?? d.ninos, containsSyntheticMedia: s.containsSyntheticMedia ?? d.sintetico, ...(cuando ? { publishAt: new Date(cuando).toISOString() } : {}) } }),
+    body: JSON.stringify({ id: f.video, status: { ...seguir, privacyStatus: visible(modo), selfDeclaredMadeForKids: s.selfDeclaredMadeForKids ?? d.ninos, containsSyntheticMedia: s.containsSyntheticMedia ?? d.sintetico, ...(cuando ? { publishAt: new Date(cuando).toISOString() } : {}) } }),
   }, corte);
 }
 /** Cambia la fecha y, si aún no empezó a subir, el canal. */
@@ -198,8 +199,8 @@ export async function cambiar(id: string, q: { modo: Modo; cuando?: number | nul
   if (f.video) {
     if (otro) throw new Error('El vídeo ya está en YouTube: no se puede pasar a otro canal');
     if (modo === 'pronto' && f.estado === 'lista') { modo = 'fecha'; cuando = Date.now() + 3_600_000; }
-    try { await fijar(f, cuando); } catch (e) { throw e instanceof ErrorGoogle && MOTIVOS[e.codigo] ? new Error(MOTIVOS[e.codigo]) : e; }
-    poner(id, { modo, cuando, privacidad: 'private', visto: Date.now() });
+    try { await fijar(f, modo, cuando); } catch (e) { throw e instanceof ErrorGoogle && MOTIVOS[e.codigo] ? new Error(MOTIVOS[e.codigo]) : e; }
+    poner(id, { modo, cuando, privacidad: visible(modo), visto: Date.now() });
     return;
   }
   // La fecha viaja al empezar la subida.
@@ -221,8 +222,8 @@ export async function sincronizar(cada = 5 * 60_000) {
       const hay = await estadoEn(c.id, grupo.map((f) => f.video!)).catch(() => null);
       if (!hay) break; // sin internet o sin permiso: se mira la próxima vez
       for (const f of grupo) {
-        const v = hay.find((x) => x.id === f.video), publico = v && v.status.privacyStatus !== 'private', prevista = Date.parse(v?.status.publishAt ?? '');
-        const x = !v ? {} : publico ? { modo: 'fecha', cuando: Date.parse(v.snippet?.publishedAt) || f.cuando } : prevista ? { modo: 'fecha', cuando: prevista } : f.cuando && f.cuando > Date.now() ? { modo: 'privado', cuando: null } : {};
+        const v = hay.find((x) => x.id === f.video), visto = v?.status.privacyStatus, prevista = Date.parse(v?.status.publishAt ?? '');
+        const x = !v ? {} : visto === 'unlisted' ? { modo: 'oculto', cuando: null } : visto === 'public' ? { modo: 'fecha', cuando: Date.parse(v.snippet?.publishedAt) || f.cuando } : prevista ? { modo: 'fecha', cuando: prevista } : f.modo === 'oculto' || (f.cuando && f.cuando > Date.now()) ? { modo: 'privado', cuando: null } : {};
         const n = { modo: f.modo, cuando: f.cuando, ...x };
         // Si la persona cambió la fecha mientras se preguntaba, vale la suya.
         db.prepare('UPDATE publicaciones SET modo = ?, cuando = ?, privacidad = ?, visto = ? WHERE id = ? AND modo = ? AND cuando IS ?').run(n.modo, n.cuando, v ? v.status.privacyStatus : 'borrado', Date.now(), f.id, f.modo, f.cuando);
@@ -280,6 +281,7 @@ function tratar(id: string, e: unknown) {
 }
 const MOTIVOS: Record<string, string> = {
   uploadLimitExceeded: 'El canal llegó a su límite diario de subidas en YouTube. Inténtalo mañana.',
+  invalidPublishAt: 'YouTube no deja ponerle fecha a este vídeo: solo se puede si nunca ha sido público.',
   invalidTitle: 'YouTube no acepta el título.', invalidDescription: 'YouTube no acepta la descripción.', invalidTags: 'YouTube no acepta las etiquetas.',
   forbidden: 'YouTube no permite esta operación en el canal. Mira en YouTube Studio si tiene algún aviso.',
 };
@@ -360,7 +362,7 @@ const subir = carril("'cola', 'subiendo'", async (f) => {
       method: 'POST', headers: { 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-length': String(f.tam), 'x-upload-content-type': 'video/mp4' },
       body: JSON.stringify({
         snippet: { title: d.titulo, description: d.descripcion, tags: d.etiquetas, defaultLanguage: d.idioma, ...(d.hablado ? { defaultAudioLanguage: d.idioma } : {}) },
-        status: { privacyStatus: 'private', ...(f.modo === 'fecha' ? { publishAt: new Date(f.cuando!).toISOString() } : {}), selfDeclaredMadeForKids: d.ninos, containsSyntheticMedia: d.sintetico },
+        status: { privacyStatus: visible(f.modo), ...(f.modo === 'fecha' ? { publishAt: new Date(f.cuando!).toISOString() } : {}), selfDeclaredMadeForKids: d.ninos, containsSyntheticMedia: d.sintetico },
         ...(hay ? { localizations: d.traducciones } : {}),
       }),
     });
@@ -400,7 +402,7 @@ const acabar = carril("'procesando'", async (f) => {
   if (!v || (proceso ? proceso !== 'succeeded' : s !== 'processed')) return poner(f.id, { intentos: 0, mensaje: null, hasta: Date.now() + 30_000 * RITMO });
   if (fila(f.id)?.modo === 'pronto') { // la hora de margen deja sitio a la miniatura y los subtítulos
     const cuando = Date.now() + 3_600_000;
-    await fijar(f, cuando, corte.signal);
+    await fijar(f, 'fecha', cuando, corte.signal);
     poner(f.id, { modo: 'fecha', cuando, privacidad: 'private', visto: Date.now() });
   }
   const d = JSON.parse(fila(f.id)?.datos ?? f.datos) as Datos;
