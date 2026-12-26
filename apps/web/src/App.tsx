@@ -7,6 +7,7 @@ import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
+import { Publicar } from './paginas/Publicar';
 import { Publisher } from './paginas/Publisher';
 import { Voces } from './paginas/Voces';
 
@@ -60,14 +61,14 @@ export function App() {
     document.addEventListener('pointerdown', f);
     return () => document.removeEventListener('pointerdown', f);
   }, []);
-  const [, seccion, param] = ruta.split('/');
+  const [, seccion, param, ...resto] = ruta.split('/');
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
   if (!seccion) pagina = <Bienvenida />;
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
-  else if (seccion === 'publisher') pagina = <Publisher />;
+  else if (seccion === 'publisher') pagina = param === 'publicar' && resto.length === 2 ? <Publicar key={ruta} proyecto={decodeURIComponent(resto[0])} formato={resto[1]} /> : <Publisher canales={param === 'canales'} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;

@@ -338,6 +338,30 @@ label.permiso { display: flex; gap: 10px; align-items: center; font-family: var(
 .personas-espera { border-color: var(--aviso); }
 .personas-espera h2 { color: var(--aviso); }
 .pc-on { color: var(--ok); }
+/* Publisher */
+.publicar { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 26px; align-items: start; }
+.publicar video { width: 100%; max-height: 480px; background: #000; border: 3px solid var(--borde); display: block; }
+.minis { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.minis.altas { grid-template-columns: repeat(4, 1fr); }
+button.mini, .minis .zona { padding: 0; margin: 0; background: #000; border: 3px solid var(--borde); box-shadow: none; aspect-ratio: 16/9; overflow: hidden; }
+.altas button.mini, .minis.altas .zona { aspect-ratio: 9/16; }
+button.mini img { width: 100%; height: 100%; object-fit: cover; display: block; }
+button.mini.sel { border-color: var(--acento); }
+.minis .zona { border-style: dashed; display: grid; place-content: center; font-family: var(--pantalla); font-size: 20px; line-height: 1.1; text-transform: none; color: var(--suave); }
+.ops { display: flex; flex-wrap: wrap; gap: 8px; }
+button.op { background: transparent; color: var(--suave); border: 2px solid var(--borde); box-shadow: none; font-family: var(--pantalla); font-size: 20px; text-transform: none; padding: 5px 12px; white-space: normal; }
+button.op[aria-pressed=true] { color: var(--acento); border-color: var(--acento); }
+button.mini:active:not(:disabled), button.op:active:not(:disabled) { top: 0; box-shadow: none; }
+.pregunta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0; }
+.cuenta { float: right; font-family: var(--pantalla); font-size: 17px; }
+.subidas { list-style: none; margin: 0; padding: 0; }
+.subidas li { display: grid; grid-template-columns: 128px minmax(0, 1fr) auto; gap: 8px 16px; align-items: center; padding: 14px 0; border-top: 2px solid var(--borde); }
+.subidas li:first-child { border-top: 0; }
+.subidas .foto { width: 128px; height: 72px; object-fit: cover; border: 2px solid var(--borde); background: #11151c; }
+.subidas .acciones { margin: 0; justify-content: flex-end; }
+.subidas p { margin: 2px 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) { .publicar { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .subidas li { grid-template-columns: 1fr; } .subidas .acciones { justify-content: flex-start; } }
 .canal-color { display: inline-block; width: 12px; height: 12px; margin-right: 8px; }
 .canales .acciones { justify-content: flex-end; }
 @media (max-width: 640px) { .canales .acciones { justify-content: flex-start; } }

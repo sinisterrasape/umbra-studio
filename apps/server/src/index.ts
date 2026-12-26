@@ -5,6 +5,7 @@ import { crearApp } from './api/app.js';
 import { iniciarVersion } from './actualizar.js';
 import { DATOS_DIR, PORT } from './config.js';
 import { iniciarNube } from './nube/conector.js';
+import { iniciarSubidas } from './publisher/subida.js';
 
 // Un fallo inesperado se anota y el servidor sigue vivo: los proyectos en pausa no deben perder su interfaz.
 const registro = path.join(DATOS_DIR, 'errores.log');
@@ -22,6 +23,7 @@ const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, 
   console.log('Deja esta ventana abierta mientras uses la plataforma (cerrarla la apaga; los proyectos no se pierden).');
   iniciarVersion();
   iniciarNube();
+  iniciarSubidas();
 });
 servidor.on('error', (e: NodeJS.ErrnoException) => {
   if (e.code === 'EADDRINUSE') {

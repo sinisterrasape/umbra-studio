@@ -16,11 +16,12 @@ db.exec(`CREATE TABLE IF NOT EXISTS canales (
 const ALCANCE = 'https://www.googleapis.com/auth/youtube.force-ssl';
 /** UMBRA_GOOGLE: un Google simulado (pruebas). */
 const FALSO = process.env.UMBRA_GOOGLE;
-const GOOGLE = {
+export const GOOGLE = {
   permiso: FALSO ? `${FALSO}/auth` : 'https://accounts.google.com/o/oauth2/v2/auth',
   token: `${FALSO ?? 'https://oauth2.googleapis.com'}/token`,
   revocar: `${FALSO ?? 'https://oauth2.googleapis.com'}/revoke`,
   api: `${FALSO ?? 'https://www.googleapis.com'}/youtube/v3`,
+  subida: `${FALSO ?? 'https://www.googleapis.com'}/upload/youtube/v3`,
 };
 const VUELTA = `http://127.0.0.1:${PORT}/api/publisher/vuelta`;
 const SEMANA = 7 * 86_400_000;
@@ -41,15 +42,24 @@ export const canales = () => db.prepare('SELECT id, nombre, usuario, color, esta
 const fila = (id: string) => db.prepare('SELECT * FROM canales WHERE id = ?').get(id) as Fila | undefined;
 
 /** Error de Google por su código corto; la respuesta entera nunca se enseña ni se anota. */
-class ErrorGoogle extends Error { constructor(readonly codigo: string, mensaje: string) { super(mensaje); } }
+export class ErrorGoogle extends Error {
+  /** estado: el de HTTP; 0 = no hubo respuesta. */
+  constructor(readonly codigo: string, readonly estado: number, mensaje: string) { super(mensaje); }
+  static async de(r: Response) {
+    const d = await r.json().catch(() => ({})) as any;
+    const codigo = String((typeof d?.error === 'string' ? d.error : d?.error?.errors?.[0]?.reason) ?? r.status).slice(0, 60);
+    return new ErrorGoogle(codigo, r.status, `Google respondió con un error (${codigo})`);
+  }
+}
 
-async function pedir(url: string, init: RequestInit): Promise<any> {
-  let r: Response;
-  try { r = await fetch(url, { ...init, signal: AbortSignal.timeout(30_000) }); } catch { throw new ErrorGoogle('red', 'No se pudo hablar con Google. Revisa la conexión a internet.'); }
-  const d = await r.json().catch(() => ({})) as any;
-  if (r.ok) return d;
-  const codigo = String((typeof d.error === 'string' ? d.error : d.error?.errors?.[0]?.reason) ?? r.status).slice(0, 60);
-  throw new ErrorGoogle(codigo, `Google respondió con un error (${codigo})`);
+export async function respuesta(url: string, init: RequestInit, espera = 60_000, corte?: AbortSignal): Promise<Response> {
+  try { return await fetch(url, { ...init, redirect: 'manual', signal: AbortSignal.any([AbortSignal.timeout(espera), ...(corte ? [corte] : [])]) }); } catch { throw new ErrorGoogle('red', 0, 'No se pudo hablar con Google. Revisa la conexión a internet.'); }
+}
+
+export async function pedir(url: string, init: RequestInit, corte?: AbortSignal): Promise<any> {
+  const r = await respuesta(url, init, 60_000, corte);
+  if (!r.ok) throw await ErrorGoogle.de(r);
+  return r.json().catch(() => ({}));
 }
 const formulario = (url: string, campos: Record<string, string>) => pedir(url, { method: 'POST', body: new URLSearchParams(campos) });
 
@@ -97,6 +107,7 @@ export async function terminar(q: Record<string, string>): Promise<string> {
 
 // ---- Usar
 const accesos = new Map<string, { valor: string; hasta: number }>();
+export const olvidarAcceso = (id: string) => { accesos.delete(id); };
 
 function marcar(id: string, estado: Fila['estado']) {
   db.prepare('UPDATE canales SET estado = ?, desde = ? WHERE id = ? AND estado <> ?').run(estado, ahora(), id, estado);
@@ -104,7 +115,7 @@ function marcar(id: string, estado: Fila['estado']) {
 }
 
 /** Pase de una hora para llamar a YouTube en nombre del canal. Si el permiso ya no vale, lo marca para volver a conectarlo. */
-async function acceso(id: string): Promise<string> {
+export async function acceso(id: string): Promise<string> {
   const a = accesos.get(id);
   if (a && a.hasta > Date.now()) return a.valor;
   const f = fila(id);

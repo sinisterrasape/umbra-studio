@@ -94,6 +94,9 @@ export function PaginaProyecto({ id }: { id: string }) {
           {ultima.entregables.filter((e) => e.existe).map((e) => (
             <p key={e.ruta}><a className="boton" href={archivo(id, e.ruta, true)}>⬇ Descargar {e.ruta.split('/').pop()}</a></p>
           ))}
+          <p className="acciones">
+            {([['largo', d.opciones.horizontal, 'vídeo'], ['short', d.opciones.vertical, 'Short']] as const).map(([f, hay, nombre]) => hay && <a key={f} className="boton" href={`#/publisher/publicar/${encodeURIComponent(id)}/${f}`}>▲ Publicar {nombre} en YouTube</a>)}
+          </p>
         </div>
       )}
 

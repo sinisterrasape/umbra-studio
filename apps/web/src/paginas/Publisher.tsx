@@ -1,16 +1,31 @@
-// Publisher → Canales: los canales de YouTube conectados en este PC. El permiso se da en la página de Google, en otra pestaña.
+// Publisher: vídeos por publicar con sus subidas, y canales de YouTube conectados en este PC.
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { sonar } from '../sonido';
+import { PorPublicar } from '../componentes/PorPublicar';
 
-interface Canal { id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
-const COLORES = ['#22e6ff', '#ff8fc7', '#b79bff', '#ffd23f', '#4dff8a', '#ff9d4d', '#8fb8ff', '#e6e6e6'];
+export interface Canal { id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
+export const COLORES = ['#22e6ff', '#ff8fc7', '#b79bff', '#ffd23f', '#4dff8a', '#ff9d4d', '#8fb8ff', '#e6e6e6'];
 
 function Conectar({ texto }: { texto: string }) {
   return <a className="boton" href="/api/publisher/conectar" target="_blank" rel="noreferrer">{texto}</a>;
 }
 
-export function Publisher() {
+export function Publisher({ canales }: { canales: boolean }) {
+  return (
+    <>
+      <h1>Publisher</h1>
+      <nav className="pestanas" aria-label="Publisher">
+        <a href="#/publisher" aria-current={canales ? undefined : 'page'}>Por publicar</a>
+        <a href="#/publisher/canales" aria-current={canales ? 'page' : undefined}>Canales</a>
+      </nav>
+      {canales ? <Canales /> : <PorPublicar />}
+    </>
+  );
+}
+
+/** El permiso se da en la página de Google, en otra pestaña. */
+function Canales() {
   const [datos, setDatos] = useState<{ listo: boolean; canales: Canal[] } | null>(null);
   const [quitar, setQuitar] = useState<Canal | null>(null);
   const [aviso, setAviso] = useState('');
@@ -26,8 +41,7 @@ export function Publisher() {
   const canales = datos?.canales ?? [];
   return (
     <>
-      <h1>Publisher</h1>
-      <p className="suave">Los canales de YouTube donde Umbra podrá subir tus vídeos.</p>
+      <p className="suave">Los canales de YouTube donde Umbra puede subir tus vídeos.</p>
       {error && <p className="error" role="alert">{error}</p>}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       {!datos && !error && <p className="suave">Cargando…</p>}
@@ -83,7 +97,7 @@ function DialogoQuitar({ canal, onCerrar, onListo }: { canal: Canal; onCerrar: (
       <div className="dialogo" role="alertdialog" aria-modal="true" aria-labelledby="quitar-canal" onClick={(e) => e.stopPropagation()}>
         <h2 id="quitar-canal">¿Desconectar este canal?</h2>
         <p><b>{canal.nombre}</b></p>
-        <p>Umbra retira el permiso en Google y borra lo que guarda de este canal. El canal y sus vídeos en YouTube no cambian.</p>
+        <p>Umbra retira el permiso en Google y borra lo que guarda de este canal, también sus subidas pendientes. El canal y sus vídeos en YouTube no cambian.</p>
         <p className="suave">Si tienes más canales de la misma cuenta de Google, puede que haya que volver a conectarlos.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <div className="acciones">

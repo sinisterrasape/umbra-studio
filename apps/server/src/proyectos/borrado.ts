@@ -4,6 +4,8 @@ import path from 'node:path';
 import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
 import { motorDe } from '../motores/index.js';
+import { borrarMiniaturas } from '../publisher/material.js';
+import { subiendo } from '../publisher/subida.js';
 import { borrando, cancelar, fases, proyecto, rutas, trabajando, type Proyecto } from './motor.js';
 
 const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -95,6 +97,7 @@ export async function borrarProyecto(id: string): Promise<{ bytes: number; archi
   const p = proyecto(id);
   if (!p) throw new Error('No existe el proyecto');
   if (borrando.has(id)) throw new Error('El proyecto ya se está borrando');
+  if (subiendo(id)) throw new Error('Se está subiendo a YouTube. Espera a que termine o cancélalo en Publisher');
   const dir = carpetaSeguraDeProyecto(p); // valida antes de tocar nada
   const historial = carpetaHistorialClaude(p), sesiones = archivosDeSesion(p);
   borrando.add(id);
@@ -115,6 +118,7 @@ export async function borrarProyecto(id: string): Promise<{ bytes: number; archi
     }
     if (historial) await fs.promises.rm(historial, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     for (const f of sesiones) await fs.promises.rm(f, { force: true, maxRetries: 5, retryDelay: 300 });
+    borrarMiniaturas(id);
     db.transaction(() => {
       for (const tabla of ['eventos', 'trabajos', 'fases']) db.prepare(`DELETE FROM ${tabla} WHERE proyecto_id = ?`).run(id);
       db.prepare('DELETE FROM proyectos WHERE id = ?').run(id);

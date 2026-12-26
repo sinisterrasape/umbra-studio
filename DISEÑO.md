@@ -373,7 +373,9 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
    Access). La credencial de escritorio va en `datos/youtube-app.json`, nunca en el repositorio, que es público; falta decidir cómo llega a los PC de los conocidos.
 3. ✔ Canales: conectar varios, desconectar; Windows y Mac (en Mac, sin probar). El permiso va cifrado en la base (AES-256-GCM) y su llave la guarda
    DPAPI o el Llavero (`cofre.ts`). Un canal que lleva 7 días sin permiso se olvida solo.
-4. Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts.
+4. ✔ Subida: reanudable, sin duplicados, miniatura, textos traducidos y subtítulos; largos y Shorts (falta la prueba real). Miniatura y subtítulos van cuando
+   YouTube termina de procesar (los Shorts lo exigen): **para eso el PC debe seguir encendido** aunque el vídeo ya lleve su fecha. Los textos salen de la entrega
+   (tres formatos, ver `material.ts`), con los créditos de música. Si no se sabe si el último trozo llegó, pregunta en vez de repetir.
 5. Programación y calendario en el PC; repartir varios vídeos; los dos modos de audio.
 6. Celular, con avisos.
 7. Prueba real con un vídeo privado (con permiso) y versión nueva para todos.

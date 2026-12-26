@@ -65,7 +65,7 @@ jobs:
         if: '!cancelled()'
         run: |
           cd ~/Umbra && . scripts/entorno_mac.sh && cd apps/server
-          pruebas='cola motor motores nube entrada herramientas lanzador borrado actualizar publisher'
+          pruebas='cola motor motores nube entrada herramientas lanzador borrado actualizar publisher subida'
           for t in $pruebas; do (npx tsx test/$t.test.ts > /tmp/$t.txt 2>&1; echo $? > /tmp/$t.cod) & done; wait
           mal=0; for t in $pruebas; do c=$(cat /tmp/$t.cod); echo "$t: $c"; [ $c = 0 ] || { mal=1; tail -30 /tmp/$t.txt; }; done; exit $mal
       - name: Vídeo real dibujado en el navegador

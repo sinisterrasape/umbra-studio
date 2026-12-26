@@ -22,6 +22,8 @@ import * as clones from '../voces/clones.js';
 import { INSTALAR, instalado } from '../voces/motor.js';
 import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
+import * as subida from '../publisher/subida.js';
+import { guardarMiniatura, material, miniatura, miniaturas } from '../publisher/material.js';
 
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
@@ -105,8 +107,40 @@ export function crearApp() {
     try { return c.html(canales.paginaVuelta(`«${await canales.terminar(c.req.query())}» está conectado`, true)); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
   });
   app.delete('/api/publisher/canales/:id', async (c) => {
-    try { return c.json({ aviso: await canales.desconectar(c.req.param('id')) }); } catch (e) { return c.json(error(e), 404); }
+    try { const aviso = await canales.desconectar(c.req.param('id')); subida.limpiar(); return c.json({ aviso }); } catch (e) { return c.json(error(e), 404); }
   });
+  // Publisher: lo que aporta cada vídeo terminado y las subidas.
+  app.get('/api/publisher/material/:proyecto/:formato', async (c) => {
+    try {
+      const { video, ...m } = await material(c.req.param('proyecto'), c.req.param('formato'));
+      return c.json({ ...m, idiomas: m.idiomas.map((i) => ({ ...i, srt: !!i.srt })), miniaturas: await miniaturas(c.req.param('proyecto'), { ...m, video }) });
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/publisher/material/:proyecto/:formato/video', async (c) => {
+    try { return servirArchivo((await material(c.req.param('proyecto'), c.req.param('formato'))).video, c.req.header('range')); } catch (e) { return c.json(error(e), 404); }
+  });
+  app.get('/api/publisher/material/:proyecto/:formato/miniatura/:cual', (c) => {
+    const f = miniatura(c.req.param('proyecto'), c.req.param('formato'), c.req.param('cual'));
+    return f ? servirArchivo(f, undefined) : c.notFound();
+  });
+  app.put('/api/publisher/material/:proyecto/:formato/miniatura', async (c) => {
+    try {
+      if (!(Number(c.req.header('content-length')) <= 40_000_000)) throw new Error('La imagen no puede pasar de 40 MB');
+      await guardarMiniatura(c.req.param('proyecto'), c.req.param('formato'), Buffer.from(await c.req.arrayBuffer()));
+      return c.json({ ok: true });
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/publisher/publicaciones', (c) => { subida.limpiar(); return c.json({ publicaciones: subida.publicaciones(), listos: subida.listos() }); });
+  app.post('/api/publisher/publicaciones', async (c) => {
+    try { return c.json({ id: await subida.publicar(await c.req.json()) }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/publisher/publicaciones/:id/reintentar', (c) => {
+    try { subida.reintentar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/publisher/publicaciones/:id', (c) => {
+    try { subida.quitar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 404); }
+  });
+  app.get('/api/publisher/publicaciones/:id/miniatura', (c) => { const f = subida.imagenDe(c.req.param('id')); return f ? servirArchivo(f, undefined) : c.notFound(); });
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
   app.get('/api/motores', async (c) => c.json({ primera: primeraElegida(), motores: await Promise.all(ordenMotores().map(fichaMotor)) }));
