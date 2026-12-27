@@ -84,7 +84,7 @@ function tituloDeIdea(texto: string) {
   return l.length <= 60 ? l : `${l.slice(0, 60).replace(/\s+\S*$/, '')}…`;
 }
 
-export function crearProyecto(datos: { estilo: string; titulo?: string; origen?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }): Proyecto {
+export function crearProyecto(datos: { estilo: string; titulo?: string; origen?: string; /** Lo que la persona quiere mantener y cambiar del vídeo de referencia. */ plan?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }): Proyecto {
   const e = cargarEstilo(datos.estilo);
   if (!e) throw new Error(`No existe el estilo «${datos.estilo}»`);
   if (e.errores.length) throw new Error(`El estilo tiene errores: ${e.errores.join('; ')}`);
@@ -104,6 +104,8 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
     if (!origen) throw new Error('Pega un link o la ruta de un vídeo');
     if (!esLink(origen) && !fs.existsSync(origen)) throw new Error(`No existe el archivo: ${origen}`);
   }
+  const plan = esLink(origen) && !idea ? (datos.plan ?? '').trim() : '';
+  if (plan.length > MAX_IDEA) throw new Error(`El plan es demasiado largo (máximo ${MAX_IDEA} caracteres)`);
   const titulo = datos.titulo?.trim() || (datos.subida ? 'Vídeo subido' : idea ? tituloDeIdea(origen) : esLink(origen) ? 'Vídeo nuevo' : path.basename(origen, path.extname(origen)));
   const fecha = new Date();
   const id = `${fecha.toISOString().slice(0, 10)}-${slug(titulo)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -114,6 +116,7 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   };
   const r = rutas(p);
   for (const d of [r.entrada, r.logs]) fs.mkdirSync(d, { recursive: true });
+  if (plan) fs.writeFileSync(path.join(r.entrada, 'plan.md'), `${plan}\n`, 'utf8');
   if (e.crear) {
     // La crea el comando de la skill en la fase de entrada (la carpeta no debe existir).
   } else if (e.plantilla) {
@@ -477,6 +480,7 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
     mensaje = `Idea guardada: ${palabras} palabras.`;
   } else {
     const [datos] = await Promise.all([prepararEntrada(base), preparar]);
+    if (fs.existsSync(path.join(r.entrada, 'plan.md'))) fs.appendFileSync(path.join(r.entrada, 'RESUMEN.md'), '\n## Plan del usuario\nLee `plan.md` entero: dice qué se mantiene de la referencia y qué cambia. Si no coincide con el vídeo, manda el plan.\n');
     if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
     mensaje = `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.`;
   }

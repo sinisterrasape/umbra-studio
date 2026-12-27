@@ -26,7 +26,8 @@ export interface DatosEntrada {
 }
 
 /** YouTube necesita un motor de JavaScript para dar todos los formatos: se usa el mismo Node de la plataforma. */
-const YTDLP = ['yt-dlp', '--no-playlist', '--no-progress', '--js-runtimes', `node:${process.execPath}`];
+const falso = process.env.PLATAFORMA_YTDLP_FAKE;
+const YTDLP = [...(falso ? [process.execPath, falso] : ['yt-dlp']), '--no-playlist', '--no-progress', '--js-runtimes', `node:${process.execPath}`];
 
 export const esLink = (s: string) => /^https?:\/\//i.test(s.trim());
 

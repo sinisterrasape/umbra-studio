@@ -1,0 +1,40 @@
+// Una sola tarea de Tendencias a la vez (buscar, estudiar o desmontar un vídeo): todas consultan YouTube y así no se acumulan.
+import type { ChildProcess } from 'node:child_process';
+
+export class Cancelada extends Error {}
+export interface Tarea {
+  id: string; cancelada: boolean; proceso: ChildProcess | null; corte: AbortController;
+  /** Lanza Cancelada si la persona la ha parado. */
+  seguir: () => void;
+  alLanzar: (p: ChildProcess | null) => void;
+}
+let actual: Tarea | null = null;
+
+/** Empieza una tarea en segundo plano. «fin» recibe null si terminó bien, o el motivo por el que no. */
+export function empezarTarea(id: string, hacer: (t: Tarea) => Promise<void>, fin: (motivo: { cancelada: boolean; texto: string } | null) => void) {
+  libre();
+  const t: Tarea = actual = {
+    id, cancelada: false, proceso: null, corte: new AbortController(),
+    seguir: () => { if (t.cancelada) throw new Cancelada(); },
+    alLanzar: (p) => { t.proceso = p; if (t.cancelada) p?.kill(); },
+  };
+  void hacer(t).then(() => null, (e) => ({ cancelada: t.cancelada, texto: t.cancelada ? 'Cancelada' : e instanceof Error ? e.message : String(e) }))
+    .then((m) => { actual = null; fin(m); });
+}
+export function libre() { if (actual) throw new Error('Tendencias ya está trabajando en otra cosa: espera a que termine o cancélala'); }
+export const enMarcha = (id: string) => actual?.id === id;
+export function cancelar() {
+  if (!actual) return;
+  actual.cancelada = true;
+  actual.proceso?.kill();
+  actual.corte.abort();
+}
+
+/** Hace las tareas de dos en dos. Si YouTube frena, no empieza ninguna más. */
+export async function deDosEnDos<T>(xs: T[], hacer: (x: T) => Promise<void>) {
+  const cola = [...xs]; let roto: unknown = null;
+  await Promise.all([0, 1].map(async () => {
+    while (cola.length && !roto) { const x = cola.shift()!; try { await hacer(x); } catch (e) { roto ??= e; } }
+  }));
+  if (roto) throw roto;
+}

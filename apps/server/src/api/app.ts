@@ -24,6 +24,9 @@ import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import * as tendencias from '../tendencias/buscador.js';
+import * as desmontaje from '../tendencias/desmontaje.js';
+import * as estudio from '../tendencias/estudio.js';
+import { cancelar as cancelarTendencias } from '../tendencias/tarea.js';
 import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
@@ -157,7 +160,7 @@ export function crearApp() {
   app.get('/api/publisher/publicaciones/:id/miniatura', (c) => { const f = subida.imagenDe(c.req.param('id')); return f ? servirArchivo(f, undefined) : c.notFound(); });
 
   // Tendencias: buscar canales de YouTube y guardar los de referencia.
-  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados(), fuentes: fuentes.fuentes(), analisis: analisis.analisis(), costeAnalisis: analisis.COSTE }));
+  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados(), fuentes: fuentes.fuentes(), analisis: analisis.analisis(), costeAnalisis: analisis.COSTE, estudios: estudio.estudios(), desmontados: desmontaje.desmontados() }));
   // Consultas que quedan. La de vidIQ se le pregunta (gratis); si no contesta, el resto se ve igual.
   app.get('/api/tendencias/cuotas', async (c) => c.json({ nexlev: fuentes.conectadas().some((f) => f.id === 'nexlev') ? fuentes.cuotaNexlev() : null, vidiq: await analisis.saldo().catch(() => null) }));
   app.put('/api/tendencias/plan', async (c) => {
@@ -190,11 +193,30 @@ export function crearApp() {
   app.delete('/api/tendencias/busquedas/:id', (c) => {
     try { tendencias.borrarBusqueda(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
-  app.post('/api/tendencias/cancelar', (c) => { tendencias.cancelar(); return c.json({ ok: true }); });
+  app.post('/api/tendencias/cancelar', (c) => { cancelarTendencias(); return c.json({ ok: true }); });
   app.put('/api/tendencias/guardados/:canal', async (c) => {
     try { tendencias.guardarCanal((await c.req.json<{ busqueda?: string }>()).busqueda ?? '', c.req.param('canal')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
   app.delete('/api/tendencias/guardados/:canal', (c) => { tendencias.olvidarCanal(c.req.param('canal')); return c.json({ ok: true }); });
+
+  // Estudiar un canal (temas, fórmulas, mercado por idiomas e ideas) y desmontar un vídeo para rehacerlo con cambios.
+  app.get('/api/tendencias/estudios/:canal', (c) => {
+    const id = c.req.param('canal'), canal = tendencias.canalConocido(id), e = estudio.estudio(id);
+    return canal || e ? c.json({ canal, estudio: e }) : c.json({ error: 'Ese canal ya no está en Tendencias' }, 404);
+  });
+  app.post('/api/tendencias/estudios/:canal', async (c) => {
+    try { estudio.estudiar(c.req.param('canal'), await c.req.json()); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/tendencias/estudios/:canal', (c) => {
+    try { estudio.borrarEstudio(c.req.param('canal')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/tendencias/videos/:id', (c) => c.json({ desmontaje: desmontaje.desmontaje(c.req.param('id')) }));
+  app.post('/api/tendencias/videos/:id', async (c) => {
+    try { desmontaje.desmontar(c.req.param('id'), await c.req.json()); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/tendencias/videos/:id', (c) => {
+    try { desmontaje.borrarDesmontaje(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
   app.get('/api/motores', async (c) => c.json({ primera: primeraElegida(), motores: await Promise.all(ordenMotores().map(fichaMotor)) }));
@@ -286,7 +308,7 @@ export function crearApp() {
   app.get('/api/proyectos', (c) => c.json(motor.proyectos().map((p) => ({ ...p, fases: motor.fases(p.id).map((f) => ({ nombre: f.nombre, estado: f.estado })) }))));
   app.post('/api/proyectos', async (c) => {
     try {
-      const b = await c.req.json<{ estilo: string; titulo?: string; origen?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }>();
+      const b = await c.req.json<{ estilo: string; titulo?: string; origen?: string; plan?: string; subida?: boolean; opciones?: Partial<OpcionesEntrega> }>();
       return c.json(motor.crearProyecto(b));
     } catch (e) { return c.json(error(e), 400); }
   });

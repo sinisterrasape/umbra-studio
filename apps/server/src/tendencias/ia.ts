@@ -20,14 +20,14 @@ export function jsonDe(texto: string): any {
   try { return a >= 0 && b > a ? JSON.parse(texto.slice(a, b + 1)) : null; } catch { return null; }
 }
 
-/** Pregunta a la primera IA conectada; si está agotada, a la siguiente. Null si ninguna contesta. Solo puede leer su carpeta. */
-async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas }: ConIA): Promise<any> {
+/** Pregunta a la primera IA conectada; si está agotada, a la siguiente. «fondo»: un modelo mejor, para lo que hay que pensar. Null si ninguna contesta. Solo puede leer su carpeta. */
+export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas }: ConIA, fondo = false): Promise<any> {
   const usados = new Set<string>(), primera = MOTORES.find((m) => m.id === elegida);
   for (let m = primera && (await primera.estado()).sesion ? primera : await siguienteMotor(usados); m; m = await siguienteMotor(usados)) {
     usados.add(m.id);
-    const t = lanzarTurno(m, { cwd, prompt, modelo: 'haiku', esfuerzo: 'low', herramientas: ['Read'], logFile: path.join(cwd, 'ia.log') });
+    const t = lanzarTurno(m, { cwd, prompt, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: fondo ? 'medium' : 'low', herramientas: ['Read'], logFile: path.join(cwd, 'ia.log') });
     alLanzar(t.proceso);
-    const reloj = setTimeout(() => t.proceso?.kill(), 240000);
+    const reloj = setTimeout(() => t.proceso?.kill(), fondo ? 600000 : 240000);
     const r = await t.resultado;
     clearTimeout(reloj); alLanzar(null);
     const j = r.ok ? jsonDe(r.texto) : null;

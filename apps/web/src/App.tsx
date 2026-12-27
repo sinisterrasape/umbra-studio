@@ -10,6 +10,8 @@ import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
 import { RutaPublisher } from './paginas/RutaPublisher';
+import { EstudioCanal } from './paginas/EstudioCanal';
+import { RehacerVideo } from './paginas/RehacerVideo';
 import { Tendencias } from './paginas/Tendencias';
 import { Voces } from './paginas/Voces';
 
@@ -69,10 +71,12 @@ export function App() {
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
+  else if (seccion === 'tendencias' && param === 'canal' && resto[0]) pagina = <EstudioCanal key={resto[0]} id={resto[0]} />;
+  else if (seccion === 'tendencias' && param === 'video' && resto[0]) pagina = <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
   else if (seccion === 'tendencias') pagina = <Tendencias pestana={param} />;
   else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
-  else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
+  else if (seccion === 'nuevo' && param) pagina = <Nuevo key={param} estiloId={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
   return (
     <>

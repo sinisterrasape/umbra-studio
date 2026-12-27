@@ -17,6 +17,9 @@ fs.appendFileSync(${JSON.stringify(path.join(tmp, 'pedidos.log'))}, url + '\\n')
 const modo = fs.readFileSync(${JSON.stringify(path.join(tmp, 'modo'))}, 'utf8');
 if (modo === 'frenado') { process.stderr.write("ERROR: Sign in to confirm you're not a bot"); process.exit(1); }
 if (modo === 'lento') await new Promise((r) => setTimeout(r, 1500));
+if (a.includes('--write-info-json')) { fs.writeFileSync('original.info.json', JSON.stringify({ title: 'T', channel: 'Autor', automatic_captions: { 'es-orig': [] } })); process.exit(0); }
+if (a.includes('--write-subs')) { fs.writeFileSync('subs.es-orig.vtt', 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nEl volcán despierta\\n'); process.exit(0); }
+if (a.includes('--merge-output-format')) { fs.copyFileSync(${JSON.stringify(path.join(tmp, 'x.mp4'))}, 'original.mp4'); process.exit(0); }
 const ya = Math.floor(Date.now() / 1000), C = (l) => 'UC' + l.padEnd(22, 'x');
 const v = (id, title, view_count, dias, duration = 600, mas = {}) => ({ id: id.padEnd(11, '_'), title, view_count, duration, timestamp: ya - dias * ${DIA}, url: 'https://www.youtube.com/watch?v=x', ...mas });
 let d;
@@ -32,11 +35,18 @@ import fs from 'node:fs';
 if (process.argv[2] === 'auth') { process.stdout.write(JSON.stringify({ loggedIn: !fs.existsSync(${JSON.stringify(path.join(tmp, 'sin-ia'))}), authMethod: 'simulado' })); process.exit(0); }
 let p = ''; for await (const d of process.stdin.setEncoding('utf8')) p += d;
 if (p.includes('segunda ronda') || p.includes('primera ronda')) fs.appendFileSync(${JSON.stringify(path.join(tmp, 'rondas.log'))}, 'x');
-const result = p.includes('faceless') ? 'Aquí va:\\n\`\`\`json\\n{"canal-1": {"faceless": "probable", "motivo": "Dibujos"}, "canal-2": {"faceless": "inventado"}}\\n\`\`\`' : '{"es": ["volcanes", "por qué estalló"], "pt": ["vulcões"]}';
+fs.appendFileSync(${JSON.stringify(path.join(tmp, 'modelos.log'))}, process.argv[process.argv.indexOf('--model') + 1] + '\\n');
+const e = (o) => JSON.stringify(o);
+const result = p.startsWith('Clasifica') ? e({ nicho: 'Volcanes en dibujos', temas: { Erupciones: 'x', Rocas: 'y' }, formulas: { 'Lo que [X] esconde': 'z' }, videos: { 1: ['Erupciones', 'Lo que [X] esconde'], 2: ['Rocas', 'inventada'], 3: ['Rocas', 'Lo que [X] esconde'], 4: ['Erupciones', 'constructor'] }, busquedas: { es: 'volcanes', pt: 'vulcões' } })
+  : p.startsWith('Propón') ? e({ ideas: [{ titulo: 'Idea uno', tema: 'Erupciones', formula: 'Lo que [X] esconde', base: 1, enfoque: 'E', gancho: 'G', puntos: ['p1', 'p2'], porque: 'P', busqueda: 'idea uno' }, { titulo: 'Idea dos', base: 99, busqueda: 'idea dos' }, { nada: 1 }] })
+  : p.startsWith('Para cada idea de vídeo') ? e({ 1: [1], 2: [] })
+  : p.startsWith('Desmonta') ? (fs.existsSync('hoja_fotogramas.jpg') && p.includes('El volcán despierta') ? e({ resumen: 'R', visual: 'V', partes: [{ inicio: '0:00', nombre: 'Gancho', cuenta: 'C', seve: 'S', engancha: 'E' }, { inicio: 'mal', cuenta: 'D' }, {}] }) : 'no')
+  : p.includes('faceless') ? 'Aquí va:\\n\`\`\`json\\n{"canal-1": {"faceless": "probable", "motivo": "Dibujos"}, "canal-2": {"faceless": "inventado"}}\\n\`\`\`' : '{"es": ["volcanes", "por qué estalló"], "pt": ["vulcões"]}';
 process.stdout.write(JSON.stringify({ type: 'result', is_error: false, session_id: 'x', result }) + '\\n');`);
 const jpg = path.join(tmp, 'x.jpg');
 const { ejecutar } = await import('../src/util.js');
 await ejecutar('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=red:s=480x360', '-frames:v', '1', jpg]);
+await ejecutar('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=s=320x180:d=2', path.join(tmp, 'x.mp4')]);
 const web = http.createServer((q, r) => {
   const u = new URL(q.url!, 'http://x');
   if (u.pathname.endsWith('.jpg')) { r.end(fs.readFileSync(jpg)); return; }
@@ -46,7 +56,10 @@ const web = http.createServer((q, r) => {
 });
 await new Promise<void>((r) => web.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${(web.address() as { port: number }).port}`;
-Object.assign(process.env, { PLATAFORMA_DATOS: tmp, PLATAFORMA_PROYECTOS: path.join(tmp, 'p'), PLATAFORMA_YTDLP_FAKE: ytdlp, PLATAFORMA_CLAUDE_FAKE: claude, UMBRA_OEMBED: `${base}/oembed`, UMBRA_YTIMG: base });
+for (const d of ['estilos/ver/skill', 'estilos/ver/plantilla']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
+poner('estilos/ver/a.md', 'x');
+poner('estilos/ver/estilo.json', JSON.stringify({ id: 'ver', nombre: 'Ver', descripcion: 'x', skill: 'skill', plantilla: 'plantilla', fases: { analisis: { titulo: 'A', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'a.md', documento: 'analisis.md' } } }));
+Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_DATOS: tmp, PLATAFORMA_PROYECTOS: path.join(tmp, 'p'), PLATAFORMA_YTDLP_FAKE: ytdlp, PLATAFORMA_CLAUDE_FAKE: claude, UMBRA_OEMBED: `${base}/oembed`, UMBRA_YTIMG: base });
 const servicios = await fuentesFalsas();
 process.env.UMBRA_FUENTES = servicios.url;
 poner('modo', 'ok');
@@ -223,6 +236,59 @@ assert.deepEqual(await estados(), ['caducado', 'caducado']);
 await pedir('/fuentes/nexlev', 'DELETE');
 assert.deepEqual(await estados(), [null, 'caducado']);
 assert.equal((await pedir('/fuentes/nexlev/ia/gemini', 'POST')).status, 400);
+
+// ---- Estudiar un canal y desmontar un vídeo
+const { nivel } = await import('../src/tendencias/mercado.js');
+const { compactar } = await import('../src/tendencias/desmontaje.js');
+const rival = (suscriptores: number | null, mediana: number) => ({ suscriptores, mediana });
+assert.deepEqual([nivel(0, []), nivel(5, [rival(2000, 900)]), nivel(3, [rival(200000, 10)]), nivel(8, [rival(200000, 10)]), nivel(9, [rival(null, 90000), rival(1e6, 1), rival(1e5, 1)])], ['libre', 'hueco', 'hueco', 'competido', 'duro']);
+assert.equal(compactar('# T\n\n[00:01] a\n[00:20] b\n[00:40] c\n[1:00:05] d'), '[00:01] a b\n[00:40] c\n[1:00:05] d');
+assert.ok(q.mercado.es.propios >= 1 && q.mercado.es.mirados >= 1 && ['libre', 'hueco'].includes(q.mercado.es.nivel));
+
+const hasta = async (r: string, de: string) => { for (;;) { const x = (await (await pedir(r)).json())[de]; if (x.estado !== 'en_curso') { await new Promise((s) => setTimeout(s, 30)); return x; } await new Promise((s) => setTimeout(s, 50)); } };
+const estudiar = (id: string, mas = {}) => pedir(`/estudios/${id}`, 'POST', { idioma: 'es', idiomas: ['pt'], ...mas });
+for (const r of [estudiar(UC('nadie')), estudiar(propio, { idioma: 'zz' }), estudiar(propio, { idiomas: ['en', 'pt', 'fr', 'de', 'it'] }), estudiar(propio, { ia: 'inventada' })]) assert.equal((await r).status, 400);
+assert.equal((await (await pedir(`/estudios/${propio}`)).json()).estudio, null);
+const antesDe = servicios.llamadas.length;
+assert.equal((await estudiar(propio)).status, 200);
+assert.equal((await estudiar(propio)).status, 400, 'una tarea a la vez');
+const es = await hasta(`/estudios/${propio}`, 'estudio');
+assert.equal(es.estado, 'lista', es.paso);
+assert.deepEqual(es.temas.map((g: any) => [g.nombre, g.videos, g.mejor.id]), [['Erupciones', 2, 'a__________'], ['Rocas', 2, 'b__________']]);
+assert.deepEqual(es.formulas.map((g: any) => [g.nombre, g.videos]), [['Lo que [X] esconde', 2]], 'solo cuentan las fórmulas declaradas');
+assert.deepEqual(es.mercado.map((x: any) => [x.idioma, x.propios, x.rivales.length]), [['es', 0, 0], ['pt', 1, 1]], 'él mismo y los doblados no son competencia');
+assert.deepEqual([es.mercado[1].rivales[0].suscriptores, es.mercado[1].rivales[0].videos], [16000, 6]);
+assert.deepEqual(es.ideas.map((x: any) => [x.titulo, x.base.id, x.competencia.length]), [['Idea uno', 'a__________', 1], ['Idea dos', 'a__________', 0]]);
+assert.equal(servicios.llamadas.length, antesDe, 'no gasta NexLev ni vidIQ');
+assert.match(fs.readFileSync(path.join(tmp, 'modelos.log'), 'utf8'), /sonnet/);
+// Repetirlo y que falle no borra lo que había.
+poner('modo', 'frenado'); await estudiar(propio);
+const otra = await hasta(`/estudios/${propio}`, 'estudio');
+assert.deepEqual([otra.estado, otra.ideas.length], ['lista', 2]); assert.match(otra.avisos.at(-1), /pausa/);
+poner('modo', 'ok');
+
+assert.equal((await pedir('/videos/no-es', 'POST', {})).status, 400);
+assert.equal((await pedir('/videos/abcdefghijk', 'POST', {})).status, 200);
+const dv = await hasta('/videos/abcdefghijk', 'desmontaje');
+assert.equal(dv.estado, 'lista', dv.paso);
+assert.deepEqual([dv.canal, dv.conTexto, dv.resumen, dv.partes.map((x: any) => [x.inicio, x.cuenta])], ['Autor', true, 'R', [['0:00', 'C'], ['', 'D']]]);
+assert.ok(!fs.existsSync(path.join(tmp, 'tendencias', 'video-abcdefghijk')), 'la copia del vídeo se borra');
+todo = await (await pedir('')).json();
+assert.deepEqual([todo.estudios.length, todo.desmontados.length], [1, 1]);
+await pedir(`/estudios/${propio}`, 'DELETE'); await pedir('/videos/abcdefghijk', 'DELETE');
+todo = await (await pedir('')).json();
+assert.deepEqual([todo.estudios.length, todo.desmontados.length], [0, 0]);
+
+// El plan con los cambios acompaña al enlace hasta la carpeta de entrada, y el resumen que lee cada fase lo anuncia.
+const crear = (mas = {}) => app.request('/api/proyectos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ estilo: 'ver', origen: 'https://youtu.be/abcdefghijk', plan: 'Que trate de tiburones', ...mas }) });
+assert.equal((await crear({ plan: 'x'.repeat(20001) })).status, 400);
+const pr = await crear(), proyecto = await pr.json();
+assert.equal(pr.status, 200, proyecto.error);
+const entrada = path.join(proyecto.carpeta, 'entrada');
+for (let i = 0; i < 200 && !fs.existsSync(path.join(entrada, 'entrada.json')); i++) await new Promise((s) => setTimeout(s, 100));
+await new Promise((s) => setTimeout(s, 300));
+assert.equal(fs.readFileSync(path.join(entrada, 'plan.md'), 'utf8'), 'Que trate de tiburones\n');
+assert.match(fs.readFileSync(path.join(entrada, 'RESUMEN.md'), 'utf8'), /Plan del usuario/);
 
 servicios.cerrar();
 web.close();

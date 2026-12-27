@@ -1,6 +1,5 @@
 // Tendencias: busca canales por tema en varios idiomas y ordena los que destacan. Una búsqueda a la vez, en este PC.
 import { randomUUID } from 'node:crypto';
-import type { ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATOS_DIR } from '../config.js';
@@ -10,6 +9,8 @@ import { MOTORES } from '../motores/index.js';
 import { Agotado, conectadas, cuotaNexlev, videosNexlev, type Hallazgo } from './fuentes.js';
 import { consultasPorIdioma, masConsultas, mirarFaceless, type ConIA, type Visto } from './ia.js';
 import { IDIOMAS_YT, pareceIdioma } from './idiomas.js';
+import { nativos, nivel, ritmo, sumarCandidatos, valorar, type Candidato, type Nivel, type VideoDestacado } from './mercado.js';
+import { Cancelada, deDosEnDos, empezarTarea, enMarcha, libre, type Tarea } from './tarea.js';
 import { buscarVideos, fichaPublica, Frenado, refDeCanal, suscriptores, tituloOriginal, videosDeCanal, type VideoYT } from './youtube.js';
 
 db.exec(`
@@ -19,11 +20,11 @@ CREATE TABLE IF NOT EXISTS tendencias_busquedas (
 );
 CREATE TABLE IF NOT EXISTS tendencias_guardados (id TEXT PRIMARY KEY, datos TEXT NOT NULL, creado TEXT NOT NULL);
 `);
+if (!(db.pragma('table_info(tendencias_busquedas)') as { name: string }[]).some((c) => c.name === 'mercado')) db.exec("ALTER TABLE tendencias_busquedas ADD COLUMN mercado TEXT NOT NULL DEFAULT '{}'");
 db.prepare("UPDATE tendencias_busquedas SET estado = 'error', paso = 'Umbra se cerró antes de terminar: busca otra vez' WHERE estado = 'en_curso'").run();
 
-const LARGO = 180, DIA = 86400000, POR_IDIOMA = 4, EXTRA = 2, MAX_IDIOMAS = 6, HISTORIAL = 20;
+const POR_IDIOMA = 4, EXTRA = 2, MAX_IDIOMAS = 6, HISTORIAL = 20;
 
-export interface VideoDestacado { id: string; titulo: string; vistas: number; segundos: number; dias: number | null; outlier: number }
 export interface CanalYT extends Partial<Visto> {
   id: string; nombre: string; usuario: string | null; idioma: string; suscriptores: number | null;
   /** Vídeos largos leídos (los últimos 30 como mucho) y su mediana de vistas. */
@@ -32,63 +33,51 @@ export interface CanalYT extends Partial<Visto> {
   outlier: number; videos: VideoDestacado[];
   /** Cuántos vídeos del último año triplican lo normal del canal: uno puede ser suerte, varios no. */
   exitos: number;
+  /** Vídeos largos de los últimos 30 días. */
+  ritmo?: number;
   /** El vídeo del tema por el que apareció. */
   hallado: { id: string; titulo: string; vistas: number };
   /** Servicios conectados que también lo señalan (NexLev). */
   fuentes?: string[];
 }
-export interface Busqueda { id: string; tema: string; idiomas: string[]; estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[]; canales: CanalYT[]; creado: string }
+export interface Busqueda { id: string; tema: string; idiomas: string[]; estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[]; canales: CanalYT[]; creado: string;
+  /** Por idioma: canales mirados en los resultados y cuántos publican de verdad en él. */
+  mercado: Record<string, { mirados: number; propios: number; nivel?: Nivel }> }
 
-const mediana = (xs: number[]) => { const o = [...xs].sort((a, b) => a - b), m = o.length >> 1; return !o.length ? 0 : o.length % 2 ? o[m] : (o[m - 1] + o[m]) / 2; };
-
-/** Qué destaca en un canal. Los vídeos de menos de una semana no cuentan para lo normal: aún están sumando vistas. */
+/** Qué destaca en un canal, contando solo sus vídeos del último año. */
 export function medir(videos: VideoYT[], hoy = Date.now()) {
-  const largos = videos.filter((v) => v.segundos >= LARGO && v.vistas > 0);
-  const asentados = largos.filter((v) => !v.fecha || hoy - v.fecha > 7 * DIA);
-  const base = mediana((asentados.length >= 3 ? asentados : largos).map((v) => v.vistas));
-  const con = largos.map((v): VideoDestacado => ({ id: v.id, titulo: v.titulo, vistas: v.vistas, segundos: v.segundos, dias: v.fecha ? Math.max(0, Math.round((hoy - v.fecha) / DIA)) : null, outlier: base ? Math.round((v.vistas / base) * 10) / 10 : 0 }))
-    .filter((v) => v.dias === null || v.dias <= 400).sort((a, b) => b.outlier - a.outlier);
-  return { leidos: largos.length, mediana: Math.round(base), outlier: con[0]?.outlier ?? 0, exitos: con.filter((v) => v.outlier >= 3).length, videos: con.slice(0, 5) };
+  const { base, videos: todos } = valorar(videos, hoy);
+  const con = todos.filter((v) => v.dias === null || v.dias <= 400).sort((a, b) => b.outlier - a.outlier);
+  return { leidos: todos.length, mediana: Math.round(base), outlier: con[0]?.outlier ?? 0, exitos: con.filter((v) => v.outlier >= 3).length, ritmo: ritmo(videos, hoy), videos: con.slice(0, 5) };
 }
 
 /** Orden de la lista: cuánto destaca, cuánta gente lo vio y si se repite. Un canal diminuto con un solo golpe de suerte no pasa delante. */
 export const interes = (c: Pick<CanalYT, 'outlier' | 'exitos' | 'videos'>) => Math.log2(1 + Math.min(c.outlier, 20)) * Math.log10(10 + (c.videos[0]?.vistas ?? 0)) * (1 + Math.min(c.exitos, 5) / 5);
 
-/** Hace las tareas de dos en dos. Si YouTube frena, no empieza ninguna más. */
-async function deDosEnDos<T>(xs: T[], hacer: (x: T) => Promise<void>) {
-  const cola = [...xs]; let roto: unknown = null;
-  await Promise.all([0, 1].map(async () => {
-    while (cola.length && !roto) { const x = cola.shift()!; try { await hacer(x); } catch (e) { roto ??= e; } }
-  }));
-  if (roto) throw roto;
-}
+const guardar = (b: Busqueda) => db.prepare('UPDATE tendencias_busquedas SET estado = ?, paso = ?, avance = ?, avisos = ?, canales = ?, mercado = ? WHERE id = ?')
+  .run(b.estado, b.paso, b.avance, JSON.stringify(b.avisos), JSON.stringify(b.canales), JSON.stringify(b.mercado), b.id);
+const deFila = (f: any): Busqueda => ({ ...f, idiomas: JSON.parse(f.idiomas), avisos: JSON.parse(f.avisos), canales: JSON.parse(f.canales), mercado: JSON.parse(f.mercado) });
 
-class Cancelada extends Error {}
-let actual: { id: string; cancelada: boolean; proceso: ChildProcess | null; corte: AbortController } | null = null;
-
-const guardar = (b: Busqueda) => db.prepare('UPDATE tendencias_busquedas SET estado = ?, paso = ?, avance = ?, avisos = ?, canales = ? WHERE id = ?')
-  .run(b.estado, b.paso, b.avance, JSON.stringify(b.avisos), JSON.stringify(b.canales), b.id);
-const deFila = (f: any): Busqueda => ({ ...f, idiomas: JSON.parse(f.idiomas), avisos: JSON.parse(f.avisos), canales: JSON.parse(f.canales) });
-
-export const historial = () => (db.prepare('SELECT * FROM tendencias_busquedas ORDER BY creado DESC, rowid DESC').all().map(deFila)).map(({ canales, avisos, ...b }) => ({ ...b, cuantos: canales.length }));
+export const historial = () => (db.prepare('SELECT * FROM tendencias_busquedas ORDER BY creado DESC, rowid DESC').all().map(deFila)).map(({ canales, avisos, mercado, ...b }) => ({ ...b, cuantos: canales.length }));
 export function busqueda(id: string): Busqueda | null {
   const f = db.prepare('SELECT * FROM tendencias_busquedas WHERE id = ?').get(id);
-  return f ? deFila(f) : null;
+  if (!f) return null;
+  const b = deFila(f);
+  // Cómo está cada idioma, con los canales encontrados en él.
+  for (const [i, m] of Object.entries(b.mercado)) {
+    const suyos = b.canales.filter((c) => c.idioma === i);
+    m.propios = Math.max(m.propios, suyos.length);
+    m.nivel = nivel(m.propios, suyos);
+  }
+  return b;
 }
 
 const carpeta = (id: string) => path.join(DATOS_DIR, 'tendencias', id);
 export function borrarBusqueda(id: string) {
-  if (actual?.id === id) throw new Error('Esa búsqueda está en marcha: cancélala primero');
+  if (enMarcha(id)) throw new Error('Esa búsqueda está en marcha: cancélala primero');
   if (!busqueda(id)) throw new Error('No existe la búsqueda');
   db.prepare('DELETE FROM tendencias_busquedas WHERE id = ?').run(id);
   fs.rmSync(carpeta(id), { recursive: true, force: true });
-}
-
-export function cancelar() {
-  if (!actual) return;
-  actual.cancelada = true;
-  actual.proceso?.kill();
-  actual.corte.abort();
 }
 
 export function empezar(o: { tema?: unknown; idiomas?: unknown; faceless?: unknown; modo?: unknown; nexlev?: unknown; ronda?: unknown; ia?: unknown }): { id: string } {
@@ -100,16 +89,17 @@ export function empezar(o: { tema?: unknown; idiomas?: unknown; faceless?: unkno
   const ia = o.ia ? String(o.ia) : null;
   if (ia && !MOTORES.some((m) => m.id === ia)) throw new Error('No existe esa IA');
   const plan = planDe(o);
-  if (actual) throw new Error('Ya hay una búsqueda en marcha: espera a que termine o cancélala');
-  const b: Busqueda = { id: randomUUID(), tema, idiomas, estado: 'en_curso', paso: 'Preparando la búsqueda', avance: 0, avisos: [], canales: [], creado: ahora() };
+  libre();
+  const b: Busqueda = { id: randomUUID(), tema, idiomas, estado: 'en_curso', paso: 'Preparando la búsqueda', avance: 0, avisos: [], canales: [], mercado: {}, creado: ahora() };
   db.prepare('INSERT INTO tendencias_busquedas (id, tema, idiomas, estado, paso, creado) VALUES (?, ?, ?, ?, ?, ?)').run(b.id, tema, JSON.stringify(idiomas), b.estado, b.paso, b.creado);
   for (const v of db.prepare('SELECT id FROM tendencias_busquedas ORDER BY creado DESC, rowid DESC LIMIT -1 OFFSET ?').all(HISTORIAL) as { id: string }[]) borrarBusqueda(v.id);
-  const yo = actual = { id: b.id, cancelada: false, proceso: null as ChildProcess | null, corte: new AbortController() };
-  void trabajar(b, o.faceless !== false, plan, ia, yo).then(() => { b.estado = 'lista'; b.paso = null; b.avance = 1; }, (e) => {
+  empezarTarea(b.id, (yo) => trabajar(b, o.faceless !== false, plan, ia, yo), (mal) => {
     // Lo encontrado hasta entonces se conserva.
-    b.estado = e instanceof Cancelada ? 'cancelada' : 'error';
-    b.paso = e instanceof Cancelada ? 'Cancelada' : e instanceof Error ? e.message : String(e);
-  }).finally(() => { guardar(b); actual = null; });
+    b.estado = !mal ? 'lista' : mal.cancelada ? 'cancelada' : 'error';
+    b.paso = mal?.texto ?? null;
+    if (!mal) b.avance = 1;
+    guardar(b);
+  });
   return { id: b.id };
 }
 
@@ -121,12 +111,11 @@ function planDe(o: { modo?: unknown; nexlev?: unknown; ronda?: unknown }): Plan 
   return { nexlev: true, ronda: 'si-falta' };
 }
 
-async function trabajar(b: Busqueda, mirar: boolean, plan: Plan, elegida: string | null, yo: NonNullable<typeof actual>) {
+async function trabajar(b: Busqueda, mirar: boolean, plan: Plan, elegida: string | null, yo: Tarea) {
   const dir = carpeta(b.id);
   fs.mkdirSync(dir, { recursive: true });
-  const seguir = () => { if (yo.cancelada) throw new Cancelada(); };
+  const { seguir, alLanzar } = yo;
   const paso = (texto: string, avance: number) => { seguir(); b.paso = texto; b.avance = avance; guardar(b); };
-  const alLanzar = (p: ChildProcess | null) => { yo.proceso = p; if (yo.cancelada) p?.kill(); };
   const ia: ConIA = { cwd: dir, alLanzar, elegida, usadas: new Set() };
 
   // 1. Qué buscar en cada idioma.
@@ -147,30 +136,22 @@ async function trabajar(b: Busqueda, mirar: boolean, plan: Plan, elegida: string
 
   // 2. Vídeos del último año y de quién son. Fuera los canales que solo están doblados o traducidos: su título original no es
   // el que enseña YouTube en ese idioma.
-  type Candidato = { ref: string; idioma: string; puntos: number; muestra: VideoYT; fuentes?: string[] };
   const porCanal = new Map<string, Candidato>(), elegidos: Candidato[] = [], vistos = new Set<string>();
   const explorar = async (lista: typeof consultas, cupo: number, desde: number, hasta: number) => {
     let hechas = 0;
     await deDosEnDos(lista, async ({ idioma, q }) => {
       paso(`Buscando «${q}»`, desde + (hasta - desde) * (hechas / lista.length));
-      for (const v of await buscarVideos(q, idioma)) {
-        if (!v.canalId || v.canalId === propio || v.segundos < LARGO) continue;
-        const k = `${idioma} ${v.canalId}`, c = porCanal.get(k) ?? { ref: v.canalId, idioma, puntos: 0, muestra: v };
-        c.puntos += Math.log10(v.vistas + 10);
-        if (v.vistas > c.muestra.vistas) c.muestra = v;
-        porCanal.set(k, c);
-      }
+      sumarCandidatos(porCanal, await buscarVideos(q, idioma), idioma, propio);
       hechas++;
     });
     paso('Descartando los doblados de otro idioma', hasta);
     for (const idioma of b.idiomas) {
-      const mejores = [...porCanal.values()].filter((c) => c.idioma === idioma && !vistos.has(c.ref)).sort((x, y) => y.puntos - x.puntos).slice(0, cupo * 3);
-      const nativos = (await Promise.all(mejores.map(async (c) => {
-        const t = await tituloOriginal(c.muestra.id);
-        return (!t || t.trim() === c.muestra.titulo.trim()) && pareceIdioma([t ?? c.muestra.titulo], idioma) ? c : null;
-      }))).filter((c): c is Candidato => !!c && !vistos.has(c.ref)).slice(0, cupo);
-      nativos.forEach((c) => vistos.add(c.ref));
-      elegidos.push(...nativos);
+      const r = await nativos([...porCanal.values()].filter((c) => c.idioma === idioma && !vistos.has(c.ref)), idioma, cupo * 3);
+      // La primera ronda dice cuánta competencia hay en cada idioma.
+      b.mercado[idioma] ??= { mirados: r.mirados, propios: r.propios.length };
+      const nuevos = r.propios.filter((c) => !vistos.has(c.ref)).slice(0, cupo);
+      nuevos.forEach((c) => vistos.add(c.ref));
+      elegidos.push(...nuevos);
     }
   };
   await explorar(consultas, POR_IDIOMA, 0.08, 0.28);

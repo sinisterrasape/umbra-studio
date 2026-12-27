@@ -430,6 +430,21 @@ section > .agenda:last-child { border-bottom: 0; }
 .videos-yt a { color: var(--texto); font-weight: 600; overflow-wrap: anywhere; }
 .videos-yt small { display: block; margin-top: 2px; color: var(--suave); font-size: 13px; }
 .videos-yt button { min-height: 32px; margin-top: 6px; padding: 5px 12px; font-size: 13px; }
+.canal-yt > .boton { margin-top: 12px; }
+.videos-yt .boton { display: inline-flex; min-height: 32px; margin-top: 6px; padding: 5px 12px; font-size: 13px; color: var(--texto); }
+.marcas.en-linea { display: inline-flex; margin: 0 4px; }
+.grupos, .lista-corta { list-style: none; margin: 10px 0 0; padding: 0; }
+.grupos li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 12px 0; border-top: 1px solid var(--linea); }
+.grupos p { margin: 3px 0; font-size: 14px; overflow-wrap: anywhere; }
+.grupos .marcas { flex-direction: column; align-items: flex-end; margin: 0; max-width: 130px; text-align: right; }
+.grupos small { color: var(--suave); font-size: 13px; }
+.lista-corta li { padding: 9px 0; border-top: 1px solid var(--linea); font-size: 14px; overflow-wrap: anywhere; }
+.lista-corta li > .suave { display: block; margin-top: 2px; }
+.referencia-video { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; align-items: center; }
+.referencia-video img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; background: var(--relleno); }
+.referencia-video p { margin: 0; overflow-wrap: anywhere; }
+.parte header { display: flex; align-items: center; gap: 12px; }
+.parte header input { flex: 1; min-width: 0; font-weight: 600; }
 .cuotas { margin: 14px 0; font-size: 14px; }
 .cuotas p { margin: 4px 0; }
 .analisis { margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: var(--relleno); }
@@ -460,6 +475,7 @@ section > .agenda:last-child { border-bottom: 0; }
   .pestanas { display: flex; }
   .pestanas a { flex: 1; padding-inline: 4px; font-size: 13px; }
   .videos { grid-template-columns: minmax(0, 1fr); }
+  .referencia-video { grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
   .linea { flex-wrap: nowrap; overflow-x: auto; margin-inline: -14px; padding: 2px 14px 6px; scroll-snap-type: x proximity; }
   .paso { flex: 0 0 150px; scroll-snap-align: center; }
   .bloques.grande i { width: 22px; }

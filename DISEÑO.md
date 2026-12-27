@@ -404,13 +404,13 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 Sección propia para encontrar canales de YouTube que destacan, sobre todo faceless y en otros idiomas, y partir de ellos. Método basado en la
 skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se usa cuánto destaca un vídeo frente a la mediana de su canal.
 
-**Recorrido:** buscar → canales → estudiar → ideas → crear. «Crear vídeo con esta referencia» lleva a Estilos y deja el enlace puesto en Nuevo.
+**Recorrido:** buscar → canales → estudiar → ideas → rehacer el vídeo con cambios → Estilos → crear.
 
 **Partes** (un commit por parte; el usuario prueba cada una)
 1. ✔ Buscar canales y guardarlos.
 2. ✔ NexLev y vidIQ, de las dos formas: botón en Ajustes y conector de la IA de cada persona. Probado con cuentas reales (2026-12-27).
-3. Estudiar un canal (temas y fórmulas de título) e ideas con la IA, con la competencia en el idioma del usuario.
-4. Gemini analiza vídeos por su enlace con el programa oficial `gemini-api` y la clave de cada persona (aprobado). Comprobar qué permite la clave gratis.
+3. ✔ Estudiar un canal, comparar su nicho por idiomas, ideas con la IA y desmontar un vídeo para rehacerlo con cambios (decidido 2026-12-27).
+4. Gemini analiza vídeos por su enlace (la parte 3 ya los desmonta con el texto y 24 fotogramas; Gemini vería el movimiento y oiría el sonido) con el programa oficial `gemini-api` y la clave de cada persona (aprobado). Comprobar qué permite la clave gratis.
 
 **NexLev y vidIQ** (`fuentes.ts`)
 - Umbra se da de alta sola en cada servicio y la persona da el permiso en su web (OAuth, PKCE, `state`). Las direcciones están fijas en el código y no se
@@ -425,6 +425,22 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - «Usarlo también en tu IA» abre una ventana con la orden oficial (`claude mcp add` y `login`, `codex mcp add`). Es otro permiso y lo guarda la IA.
   Antigravity y Gemini: sin botón, porque esos servicios no explican cómo se hace.
 - Las condiciones de vidIQ admiten este uso (sección 5); las de NexLev no hablan de su MCP y prohíben extraer datos en masa: por eso, pocas consultas.
+
+**Estudiar un canal** (`estudio.ts`, `#/tendencias/canal/<id>`)
+- Lee sus últimos 60 vídeos largos. La IA pone a cada uno un tema y una fórmula de título; las cuentas (cuántos, mediana, mejor) las hace Umbra.
+- **Mercado** (`mercado.ts`): busca ese nicho en el idioma de la persona y hasta en 4 más, descarta los canales traducidos y mide a los 3 primeros
+  rivales: suscriptores, vídeos, ritmo del último mes y vistas de costumbre. Niveles: casi libre, hay hueco, competido y muy competido (fuerte = 100 mil
+  suscriptores o 50 mil vistas de costumbre). La búsqueda de canales da ya una primera pista con el mismo criterio.
+- **5 ideas para un canal nuevo**, que cruzan tema y fórmula ganadores. Se busca cada una en YouTube y la IA dice qué vídeos cuentan ya lo mismo.
+- No usa NexLev ni vidIQ. Clasificar e idear va con un modelo mejor (`preguntar(…, true)`). Repetir un estudio y que falle no borra el anterior.
+
+**Rehacer un vídeo** (`desmontaje.ts`, `#/tendencias/video/<id>`)
+- Baja una copia ligera (`prepararEntrada`), la IA lee lo que dice y mira 24 fotogramas, y lo cuenta parte a parte con sus palabras: qué cuenta, qué se
+  ve y qué engancha. La copia se borra al terminar.
+- La persona escribe qué cambiar o agregar y puede retocar, quitar o sumar partes. Desde una idea del estudio, los cambios llegan ya escritos.
+- El plan va al estilo: escrito y a la vista en los que parten de una idea; en los que parten de un vídeo, con el enlace y como `entrada/plan.md`, que
+  manda sobre la referencia. Es una versión propia: el plan pide texto, imágenes y voz nuevos, sin copiar frases.
+- `tarea.ts`: buscar, estudiar y desmontar comparten turno, una cosa a la vez.
 
 **Cómo busca la parte 1** (`apps/server/src/tendencias/`)
 - La IA escribe dos búsquedas por idioma (`ia.ts`). Sin IA se busca con las mismas palabras y se avisa.
