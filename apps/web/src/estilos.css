@@ -430,6 +430,10 @@ section > .agenda:last-child { border-bottom: 0; }
 .videos-yt a { color: var(--texto); font-weight: 600; overflow-wrap: anywhere; }
 .videos-yt small { display: block; margin-top: 2px; color: var(--suave); font-size: 13px; }
 .videos-yt button { min-height: 32px; margin-top: 6px; padding: 5px 12px; font-size: 13px; }
+.cuotas { margin: 14px 0; font-size: 14px; }
+.cuotas p { margin: 4px 0; }
+.analisis { margin: 10px 0; padding: 10px 14px; border-radius: 14px; background: var(--relleno); }
+.analisis p { margin: 4px 0; }
 .referencia { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; border-color: var(--foco); }
 .referencia p { margin: 0; min-width: 0; flex: 1 1 260px; overflow-wrap: anywhere; }
 

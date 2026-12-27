@@ -1,6 +1,6 @@
-// NexLev y vidIQ: cada persona conecta su cuenta con el permiso oficial (OAuth con PKCE, alta automática de Umbra) y Umbra les
-// pide vídeos que destacan. El permiso se guarda cifrado en este PC (publisher/cofre.ts), solo se envía a su servicio y nunca a la
-// interfaz ni a los registros. De ellos solo se toman candidatos: cómo rinde cada canal lo mide siempre Umbra, igual para todos.
+// NexLev y vidIQ: cada persona conecta su cuenta con el permiso oficial (OAuth con PKCE, alta automática de Umbra). NexLev suma
+// candidatos a las búsquedas; vidIQ, que gasta créditos, solo analiza el canal que la persona elige (analisis.ts). El permiso se guarda cifrado en este PC (publisher/cofre.ts), solo se envía a su servicio y nunca a la
+// interfaz ni a los registros. Cuánto destaca cada canal lo mide siempre Umbra, igual para todos.
 import crypto from 'node:crypto';
 import { PORT } from '../config.js';
 import { db } from '../db.js';
@@ -11,14 +11,16 @@ import { ahora } from '../util.js';
 import { IDIOMAS_YT } from './idiomas.js';
 
 db.exec('CREATE TABLE IF NOT EXISTS tendencias_fuentes (id TEXT PRIMARY KEY, estado TEXT NOT NULL, desde TEXT NOT NULL, permiso TEXT NOT NULL)');
+// NexLev no dice cuántas consultas quedan: se cuentan aquí las que hace Umbra. «dia» es el de Londres (UTC), que es cuando se renuevan.
+db.exec('CREATE TABLE IF NOT EXISTS tendencias_cuota (id TEXT PRIMARY KEY, dia TEXT NOT NULL, usadas INTEGER NOT NULL, plan TEXT NOT NULL)');
 
 export interface Fuente {
   id: string; nombre: string; web: string; coste: string;
   emisor: string; mcp: string; permiso: string; token: string; alta: string; alcance: string;
   /** El servicio promete decir quién es al volver: si no lo dice, no vale. */
   firma: boolean;
-  /** Herramienta que busca vídeos que destacan. Umbra no usa ninguna otra. */
-  herramienta: RegExp;
+  /** Únicas herramientas que usa Umbra; la primera tiene que existir para poder conectar. */
+  herramientas: string[];
   /** Dirección para el conector de cada IA. */
   conector: Record<string, string>;
 }
@@ -27,15 +29,15 @@ const FALSO = process.env.UMBRA_FUENTES;
 const NL = FALSO ? `${FALSO}/nexlev` : 'https://prod.dashboard.nexlev.io', VQ = FALSO ? `${FALSO}/vidiq/mcp` : 'https://mcp.vidiq.com/mcp';
 export const FUENTES: Fuente[] = [
   {
-    id: 'nexlev', nombre: 'NexLev', web: 'https://www.nexlev.io/', coste: 'Cuenta gratis: unas 5 búsquedas de vídeos al día. Umbra gasta una por idioma',
+    id: 'nexlev', nombre: 'NexLev', web: 'https://www.nexlev.io/', coste: 'Suma canales a tus búsquedas. La cuenta gratis da 5 consultas al día y cada búsqueda gasta una',
     emisor: NL, mcp: `${NL}/api/mcp`, permiso: `${NL}/api/mcp/oauth/authorize`, token: `${NL}/api/mcp/oauth/token`, alta: `${NL}/api/mcp/oauth/register`,
-    alcance: 'openid profile email', firma: false, herramienta: /^(nexlev_)?faceless_outliers_videos$/,
+    alcance: 'openid profile email', firma: false, herramientas: ['faceless_outliers_videos'],
     conector: { claude: `${NL}/api/claude-mcp`, chatgpt: `${NL}/api/codex-mcp` },
   },
   {
-    id: 'vidiq', nombre: 'vidIQ', web: 'https://vidiq.com/', coste: 'Sirve la cuenta gratis: cada búsqueda gasta unos 5 créditos. Umbra hace una por idioma',
+    id: 'vidiq', nombre: 'vidIQ', web: 'https://vidiq.com/', coste: 'Dice cuánto crece y cuánto ganaría el canal que elijas. La cuenta gratis da 150 créditos al mes y cada análisis gasta 10',
     emisor: VQ, mcp: VQ, permiso: `${VQ}/authorize`, token: `${VQ}/token`, alta: `${VQ}/register`,
-    alcance: 'api', firma: true, herramienta: /^(vidiq_)?outliers$/,
+    alcance: 'api', firma: true, herramientas: ['vidiq_channel_stats', 'vidiq_video_earnings_estimate', 'vidiq_balance'],
     conector: { claude: VQ, chatgpt: VQ },
   },
 ];
@@ -52,6 +54,8 @@ const fila = (id: string) => db.prepare('SELECT * FROM tendencias_fuentes WHERE 
 export const fuentes = () => FUENTES.map(({ id, nombre, web, coste }) => ({ id, nombre, web, coste, estado: fila(id)?.estado ?? null }));
 export const conectadas = () => FUENTES.filter((f) => fila(f.id)?.estado === 'conectado');
 
+/** No quedan consultas en la cuenta. */
+export class Agotado extends Error {}
 /** Hay que volver a conectar la cuenta. */
 class SinPermiso extends Error {}
 
@@ -104,7 +108,7 @@ export async function terminar(q: Record<string, string>): Promise<string> {
   if (q.iss ? q.iss !== f.emisor : f.firma) throw new Error(`La respuesta no viene de ${f.nombre}. Inténtalo otra vez`);
   if (q.error || !q.code) throw new Error(q.error === 'access_denied' ? `No se dio el permiso, así que ${f.nombre} no se conectó` : `${f.nombre} no completó la conexión. Inténtalo otra vez`);
   const permiso = await pedirPase(f, p.cliente, { grant_type: 'authorization_code', code: q.code, code_verifier: p.verificador, redirect_uri: vuelta() });
-  await buscador(await abrirSesion(f, permiso.acceso));
+  await herramientaDe(await abrirSesion(f, permiso.acceso));
   db.prepare(`INSERT INTO tendencias_fuentes (id, estado, desde, permiso) VALUES (?, 'conectado', ?, ?)
     ON CONFLICT (id) DO UPDATE SET estado = 'conectado', desde = excluded.desde, permiso = excluded.permiso`).run(f.id, ahora(), await cifrar(JSON.stringify(permiso)));
   return f.nombre;
@@ -160,7 +164,7 @@ async function abrirSesion(f: Fuente, pase: string, corte?: AbortSignal): Promis
   const llamar = async (method: string, params: unknown = {}) => {
     const id = ++serie, r = await mandar({ id, method, params });
     if (r.status === 401) throw new SinPermiso(`Hay que volver a conectar ${f.nombre} en Ajustes`);
-    if (r.status === 429) throw new Error(`${f.nombre}: has llegado al límite de tu plan por ahora`);
+    if (r.status === 429) throw new Agotado(`${f.nombre}: has llegado al límite de tu plan`);
     if (!r.ok) throw new Error(`${f.nombre} respondió con un error (${r.status})`);
     sesion = r.headers.get('mcp-session-id') ?? sesion;
     const m = await respuestaDe(r, id).catch(() => null);
@@ -189,25 +193,19 @@ async function respuestaDe(r: Response, id: number): Promise<any> {
     if (done) return null;
   }
 }
-async function buscador(s: SesionMcp): Promise<Herramienta> {
+async function herramientaDe(s: SesionMcp): Promise<Herramienta> {
   let cursor: string | undefined;
   for (let i = 0; i < 10; i++) {
     const d = await s.llamar('tools/list', cursor ? { cursor } : {});
-    const h = (d?.tools ?? []).find((x: Herramienta) => s.f.herramienta.test(x.name));
+    const h = (d?.tools ?? []).find((x: Herramienta) => x.name === s.f.herramientas[0]);
     if (h) return h;
     if (!(cursor = d?.nextCursor)) break;
   }
-  throw new Error(`Tu cuenta de ${s.f.nombre} no ofrece la búsqueda de vídeos que destacan`);
-}
-
-/** ¿Busca en ese idioma? Solo dice que no si su descripción trae la lista de los que admite y falta (vidIQ, el indonesio). */
-export function admite(h: Herramienta, idioma: string): boolean {
-  const lista = JSON.stringify(h.inputSchema?.properties?.language ?? '').match(/Supported: ((?:[a-z]{2}(?:, )?)+)/)?.[1];
-  return !lista || lista.split(', ').includes(idioma);
+  throw new Error(`Tu cuenta de ${s.f.nombre} no ofrece lo que Umbra necesita`);
 }
 
 /** Rellena lo que la herramienta dice que acepta. Sus nombres pueden cambiar: se lee su propia descripción cada vez. */
-export function argumentos(h: Herramienta, consulta: string, idioma: string, hoy = Date.now()): Record<string, unknown> {
+export function argumentos(h: Herramienta, consulta: string, idiomas: string[], hoy = Date.now()): Record<string, unknown> {
   const props = h.inputSchema?.properties ?? {}, r: Record<string, unknown> = {};
   const llave = (...n: string[]) => Object.keys(props).find((k) => n.includes(k.toLowerCase().replaceAll('_', '')));
   const poner = (k: string | undefined, valor: (opciones: string[] | null, p: any) => unknown) => {
@@ -216,26 +214,29 @@ export function argumentos(h: Herramienta, consulta: string, idioma: string, hoy
     const opciones = (lista?.items ?? sub.find((x) => x.enum))?.enum ?? null, v = valor(opciones, p);
     if (v !== undefined) r[k] = lista ? [v] : v;
   };
-  const l = IDIOMAS_YT.find((i) => i.codigo === idioma)!;
   poner(llave('query', 'keyword', 'keywords', 'search', 'searchquery', 'searchterm', 'topic', 'q'), () => consulta);
-  poner(llave('languages', 'language', 'lang'), (op, p) => op
-    ? op.find((o) => [idioma, l.ingles.toLowerCase()].includes(String(o).toLowerCase()))
-    : /\biso\b|\bcodes?\b|["'`(]en["'`),]/i.test(JSON.stringify(p)) ? idioma : /lowercase|["'`\\]english/.test(JSON.stringify(p)) ? l.ingles.toLowerCase() : l.ingles);
+  const lenguas = llave('languages', 'language', 'lang');
+  if (lenguas) {
+    const p = props[lenguas], texto = JSON.stringify(p), op: string[] | null = p.items?.enum ?? p.enum ?? null;
+    const l = idiomas.map((c) => ({ c, n: IDIOMAS_YT.find((i) => i.codigo === c)!.ingles })).map(({ c, n }) => (op ? op.find((o) => [c, n.toLowerCase()].includes(o.toLowerCase()))
+      : /\biso\b|\bcodes?\b|["'`(]en["'`),]/i.test(texto) ? c : /lowercase|["'`\\]english/.test(texto) ? n.toLowerCase() : n)).filter((x) => x !== undefined);
+    if (l.length) r[lenguas] = p.type === 'array' ? l : l[0];
+  }
   poner(llave('videotype', 'contenttype', 'format', 'videoformat'), (op) => op?.find((o) => /^long/i.test(String(o))));
   poner(llave('minuploaddate', 'publishedafter'), () => new Date(hoy - 365 * 86400000).toISOString().slice(0, 10));
-  poner(llave('limit', 'maxresults', 'count'), (_, p) => Math.min(20, Number(p.maximum) || 20));
+  poner(llave('limit', 'maxresults', 'count'), (_, p) => Math.min(idiomas.length > 1 ? 100 : 20, Number(p.maximum) || 20));
   poner(llave('excludeseenvideos'), () => false); // repetir una búsqueda debe dar lo mismo
   const falta = (h.inputSchema?.required ?? []).filter((k) => !(k in r) && props[k]?.default === undefined);
   if (falta.length) throw new Error(`pide datos que Umbra no conoce (${falta.join(', ').slice(0, 80)})`);
   return r;
 }
 
-export interface Hallazgo { id: string; titulo: string; vistas: number; canalId?: string; /** Cuánto destaca, según el servicio. */ destaca?: number }
+export interface Hallazgo { id: string; titulo: string; vistas: number; canalId?: string; idioma?: string; /** Cuánto destaca, según el servicio. */ destaca?: number }
 const VIDEO = /^[\w-]{11}$/, CANAL = /^UC[\w-]{22}$/;
 /** Vídeos que hay en una respuesta, sea cual sea su forma: se reconocen por los identificadores de YouTube. */
 export function hallazgos(result: any): Hallazgo[] {
   const r = new Map<string, Hallazgo>();
-  const poner = (h: Hallazgo) => { const y = r.get(h.id); r.set(h.id, y ? { id: h.id, titulo: y.titulo || h.titulo, vistas: Math.max(y.vistas, h.vistas), canalId: y.canalId ?? h.canalId, destaca: y.destaca ?? h.destaca } : h); };
+  const poner = (h: Hallazgo) => { const y = r.get(h.id); r.set(h.id, y ? { id: h.id, titulo: y.titulo || h.titulo, vistas: Math.max(y.vistas, h.vistas), canalId: y.canalId ?? h.canalId, idioma: y.idioma ?? h.idioma, destaca: y.destaca ?? h.destaca } : h); };
   const deEnlace = (s: string) => s.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})(?![\w-])/)?.[1];
   const mirar = (x: any, canal?: string): void => {
     if (Array.isArray(x)) return x.forEach((y) => mirar(y, canal));
@@ -245,12 +246,12 @@ export function hallazgos(result: any): Hallazgo[] {
     const id = textos.find(([k, v]) => /^(id|(yt|youtube)?_?video_?id)$/i.test(k) && VIDEO.test(v))?.[1] ?? textos.map(([, v]) => (v.length < 200 ? deEnlace(v) : undefined)).find(Boolean);
     if (id) {
       const v = pares.find(([k, n]) => /^(video)?_?(views?|view_?count)$/i.test(k) && Number(n) > 0)?.[1];
-      poner({ id, titulo: textos.find(([k]) => /^(video)?_?title$/i.test(k))?.[1] ?? '', vistas: Number(v) || 0, canalId: c, destaca: Number(pares.find(([k]) => /^(video)?_?(breakout|outlier)_?score$/i.test(k))?.[1]) || undefined });
+      const l = textos.find(([k]) => /language$/i.test(k))?.[1].toLowerCase();
+      poner({ id, idioma: IDIOMAS_YT.find((i) => l === i.codigo || l === i.ingles.toLowerCase())?.codigo, titulo: textos.find(([k]) => /^(video)?_?title$/i.test(k))?.[1] ?? '', vistas: Number(v) || 0, canalId: c, destaca: Number(pares.find(([k]) => /^(video)?_?(breakout|outlier)_?score$/i.test(k))?.[1]) || undefined });
     }
     pares.forEach(([, v]) => mirar(v, c));
   };
   if (result?.structuredContent) mirar(result.structuredContent);
-  if (result?._meta) mirar(result._meta); // vidIQ pone aquí la lista y en lo demás, un texto
   for (const t of result?.content ?? []) {
     if (typeof t?.text !== 'string') continue;
     let j: unknown;
@@ -263,24 +264,46 @@ export function hallazgos(result: any): Hallazgo[] {
   return [...r.values()].sort((a, b) => valor(b) - valor(a));
 }
 
-/** Vídeos que destacan según el servicio, por idioma: una consulta por cada uno. Si algo falla, devuelve lo que haya y el motivo. */
-export async function videosDe(f: Fuente, consultas: { idioma: string; q: string }[], corte: AbortSignal): Promise<{ porIdioma: Record<string, Hallazgo[]>; aviso: string | null }> {
-  const porIdioma: Record<string, Hallazgo[]> = {};
-  const permiso = fila(f.id)?.permiso;
+/** Abre una conversación con el servicio y la usa. Si han retirado el permiso, lo anota para volver a conectar. */
+export async function usar<T>(id: string, hacer: (pedir: (herramienta: string, args: Record<string, unknown>) => Promise<any>, s: SesionMcp) => Promise<T>, corte?: AbortSignal): Promise<T> {
+  const f = fuenteDe(id), pase = await acceso(f), permiso = fila(id)?.permiso;
   try {
-    const s = await abrirSesion(f, await acceso(f), corte), h = await buscador(s);
-    const fuera: string[] = [];
-    for (const { idioma, q } of consultas) {
-      if (!admite(h, idioma)) { fuera.push(IDIOMAS_YT.find((i) => i.codigo === idioma)!.nombre.toLowerCase()); continue; }
-      const d = await s.llamar('tools/call', { name: h.name, arguments: argumentos(h, q, idioma) });
-      if (d?.isError) throw new Error(String(d.content?.[0]?.text ?? 'no pudo buscar').slice(0, 200));
-      porIdioma[idioma] = hallazgos(d);
-    }
-    if (fuera.length) return { porIdioma, aviso: `${f.nombre} no busca en ${fuera.join(' ni en ')}.` };
-    return { porIdioma, aviso: Object.values(porIdioma).some((x) => x.length) ? null : `${f.nombre} no encontró vídeos para este tema.` };
+    const s = await abrirSesion(f, pase, corte);
+    return await hacer(async (name, args) => {
+      if (!f.herramientas.includes(name)) throw new Error('Umbra no usa esa herramienta');
+      const d = await s.llamar('tools/call', { name, arguments: args });
+      if (d?.isError) {
+        const t = String(d.content?.[0]?.text ?? 'no pudo contestar').slice(0, 200);
+        throw /rate.?limit|quota|limit reached|not enough|insufficient|out of credits/i.test(t) ? new Agotado(`${f.nombre}: has llegado al límite de tu plan`) : new Error(`${f.nombre}: ${t}`);
+      }
+      return d;
+    }, s);
   } catch (e) {
-    if (e instanceof SinPermiso && permiso) caducar(f.id, permiso);
-    const m = (e as Error).message;
-    return { porIdioma, aviso: m.includes(f.nombre) ? `${m}.` : `${f.nombre}: ${m}` };
+    if (e instanceof SinPermiso && permiso) caducar(id, permiso);
+    throw e;
   }
+}
+
+// ---- Consultas de NexLev
+export const PLANES: Record<string, number> = { gratis: 5, lite: 150, pro: 300 };
+const dia = (d = Date.now()) => new Date(d).toISOString().slice(0, 10);
+const cuotaGuardada = () => db.prepare("SELECT dia, usadas, plan FROM tendencias_cuota WHERE id = 'nexlev'").get() as { dia: string; usadas: number; plan: string } | undefined;
+const guardarCuota = (usadas: number, plan: string) => { db.prepare("INSERT INTO tendencias_cuota (id, dia, usadas, plan) VALUES ('nexlev', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET dia = excluded.dia, usadas = excluded.usadas, plan = excluded.plan").run(dia(), usadas, plan); };
+export function cuotaNexlev() {
+  const c = cuotaGuardada(), plan = c?.plan ?? 'gratis', limite = PLANES[plan], usadas = c?.dia === dia() ? c.usadas : 0;
+  return { plan, limite, quedan: Math.max(0, limite - usadas), vuelve: `${dia(Date.now() + 86400000)}T00:00:00.000Z` };
+}
+export function ponerPlan(plan: string) {
+  if (!Object.hasOwn(PLANES, plan)) throw new Error('No existe ese plan');
+  const c = cuotaGuardada();
+  guardarCuota(c?.dia === dia() ? c.usadas : 0, plan);
+}
+
+/** Vídeos que destacan según NexLev, con una sola consulta para todos los idiomas. */
+export async function videosNexlev(consulta: string, idiomas: string[], corte: AbortSignal): Promise<Hallazgo[]> {
+  return usar('nexlev', async (pedir, s) => {
+    const h = await herramientaDe(s), args = argumentos(h, consulta, idiomas), { limite, quedan, plan } = cuotaNexlev();
+    guardarCuota(limite - quedan + 1, plan);
+    try { return hallazgos(await pedir(h.name, args)); } catch (e) { if (e instanceof Agotado) guardarCuota(limite, plan); throw e; }
+  }, corte);
 }

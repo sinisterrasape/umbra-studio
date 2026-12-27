@@ -24,6 +24,7 @@ import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import * as tendencias from '../tendencias/buscador.js';
+import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import { abrirCarpeta } from '../util.js';
@@ -156,7 +157,17 @@ export function crearApp() {
   app.get('/api/publisher/publicaciones/:id/miniatura', (c) => { const f = subida.imagenDe(c.req.param('id')); return f ? servirArchivo(f, undefined) : c.notFound(); });
 
   // Tendencias: buscar canales de YouTube y guardar los de referencia.
-  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados(), fuentes: fuentes.fuentes() }));
+  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados(), fuentes: fuentes.fuentes(), analisis: analisis.analisis(), costeAnalisis: analisis.COSTE }));
+  // Consultas que quedan. La de vidIQ se le pregunta (gratis); si no contesta, el resto se ve igual.
+  app.get('/api/tendencias/cuotas', async (c) => c.json({ nexlev: fuentes.conectadas().some((f) => f.id === 'nexlev') ? fuentes.cuotaNexlev() : null, vidiq: await analisis.saldo().catch(() => null) }));
+  app.put('/api/tendencias/plan', async (c) => {
+    try { fuentes.ponerPlan(String((await c.req.json<{ plan?: string }>()).plan)); return c.json(fuentes.cuotaNexlev()); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/tendencias/analisis/:canal', async (c) => {
+    const canal = tendencias.canalConocido(c.req.param('canal'));
+    if (!canal) return c.json({ error: 'Ese canal ya no está en Tendencias' }, 404);
+    try { return c.json(await analisis.analizar(canal)); } catch (e) { return c.json(error(e), 400); }
+  });
   // NexLev y vidIQ: «conectar» lleva a su web y «vuelta» es la dirección a la que regresan.
   app.get('/api/tendencias/fuentes', (c) => c.json(fuentes.fuentes()));
   app.get('/api/tendencias/fuentes/vuelta', async (c) => {

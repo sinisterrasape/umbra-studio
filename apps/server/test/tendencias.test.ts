@@ -31,6 +31,7 @@ const claude = poner('claude.mjs', `
 import fs from 'node:fs';
 if (process.argv[2] === 'auth') { process.stdout.write(JSON.stringify({ loggedIn: !fs.existsSync(${JSON.stringify(path.join(tmp, 'sin-ia'))}), authMethod: 'simulado' })); process.exit(0); }
 let p = ''; for await (const d of process.stdin.setEncoding('utf8')) p += d;
+if (p.includes('segunda ronda') || p.includes('primera ronda')) fs.appendFileSync(${JSON.stringify(path.join(tmp, 'rondas.log'))}, 'x');
 const result = p.includes('faceless') ? 'Aquí va:\\n\`\`\`json\\n{"canal-1": {"faceless": "probable", "motivo": "Dibujos"}, "canal-2": {"faceless": "inventado"}}\\n\`\`\`' : '{"es": ["volcanes", "por qué estalló"], "pt": ["vulcões"]}';
 process.stdout.write(JSON.stringify({ type: 'result', is_error: false, session_id: 'x', result }) + '\\n');`);
 const jpg = path.join(tmp, 'x.jpg');
@@ -121,23 +122,20 @@ assert.equal((await terminar(l)).estado, 'cancelada');
 
 // ---- NexLev y vidIQ
 poner('modo', 'ok');
-const { admite, argumentos, hallazgos } = await import('../src/tendencias/fuentes.js');
+const { argumentos, cuotaNexlev, hallazgos } = await import('../src/tendencias/fuentes.js');
 const { db } = await import('../src/db.js');
 const UC = (l: string) => 'UC' + l.padEnd(22, 'x');
-assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { enum: ['english', 'spanish'] } }, query: { type: 'string' } } } }, 'volcanes', 'es'), { query: 'volcanes', languages: ['spanish'] });
-assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { language: { type: 'string', description: 'ISO code' } } } }, 'v', 'ja'), { language: 'ja' });
-assert.throws(() => argumentos({ name: 'x', inputSchema: { properties: { nicheId: {} }, required: ['nicheId'] } }, 'v', 'es'), /nicheId/);
+assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { enum: ['english', 'spanish'] } }, query: { type: 'string' } } } }, 'volcanes', ['es', 'en']), { query: 'volcanes', languages: ['spanish', 'english'] });
+assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { language: { type: 'string', description: 'ISO code' } } } }, 'v', ['ja']), { language: 'ja' });
+assert.throws(() => argumentos({ name: 'x', inputSchema: { properties: { nicheId: {} }, required: ['nicheId'] } }, 'v', ['es']), /nicheId/);
 assert.deepEqual(hallazgos({ content: [{ text: 'Mira https://youtu.be/abcdefghijk y https://www.youtube.com/watch?v=ABCDEFGHIJK.' }] }).map((h) => h.id), ['abcdefghijk', 'ABCDEFGHIJK']);
-assert.deepEqual(hallazgos({ structuredContent: { items: [{ videoId: 'abcdefghijk', title: 'T', views: '900', channel: { id: UC('a') } }] } }), [{ id: 'abcdefghijk', titulo: 'T', vistas: 900, canalId: UC('a'), destaca: undefined }]);
-// Formas reales vistas el 2026-12-27: vidIQ pone la lista en _meta; NexLev pide el idioma en minúsculas.
+assert.deepEqual(hallazgos({ structuredContent: { items: [{ videoId: 'abcdefghijk', title: 'T', views: '900', channel: { id: UC('a') } }] } }), [{ id: 'abcdefghijk', titulo: 'T', vistas: 900, canalId: UC('a'), idioma: undefined, destaca: undefined }]);
+// Formas reales vistas el 2026-12-27: NexLev pide el idioma en minúsculas.
 const vq = (videoId: string, viewCount: number, breakoutScore: number) => ({ videoId, videoTitle: 'T', channelId: UC('b'), viewCount, breakoutScore });
-const real = hallazgos({ _meta: { widgetData: { videos: [vq('poco_______', 300, 9), vq('mucho______', 90000, 9), vq('normal_____', 90000, 1.1)] } }, content: [{ type: 'text', text: '- **Video:** videoId `mucho______` · thumbnail x\n- **Video:** videoId `solotexto__` ·' }], structuredContent: { answer: 'texto' } });
+const real = hallazgos({ structuredContent: { videos: [vq('poco_______', 300, 9), vq('mucho______', 90000, 9), vq('normal_____', 90000, 1.1)] }, content: [{ type: 'text', text: '- **Video:** videoId `mucho______` · thumbnail x\n- **Video:** videoId `solotexto__` ·' }] });
 assert.deepEqual(real.map((h) => h.id), ['mucho______', 'poco_______', 'normal_____', 'solotexto__']);
 assert.deepEqual([real[0].titulo, real[0].vistas, real[0].canalId], ['T', 90000, UC('b')]);
-assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { type: 'string' }, description: 'EXACT, lowercase, e.g. ["english", "spanish"] — NOT ["English"].' }, excludeSeenVideos: { type: 'boolean' } } } }, 'v', 'es'), { languages: ['spanish'], excludeSeenVideos: false });
-
-const conLista = { name: 'x', inputSchema: { properties: { language: { type: 'string', description: 'A code. Supported: en, es, uk. Pass a code' } } } };
-assert.deepEqual([admite(conLista, 'es'), admite(conLista, 'id'), admite({ name: 'x' }, 'id')], [true, false, true]);
+assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { type: 'string' }, description: 'EXACT, lowercase, e.g. ["english", "spanish"] — NOT ["English"].' }, excludeSeenVideos: { type: 'boolean' } } } }, 'v', ['es']), { languages: ['spanish'], excludeSeenVideos: false });
 
 const estados = async () => (await (await pedir('/fuentes')).json()).map((x: any) => x.estado);
 /** Lo que hace el navegador: ir al servicio y volver con lo que responda. */
@@ -149,7 +147,7 @@ const conectar = async (id: string, cambiar = (_u: URL) => {}) => {
   const r = await app.request(v.pathname + v.search);
   return { estado: r.status, texto: await r.text(), ruta: v.pathname + v.search };
 };
-const conFuentes = async (idiomas = ['es', 'pt']) => terminar((await (await pedir('/busquedas', 'POST', { tema: 'volcanes', idiomas, faceless: false, fuentes: ['nexlev', 'vidiq', 'otra'] })).json()).id);
+const conFuentes = async (idiomas = ['es', 'pt'], mas = {}) => terminar((await (await pedir('/busquedas', 'POST', { tema: 'volcanes', idiomas, faceless: false, modo: 'auto', ...mas })).json()).id);
 
 // Sin conectar no se pregunta a nadie.
 await conFuentes(); assert.equal(servicios.llamadas.length, 0);
@@ -165,23 +163,53 @@ assert.match((await conectar('vidiq')).texto, /vidIQ está conectado/);
 assert.deepEqual([await estados(), servicios.altas], [['conectado', 'conectado'], 2]);
 assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM tendencias_fuentes').all()) + await (await pedir('')).text(), /pase-|refresco-|cliente-/, 'el permiso va cifrado y no llega a la interfaz');
 
-// Suman canales: uno nuevo con su id, uno ya conocido (se anota) y uno del que solo se sabe el vídeo.
+// NexLev suma canales con una sola consulta: uno nuevo, uno ya conocido (se anota) y uno del que solo se sabe el vídeo.
+const cuotas = async () => (await pedir('/cuotas')).json();
+assert.deepEqual([(await cuotas()).nexlev.quedan, (await cuotas()).vidiq.quedan], [5, 150]);
 servicios.respuesta = (sv, a) => sv === 'nexlev'
-  ? { content: [{ type: 'text', text: JSON.stringify({ data: [{ ytVideoId: 'nuevo' + a.languages[0].slice(0, 2) + '____', ytChannelId: UC('nexlev' + a.languages[0]), title: 'T', videoViews: 5000 }, { videoId: 'yaestaba___', channelId: UC('propioes'), title: 'T' }] }) }] }
-  : { structuredContent: { videos: [{ url: 'https://www.youtube.com/watch?v=solovideo__' }] } };
+  ? { content: [{ type: 'text', text: JSON.stringify({ data: [{ ytVideoId: 'nuevo______', ytChannelId: UC('nexlev'), title: 'T', videoViews: 5000, language: 'spanish' }, { videoId: 'yaestaba___', channelId: UC('propioes'), title: 'T' }, { url: 'https://www.youtube.com/watch?v=solovideo__', language: 'portuguese' }, { videoId: 'otroidioma_', channelId: UC('ingles'), language: 'english' }] }) }] }
+  : { structuredContent: a.channelId ? { country: 'MX', growth: { viewsGained: 1000000, subscribersGained: 5000, videosPublished: 12 } } : { viewCount: 500000, isShort: false, estimate: { low: 100, mid: 200, high: 400, currency: 'USD' } } };
+const pensadas = () => fs.existsSync(path.join(tmp, 'rondas.log')) ? fs.readFileSync(path.join(tmp, 'rondas.log'), 'utf8').length : 0;
+assert.ok(pensadas() > 0, 'sin NexLev, la IA hace la segunda ronda'); fs.rmSync(path.join(tmp, 'rondas.log'));
 const q = await conFuentes();
 assert.equal(q.estado, 'lista', q.paso);
 const de = (id: string) => q.canales.find((x: any) => x.id === id);
-assert.deepEqual([de(UC('nexlevSpanish')).fuentes, de(UC('propioes')).fuentes, de(UC('propiopt')).fuentes], [['NexLev'], ['NexLev'], undefined]);
-assert.deepEqual(q.canales.filter((x: any) => x.fuentes?.includes('vidIQ')).length, 1);
-assert.deepEqual(servicios.llamadas.map((x) => x.nombre), ['faceless_outliers_videos', 'faceless_outliers_videos', 'vidiq_outliers', 'vidiq_outliers'], 'una por idioma y solo esa herramienta');
-assert.deepEqual([servicios.llamadas[0].args.languages, servicios.llamadas[0].args.videoType, servicios.llamadas[3].args], [['Spanish'], 'long', { keyword: 'vulcões', language: 'pt' }]);
+assert.deepEqual([de(UC('nexlev')).fuentes, de(UC('propioes')).fuentes, de(UC('propiopt')).fuentes, de(UC('ingles'))], [['NexLev'], ['NexLev'], undefined, undefined]);
+assert.equal(q.canales.filter((x: any) => x.fuentes).length, 3);
+assert.deepEqual(servicios.llamadas.map((x) => [x.nombre, x.args.languages, x.args.limit]), [['faceless_outliers_videos', ['Spanish', 'Portuguese'], 100]], 'una consulta para todos, y vidIQ no se toca');
+assert.deepEqual([(await cuotas()).nexlev.quedan, pensadas()], [4, 0], 'si NexLev aporta no hace falta segunda ronda');
 
-// Sin cuota: se avisa y la búsqueda sigue con lo demás.
+// Solo mi IA: dos rondas y ninguna consulta. A mi gusto: lo que se marque.
+await conFuentes(['es'], { modo: 'ia' });
+assert.deepEqual([servicios.llamadas.length, pensadas()], [1, 1]);
+await conFuentes(['es'], { modo: 'gusto', nexlev: false, ronda: false });
+assert.deepEqual([servicios.llamadas.length, pensadas()], [1, 1]);
+assert.equal((await pedir('/busquedas', 'POST', { tema: 'volcanes', idiomas: ['es'], ia: 'inventada' })).status, 400);
+
+// Sin consultas: la IA hace la segunda ronda y no se vuelve a llamar a NexLev ese día.
 servicios.agotado = true;
 const ag = await conFuentes(['es']);
-assert.deepEqual([ag.estado, ag.canales.length, ag.avisos.filter((a: string) => /limit reached/.test(a)).length], ['lista', 1, 2]);
+assert.deepEqual([ag.estado, ag.canales.length, ag.avisos, pensadas()], ['lista', 1, ['NexLev no tiene más consultas por hoy.'], 2]);
 servicios.agotado = false;
+const llamadas = servicios.llamadas.length;
+await conFuentes(['es']);
+assert.deepEqual([servicios.llamadas.length, (await cuotas()).nexlev.quedan, pensadas()], [llamadas, 0, 3]);
+db.prepare("UPDATE tendencias_cuota SET dia = '2020-01-01'").run();
+assert.equal(cuotaNexlev().quedan, 5, 'al día siguiente vuelven');
+await pedir('/plan', 'PUT', { plan: 'lite' });
+assert.equal((await cuotas()).nexlev.quedan, 150);
+assert.equal((await pedir('/plan', 'PUT', { plan: 'constructor' })).status, 400);
+
+// Análisis con vidIQ: a petición, se paga una vez aunque se pulse dos y queda guardado.
+const propio = UC('propioes');
+const [a1] = await Promise.all([pedir(`/analisis/${propio}`, 'POST'), pedir(`/analisis/${propio}`, 'POST')]);
+const an = await a1.json();
+assert.deepEqual([an.pais, an.vistasMes, an.suscriptoresMes, an.mes, an.video.medio], ['MX', 1000000, 5000, { bajo: 200, medio: 400, alto: 800 }, 200]);
+assert.deepEqual([servicios.creditos, (await cuotas()).vidiq.quedan, (await (await pedir('')).json()).analisis[propio].vistasMes], [140, 140, 1000000]);
+assert.equal((await pedir(`/analisis/${UC('nadie')}`, 'POST')).status, 404);
+servicios.creditos = 5;
+assert.match((await (await pedir(`/analisis/${propio}`, 'POST')).json()).error, /Te quedan 5 créditos/);
+assert.equal(servicios.creditos, 5);
 
 // El pase caduca y se renueva solo; si retiran el permiso, se pide conectar otra vez.
 servicios.dura = 1; await conectar('nexlev'); servicios.dura = 3600;
@@ -190,6 +218,7 @@ assert.equal(servicios.renovados, 1);
 servicios.pases.clear(); servicios.refrescos.clear();
 const sin = await conFuentes(['es']);
 assert.equal(sin.estado, 'lista'); assert.ok(sin.avisos.some((a: string) => /volver a conectar NexLev/.test(a)));
+assert.equal((await pedir(`/analisis/${propio}`, 'POST')).status, 400);
 assert.deepEqual(await estados(), ['caducado', 'caducado']);
 await pedir('/fuentes/nexlev', 'DELETE');
 assert.deepEqual(await estados(), [null, 'caducado']);

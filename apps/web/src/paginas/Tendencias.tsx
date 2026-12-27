@@ -12,7 +12,11 @@ interface Canal {
 }
 interface Resumen { id: string; tema: string; idiomas: string[]; estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; creado: string; cuantos: number }
 interface Busqueda extends Omit<Resumen, 'cuantos'> { avisos: string[]; canales: Canal[] }
-interface Datos { idiomas: { codigo: string; nombre: string }[]; busquedas: Resumen[]; guardados: Canal[]; fuentes: Fuente[] }
+interface Datos { idiomas: { codigo: string; nombre: string }[]; busquedas: Resumen[]; guardados: Canal[]; fuentes: Fuente[]; analisis: Record<string, Analisis>; costeAnalisis: number }
+interface Rango { bajo: number; medio: number; alto: number }
+interface Analisis { pais: string | null; vistasMes: number | null; suscriptoresMes: number | null; videosMes: number | null; mes: Rango | null; video: (Rango & { id: string }) | null; creado: string }
+interface Cuotas { nexlev: { plan: string; limite: number; quedan: number; vuelve: string } | null; vidiq: { quedan: number | null; tope: number | null; vuelve: string | null } | null }
+interface Eleccion { modo: 'auto' | 'ia' | 'gusto'; nexlev: boolean; ronda: boolean; ia: string }
 
 const corto = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
 const veces = (n: number) => `${n.toLocaleString('es', { maximumFractionDigits: n < 10 ? 1 : 0 })}x`;
@@ -20,9 +24,32 @@ const hace = (d: number | null) => (d === null ? '' : d < 1 ? 'hoy' : d < 30 ? `
 const enlace = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 const FACELESS = { probable: ['si', 'Faceless: probable'], dudoso: ['duda', 'Faceless: dudoso'], no: ['no', 'Sale el creador'] } as const;
 const MAX_IDIOMAS = 6;
+const MODOS = [['auto', 'Automático', 'Tu IA y NexLev. Si no quedan consultas, tu IA hace una segunda ronda.'], ['ia', 'Solo mi IA', 'Dos rondas con tu IA. No gasta consultas de nadie.'], ['gusto', 'A mi gusto', 'Tú marcas qué se usa.']] as const;
+const GUARDADA = 'umbra-tendencias';
+const leerEleccion = (): Eleccion => { try { return { modo: 'auto', nexlev: true, ronda: true, ia: '', ...JSON.parse(localStorage.getItem(GUARDADA) ?? '{}') }; } catch { return { modo: 'auto', nexlev: true, ronda: true, ia: '' }; } };
+const dinero = (n: number) => `${corto.format(n < 10 ? Math.round(n * 10) / 10 : Math.round(n))} $`;
+const entre = (r: Rango) => `entre ${dinero(r.bajo)} y ${dinero(r.alto)}`;
+const mas = (n: number) => `${n > 0 ? '+' : ''}${corto.format(n)}`;
 
-function FichaCanal({ c, idioma, guardado, onGuardar }: { c: Canal; idioma: string; guardado: boolean; onGuardar: () => void }) {
+function PanelAnalisis({ a }: { a: Analisis }) {
+  const cifras = [a.vistasMes !== null && `${corto.format(a.vistasMes)} vistas`, a.suscriptoresMes !== null && `${mas(a.suscriptoresMes)} suscriptores`, a.videosMes !== null && `${a.videosMes} ${a.videosMes === 1 ? 'vídeo' : 'vídeos'}`].filter(Boolean);
+  return (
+    <div className="analisis">
+      <p><b>{a.mes ? `Ganaría ${entre(a.mes)} al mes` : 'Sin estimación de lo que gana al mes'}</b></p>
+      {cifras.length > 0 && <p>Últimos 30 días: {cifras.join(' · ')}</p>}
+      {a.video && <p>Su mejor vídeo habrá ganado {entre(a.video)}</p>}
+      <p className="suave">Estimación con datos de vidIQ del {new Date(a.creado).toLocaleDateString('es')}{a.pais && ` · País: ${a.pais}`}. Solo anuncios, y como si todas sus vistas fueran de vídeos largos: con Shorts gana bastante menos.</p>
+    </div>
+  );
+}
+
+function FichaCanal({ c, idioma, guardado, onGuardar, analisis, onAnalizar, coste }: { c: Canal; idioma: string; guardado: boolean; onGuardar: () => void; analisis?: Analisis; onAnalizar: (() => Promise<void>) | null; coste: number }) {
   const [todos, setTodos] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const analizar = async () => {
+    if (analisis && !confirm(`¿Analizar otra vez «${c.nombre}»? Gasta ${coste} créditos de vidIQ.`)) return;
+    setOcupado(true); await onAnalizar!(); setOcupado(false);
+  };
   return (
     <article className="panel canal-yt">
       <header>
@@ -51,6 +78,8 @@ function FichaCanal({ c, idioma, guardado, onGuardar }: { c: Canal; idioma: stri
           </li>
         ))}
       </ul>
+      {analisis && <PanelAnalisis a={analisis} />}
+      {onAnalizar && <button className={analisis ? 'enlace' : 'secundario'} disabled={ocupado} onClick={() => void analizar()}>{ocupado ? 'Analizando…' : analisis ? 'Actualizar el análisis' : `Ver cuánto gana · ${coste} créditos de vidIQ`}</button>}
       {c.videos.length > 2 && <button className="enlace" aria-expanded={todos} onClick={() => setTodos(!todos)}>{todos ? 'Ver menos' : `Ver ${c.videos.length - 2} más`}</button>}
     </article>
   );
@@ -63,7 +92,12 @@ export function Tendencias({ pestana }: { pestana?: string }) {
   const [tema, setTema] = useState('');
   const [idiomas, setIdiomas] = useState<string[]>(['es', 'en', 'pt']);
   const [mirar, setMirar] = useState(true);
-  const [sin, setSin] = useState<string[]>([]);
+  const [cuotas, setCuotas] = useState<Cuotas | null>(null);
+  const [ias, setIas] = useState<{ id: string; nombre: string; sesion: boolean }[]>([]);
+  const [eleccion, setEleccion] = useState(leerEleccion);
+  const elegir = (x: Partial<Eleccion>) => { const n = { ...eleccion, ...x }; setEleccion(n); localStorage.setItem(GUARDADA, JSON.stringify(n)); };
+  const verCuotas = useCallback(() => void api<Cuotas>('/api/tendencias/cuotas').then(setCuotas, () => {}), []);
+  useEffect(() => { verCuotas(); void api<{ motores: { id: string; nombre: string; sesion: boolean }[] }>('/api/motores').then((d) => setIas(d.motores), () => {}); }, []);
   const [filtro, setFiltro] = useState({ idioma: '', faceless: false, tope: 0, orden: '' });
   const [error, setError] = useState('');
   const pedir = useCallback(() => api<Datos>('/api/tendencias').then((d) => { setDatos(d); return d; }), []);
@@ -76,14 +110,14 @@ export function Tendencias({ pestana }: { pestana?: string }) {
   useEffect(() => {
     if (!enCurso) return;
     const t = setInterval(() => void abrir(actual.id).catch(() => {}), 1500);
-    return () => { clearInterval(t); void pedir().catch(() => {}); };
+    return () => { clearInterval(t); void pedir().catch(() => {}); verCuotas(); };
   }, [enCurso, actual?.id]);
 
   const nombre = (c: string) => datos?.idiomas.find((i) => i.codigo === c)?.nombre ?? c;
   const buscar = async () => {
     setError('');
     try {
-      const { id } = await postJson<{ id: string }>('/api/tendencias/busquedas', { tema, idiomas, faceless: mirar, fuentes: datos?.fuentes.filter((f) => f.estado === 'conectado' && !sin.includes(f.id)).map((f) => f.id) });
+      const { id } = await postJson<{ id: string }>('/api/tendencias/busquedas', { tema, idiomas, faceless: mirar, ...eleccion });
       setFiltro({ idioma: '', faceless: false, tope: 0, orden: '' });
       await abrir(id); await pedir();
     } catch (e) { fallo(e); }
@@ -95,6 +129,11 @@ export function Tendencias({ pestana }: { pestana?: string }) {
       if (!ya) sonar('ok');
       await pedir();
     } catch (e) { fallo(e); }
+  };
+  const analizar = async (c: Canal) => {
+    setError('');
+    try { await postJson(`/api/tendencias/analisis/${c.id}`, {}); await pedir(); sonar('ok'); } catch (e) { fallo(e); }
+    verCuotas();
   };
   const borrar = async () => {
     try {
@@ -110,6 +149,10 @@ export function Tendencias({ pestana }: { pestana?: string }) {
     const por: Record<string, (c: Canal) => number> = { outlier: (c) => c.outlier, vistas: (c) => c.videos[0]?.vistas ?? 0, pequenos: (c) => -(c.suscriptores ?? Infinity) };
     return por[filtro.orden] ? [...xs].sort((a, b) => por[filtro.orden](b) - por[filtro.orden](a)) : xs;
   }, [base, filtro]);
+  const conVidiq = !!datos?.fuentes.some((f) => f.id === 'vidiq' && f.estado === 'conectado');
+  const nexlev = cuotas?.nexlev, vidiq = cuotas?.vidiq;
+  const usaNexlev = eleccion.modo === 'auto' || (eleccion.modo === 'gusto' && eleccion.nexlev);
+  const cuando = (f: string) => new Date(f).toLocaleString('es', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
   const guardados = new Set(datos?.guardados.map((c) => c.id));
 
   return (
@@ -133,10 +176,28 @@ export function Tendencias({ pestana }: { pestana?: string }) {
             })}
           </div>
           <label className="permiso"><input type="checkbox" checked={mirar} onChange={(e) => setMirar(e.target.checked)} /><span>Mirar si son faceless. Tu IA ve unos fotogramas de cada canal y gasta un poco de su uso.</span></label>
-          {datos?.fuentes.filter((f) => f.estado === 'conectado').map((f) => (
-            <label key={f.id} className="permiso"><input type="checkbox" checked={!sin.includes(f.id)} onChange={(e) => setSin(e.target.checked ? sin.filter((x) => x !== f.id) : [...sin, f.id])} /><span>Preguntar también a {f.nombre}. Gasta {idiomas.length} {idiomas.length === 1 ? 'consulta' : 'consultas'} de tu cuenta, una por idioma.</span></label>
-          ))}
-          {datos?.fuentes.some((f) => f.estado !== 'conectado') && <p className="suave">Conecta {datos.fuentes.filter((f) => f.estado !== 'conectado').map((f) => f.nombre).join(' y ')} en <a href="#/ajustes">Ajustes</a> para encontrar más canales.</p>}
+          <label id="modos">Cómo buscar</label>
+          <div className="fichas-idioma" role="group" aria-labelledby="modos">
+            {MODOS.map(([id, texto]) => <button type="button" key={id} aria-pressed={eleccion.modo === id} onClick={() => elegir({ modo: id })}>{texto}</button>)}
+          </div>
+          <p className="suave">{MODOS.find(([id]) => id === eleccion.modo)![2]}</p>
+          {eleccion.modo === 'gusto' && <>
+            {nexlev && <label className="permiso"><input type="checkbox" checked={eleccion.nexlev} onChange={(e) => elegir({ nexlev: e.target.checked })} /><span>Preguntar a NexLev</span></label>}
+            <label className="permiso"><input type="checkbox" checked={eleccion.ronda} onChange={(e) => elegir({ ronda: e.target.checked })} /><span>Segunda ronda de tu IA: mira lo encontrado e inventa otras búsquedas. Encuentra más y tarda más.</span></label>
+          </>}
+          <label htmlFor="ia">IA que hace la búsqueda</label>
+          <select id="ia" value={ias.some((m) => m.id === eleccion.ia) ? eleccion.ia : ''} onChange={(e) => elegir({ ia: e.target.value })}>
+            <option value="">La primera disponible, en el orden de Ajustes</option>
+            {ias.map((m) => <option key={m.id} value={m.id} disabled={!m.sesion}>{m.nombre}{!m.sesion && ' (sin conectar)'}</option>)}
+          </select>
+          <div className="cuotas">
+            {nexlev && usaNexlev && <p>{nexlev.quedan > 0
+              ? <><b>NexLev:</b> te quedan {nexlev.quedan} de {nexlev.limite} consultas hoy. Esta búsqueda gasta 1: quedarán {nexlev.quedan - 1}.</>
+              : <><b>NexLev:</b> no quedan consultas hasta el {cuando(nexlev.vuelve)}. {eleccion.modo === 'auto' && 'Tu IA hará una segunda ronda en su lugar.'}</>}</p>}
+            {nexlev && usaNexlev && <p className="suave">Umbra cuenta las consultas que hace ella; si usas NexLev en otro sitio, pueden quedar menos.</p>}
+            {vidiq && <p><b>vidIQ:</b> {vidiq.quedan === null ? 'créditos sin límite.' : `te quedan ${vidiq.quedan} créditos, para ${Math.floor(vidiq.quedan / (datos?.costeAnalisis ?? 10))} análisis de canal${vidiq.vuelve ? `. Se renuevan el ${new Date(vidiq.vuelve).toLocaleDateString('es', { day: 'numeric', month: 'long' })}` : ''}.`} Buscar no los gasta.</p>}
+            {datos?.fuentes.some((f) => f.estado !== 'conectado') && <p className="suave">Conecta {datos.fuentes.filter((f) => f.estado !== 'conectado').map((f) => f.nombre).join(' y ')} en <a href="#/ajustes">Ajustes</a> para {datos.fuentes.some((f) => f.id === 'nexlev' && f.estado !== 'conectado') ? 'encontrar más canales' : 'saber cuánto gana un canal'}.</p>}
+          </div>
           <div className="acciones">
             <button disabled={!tema.trim() || !idiomas.length || enCurso}>{enCurso ? 'Buscando…' : 'Buscar canales'}</button>
             <span className="suave">Vídeos de más de 3 minutos del último año. Tarda uno o dos minutos.</span>
@@ -146,7 +207,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
 
       {!enGuardados && !!datos?.busquedas.length && (
         <div className="mandos">
-          <select aria-label="Búsquedas anteriores" style={{ flex: '1 1 260px', width: 'auto' }} value={actual?.id ?? ''} onChange={(e) => void abrir(e.target.value).catch(fallo)}>
+          <select aria-label="Búsquedas anteriores" style={{ flex: '1 1 260px', width: 'auto', minWidth: 0, maxWidth: '100%' }} value={actual?.id ?? ''} onChange={(e) => void abrir(e.target.value).catch(fallo)}>
             {datos.busquedas.map((b) => <option key={b.id} value={b.id}>{b.tema} · {b.idiomas.map(nombre).join(', ')} · {new Date(b.creado).toLocaleDateString('es')}</option>)}
           </select>
           {actual && !enCurso && <button className="borrar" onClick={() => void borrar()}>Borrar búsqueda</button>}
@@ -176,7 +237,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
         <label className="permiso"><input type="checkbox" checked={filtro.faceless} onChange={(e) => setFiltro({ ...filtro, faceless: e.target.checked })} /><span>Solo faceless probables</span></label>
         <p className="suave">{visibles.length} de {base.length} canales. «Destaca» compara cada vídeo con lo normal de su canal: YouTube no publica el CTR de los demás.</p>
         <div className="canales-yt">
-          {visibles.map((c) => <FichaCanal key={c.id} c={c} idioma={nombre(c.idioma)} guardado={guardados.has(c.id)} onGuardar={() => void guardar(c, guardados.has(c.id))} />)}
+          {visibles.map((c) => <FichaCanal key={c.id} c={c} idioma={nombre(c.idioma)} guardado={guardados.has(c.id)} onGuardar={() => void guardar(c, guardados.has(c.id))} analisis={datos?.analisis[c.id]} onAnalizar={conVidiq ? () => analizar(c) : null} coste={datos?.costeAnalisis ?? 10} />)}
         </div>
       </>}
     </>

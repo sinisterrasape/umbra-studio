@@ -4,7 +4,7 @@ import http from 'node:http';
 
 export async function fuentesFalsas() {
   const s = {
-    url: '', negar: false, sinFirma: false, agotado: false, sinHerramienta: false, dura: 3600, altas: 0, renovados: 0,
+    url: '', negar: false, sinFirma: false, agotado: false, sinHerramienta: false, creditos: 150, dura: 3600, altas: 0, renovados: 0,
     pases: new Set<string>(), refrescos: new Set<string>(), llamadas: [] as { servicio: string; nombre: string; args: any }[],
     /** Lo que responde la búsqueda de cada servicio. */
     respuesta: (_servicio: string, _args: any): any => ({ content: [] }), cerrar: () => { srv.close(); srv.closeAllConnections(); },
@@ -52,8 +52,10 @@ export async function fuentesFalsas() {
         if (s.sinHerramienta) return responde({ tools: [{ name: 'otra' }] });
         return responde(servicio === 'nexlev'
           ? m.params.cursor ? { tools: [{ name: 'faceless_outliers_videos', inputSchema: { properties: { query: { type: 'string' }, languages: { type: 'array', items: { type: 'string' }, description: 'e.g. "English"' }, videoType: { enum: ['long', 'shorts'] }, minUploadDate: { type: 'string' }, limit: { type: 'number', maximum: 100 } } } }] } : { tools: [{ name: 'borrar_todo' }], nextCursor: '2' }
-          : { tools: [{ name: 'vidiq_outliers', inputSchema: { properties: { keyword: { type: 'string' }, language: { anyOf: [{ enum: ['es', 'pt'] }, { type: 'null' }] } }, required: ['keyword'] } }] });
+          : { tools: [{ name: 'vidiq_channel_stats' }] });
       }
+      if (m.params.name === 'vidiq_balance') return responde({ structuredContent: { type: 'limited', totalCredits: s.creditos, maxRenewableCredits: 150, renewableResetsAt: '2027-01-20T00:00:00Z' } });
+      if (servicio === 'vidiq') s.creditos -= 5;
       s.llamadas.push({ servicio, nombre: m.params.name, args: m.params.arguments });
       return responde(s.agotado ? { isError: true, content: [{ type: 'text', text: 'Daily limit reached' }] } : s.respuesta(servicio, m.params.arguments));
     });

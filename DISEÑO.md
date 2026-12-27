@@ -415,11 +415,13 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 **NexLev y vidIQ** (`fuentes.ts`)
 - Umbra se da de alta sola en cada servicio y la persona da el permiso en su web (OAuth, PKCE, `state`). Las direcciones están fijas en el código y no se
   siguen redirecciones. El permiso va cifrado (`publisher/cofre.ts`) y se renueva solo; si lo retiran, se pide conectar otra vez.
-- Se habla con ellos por MCP y solo se usa una herramienta, la de vídeos que destacan (`faceless_outliers_videos`, `outliers`). Sus parámetros se
-  leen de su propia descripción. Visto con cuentas reales: NexLev quiere el idioma en inglés y minúsculas («spanish»); vidIQ, el código («es»), no admite
-  indonesio y entrega la lista en `_meta.widgetData`.
-- Solo dan **candidatos**: una consulta por idioma y hasta 2 canales más por idioma y servicio. Las cifras las mide siempre Umbra, para que se
-  puedan comparar. Si un servicio falla o se queda sin cuota, se avisa y la búsqueda sigue.
+- Se habla con ellos por MCP y solo se usan las herramientas de la lista `herramientas` de cada uno.
+- **NexLev** da candidatos: una consulta por búsqueda para todos los idiomas y hasta 2 canales más en cada uno. Cuánto destacan lo mide Umbra. No dice
+  cuántas consultas quedan: las cuenta Umbra (gratis, 5 al día; se renuevan a las 00:00 UTC) y si NexLev dice que no hay más, se dan por agotadas.
+- **vidIQ no se usa al buscar** (decidido 2026-12-27, porque gasta créditos): analiza el canal que elige la persona (`analisis.ts`), 10 créditos: crecimiento
+  de 30 días y lo que habrá ganado su mejor vídeo. Lo del mes es ese pago por vista aplicado a las vistas del mes: con Shorts sale de más, y se avisa.
+- **Modos:** Automático (NexLev y, si no aporta o no quedan consultas, segunda ronda de la IA), Solo mi IA (siempre dos rondas) y A mi gusto. La segunda
+  ronda (`masConsultas`) mira lo encontrado y escribe otras búsquedas. Se elige qué IA trabaja; si se agota, sigue la siguiente y se avisa.
 - «Usarlo también en tu IA» abre una ventana con la orden oficial (`claude mcp add` y `login`, `codex mcp add`). Es otro permiso y lo guarda la IA.
   Antigravity y Gemini: sin botón, porque esos servicios no explican cómo se hace.
 - Las condiciones de vidIQ admiten este uso (sección 5); las de NexLev no hablan de su MCP y prohíben extraer datos en masa: por eso, pocas consultas.
