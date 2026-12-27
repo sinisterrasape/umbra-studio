@@ -200,6 +200,12 @@ async function buscador(s: SesionMcp): Promise<Herramienta> {
   throw new Error(`Tu cuenta de ${s.f.nombre} no ofrece la búsqueda de vídeos que destacan`);
 }
 
+/** ¿Busca en ese idioma? Solo dice que no si su descripción trae la lista de los que admite y falta (vidIQ, el indonesio). */
+export function admite(h: Herramienta, idioma: string): boolean {
+  const lista = JSON.stringify(h.inputSchema?.properties?.language ?? '').match(/Supported: ((?:[a-z]{2}(?:, )?)+)/)?.[1];
+  return !lista || lista.split(', ').includes(idioma);
+}
+
 /** Rellena lo que la herramienta dice que acepta. Sus nombres pueden cambiar: se lee su propia descripción cada vez. */
 export function argumentos(h: Herramienta, consulta: string, idioma: string, hoy = Date.now()): Record<string, unknown> {
   const props = h.inputSchema?.properties ?? {}, r: Record<string, unknown> = {};
@@ -214,21 +220,22 @@ export function argumentos(h: Herramienta, consulta: string, idioma: string, hoy
   poner(llave('query', 'keyword', 'keywords', 'search', 'searchquery', 'searchterm', 'topic', 'q'), () => consulta);
   poner(llave('languages', 'language', 'lang'), (op, p) => op
     ? op.find((o) => [idioma, l.ingles.toLowerCase()].includes(String(o).toLowerCase()))
-    : /\biso\b|\bcodes?\b|["'`(]en["'`),]/i.test(JSON.stringify(p)) ? idioma : l.ingles);
+    : /\biso\b|\bcodes?\b|["'`(]en["'`),]/i.test(JSON.stringify(p)) ? idioma : /lowercase|["'`\\]english/.test(JSON.stringify(p)) ? l.ingles.toLowerCase() : l.ingles);
   poner(llave('videotype', 'contenttype', 'format', 'videoformat'), (op) => op?.find((o) => /^long/i.test(String(o))));
   poner(llave('minuploaddate', 'publishedafter'), () => new Date(hoy - 365 * 86400000).toISOString().slice(0, 10));
   poner(llave('limit', 'maxresults', 'count'), (_, p) => Math.min(20, Number(p.maximum) || 20));
+  poner(llave('excludeseenvideos'), () => false); // repetir una búsqueda debe dar lo mismo
   const falta = (h.inputSchema?.required ?? []).filter((k) => !(k in r) && props[k]?.default === undefined);
   if (falta.length) throw new Error(`pide datos que Umbra no conoce (${falta.join(', ').slice(0, 80)})`);
   return r;
 }
 
-export interface Hallazgo { id: string; titulo: string; vistas: number; canalId?: string }
+export interface Hallazgo { id: string; titulo: string; vistas: number; canalId?: string; /** Cuánto destaca, según el servicio. */ destaca?: number }
 const VIDEO = /^[\w-]{11}$/, CANAL = /^UC[\w-]{22}$/;
 /** Vídeos que hay en una respuesta, sea cual sea su forma: se reconocen por los identificadores de YouTube. */
 export function hallazgos(result: any): Hallazgo[] {
   const r = new Map<string, Hallazgo>();
-  const poner = (h: Hallazgo) => { const y = r.get(h.id); r.set(h.id, y ? { id: h.id, titulo: y.titulo || h.titulo, vistas: Math.max(y.vistas, h.vistas), canalId: y.canalId ?? h.canalId } : h); };
+  const poner = (h: Hallazgo) => { const y = r.get(h.id); r.set(h.id, y ? { id: h.id, titulo: y.titulo || h.titulo, vistas: Math.max(y.vistas, h.vistas), canalId: y.canalId ?? h.canalId, destaca: y.destaca ?? h.destaca } : h); };
   const deEnlace = (s: string) => s.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})(?![\w-])/)?.[1];
   const mirar = (x: any, canal?: string): void => {
     if (Array.isArray(x)) return x.forEach((y) => mirar(y, canal));
@@ -238,19 +245,22 @@ export function hallazgos(result: any): Hallazgo[] {
     const id = textos.find(([k, v]) => /^(id|(yt|youtube)?_?video_?id)$/i.test(k) && VIDEO.test(v))?.[1] ?? textos.map(([, v]) => (v.length < 200 ? deEnlace(v) : undefined)).find(Boolean);
     if (id) {
       const v = pares.find(([k, n]) => /^(video)?_?(views?|view_?count)$/i.test(k) && Number(n) > 0)?.[1];
-      poner({ id, titulo: textos.find(([k]) => /^(video)?_?title$/i.test(k))?.[1] ?? '', vistas: Number(v) || 0, canalId: c });
+      poner({ id, titulo: textos.find(([k]) => /^(video)?_?title$/i.test(k))?.[1] ?? '', vistas: Number(v) || 0, canalId: c, destaca: Number(pares.find(([k]) => /^(video)?_?(breakout|outlier)_?score$/i.test(k))?.[1]) || undefined });
     }
     pares.forEach(([, v]) => mirar(v, c));
   };
   if (result?.structuredContent) mirar(result.structuredContent);
+  if (result?._meta) mirar(result._meta); // vidIQ pone aquí la lista y en lo demás, un texto
   for (const t of result?.content ?? []) {
     if (typeof t?.text !== 'string') continue;
     let j: unknown;
     try { j = JSON.parse(t.text); } catch { /* es texto corrido */ }
     if (j && typeof j === 'object') mirar(j);
-    else for (const m of t.text.matchAll(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([\w-]{11})(?![\w-])/g)) poner({ id: m[1], titulo: '', vistas: 0 });
+    else for (const m of t.text.matchAll(/(?:youtube\.com\/watch\?v=|youtu\.be\/|videoId\W{1,4})([\w-]{11})(?![\w-])/g)) poner({ id: m[1], titulo: '', vistas: 0 });
   }
-  return [...r.values()];
+  // Primero los que más destacan, sin que un vídeo casi sin vistas pase delante.
+  const valor = (h: Hallazgo) => Math.log2(1 + Math.min(h.destaca ?? 1, 20)) * Math.log10(10 + h.vistas);
+  return [...r.values()].sort((a, b) => valor(b) - valor(a));
 }
 
 /** Vídeos que destacan según el servicio, por idioma: una consulta por cada uno. Si algo falla, devuelve lo que haya y el motivo. */
@@ -259,11 +269,14 @@ export async function videosDe(f: Fuente, consultas: { idioma: string; q: string
   const permiso = fila(f.id)?.permiso;
   try {
     const s = await abrirSesion(f, await acceso(f), corte), h = await buscador(s);
+    const fuera: string[] = [];
     for (const { idioma, q } of consultas) {
+      if (!admite(h, idioma)) { fuera.push(IDIOMAS_YT.find((i) => i.codigo === idioma)!.nombre.toLowerCase()); continue; }
       const d = await s.llamar('tools/call', { name: h.name, arguments: argumentos(h, q, idioma) });
       if (d?.isError) throw new Error(String(d.content?.[0]?.text ?? 'no pudo buscar').slice(0, 200));
       porIdioma[idioma] = hallazgos(d);
     }
+    if (fuera.length) return { porIdioma, aviso: `${f.nombre} no busca en ${fuera.join(' ni en ')}.` };
     return { porIdioma, aviso: Object.values(porIdioma).some((x) => x.length) ? null : `${f.nombre} no encontró vídeos para este tema.` };
   } catch (e) {
     if (e instanceof SinPermiso && permiso) caducar(f.id, permiso);

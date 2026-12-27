@@ -408,7 +408,7 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 
 **Partes** (un commit por parte; el usuario prueba cada una)
 1. ✔ Buscar canales y guardarlos.
-2. ✔ NexLev y vidIQ, de las dos formas: botón en Ajustes y conector de la IA de cada persona. Falta probarlo con cuentas reales.
+2. ✔ NexLev y vidIQ, de las dos formas: botón en Ajustes y conector de la IA de cada persona. Probado con cuentas reales (2026-12-27).
 3. Estudiar un canal (temas y fórmulas de título) e ideas con la IA, con la competencia en el idioma del usuario.
 4. Gemini analiza vídeos por su enlace con el programa oficial `gemini-api` y la clave de cada persona (aprobado). Comprobar qué permite la clave gratis.
 
@@ -416,7 +416,8 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - Umbra se da de alta sola en cada servicio y la persona da el permiso en su web (OAuth, PKCE, `state`). Las direcciones están fijas en el código y no se
   siguen redirecciones. El permiso va cifrado (`publisher/cofre.ts`) y se renueva solo; si lo retiran, se pide conectar otra vez.
 - Se habla con ellos por MCP y solo se usa una herramienta, la de vídeos que destacan (`faceless_outliers_videos`, `outliers`). Sus parámetros se
-  leen de su propia descripción: los de vidIQ no son públicos y no se han podido ver sin cuenta.
+  leen de su propia descripción. Visto con cuentas reales: NexLev quiere el idioma en inglés y minúsculas («spanish»); vidIQ, el código («es»), no admite
+  indonesio y entrega la lista en `_meta.widgetData`.
 - Solo dan **candidatos**: una consulta por idioma y hasta 2 canales más por idioma y servicio. Las cifras las mide siempre Umbra, para que se
   puedan comparar. Si un servicio falla o se queda sin cuota, se avisa y la búsqueda sigue.
 - «Usarlo también en tu IA» abre una ventana con la orden oficial (`claude mcp add` y `login`, `codex mcp add`). Es otro permiso y lo guarda la IA.

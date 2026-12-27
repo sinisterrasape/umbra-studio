@@ -121,14 +121,23 @@ assert.equal((await terminar(l)).estado, 'cancelada');
 
 // ---- NexLev y vidIQ
 poner('modo', 'ok');
-const { argumentos, hallazgos } = await import('../src/tendencias/fuentes.js');
+const { admite, argumentos, hallazgos } = await import('../src/tendencias/fuentes.js');
 const { db } = await import('../src/db.js');
 const UC = (l: string) => 'UC' + l.padEnd(22, 'x');
 assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { enum: ['english', 'spanish'] } }, query: { type: 'string' } } } }, 'volcanes', 'es'), { query: 'volcanes', languages: ['spanish'] });
 assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { language: { type: 'string', description: 'ISO code' } } } }, 'v', 'ja'), { language: 'ja' });
 assert.throws(() => argumentos({ name: 'x', inputSchema: { properties: { nicheId: {} }, required: ['nicheId'] } }, 'v', 'es'), /nicheId/);
 assert.deepEqual(hallazgos({ content: [{ text: 'Mira https://youtu.be/abcdefghijk y https://www.youtube.com/watch?v=ABCDEFGHIJK.' }] }).map((h) => h.id), ['abcdefghijk', 'ABCDEFGHIJK']);
-assert.deepEqual(hallazgos({ structuredContent: { items: [{ videoId: 'abcdefghijk', title: 'T', views: '900', channel: { id: UC('a') } }] } }), [{ id: 'abcdefghijk', titulo: 'T', vistas: 900, canalId: UC('a') }]);
+assert.deepEqual(hallazgos({ structuredContent: { items: [{ videoId: 'abcdefghijk', title: 'T', views: '900', channel: { id: UC('a') } }] } }), [{ id: 'abcdefghijk', titulo: 'T', vistas: 900, canalId: UC('a'), destaca: undefined }]);
+// Formas reales vistas el 2026-12-27: vidIQ pone la lista en _meta; NexLev pide el idioma en minúsculas.
+const vq = (videoId: string, viewCount: number, breakoutScore: number) => ({ videoId, videoTitle: 'T', channelId: UC('b'), viewCount, breakoutScore });
+const real = hallazgos({ _meta: { widgetData: { videos: [vq('poco_______', 300, 9), vq('mucho______', 90000, 9), vq('normal_____', 90000, 1.1)] } }, content: [{ type: 'text', text: '- **Video:** videoId `mucho______` · thumbnail x\n- **Video:** videoId `solotexto__` ·' }], structuredContent: { answer: 'texto' } });
+assert.deepEqual(real.map((h) => h.id), ['mucho______', 'poco_______', 'normal_____', 'solotexto__']);
+assert.deepEqual([real[0].titulo, real[0].vistas, real[0].canalId], ['T', 90000, UC('b')]);
+assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { type: 'string' }, description: 'EXACT, lowercase, e.g. ["english", "spanish"] — NOT ["English"].' }, excludeSeenVideos: { type: 'boolean' } } } }, 'v', 'es'), { languages: ['spanish'], excludeSeenVideos: false });
+
+const conLista = { name: 'x', inputSchema: { properties: { language: { type: 'string', description: 'A code. Supported: en, es, uk. Pass a code' } } } };
+assert.deepEqual([admite(conLista, 'es'), admite(conLista, 'id'), admite({ name: 'x' }, 'id')], [true, false, true]);
 
 const estados = async () => (await (await pedir('/fuentes')).json()).map((x: any) => x.estado);
 /** Lo que hace el navegador: ir al servicio y volver con lo que responda. */
