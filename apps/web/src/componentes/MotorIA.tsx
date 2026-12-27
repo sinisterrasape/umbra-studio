@@ -35,7 +35,7 @@ export function useSesionIA(motor = 'activo') {
 }
 type Sesion = ReturnType<typeof useSesionIA>;
 
-function FormularioClave({ url, onGuardada }: { url: string; onGuardada: () => void }) {
+export function FormularioClave({ url, onGuardada }: { url: string; onGuardada: () => void }) {
   const [clave, setClave] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');

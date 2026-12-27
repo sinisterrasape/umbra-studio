@@ -410,7 +410,7 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 1. ✔ Buscar canales y guardarlos.
 2. ✔ NexLev y vidIQ, de las dos formas: botón en Ajustes y conector de la IA de cada persona. Probado con cuentas reales (2026-12-27).
 3. ✔ Estudiar un canal, comparar su nicho por idiomas, ideas con la IA y desmontar un vídeo para rehacerlo con cambios (decidido 2026-12-27).
-4. Gemini analiza vídeos por su enlace (la parte 3 ya los desmonta con el texto y 24 fotogramas; Gemini vería el movimiento y oiría el sonido) con el programa oficial `gemini-api` y la clave de cada persona (aprobado). Comprobar qué permite la clave gratis.
+4. ✔ Gemini ve el vídeo entero por su enlace, y se elige qué IA analiza cada vídeo (2026-12-27).
 
 **NexLev y vidIQ** (`fuentes.ts`)
 - Umbra se da de alta sola en cada servicio y la persona da el permiso en su web (OAuth, PKCE, `state`). Las direcciones están fijas en el código y no se
@@ -440,6 +440,13 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - La persona escribe qué cambiar o agregar y puede retocar, quitar o sumar partes. Desde una idea del estudio, los cambios llegan ya escritos.
 - El plan va al estilo: escrito y a la vista en los que parten de una idea; en los que parten de un vídeo, con el enlace y como `entrada/plan.md`, que
   manda sobre la referencia. Es una versión propia: el plan pide texto, imágenes y voz nuevos, sin copiar frases.
+- **Quién lo analiza** (`QuienAnaliza.tsx`; decidido 2026-12-27): se elige en cada vídeo entre todas las IA de la persona, y se dice qué ve cada una.
+  «Gemini, vídeo completo» lo ve y lo oye por el enlace, sin bajar nada; las demás leen el texto y miran 24 imágenes.
+- **Gemini** (`gemini.ts`): programa oficial `gemini-api`, que se instala con un botón, y la clave gratis de cada persona, solo por entorno y sin guardar la
+  petición en Google (`store: false`). Modelos: `gemini-helium`, `gemini-3.8-flash` y `gemini-3.5-flash-lite`; si uno está saturado o agotado, sigue el
+  siguiente, y si ninguno puede, otra IA con el texto y las imágenes, con aviso. Baja resolución; 1 imagen por segundo, 1 cada 4 s desde 20 min y 1 cada 10 s desde 1 h.
+- La clave gratis admite 8 h de vídeo de YouTube al día y solo vídeos públicos. Umbra cuenta lo gastado (día del Pacífico; solo lo hecho desde Umbra).
+  Con más de una hora avisa y la persona decide; si no sabía la duración, para antes de gastar. Google puede usar lo enviado en la versión gratis: se dice.
 - `tarea.ts`: buscar, estudiar y desmontar comparten turno, una cosa a la vez.
 
 **Cómo busca la parte 1** (`apps/server/src/tendencias/`)

@@ -46,6 +46,16 @@ export async function suscriptores(id: string, usuario: string | null, nombre: s
   return (d.entries ?? []).find((e: any) => e.id === id || e.channel_id === id)?.channel_follower_count ?? null;
 }
 
+/** Cuánto dura un vídeo. Pide su ficha a YouTube: solo de uno en uno y cuando la persona lo elige. */
+export async function segundosDe(id: string): Promise<number> {
+  const [cmd, ...previos] = PROGRAMA;
+  const r = await ejecutar(cmd, [...previos, '--ignore-config', '--no-playlist', '--skip-download', '--print', 'duration', `https://www.youtube.com/watch?v=${id}`], { timeoutMs: 60000 });
+  if (/not a bot|HTTP Error 429|too many requests/i.test(r.error)) throw new Frenado();
+  const s = Math.round(Number(r.salida.trim()));
+  if (r.codigo !== 0 || !s) throw new Error('YouTube no deja abrir ese vídeo: puede ser privado, un directo o tener límite de edad');
+  return s;
+}
+
 /** Título tal como lo escribió el autor (YouTube traduce los demás) y de quién es el vídeo. */
 export async function fichaPublica(id: string): Promise<{ titulo: string; canal: string | null } | null> {
   try {

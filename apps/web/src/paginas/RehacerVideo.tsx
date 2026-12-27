@@ -1,13 +1,14 @@
 // Un vídeo desmontado parte a parte, para cambiar lo que haga falta y hacer una versión propia.
 import { useCallback, useEffect, useState } from 'react';
 import { api, postJson } from '../api';
-import { enlace, Marcha, SelectorIA, useEleccion, useSeguir, type Estado } from '../componentes/ComunTendencias';
+import { enlace, Marcha, useSeguir, type Estado } from '../componentes/ComunTendencias';
+import { QuienAnaliza, type EstadoGemini } from '../componentes/QuienAnaliza';
 import { usarReferencia } from '../componentes/Referencia';
 import { sonar } from '../sonido';
 import type { Estudio } from './EstudioCanal';
 
-interface Parte { inicio: string; nombre: string; cuenta: string; seve: string; engancha: string }
-interface Desmontaje { id: string; titulo: string; canal: string | null; segundos: number; conTexto: boolean; estado: Estado; paso: string | null; avance: number; avisos: string[]; creado: string; resumen: string; promesa: string; porque: string; narracion: string; visual: string; sonido: string; partes: Parte[] }
+interface Parte { inicio: string; nombre: string; cuenta: string; seve: string; suena?: string; engancha: string }
+interface Desmontaje { id: string; titulo: string; canal: string | null; segundos: number; conTexto: boolean; por?: string; estado: Estado; paso: string | null; avance: number; avisos: string[]; creado: string; resumen: string; promesa: string; porque: string; narracion: string; visual: string; sonido: string; partes: Parte[] }
 interface Version { titulo: string; cambios: string; narracion: string; visual: string; sonido: string; partes: Parte[] }
 const TOPE = 20000;
 const nueva = (d: Desmontaje): Version => ({ titulo: '', cambios: '', narracion: d.narracion, visual: d.visual, sonido: d.sonido, partes: d.partes });
@@ -23,20 +24,20 @@ function plan(d: Desmontaje, v: Version) {
     d.promesa && `PROMESA Y CÓMO SE CUMPLE: ${d.promesa}`,
     v.narracion.trim() && `NARRACIÓN: ${v.narracion.trim()}`, v.visual.trim() && `ASPECTO: ${v.visual.trim()}`, v.sonido.trim() && `SONIDO: ${v.sonido.trim()}`,
     'PARTES, EN ORDEN:',
-    ...v.partes.map((p, i) => [`${i + 1}. ${p.nombre || 'Parte'}${p.inicio && ` (en la referencia, minuto ${p.inicio})`}`, p.cuenta.trim() && `   Cuenta: ${p.cuenta.trim()}`, p.seve.trim() && `   Se ve: ${p.seve.trim()}`, p.engancha && `   Engancha con: ${p.engancha}`].filter(Boolean).join('\n')),
+    ...v.partes.map((p, i) => [`${i + 1}. ${p.nombre || 'Parte'}${p.inicio && ` (en la referencia, minuto ${p.inicio})`}`, p.cuenta.trim() && `   Cuenta: ${p.cuenta.trim()}`, p.seve.trim() && `   Se ve: ${p.seve.trim()}`, p.suena?.trim() && `   Suena: ${p.suena.trim()}`, p.engancha && `   Engancha con: ${p.engancha}`].filter(Boolean).join('\n')),
   ].filter(Boolean).join('\n\n');
 }
 
 export function RehacerVideo({ id, canal, idea }: { id: string; canal?: string; idea?: string }) {
   const clave = `umbra-version-${id}${idea ? `-${canal}-${idea}` : ''}`;
   const [d, setD] = useState<Desmontaje | null>(null);
-  const [leido, setLeido] = useState(false);
   const [v, setV] = useState<Version | null>(null);
   const [propuesta, setPropuesta] = useState<{ titulo: string; cambios: string } | null>(null);
-  const [eleccion, elegir] = useEleccion();
+  const [aparte, setAparte] = useState<{ segundos: number | null; gemini: EstadoGemini } | null>(null);
+  const [otraVez, setOtraVez] = useState(false);
   const [error, setError] = useState('');
   const fallo = (e: unknown) => { setError(e instanceof Error ? e.message : String(e)); sonar('error'); };
-  const pedir = useCallback(() => api<{ desmontaje: Desmontaje | null }>(`/api/tendencias/videos/${id}`).then((x) => { setD(x.desmontaje); setLeido(true); }), [id]);
+  const pedir = useCallback(() => api<{ desmontaje: Desmontaje | null; segundos: number | null; gemini: EstadoGemini }>(`/api/tendencias/videos/${id}`).then((x) => { setD(x.desmontaje); setAparte({ segundos: x.desmontaje?.segundos || x.segundos, gemini: x.gemini }); }), [id]);
   useEffect(() => {
     void pedir().catch(fallo);
     // La idea del estudio llega escrita como cambios sobre el vídeo en el que se apoya.
@@ -55,10 +56,10 @@ export function RehacerVideo({ id, canal, idea }: { id: string; canal?: string; 
   useSeguir(d?.estado === 'en_curso', pedir, id);
   const cambiar = (x: Partial<Version>) => { const n = { ...v!, ...x }; setV(n); localStorage.setItem(clave, JSON.stringify({ de: d!.creado + (propuesta?.titulo ?? ''), v: n })); };
   const parte = (i: number, x: Partial<Parte>) => cambiar({ partes: v!.partes.map((p, k) => (k === i ? { ...p, ...x } : p)) });
-  const analizar = async () => {
+  const analizar = async (ia: string) => {
     setError('');
     if (lista && !confirm('¿Analizar otra vez este vídeo? Se pierden los cambios que hayas escrito.')) return;
-    try { await postJson(`/api/tendencias/videos/${id}`, { ia: eleccion.ia }); await pedir(); } catch (e) { fallo(e); }
+    try { await postJson(`/api/tendencias/videos/${id}`, { ia }); setOtraVez(false); await pedir(); } catch (e) { fallo(e); }
   };
   const texto = d && v ? plan(d, v) : '';
 
@@ -73,16 +74,16 @@ export function RehacerVideo({ id, canal, idea }: { id: string; canal?: string; 
       {error && <p className="error" role="alert">{error}</p>}
       {d && <Marcha t={d} cancelada="Análisis cancelado." />}
 
-      {leido && !lista && d?.estado !== 'en_curso' && <div className="panel">
+      {aparte && (!lista || otraVez) && d?.estado !== 'en_curso' && <div className="panel">
         <h2>Analizarlo parte a parte</h2>
-        <p className="suave">Umbra baja una copia ligera, lee lo que dice, mira sus imágenes y te enseña qué pasa en cada momento y por qué engancha. Después cambias lo que quieras y lo haces a tu manera. La copia se borra al terminar.</p>
-        <SelectorIA texto="IA que lo analiza" valor={eleccion.ia} onChange={(ia) => elegir({ ia })} />
-        <div className="acciones"><button onClick={() => void analizar()}>Analizar vídeo</button>
-          <button className="enlace" onClick={() => usarReferencia({ link: enlace(id), titulo: d?.titulo || 'Vídeo de YouTube' })}>Usar solo el enlace, sin analizar</button></div>
+        <p className="suave">La IA que elijas te enseña qué pasa en cada momento y por qué engancha. Después cambias lo que quieras y lo haces a tu manera.</p>
+        <QuienAnaliza gemini={aparte.gemini} segundos={aparte.segundos} texto="Analizar vídeo" onAnalizar={(ia) => void analizar(ia)} onCambio={pedir}>
+          {otraVez && <button className="secundario" onClick={() => setOtraVez(false)}>Cancelar</button>}
+          <button className="enlace" onClick={() => usarReferencia({ link: enlace(id), titulo: d?.titulo || 'Vídeo de YouTube' })}>Usar solo el enlace, sin analizar</button></QuienAnaliza>
       </div>}
 
       {lista && v && <>
-        <div className="panel"><h2>Cómo es</h2><p>{d.resumen}</p>{d.promesa && <p><b>Promesa:</b> {d.promesa}</p>}{d.porque && <p><b>Por qué funciona:</b> {d.porque}</p>}</div>
+        <div className="panel"><h2>Cómo es</h2>{d.por && <p className="suave">Analizado por {d.por}.</p>}<p>{d.resumen}</p>{d.promesa && <p><b>Promesa:</b> {d.promesa}</p>}{d.porque && <p><b>Por qué funciona:</b> {d.porque}</p>}</div>
         <div className="panel">
           <h2>Tu versión</h2>
           <label htmlFor="titulo-v">Título (opcional)</label>
@@ -102,12 +103,13 @@ export function RehacerVideo({ id, canal, idea }: { id: string; canal?: string; 
               <button className="borrar" aria-label={`Quitar la parte ${i + 1}`} disabled={v.partes.length < 2} onClick={() => cambiar({ partes: v.partes.filter((_, k) => k !== i) })}>Quitar</button></header>
             <label htmlFor={`cuenta-${i}`}>Qué cuenta</label><textarea id={`cuenta-${i}`} rows={3} value={p.cuenta} onChange={(e) => parte(i, { cuenta: e.target.value })} />
             <label htmlFor={`seve-${i}`}>Qué se ve</label><textarea id={`seve-${i}`} rows={2} value={p.seve} onChange={(e) => parte(i, { seve: e.target.value })} />
+            {p.suena !== undefined && p.suena !== '' && <><label htmlFor={`suena-${i}`}>Qué suena</label><textarea id={`suena-${i}`} rows={2} value={p.suena} onChange={(e) => parte(i, { suena: e.target.value })} /></>}
             {p.engancha && <p className="suave">Engancha con: {p.engancha}</p>}
           </article>
         ))}
         <div className="acciones">
           <button className="secundario" disabled={v.partes.length >= 24} onClick={() => cambiar({ partes: [...v.partes, { inicio: '', nombre: '', cuenta: '', seve: '', engancha: '' }] })}>Agregar una parte</button>
-          <button className="secundario" onClick={() => void analizar()}>Analizar otra vez</button>
+          <button className="secundario" onClick={() => { setOtraVez(true); scrollTo({ top: 0 }); }}>Analizar otra vez</button>
         </div>
         {texto.length > TOPE && <p className="error">El plan es demasiado largo ({texto.length.toLocaleString('es')} de {TOPE.toLocaleString('es')} letras): acorta alguna parte.</p>}
         <div className="acciones"><button disabled={texto.length > TOPE} onClick={() => usarReferencia({ link: enlace(id), titulo: v.titulo.trim() || d.titulo, plan: texto, propio: v.titulo.trim() })}>Elegir estilo y crear mi versión</button></div>

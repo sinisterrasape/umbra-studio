@@ -25,6 +25,7 @@ import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import * as tendencias from '../tendencias/buscador.js';
 import * as desmontaje from '../tendencias/desmontaje.js';
+import { estadoGemini, instalarGemini } from '../tendencias/gemini.js';
 import * as estudio from '../tendencias/estudio.js';
 import { cancelar as cancelarTendencias } from '../tendencias/tarea.js';
 import * as analisis from '../tendencias/analisis.js';
@@ -210,7 +211,8 @@ export function crearApp() {
   app.delete('/api/tendencias/estudios/:canal', (c) => {
     try { estudio.borrarEstudio(c.req.param('canal')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
-  app.get('/api/tendencias/videos/:id', (c) => c.json({ desmontaje: desmontaje.desmontaje(c.req.param('id')) }));
+  app.get('/api/tendencias/videos/:id', (c) => c.json({ desmontaje: desmontaje.desmontaje(c.req.param('id')), segundos: desmontaje.duracionVista(c.req.param('id')), gemini: estadoGemini() }));
+  app.post('/api/tendencias/gemini/instalar', (c) => { instalarGemini(); return c.json({ ok: true }); });
   app.post('/api/tendencias/videos/:id', async (c) => {
     try { desmontaje.desmontar(c.req.param('id'), await c.req.json()); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });

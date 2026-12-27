@@ -443,6 +443,14 @@ section > .agenda:last-child { border-bottom: 0; }
 .referencia-video { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 16px; align-items: center; }
 .referencia-video img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 12px; background: var(--relleno); }
 .referencia-video p { margin: 0; overflow-wrap: anywhere; }
+.quien-analiza { margin: 14px 0; padding: 0; border: 0; min-width: 0; }
+.quien-analiza legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.quien-analiza label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 12px; align-items: start; margin: 0; padding: 11px 0; border-top: 1px solid var(--linea); cursor: pointer; font-weight: 400; }
+.quien-analiza input { width: 20px; height: 20px; min-height: 0; margin: 2px 0 0; padding: 0; accent-color: var(--azul); }
+.quien-analiza small { display: block; margin-top: 2px; color: var(--suave); font-size: 13px; }
+.quien-analiza .sin { cursor: default; }
+.quien-analiza .sin b { color: var(--suave); }
+.preparar { margin: 12px 0; }
 .parte header { display: flex; align-items: center; gap: 12px; }
 .parte header input { flex: 1; min-width: 0; font-weight: 600; }
 .cuotas { margin: 14px 0; font-size: 14px; }

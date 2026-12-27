@@ -17,6 +17,7 @@ fs.appendFileSync(${JSON.stringify(path.join(tmp, 'pedidos.log'))}, url + '\\n')
 const modo = fs.readFileSync(${JSON.stringify(path.join(tmp, 'modo'))}, 'utf8');
 if (modo === 'frenado') { process.stderr.write("ERROR: Sign in to confirm you're not a bot"); process.exit(1); }
 if (modo === 'lento') await new Promise((r) => setTimeout(r, 1500));
+if (a.includes('--print')) { process.stdout.write('5400\\n'); process.exit(0); }
 if (a.includes('--write-info-json')) { fs.writeFileSync('original.info.json', JSON.stringify({ title: 'T', channel: 'Autor', automatic_captions: { 'es-orig': [] } })); process.exit(0); }
 if (a.includes('--write-subs')) { fs.writeFileSync('subs.es-orig.vtt', 'WEBVTT\\n\\n00:00:00.000 --> 00:00:02.000\\nEl volcán despierta\\n'); process.exit(0); }
 if (a.includes('--merge-output-format')) { fs.copyFileSync(${JSON.stringify(path.join(tmp, 'x.mp4'))}, 'original.mp4'); process.exit(0); }
@@ -59,6 +60,20 @@ const base = `http://127.0.0.1:${(web.address() as { port: number }).port}`;
 for (const d of ['estilos/ver/skill', 'estilos/ver/plantilla']) fs.mkdirSync(path.join(tmp, d), { recursive: true });
 poner('estilos/ver/a.md', 'x');
 poner('estilos/ver/estilo.json', JSON.stringify({ id: 'ver', nombre: 'Ver', descripcion: 'x', skill: 'skill', plantilla: 'plantilla', fases: { analisis: { titulo: 'A', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'a.md', documento: 'analisis.md' } } }));
+// Falso gemini-api: apunta lo que recibe (sin la clave) y contesta según «gemini-modo».
+const geminiApi = poner('gemini-api.mjs', `
+import fs from 'node:fs';
+let p = ''; for await (const d of process.stdin.setEncoding('utf8')) p += d;
+const b = JSON.parse(p), modo = fs.readFileSync(${JSON.stringify(path.join(tmp, 'gemini-modo'))}, 'utf8');
+fs.appendFileSync(${JSON.stringify(path.join(tmp, 'gemini.log'))}, JSON.stringify({ args: process.argv.slice(2).join(' '), clave: process.env.GEMINI_API_KEY === 'clave-secreta-de-prueba', model: b.model, store: b.store, v: b.input[0] }) + '\\n');
+const mal = (status_code) => { process.stderr.write(JSON.stringify({ status_code, message: 'x' })); process.exit(1); };
+if (modo === 'lento') await new Promise((r) => setTimeout(r, 20000));
+if (modo === 'saturado' && b.model !== 'gemini-3.5-flash-lite') mal(503);
+if (modo === 'agotado') mal(429);
+if (modo === 'clave') mal(401);
+process.stdout.write(JSON.stringify({ status: 'completed', steps: [{ type: 'thought' }, { type: 'model_output', content: [{ type: 'text', text: JSON.stringify({ resumen: 'G', sonido: 'Piano', partes: [{ inicio: '00:14', nombre: 'N', cuenta: 'C', seve: 'S', suena: 'Golpe', engancha: 'E' }] }) }] }] }));`);
+poner('gemini-modo', 'ok');
+process.env.PLATAFORMA_GEMINI_API_FAKE = geminiApi;
 Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_DATOS: tmp, PLATAFORMA_PROYECTOS: path.join(tmp, 'p'), PLATAFORMA_YTDLP_FAKE: ytdlp, PLATAFORMA_CLAUDE_FAKE: claude, UMBRA_OEMBED: `${base}/oembed`, UMBRA_YTIMG: base });
 const servicios = await fuentesFalsas();
 process.env.UMBRA_FUENTES = servicios.url;
@@ -278,6 +293,47 @@ assert.deepEqual([todo.estudios.length, todo.desmontados.length], [1, 1]);
 await pedir(`/estudios/${propio}`, 'DELETE'); await pedir('/videos/abcdefghijk', 'DELETE');
 todo = await (await pedir('')).json();
 assert.deepEqual([todo.estudios.length, todo.desmontados.length], [0, 0]);
+
+// Gemini ve el vídeo entero, sin bajar nada; si no puede, sigue otra IA y se dice por qué.
+const { fotogramas } = await import('../src/tendencias/gemini.js');
+const { duracionVista } = await import('../src/tendencias/desmontaje.js');
+assert.deepEqual([600, 3000, 9000].map(fotogramas), [1, 0.25, 0.1]);
+assert.equal(duracionVista('a__________'), 600); assert.equal(duracionVista('noexiste___'), null);
+const vistos = () => (fs.existsSync(path.join(tmp, 'gemini.log')) ? fs.readFileSync(path.join(tmp, 'gemini.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+const conGemini = async (id: string, ia = 'gemini-video') => { const r = await pedir(`/videos/${id}`, 'POST', { ia }); assert.equal(r.status, 200); return hasta(`/videos/${id}`, 'desmontaje'); };
+const sinClave = await conGemini('a__________');
+assert.deepEqual([sinClave.estado, sinClave.resumen, vistos().length], ['lista', 'R', 0]); assert.match(sinClave.avisos[0], /falta tu clave/); await pedir('/videos/a__________', 'DELETE');
+poner('claves.json', JSON.stringify({ gemini: 'clave-secreta-de-prueba' }));
+poner('pedidos.log', '');
+const g1 = await conGemini('a__________');
+assert.deepEqual([g1.estado, g1.segundos, g1.resumen, g1.sonido, g1.partes[0].inicio, g1.partes[0].suena, g1.por, g1.avisos], ['lista', 600, 'G', 'Piano', '0:14', 'Golpe', 'Gemini, con el vídeo completo', []]);
+assert.equal(fs.readFileSync(path.join(tmp, 'pedidos.log'), 'utf8'), '', 'no pregunta nada a YouTube');
+assert.deepEqual(vistos(), [{ args: 'generate --body @- --stream=false --no-interactive -o json', clave: true, model: 'gemini-helium', store: false, v: { type: 'video', uri: 'https://www.youtube.com/watch?v=a__________', resolution: 'low', processing: { type: 'static', fps: 1 } } }]);
+const gemini = async () => (await (await pedir('/videos/a__________')).json()).gemini;
+assert.deepEqual(await gemini(), { instalado: true, clave: true, usados: 600, tope: 28800 });
+poner('gemini-modo', 'saturado');
+const largo = await conGemini('largo______'), antesLargo = vistos().length;
+assert.deepEqual([largo.estado, largo.segundos, antesLargo], ['error', 5400, 1]); assert.match(largo.paso, /más de una hora/);
+const g2 = await conGemini('largo______');
+assert.deepEqual([g2.segundos, g2.resumen, vistos().at(-1).model, vistos().at(-1).v.processing.fps, (await gemini()).usados], [5400, 'G', 'gemini-3.5-flash-lite', 0.1, 6000]);
+for (const [modo, dice] of [['agotado', /uso gratis/], ['clave', /rechaza tu clave/]] as const) {
+  poner('gemini-modo', modo);
+  const x = await conGemini('a__________');
+  assert.deepEqual([x.estado, x.resumen, x.por], ['lista', 'R', 'Claude, con el texto y 24 imágenes']); assert.match(x.avisos[0], dice);
+}
+assert.equal((await gemini()).usados, 6000, 'lo que falla no cuenta');
+db.prepare('UPDATE tendencias_gemini SET segundos = 28000').run();
+const antesTope = vistos().length, g3 = await conGemini('largo______');
+assert.match(g3.avisos[0], /8 horas/); assert.equal(vistos().length, antesTope);
+db.prepare('UPDATE tendencias_gemini SET segundos = 0').run();
+// Cancelar para el programa y no pasa a otra IA; se conserva lo que había.
+poner('gemini-modo', 'lento');
+await pedir('/videos/a__________', 'POST', { ia: 'gemini-video' });
+await new Promise((s) => setTimeout(s, 700));
+await pedir('/cancelar', 'POST');
+const g4 = await hasta('/videos/a__________', 'desmontaje');
+assert.match(g4.avisos.at(-1), /Cancelada/);
+assert.doesNotMatch(await (await pedir('/videos/a__________')).text() + JSON.stringify(db.prepare('SELECT * FROM tendencias_desmontajes').all()), /clave-secreta/, 'la clave no sale de su archivo');
 
 // El plan con los cambios acompaña al enlace hasta la carpeta de entrada, y el resumen que lee cada fase lo anuncia.
 const crear = (mas = {}) => app.request('/api/proyectos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ estilo: 'ver', origen: 'https://youtu.be/abcdefghijk', plan: 'Que trate de tiburones', ...mas }) });
