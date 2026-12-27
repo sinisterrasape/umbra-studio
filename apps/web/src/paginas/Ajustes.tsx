@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { BibliotecaSonidos } from '../componentes/BibliotecaSonidos';
 import { ElegirMotor } from '../componentes/MotorIA';
+import { FuentesTendencias } from '../componentes/FuentesTendencias';
 import { PanelVersion } from '../componentes/Version';
 import { ConexionWeb } from '../componentes/ConexionWeb';
 import { ElegirModo } from '../componentes/ElegirModo';
@@ -28,6 +29,7 @@ export function Ajustes() {
       </div>
       <PanelVersion />
       <ElegirMotor onCambio={cargar} />
+      <FuentesTendencias />
       <div className="panel">
       <h2>Herramientas</h2>
       <p className="suave">Herramientas que usa la plataforma en este equipo.</p>

@@ -6,9 +6,10 @@ import path from 'node:path';
 import { DATOS_DIR } from '../config.js';
 import { db } from '../db.js';
 import { ahora } from '../util.js';
+import { conectadas, videosDe } from './fuentes.js';
 import { consultasPorIdioma, mirarFaceless, type Visto } from './ia.js';
 import { IDIOMAS_YT, pareceIdioma } from './idiomas.js';
-import { buscarVideos, Frenado, refDeCanal, suscriptores, tituloOriginal, videosDeCanal, type VideoYT } from './youtube.js';
+import { buscarVideos, fichaPublica, Frenado, refDeCanal, suscriptores, tituloOriginal, videosDeCanal, type VideoYT } from './youtube.js';
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS tendencias_busquedas (
@@ -19,7 +20,7 @@ CREATE TABLE IF NOT EXISTS tendencias_guardados (id TEXT PRIMARY KEY, datos TEXT
 `);
 db.prepare("UPDATE tendencias_busquedas SET estado = 'error', paso = 'Umbra se cerró antes de terminar: busca otra vez' WHERE estado = 'en_curso'").run();
 
-const LARGO = 180, DIA = 86400000, POR_IDIOMA = 4, MAX_IDIOMAS = 6, HISTORIAL = 20;
+const LARGO = 180, DIA = 86400000, POR_IDIOMA = 4, POR_FUENTE = 2, MAX_IDIOMAS = 6, HISTORIAL = 20;
 
 export interface VideoDestacado { id: string; titulo: string; vistas: number; segundos: number; dias: number | null; outlier: number }
 export interface CanalYT extends Partial<Visto> {
@@ -32,6 +33,8 @@ export interface CanalYT extends Partial<Visto> {
   exitos: number;
   /** El vídeo del tema por el que apareció. */
   hallado: { id: string; titulo: string; vistas: number };
+  /** Servicios conectados que también lo señalan (NexLev, vidIQ). */
+  fuentes?: string[];
 }
 export interface Busqueda { id: string; tema: string; idiomas: string[]; estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[]; canales: CanalYT[]; creado: string }
 
@@ -60,7 +63,7 @@ async function deDosEnDos<T>(xs: T[], hacer: (x: T) => Promise<void>) {
 }
 
 class Cancelada extends Error {}
-let actual: { id: string; cancelada: boolean; proceso: ChildProcess | null } | null = null;
+let actual: { id: string; cancelada: boolean; proceso: ChildProcess | null; corte: AbortController } | null = null;
 
 const guardar = (b: Busqueda) => db.prepare('UPDATE tendencias_busquedas SET estado = ?, paso = ?, avance = ?, avisos = ?, canales = ? WHERE id = ?')
   .run(b.estado, b.paso, b.avance, JSON.stringify(b.avisos), JSON.stringify(b.canales), b.id);
@@ -84,9 +87,10 @@ export function cancelar() {
   if (!actual) return;
   actual.cancelada = true;
   actual.proceso?.kill();
+  actual.corte.abort();
 }
 
-export function empezar(o: { tema?: unknown; idiomas?: unknown; faceless?: unknown }): { id: string } {
+export function empezar(o: { tema?: unknown; idiomas?: unknown; faceless?: unknown; fuentes?: unknown }): { id: string } {
   const tema = String(o.tema ?? '').trim();
   const idiomas = [...new Set(Array.isArray(o.idiomas) ? o.idiomas : [])].filter((c): c is string => IDIOMAS_YT.some((i) => i.codigo === c));
   if (tema.length < 2 || tema.length > 200) throw new Error('Escribe un tema o pega el enlace de un canal');
@@ -96,8 +100,9 @@ export function empezar(o: { tema?: unknown; idiomas?: unknown; faceless?: unkno
   const b: Busqueda = { id: randomUUID(), tema, idiomas, estado: 'en_curso', paso: 'Preparando la búsqueda', avance: 0, avisos: [], canales: [], creado: ahora() };
   db.prepare('INSERT INTO tendencias_busquedas (id, tema, idiomas, estado, paso, creado) VALUES (?, ?, ?, ?, ?, ?)').run(b.id, tema, JSON.stringify(idiomas), b.estado, b.paso, b.creado);
   for (const v of db.prepare('SELECT id FROM tendencias_busquedas ORDER BY creado DESC, rowid DESC LIMIT -1 OFFSET ?').all(HISTORIAL) as { id: string }[]) borrarBusqueda(v.id);
-  const yo = actual = { id: b.id, cancelada: false, proceso: null as ChildProcess | null };
-  void trabajar(b, o.faceless !== false, yo).then(() => { b.estado = 'lista'; b.paso = null; b.avance = 1; }, (e) => {
+  const yo = actual = { id: b.id, cancelada: false, proceso: null as ChildProcess | null, corte: new AbortController() };
+  const servicios = conectadas().filter((f) => Array.isArray(o.fuentes) && o.fuentes.includes(f.id));
+  void trabajar(b, o.faceless !== false, servicios, yo).then(() => { b.estado = 'lista'; b.paso = null; b.avance = 1; }, (e) => {
     // Lo encontrado hasta entonces se conserva.
     b.estado = e instanceof Cancelada ? 'cancelada' : 'error';
     b.paso = e instanceof Cancelada ? 'Cancelada' : e instanceof Error ? e.message : String(e);
@@ -105,7 +110,7 @@ export function empezar(o: { tema?: unknown; idiomas?: unknown; faceless?: unkno
   return { id: b.id };
 }
 
-async function trabajar(b: Busqueda, mirar: boolean, yo: NonNullable<typeof actual>) {
+async function trabajar(b: Busqueda, mirar: boolean, servicios: ReturnType<typeof conectadas>, yo: NonNullable<typeof actual>) {
   const dir = carpeta(b.id);
   fs.mkdirSync(dir, { recursive: true });
   const seguir = () => { if (yo.cancelada) throw new Cancelada(); };
@@ -129,7 +134,7 @@ async function trabajar(b: Busqueda, mirar: boolean, yo: NonNullable<typeof actu
   const consultas = b.idiomas.flatMap((idioma) => (traducidas?.[idioma] ?? [ejemplos[0] ?? tema]).map((q) => ({ idioma, q })));
 
   // 2. Vídeos del último año, y de quién son.
-  type Candidato = { ref: string; idioma: string; puntos: number; muestra: VideoYT };
+  type Candidato = { ref: string; idioma: string; puntos: number; muestra: VideoYT; fuentes?: string[] };
   const porCanal = new Map<string, Candidato>();
   let hechas = 0;
   await deDosEnDos(consultas, async ({ idioma, q }) => {
@@ -158,6 +163,27 @@ async function trabajar(b: Busqueda, mirar: boolean, yo: NonNullable<typeof actu
     elegidos.push(...nativos);
   }
 
+  // 3b. Lo que señalan NexLev y vidIQ, si están conectados: hasta 2 canales más por idioma de cada uno.
+  for (const f of servicios) {
+    paso(`Preguntando a ${f.nombre}`, 0.38);
+    const r = await videosDe(f, b.idiomas.map((idioma) => consultas.find((c) => c.idioma === idioma)!), yo.corte.signal);
+    seguir();
+    if (r.aviso) b.avisos.push(r.aviso);
+    for (const [idioma, videos] of Object.entries(r.porIdioma)) {
+      let nuevos = 0;
+      for (const v of videos.slice(0, 20)) {
+        const ya = elegidos.find((c) => c.ref === v.canalId);
+        if (ya) { ya.fuentes = [...new Set([...(ya.fuentes ?? []), f.nombre])]; continue; }
+        if (nuevos >= POR_FUENTE) continue;
+        seguir();
+        const p = await fichaPublica(v.id), ref = v.canalId ?? p?.canal;
+        if (!p || !ref || ref === propio || vistos.has(ref) || !pareceIdioma([p.titulo], idioma)) continue;
+        vistos.add(ref); nuevos++;
+        elegidos.push({ ref, idioma, puntos: 0, fuentes: [f.nombre], muestra: { id: v.id, titulo: p.titulo, vistas: v.vistas, segundos: 0, fecha: null } });
+      }
+    }
+  }
+
   // 4. Cómo rinde cada canal.
   let leidos = 0;
   await deDosEnDos(elegidos, async (c) => {
@@ -165,10 +191,13 @@ async function trabajar(b: Busqueda, mirar: boolean, yo: NonNullable<typeof actu
     try {
       const d = await videosDeCanal(c.ref), m = medir(d.videos);
       leidos++;
-      if (!m.videos.length) return;
+      if (!m.videos.length || d.id === propio) return;
+      // Un servicio puede dar el @nombre de un canal que ya estaba.
+      const id = d.id || c.ref, doble = b.canales.find((x) => x.id === id);
+      if (doble) { doble.fuentes = [...new Set([...(doble.fuentes ?? []), ...(c.fuentes ?? [])])]; return; }
       await Promise.all(m.videos.map(async (v) => { v.titulo = (await tituloOriginal(v.id)) ?? v.titulo; }));
-      const subs = await suscriptores(c.ref, d.usuario, d.nombre).catch((e) => { if (e instanceof Frenado) throw e; return null; });
-      b.canales.push({ id: c.ref, nombre: d.nombre, usuario: d.usuario, idioma: c.idioma, suscriptores: subs, hallado: { id: c.muestra.id, titulo: c.muestra.titulo, vistas: c.muestra.vistas }, ...m });
+      const subs = await suscriptores(id, d.usuario, d.nombre).catch((e) => { if (e instanceof Frenado) throw e; return null; });
+      b.canales.push({ id, nombre: d.nombre, usuario: d.usuario, idioma: c.idioma, suscriptores: subs, hallado: { id: c.muestra.id, titulo: c.muestra.titulo, vistas: c.muestra.vistas || (d.videos.find((v) => v.id === c.muestra.id)?.vistas ?? 0) }, fuentes: c.fuentes, ...m });
       b.canales.sort((x, y) => interes(y) - interes(x));
       guardar(b);
     } catch (e) {

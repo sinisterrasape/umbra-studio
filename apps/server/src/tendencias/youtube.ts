@@ -46,13 +46,16 @@ export async function suscriptores(id: string, usuario: string | null, nombre: s
   return (d.entries ?? []).find((e: any) => e.id === id || e.channel_id === id)?.channel_follower_count ?? null;
 }
 
-/** Título tal como lo escribió el autor. YouTube traduce los demás. */
-export async function tituloOriginal(id: string): Promise<string | null> {
+/** Título tal como lo escribió el autor (YouTube traduce los demás) y de quién es el vídeo. */
+export async function fichaPublica(id: string): Promise<{ titulo: string; canal: string | null } | null> {
   try {
     const r = await fetch(`${OEMBED()}?format=json&url=${encodeURIComponent(`https://www.youtube.com/watch?v=${id}`)}`, { signal: AbortSignal.timeout(10000) });
-    return r.ok ? String((await r.json()).title) : null;
+    if (!r.ok) return null;
+    const d = await r.json() as { title?: string; author_url?: string };
+    return { titulo: String(d.title), canal: refDeCanal(d.author_url ?? '') };
   } catch { return null; }
 }
+export const tituloOriginal = async (id: string) => (await fichaPublica(id))?.titulo ?? null;
 
 /** «@canal» o el id de un canal, a partir de lo que se pega. Null si no es un canal. */
 export function refDeCanal(texto: string): string | null {

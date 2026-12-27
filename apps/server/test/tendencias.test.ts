@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fuentesFalsas } from './fuentes-falsas.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tendencias-'));
 const poner = (f: string, t: string) => { fs.writeFileSync(path.join(tmp, f), t); return path.join(tmp, f); };
@@ -40,11 +41,13 @@ const web = http.createServer((q, r) => {
   if (u.pathname.endsWith('.jpg')) { r.end(fs.readFileSync(jpg)); return; }
   const id = new URL(u.searchParams.get('url')!).searchParams.get('v')!;
   const t: Record<string, string> = { nes: 'Los volcanes que no conoces y cómo son', npt: 'Os vulcões que você não conhece e como são', des: 'The original title', dpt: 'The original title' };
-  r.end(JSON.stringify({ title: t[id.replace(/_+$/, '')] ?? `Original ${id}` }));
+  r.end(JSON.stringify({ title: t[id.replace(/_+$/, '')] ?? `Original ${id}`, author_url: 'https://www.youtube.com/@por_ficha' }));
 });
 await new Promise<void>((r) => web.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${(web.address() as { port: number }).port}`;
 Object.assign(process.env, { PLATAFORMA_DATOS: tmp, PLATAFORMA_PROYECTOS: path.join(tmp, 'p'), PLATAFORMA_YTDLP_FAKE: ytdlp, PLATAFORMA_CLAUDE_FAKE: claude, UMBRA_OEMBED: `${base}/oembed`, UMBRA_YTIMG: base });
+const servicios = await fuentesFalsas();
+process.env.UMBRA_FUENTES = servicios.url;
 poner('modo', 'ok');
 const { crearApp } = await import('../src/api/app.js');
 const { medir, interes } = await import('../src/tendencias/buscador.js');
@@ -116,6 +119,74 @@ assert.equal((await pedir(`/busquedas/${l}`, 'DELETE')).status, 400);
 await pedir('/cancelar', 'POST');
 assert.equal((await terminar(l)).estado, 'cancelada');
 
+// ---- NexLev y vidIQ
+poner('modo', 'ok');
+const { argumentos, hallazgos } = await import('../src/tendencias/fuentes.js');
+const { db } = await import('../src/db.js');
+const UC = (l: string) => 'UC' + l.padEnd(22, 'x');
+assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { languages: { type: 'array', items: { enum: ['english', 'spanish'] } }, query: { type: 'string' } } } }, 'volcanes', 'es'), { query: 'volcanes', languages: ['spanish'] });
+assert.deepEqual(argumentos({ name: 'x', inputSchema: { properties: { language: { type: 'string', description: 'ISO code' } } } }, 'v', 'ja'), { language: 'ja' });
+assert.throws(() => argumentos({ name: 'x', inputSchema: { properties: { nicheId: {} }, required: ['nicheId'] } }, 'v', 'es'), /nicheId/);
+assert.deepEqual(hallazgos({ content: [{ text: 'Mira https://youtu.be/abcdefghijk y https://www.youtube.com/watch?v=ABCDEFGHIJK.' }] }).map((h) => h.id), ['abcdefghijk', 'ABCDEFGHIJK']);
+assert.deepEqual(hallazgos({ structuredContent: { items: [{ videoId: 'abcdefghijk', title: 'T', views: '900', channel: { id: UC('a') } }] } }), [{ id: 'abcdefghijk', titulo: 'T', vistas: 900, canalId: UC('a') }]);
+
+const estados = async () => (await (await pedir('/fuentes')).json()).map((x: any) => x.estado);
+/** Lo que hace el navegador: ir al servicio y volver con lo que responda. */
+const conectar = async (id: string, cambiar = (_u: URL) => {}) => {
+  const ida = await pedir(`/fuentes/${id}/conectar`);
+  assert.equal(ida.status, 302);
+  const v = new URL((await fetch(ida.headers.get('location')!, { redirect: 'manual' })).headers.get('location')!);
+  cambiar(v);
+  const r = await app.request(v.pathname + v.search);
+  return { estado: r.status, texto: await r.text(), ruta: v.pathname + v.search };
+};
+const conFuentes = async (idiomas = ['es', 'pt']) => terminar((await (await pedir('/busquedas', 'POST', { tema: 'volcanes', idiomas, faceless: false, fuentes: ['nexlev', 'vidiq', 'otra'] })).json()).id);
+
+// Sin conectar no se pregunta a nadie.
+await conFuentes(); assert.equal(servicios.llamadas.length, 0);
+// Conexiones que no valen: sin permiso, de otro sitio, repetidas o sin la búsqueda.
+servicios.negar = true; assert.match((await conectar('nexlev')).texto, /No se dio el permiso/); servicios.negar = false;
+assert.equal((await conectar('nexlev', (u) => u.searchParams.set('state', 'inventado'))).estado, 400);
+servicios.sinFirma = true; assert.match((await conectar('vidiq')).texto, /no viene de vidIQ/); servicios.sinFirma = false;
+servicios.sinHerramienta = true; assert.match((await conectar('nexlev')).texto, /no ofrece/); servicios.sinHerramienta = false;
+assert.deepEqual(await estados(), [null, null]);
+const n = await conectar('nexlev'); assert.match(n.texto, /NexLev está conectado/);
+assert.equal((await app.request(n.ruta)).status, 400, 'cada intento vale una vez');
+assert.match((await conectar('vidiq')).texto, /vidIQ está conectado/);
+assert.deepEqual([await estados(), servicios.altas], [['conectado', 'conectado'], 2]);
+assert.doesNotMatch(JSON.stringify(db.prepare('SELECT * FROM tendencias_fuentes').all()) + await (await pedir('')).text(), /pase-|refresco-|cliente-/, 'el permiso va cifrado y no llega a la interfaz');
+
+// Suman canales: uno nuevo con su id, uno ya conocido (se anota) y uno del que solo se sabe el vídeo.
+servicios.respuesta = (sv, a) => sv === 'nexlev'
+  ? { content: [{ type: 'text', text: JSON.stringify({ data: [{ ytVideoId: 'nuevo' + a.languages[0].slice(0, 2) + '____', ytChannelId: UC('nexlev' + a.languages[0]), title: 'T', videoViews: 5000 }, { videoId: 'yaestaba___', channelId: UC('propioes'), title: 'T' }] }) }] }
+  : { structuredContent: { videos: [{ url: 'https://www.youtube.com/watch?v=solovideo__' }] } };
+const q = await conFuentes();
+assert.equal(q.estado, 'lista', q.paso);
+const de = (id: string) => q.canales.find((x: any) => x.id === id);
+assert.deepEqual([de(UC('nexlevSpanish')).fuentes, de(UC('propioes')).fuentes, de(UC('propiopt')).fuentes], [['NexLev'], ['NexLev'], undefined]);
+assert.deepEqual(q.canales.filter((x: any) => x.fuentes?.includes('vidIQ')).length, 1);
+assert.deepEqual(servicios.llamadas.map((x) => x.nombre), ['faceless_outliers_videos', 'faceless_outliers_videos', 'vidiq_outliers', 'vidiq_outliers'], 'una por idioma y solo esa herramienta');
+assert.deepEqual([servicios.llamadas[0].args.languages, servicios.llamadas[0].args.videoType, servicios.llamadas[3].args], [['Spanish'], 'long', { keyword: 'vulcões', language: 'pt' }]);
+
+// Sin cuota: se avisa y la búsqueda sigue con lo demás.
+servicios.agotado = true;
+const ag = await conFuentes(['es']);
+assert.deepEqual([ag.estado, ag.canales.length, ag.avisos.filter((a: string) => /limit reached/.test(a)).length], ['lista', 1, 2]);
+servicios.agotado = false;
+
+// El pase caduca y se renueva solo; si retiran el permiso, se pide conectar otra vez.
+servicios.dura = 1; await conectar('nexlev'); servicios.dura = 3600;
+await conFuentes(['es']); await conFuentes(['es']);
+assert.equal(servicios.renovados, 1);
+servicios.pases.clear(); servicios.refrescos.clear();
+const sin = await conFuentes(['es']);
+assert.equal(sin.estado, 'lista'); assert.ok(sin.avisos.some((a: string) => /volver a conectar NexLev/.test(a)));
+assert.deepEqual(await estados(), ['caducado', 'caducado']);
+await pedir('/fuentes/nexlev', 'DELETE');
+assert.deepEqual(await estados(), [null, 'caducado']);
+assert.equal((await pedir('/fuentes/nexlev/ia/gemini', 'POST')).status, 400);
+
+servicios.cerrar();
 web.close();
 console.log('Tendencias: todo bien');
 process.exit(0);

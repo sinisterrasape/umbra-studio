@@ -408,10 +408,20 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 
 **Partes** (un commit por parte; el usuario prueba cada una)
 1. ✔ Buscar canales y guardarlos.
-2. NexLev y vidIQ, de las dos formas: botón en Ajustes (permiso cifrado en el PC, como Publisher) y conector de la IA de cada persona. Aprobado ampliar
-   para ellos la regla de credenciales; hacerlo en `CLAUDE.md` al llegar.
+2. ✔ NexLev y vidIQ, de las dos formas: botón en Ajustes y conector de la IA de cada persona. Falta probarlo con cuentas reales.
 3. Estudiar un canal (temas y fórmulas de título) e ideas con la IA, con la competencia en el idioma del usuario.
 4. Gemini analiza vídeos por su enlace con el programa oficial `gemini-api` y la clave de cada persona (aprobado). Comprobar qué permite la clave gratis.
+
+**NexLev y vidIQ** (`fuentes.ts`)
+- Umbra se da de alta sola en cada servicio y la persona da el permiso en su web (OAuth, PKCE, `state`). Las direcciones están fijas en el código y no se
+  siguen redirecciones. El permiso va cifrado (`publisher/cofre.ts`) y se renueva solo; si lo retiran, se pide conectar otra vez.
+- Se habla con ellos por MCP y solo se usa una herramienta, la de vídeos que destacan (`faceless_outliers_videos`, `outliers`). Sus parámetros se
+  leen de su propia descripción: los de vidIQ no son públicos y no se han podido ver sin cuenta.
+- Solo dan **candidatos**: una consulta por idioma y hasta 2 canales más por idioma y servicio. Las cifras las mide siempre Umbra, para que se
+  puedan comparar. Si un servicio falla o se queda sin cuota, se avisa y la búsqueda sigue.
+- «Usarlo también en tu IA» abre una ventana con la orden oficial (`claude mcp add` y `login`, `codex mcp add`). Es otro permiso y lo guarda la IA.
+  Antigravity y Gemini: sin botón, porque esos servicios no explican cómo se hace.
+- Las condiciones de vidIQ admiten este uso (sección 5); las de NexLev no hablan de su MCP y prohíben extraer datos en masa: por eso, pocas consultas.
 
 **Cómo busca la parte 1** (`apps/server/src/tendencias/`)
 - La IA escribe dos búsquedas por idioma (`ia.ts`). Sin IA se busca con las mismas palabras y se avisa.

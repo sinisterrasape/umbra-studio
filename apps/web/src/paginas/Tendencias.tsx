@@ -1,17 +1,18 @@
 // Tendencias: buscar canales de YouTube que destacan en varios idiomas, guardarlos y partir de uno de sus vídeos.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, postJson } from '../api';
+import type { Fuente } from '../componentes/FuentesTendencias';
 import { usarReferencia } from '../componentes/Referencia';
 import { sonar } from '../sonido';
 
 interface Video { id: string; titulo: string; vistas: number; segundos: number; dias: number | null; outlier: number }
 interface Canal {
   id: string; nombre: string; usuario: string | null; idioma: string; suscriptores: number | null; leidos: number; mediana: number; outlier: number; exitos: number;
-  videos: Video[]; hallado: { id: string; titulo: string; vistas: number }; faceless?: 'probable' | 'dudoso' | 'no'; motivo?: string; guardado?: string;
+  videos: Video[]; hallado: { id: string; titulo: string; vistas: number }; faceless?: 'probable' | 'dudoso' | 'no'; motivo?: string; guardado?: string; fuentes?: string[];
 }
 interface Resumen { id: string; tema: string; idiomas: string[]; estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; creado: string; cuantos: number }
 interface Busqueda extends Omit<Resumen, 'cuantos'> { avisos: string[]; canales: Canal[] }
-interface Datos { idiomas: { codigo: string; nombre: string }[]; busquedas: Resumen[]; guardados: Canal[] }
+interface Datos { idiomas: { codigo: string; nombre: string }[]; busquedas: Resumen[]; guardados: Canal[]; fuentes: Fuente[] }
 
 const corto = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
 const veces = (n: number) => `${n.toLocaleString('es', { maximumFractionDigits: n < 10 ? 1 : 0 })}x`;
@@ -33,10 +34,11 @@ function FichaCanal({ c, idioma, guardado, onGuardar }: { c: Canal; idioma: stri
         <span title="Vistas de su mejor vídeo del último año, comparadas con lo normal del canal">Destaca {veces(c.outlier)}</span>
         <span title="Vídeos del último año que triplican lo normal del canal">{c.exitos} {c.exitos === 1 ? 'éxito' : 'éxitos'}</span>
         {c.faceless && <span className={FACELESS[c.faceless][0]}>{FACELESS[c.faceless][1]}</span>}
+        {c.fuentes?.map((f) => <span key={f} title={`También lo señala ${f}`}>{f}</span>)}
         {c.leidos < 10 && <span className="duda">Pocos datos: {c.leidos} {c.leidos === 1 ? 'vídeo' : 'vídeos'}</span>}
       </div>
       {c.motivo && <p className="suave">{c.motivo}</p>}
-      <p className="suave">Apareció por «<a href={enlace(c.hallado.id)} target="_blank" rel="noreferrer">{c.hallado.titulo}</a>» ({corto.format(c.hallado.vistas)} vistas)</p>
+      <p className="suave">Apareció por «<a href={enlace(c.hallado.id)} target="_blank" rel="noreferrer">{c.hallado.titulo}</a>»{c.hallado.vistas > 0 && ` (${corto.format(c.hallado.vistas)} vistas)`}</p>
       <ul className="videos-yt">
         {c.videos.slice(0, todos ? undefined : 2).map((v) => (
           <li key={v.id}>
@@ -61,6 +63,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
   const [tema, setTema] = useState('');
   const [idiomas, setIdiomas] = useState<string[]>(['es', 'en', 'pt']);
   const [mirar, setMirar] = useState(true);
+  const [sin, setSin] = useState<string[]>([]);
   const [filtro, setFiltro] = useState({ idioma: '', faceless: false, tope: 0, orden: '' });
   const [error, setError] = useState('');
   const pedir = useCallback(() => api<Datos>('/api/tendencias').then((d) => { setDatos(d); return d; }), []);
@@ -80,7 +83,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
   const buscar = async () => {
     setError('');
     try {
-      const { id } = await postJson<{ id: string }>('/api/tendencias/busquedas', { tema, idiomas, faceless: mirar });
+      const { id } = await postJson<{ id: string }>('/api/tendencias/busquedas', { tema, idiomas, faceless: mirar, fuentes: datos?.fuentes.filter((f) => f.estado === 'conectado' && !sin.includes(f.id)).map((f) => f.id) });
       setFiltro({ idioma: '', faceless: false, tope: 0, orden: '' });
       await abrir(id); await pedir();
     } catch (e) { fallo(e); }
@@ -130,6 +133,10 @@ export function Tendencias({ pestana }: { pestana?: string }) {
             })}
           </div>
           <label className="permiso"><input type="checkbox" checked={mirar} onChange={(e) => setMirar(e.target.checked)} /><span>Mirar si son faceless. Tu IA ve unos fotogramas de cada canal y gasta un poco de su uso.</span></label>
+          {datos?.fuentes.filter((f) => f.estado === 'conectado').map((f) => (
+            <label key={f.id} className="permiso"><input type="checkbox" checked={!sin.includes(f.id)} onChange={(e) => setSin(e.target.checked ? sin.filter((x) => x !== f.id) : [...sin, f.id])} /><span>Preguntar también a {f.nombre}. Gasta {idiomas.length} {idiomas.length === 1 ? 'consulta' : 'consultas'} de tu cuenta, una por idioma.</span></label>
+          ))}
+          {datos?.fuentes.some((f) => f.estado !== 'conectado') && <p className="suave">Conecta {datos.fuentes.filter((f) => f.estado !== 'conectado').map((f) => f.nombre).join(' y ')} en <a href="#/ajustes">Ajustes</a> para encontrar más canales.</p>}
           <div className="acciones">
             <button disabled={!tema.trim() || !idiomas.length || enCurso}>{enCurso ? 'Buscando…' : 'Buscar canales'}</button>
             <span className="suave">Vídeos de más de 3 minutos del último año. Tarda uno o dos minutos.</span>

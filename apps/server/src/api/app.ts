@@ -24,6 +24,7 @@ import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import * as tendencias from '../tendencias/buscador.js';
+import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import { abrirCarpeta } from '../util.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
@@ -155,7 +156,22 @@ export function crearApp() {
   app.get('/api/publisher/publicaciones/:id/miniatura', (c) => { const f = subida.imagenDe(c.req.param('id')); return f ? servirArchivo(f, undefined) : c.notFound(); });
 
   // Tendencias: buscar canales de YouTube y guardar los de referencia.
-  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados() }));
+  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados(), fuentes: fuentes.fuentes() }));
+  // NexLev y vidIQ: «conectar» lleva a su web y «vuelta» es la dirección a la que regresan.
+  app.get('/api/tendencias/fuentes', (c) => c.json(fuentes.fuentes()));
+  app.get('/api/tendencias/fuentes/vuelta', async (c) => {
+    c.header('Cache-Control', 'no-store'); c.header('Referrer-Policy', 'no-referrer');
+    try { return c.html(canales.paginaVuelta(`${await fuentes.terminar(c.req.query())} está conectado`, true)); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
+  });
+  app.get('/api/tendencias/fuentes/:id/conectar', async (c) => {
+    try { return c.redirect(await fuentes.empezar(c.req.param('id'))); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
+  });
+  app.delete('/api/tendencias/fuentes/:id', (c) => {
+    try { fuentes.desconectar(c.req.param('id')); return c.json(fuentes.fuentes()); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/tendencias/fuentes/:id/ia/:ia', (c) => {
+    try { fuentes.ponerEnIA(c.req.param('id'), c.req.param('ia')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
   app.post('/api/tendencias/busquedas', async (c) => {
     try { return c.json(tendencias.empezar(await c.req.json())); } catch (e) { return c.json(error(e), 400); }
   });
