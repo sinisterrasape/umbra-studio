@@ -15,6 +15,8 @@ export function ejecutar(cmd: string, args: string[], { entrada, ...opts }: Spaw
     }
     if (entrada !== undefined) { hijo.stdin?.on('error', () => { /* se cerró antes de leerla: lo dice el código */ }); hijo.stdin?.end(entrada); }
     const t = opts.timeoutMs ? setTimeout(() => hijo.kill(), opts.timeoutMs) : undefined;
+    // Así una letra con tilde o un ideograma partido entre dos trozos no se estropea.
+    hijo.stdout?.setEncoding('utf8'); hijo.stderr?.setEncoding('utf8');
     hijo.stdout?.on('data', (d) => (salida += d));
     hijo.stderr?.on('data', (d) => (error += d));
     hijo.on('error', (e) => { if (t) clearTimeout(t); resolve({ codigo: -1, salida, error: error + String(e) }); });

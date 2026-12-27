@@ -398,3 +398,27 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
    nombres de canal, títulos, fechas, estados y miniaturas pequeñas; la web le deja órdenes de una lista cerrada, que caducan a los 2 minutos y se hacen una vez como mucho.
    Conectar o quitar canales y añadir audios, solo en el PC. Avisa al quedar programado o subido, al publicarse, si falla y si hay que volver a conectar un canal.
 7. Prueba real con un vídeo privado (con permiso) y versión nueva para todos.
+
+## Tendencias: buscar canales de referencia (diseño aprobado 2026-12-27)
+
+Sección propia para encontrar canales de YouTube que destacan, sobre todo faceless y en otros idiomas, y partir de ellos. Método basado en la
+skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se usa cuánto destaca un vídeo frente a la mediana de su canal.
+
+**Recorrido:** buscar → canales → estudiar → ideas → crear. «Crear vídeo con esta referencia» lleva a Estilos y deja el enlace puesto en Nuevo.
+
+**Partes** (un commit por parte; el usuario prueba cada una)
+1. ✔ Buscar canales y guardarlos.
+2. NexLev y vidIQ, de las dos formas: botón en Ajustes (permiso cifrado en el PC, como Publisher) y conector de la IA de cada persona. Aprobado ampliar
+   para ellos la regla de credenciales; hacerlo en `CLAUDE.md` al llegar.
+3. Estudiar un canal (temas y fórmulas de título) e ideas con la IA, con la competencia en el idioma del usuario.
+4. Gemini analiza vídeos por su enlace con el programa oficial `gemini-api` y la clave de cada persona (aprobado). Comprobar qué permite la clave gratis.
+
+**Cómo busca la parte 1** (`apps/server/src/tendencias/`)
+- La IA escribe dos búsquedas por idioma (`ia.ts`). Sin IA se busca con las mismas palabras y se avisa.
+- `yt-dlp` lee la búsqueda (vídeos del último año, de más de 3 minutos) y la lista de vídeos de 4 canales por idioma como mucho.
+- **Los números se leen sin pedir idioma:** con él, yt-dlp entiende «16 mil» como 16. Los títulos originales vienen de oEmbed; si no coinciden con
+  el que enseña YouTube en ese idioma, el canal solo está traducido o doblado y se descarta.
+- Lo normal del canal es la mediana de sus últimos 30 vídeos, sin los de la última semana. El orden mezcla cuánto destaca, las vistas y si se repite.
+- **Faceless:** la IA mira fotogramas de cuatro vídeos (los que publica YouTube, no las miniaturas): probable, dudoso o sale el creador. Es una estimación.
+- **Freno:** consultas de dos en dos y una búsqueda a la vez. Si YouTube pide confirmar que no es un robot, se para y se avisa; nunca se intenta
+  saltar. No se piden fichas de vídeos, que es lo que lo provoca. Las normas de YouTube no permiten la lectura automática: riesgo aceptado por el usuario.

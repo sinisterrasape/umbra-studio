@@ -3,6 +3,7 @@ import { api } from '../api';
 import { DialogoBorrar } from '../componentes/BorrarProyecto';
 import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
+import { AvisoReferencia } from '../componentes/Referencia';
 import { TEXTO_ESTADO, type EstiloResumen, type EstadoFase, type Grupo, type Proyecto } from '../tipos';
 
 type ProyectoLista = Proyecto & { fases: { nombre: string; estado: EstadoFase }[] };
@@ -59,6 +60,7 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
     <>
       <section>
         <PasoSesion sesion={sesion} />
+        <AvisoReferencia />
         {grupoId && <p><a href="#/estilos">← Estilos</a></p>}
         <h1>{grupoId ? grupo?.nombre ?? grupoId : 'Elige tu estilo'}</h1>
         {grupo && <p className="suave">{grupo.descripcion}</p>}

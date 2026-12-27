@@ -10,6 +10,7 @@ import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
 import { RutaPublisher } from './paginas/RutaPublisher';
+import { Tendencias } from './paginas/Tendencias';
 import { Voces } from './paginas/Voces';
 
 function useRuta() {
@@ -68,6 +69,7 @@ export function App() {
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
+  else if (seccion === 'tendencias') pagina = <Tendencias pestana={param} />;
   else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo estiloId={decodeURIComponent(param)} />;
@@ -89,6 +91,7 @@ export function App() {
       <Barra destinos={[
         { ruta: '/', nombre: 'Inicio', icono: <Icono de="inicio" />, aqui: !seccion },
         { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo', 'p'].includes(seccion) },
+        { ruta: '/tendencias', nombre: 'Tendencias', icono: <Icono de="tendencias" />, aqui: seccion === 'tendencias' },
         { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },
         { ruta: '/voces', nombre: 'Voces', icono: <Icono de="voces" />, aqui: seccion === 'voces' },
         ...(esperan !== null ? [{ ruta: '/personas', nombre: 'Personas', icono: <Icono de="personas" />, aqui: seccion === 'personas', extra: esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b> }] : []),

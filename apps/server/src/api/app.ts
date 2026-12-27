@@ -23,6 +23,8 @@ import { INSTALAR, instalado } from '../voces/motor.js';
 import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
+import * as tendencias from '../tendencias/buscador.js';
+import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import { abrirCarpeta } from '../util.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
@@ -97,6 +99,7 @@ export function crearApp() {
   app.use('/api/nube/*', soloUmbra);
   app.use('/api/motores/*', soloUmbra);
   app.use('/api/publisher/*', soloUmbra);
+  app.use('/api/tendencias/*', soloUmbra);
 
   // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
   app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales().map((x) => ({ ...x, programados: subida.programados(x.id) })) }); });
@@ -150,6 +153,21 @@ export function crearApp() {
     try { subida.quitar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 404); }
   });
   app.get('/api/publisher/publicaciones/:id/miniatura', (c) => { const f = subida.imagenDe(c.req.param('id')); return f ? servirArchivo(f, undefined) : c.notFound(); });
+
+  // Tendencias: buscar canales de YouTube y guardar los de referencia.
+  app.get('/api/tendencias', (c) => c.json({ idiomas: IDIOMAS_YT.map(({ codigo, nombre }) => ({ codigo, nombre })), busquedas: tendencias.historial(), guardados: tendencias.guardados() }));
+  app.post('/api/tendencias/busquedas', async (c) => {
+    try { return c.json(tendencias.empezar(await c.req.json())); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.get('/api/tendencias/busquedas/:id', (c) => { const b = tendencias.busqueda(c.req.param('id')); return b ? c.json(b) : c.json({ error: 'No existe la búsqueda' }, 404); });
+  app.delete('/api/tendencias/busquedas/:id', (c) => {
+    try { tendencias.borrarBusqueda(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/tendencias/cancelar', (c) => { tendencias.cancelar(); return c.json({ ok: true }); });
+  app.put('/api/tendencias/guardados/:canal', async (c) => {
+    try { tendencias.guardarCanal((await c.req.json<{ busqueda?: string }>()).busqueda ?? '', c.req.param('canal')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete('/api/tendencias/guardados/:canal', (c) => { tendencias.olvidarCanal(c.req.param('canal')); return c.json({ ok: true }); });
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
   app.get('/api/motores', async (c) => c.json({ primera: primeraElegida(), motores: await Promise.all(ordenMotores().map(fichaMotor)) }));

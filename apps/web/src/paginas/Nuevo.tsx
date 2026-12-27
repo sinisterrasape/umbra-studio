@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { OpcionesEntregaEditor, camposOk, porDefectoDe, useCatalogo } from '../componentes/OpcionesEntrega';
+import { AvisoReferencia, quitarReferencia, referencia } from '../componentes/Referencia';
 import { VistaArchivo, esMedio } from '../componentes/Medio';
 import type { EstiloResumen, OpcionesEntrega, Proyecto } from '../tipos';
 
@@ -9,7 +10,7 @@ const PLATAFORMAS = [/youtube\.com|youtu\.be/, /instagram\.com/, /facebook\.com|
 
 export function Nuevo({ estiloId }: { estiloId: string }) {
   const [estilo, setEstilo] = useState<EstiloResumen | null>(null);
-  const [origen, setOrigen] = useState('');
+  const [origen, setOrigen] = useState(() => referencia()?.link ?? '');
   const [titulo, setTitulo] = useState('');
   const [archivo, setArchivo] = useState<File | null>(null);
   const [medioOk, setMedioOk] = useState(true);
@@ -32,6 +33,8 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
   }, [estiloId]);
 
   const esLink = idea ? /^https?:\/\/\S+$/i.test(origen.trim()) : /^https?:\/\//i.test(origen.trim());
+  // Un estilo que parte de una imagen o un clip no puede usar el enlace.
+  useEffect(() => { if (medio && referencia()?.link === origen) setOrigen(''); }, [medio]);
   const elegir = (f: File) => {
     if (medio && !esMedio(f)) { setError('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM'); return; }
     setError(''); setArchivo(f); setOrigen(''); setMedioOk(true);
@@ -51,6 +54,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       } else {
         setEnviando('Creando el proyecto…');
         const p = await postJson<Proyecto>('/api/proyectos', { estilo: estiloId, titulo, origen, opciones });
+        quitarReferencia();
         location.hash = `#/p/${p.id}`;
       }
     } catch (e) {
@@ -65,6 +69,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <h1>Nuevo vídeo · {estilo?.nombre ?? estiloId}</h1>
       {estilo && <p className="suave">{estilo.descripcion}</p>}
       <PasoSesion sesion={sesion} siempre />
+      <AvisoReferencia onQuitar={(link) => { if (origen === link) setOrigen(''); }} sinUso={medio} />
       <div className="panel">
       <label htmlFor="origen">{idea ? 'Tu idea, unas notas o el guion completo (también vale un link)' : medio ? 'Ruta de la imagen o del clip del bucle (máx. 10 s)' : 'Link del vídeo de referencia o ruta de un archivo local'}</label>
       {idea ? (

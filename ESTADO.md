@@ -1,4 +1,5 @@
 # ESTADO del MVP
+**Tendencias, parte 1 de 4 (2026-12-27), rama `claude/tendencias`, sin publicar:** buscar canales por tema o canal en varios idiomas, ver los que destacan, si parecen faceless, guardarlos y crear un vídeo con uno de referencia (`apps/server/src/tendencias/`, `#/tendencias`, `test/tendencias.test.ts`; `DISEÑO.md`, «Tendencias»). Probado con búsquedas reales (es, en, pt, ja) y Claude; las otras IA, sin probar. **Siguiente:** parte 2, NexLev y vidIQ (el usuario crea las cuentas; comprobar antes que acepten a Umbra).
 
 **Versión 1.3 (2026-12-26): diseño nuevo «cristal» (estilo Apple), rama `claude/liquid-glass`.** Sustituye al de 8 bits en el PC, la web del celular y la página pública (`DISEÑO.md`, «Diseño visual»). Solo cambia la interfaz: ni rutas, ni API, ni base de datos. Comprobado en claro y oscuro, a 1280 y 390 px. **Publicada** en GitHub, la web y la página pública; prueba de Mac en cola en GitHub (rama `mac`), sin resultado todavía.
 
@@ -30,7 +31,6 @@
 - **Opciones de entrega por vídeo** (2026-12-14): formatos, idioma, voz (muestras en datos/muestras) e idiomas adicionales; `proyectos/opciones.ts`, `componentes/OpcionesEntrega.tsx`, comandos condicionales en estilo.json y `umbra_opciones.json`. Animatomía ya tiene Short 9:16, doblajes, subtítulos y ZIP (skill v1.1).
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `motores.test.ts` (los cuatro motores simulados), `lanzador.test.ts` (Claude simulado; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`, `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `biblioteca.test.ts [estilo]` (vídeo real), `clones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`), `positive-music.test.ts` (scripts con ffmpeg), `stickman.test.ts basico|imagenes|3d` (vídeo real con Claude simulado; necesita la skill, internet y Blender). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
-
 ## Pendiente / avisos
 - Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta.
 - Inicio de sesión integrado (cada motor con su orden oficial en una ventana, sondeo cada 3 s; una fase parada «sin sesión» sigue sola al conectar).
