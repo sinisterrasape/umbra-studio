@@ -458,3 +458,70 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - **Faceless:** la IA mira fotogramas de cuatro vídeos (los que publica YouTube, no las miniaturas): probable, dudoso o sale el creador. Es una estimación.
 - **Freno:** consultas de dos en dos y una búsqueda a la vez. Si YouTube pide confirmar que no es un robot, se para y se avisa; nunca se intenta
   saltar. No se piden fichas de vídeos, que es lo que lo provoca. Las normas de YouTube no permiten la lectura automática: riesgo aceptado por el usuario.
+
+## Editor: retocar el vídeo de prueba (decisiones del usuario 2026-12-27; diseño pendiente de aprobar)
+
+Al terminar la prueba en baja calidad se abre un editor multipista, como CapCut, en el PC y en el celular. La persona edita directamente o señala algo y
+pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
+
+**Decidido**
+- **Editor propio**, dentro de Umbra. Los editores que se compararon trabajan sobre un vídeo ya hecho; en Umbra la imagen es código (`escenas.js`,
+  `escenas.py`) y la IA puede cambiar la escena misma. Se pueden tomar piezas con licencia MIT (OpenReel, FreeCut, `react-timeline-editor`), con su aviso.
+  Descartados: OpenCut (en plena reescritura), Concat (AGPL y programa aparte), OpenShot (escritorio), IndieCut (muy pequeño), HyperFrames (otro motor).
+- **Diseño multipista:** Imagen, Subtítulos, Voz, Música, Efectos y Encima. En el celular, vídeo arriba, pistas en medio y herramientas abajo.
+- **Los cambios para la IA se juntan** y se mandan con «Aplicar cambios». Lo que no necesita IA se ve al instante.
+- **Se puede editar todo:** subtítulos, música y efectos, añadir encima, cortar y reordenar.
+
+**Dos capas**
+- **Escenas:** el código que dibuja el vídeo, con los tiempos de la voz. Solo lo cambia la IA.
+- **Montaje** (`trabajo/edicion/montaje.json`): lo que hace la persona. Nunca toca el original: se puede deshacer y volver al principio.
+  Por formato: `clips` (de qué segundo a qué segundo del original, en orden), `subtitulos`, `sonidos`, `encima` y `notas` (lo pedido a la IA).
+- Un clip se lleva su voz, sus subtítulos y sus efectos. Por eso cortar o reordenar no regraba la voz ni rehace la imagen. La música va aparte, seguida.
+
+**Qué cuesta cada cambio**
+
+| Cambio | IA | Imagen que se rehace |
+|---|---|---|
+| Texto, sitio, tamaño o color de un subtítulo | No | Ninguna |
+| Volumen, quitar, mover o añadir un sonido | No | Ninguna |
+| Texto, flecha o imagen encima | No | Ninguna |
+| Cortar, quitar o reordenar | No | Ninguna |
+| Cambiar algo dibujado en unos segundos | Sí | Ese tramo |
+| Cambiar lo que dice la voz | No para el texto; sí si hay que adaptar el dibujo | Esa frase; si dura distinto, también lo que va detrás |
+
+**Motor**
+- La prueba saca la imagen sin subtítulos y las pistas de voz, música y efectos por separado (hoy los subtítulos van quemados y el sonido, mezclado).
+- `render --desde --hasta` fabrica solo un rango. La imagen se guarda en piezas cortas: se cambian las afectadas y se unen sin volver a codificar el resto.
+- Los subtítulos y lo de encima se pintan con el mismo código en el editor y en la entrega, para que salgan iguales.
+- La primera entrega en alta calidad necesita el render completo de lo que quede en el montaje.
+
+**Pedir un cambio a la IA**
+- Señalar (punto o recuadro), flecha, dibujo a mano o un rango en la línea de tiempo, y escribir qué se quiere.
+- La IA recibe por cada nota: fotograma con la marca, zona, segundos y la línea del guion que suena. Va por la fase de la prueba, con la IA de la persona.
+- Al terminar, Umbra compara fotogramas de fuera del tramo con los de antes. Si algo más cambió, lo dice y deja elegir: aceptar y rehacerlo, o deshacer.
+- Antes/después por cada nota, con «Me quedo con este», «Volver al anterior» o pedir otro ajuste.
+
+**Celular:** el editor de la web guarda el montaje y manda una orden nueva al PC, que tiene que estar encendido para fabricar tramos. Subtítulos, cortes y
+elementos de encima se ven al instante en el propio celular. El PC valida todo lo que llega: tiempos, tamaños y solo archivos del proyecto.
+
+**Pasos** (un commit por paso; lo que se edita en un paso ya sale en la entrega final en ese mismo paso)
+1. Motor: imagen sin subtítulos, pistas separadas, rehacer un rango y unirlo. Prueba real con un proyecto corto, midiendo tiempo y uniones.
+2. Editor en el PC: visor, pistas, deshacer y subtítulos.
+3. Señalar y aplicar cambios con la IA, con antes/después.
+4. Música, efectos y voz.
+5. Añadir encima: textos, flechas e imágenes.
+6. Cortar y reordenar.
+7. Doblajes: aplicar los mismos cortes y volver a traducir los subtítulos cambiados.
+8. Celular.
+9. 100 vs 100 y Animatomía (Remotion permite rangos; en Animatomía falta ver los planos de Blender) y Positive Music (es un bucle: por estudiar).
+
+Los pasos 1 a 8 son para los 104 estilos del motor común.
+
+**Terminado cuando**
+- En un proyecto real, cambiar 3 segundos solo rehace las piezas de ese tramo y las demás quedan idénticas.
+- No hay saltos de imagen ni de sonido en las uniones.
+- Un subtítulo editado sale en la entrega como se ve en el editor.
+- El mismo cambio se puede pedir desde un celular real.
+
+**Por comprobar en el paso 1:** si dibujar dos veces el mismo segundo da la misma imagen en todos los estilos (si no, la comparación necesita margen), y en
+qué estilos el acabado (papel, grano) pasa por encima de los subtítulos, porque ahí separarlos cambia un poco su aspecto.
