@@ -603,3 +603,49 @@ Los pasos 1 a 8 son para los 104 estilos del motor común.
   cambios en el editor, no toca nada. El render final se guarda enlazado: reabrir y volver a aprobar no lo repite si el código es el mismo.
 - **Positive Music:** sin cortes ni IA. Lo que dura toda la prueba se queda todo el vídeo; lo demás sale solo en el primer minuto.
 - Si el editor no puede preparar el vídeo (falta la skill de Stickman), la fase sigue igual y solo se pierde el editor.
+
+## Productos: fábrica de productos digitales (2026-12-28, parte 1 en marcha)
+
+Sección «Productos» (título dentro: «Umbra Digital Products»): de una idea a un producto digital terminado, revisado y listo para vender. Parte de un
+documento amplio del usuario; se hace por partes y prueba cada una antes de la siguiente.
+
+**Partes**
+1. **Crear un producto entero:** ebook o guía, de la idea al PDF y el EPUB.
+2. Oportunidades: nichos, competidores, precios y reseñas, siempre con fuente, fecha y confianza. Amplía Tendencias.
+3. Más tipos (workbook, plantillas, curso, audiolibro), bundles e idiomas adaptados a cada mercado.
+4. Landing page y textos de venta para Hotmart, Whop, Shopify y página propia.
+5. Vídeos y anuncios con los estilos de Umbra.
+
+**Decisiones del usuario (2026-12-28)**
+- Primero para él, en su PC; luego para sus conocidos y el celular.
+- **Editor:** capítulos a la izquierda, texto en el centro y la página diseñada al lado. Guardado automático, deshacer y versiones.
+- **Pausas:** el índice con su enfoque, un capítulo de muestra ya diseñado y el libro terminado.
+- **Imágenes:** dibujadas por Umbra con código, Google Flow a mano (como Stickman) y fotos gratis: Openverse sin clave (10 búsquedas al día,
+  comprobado 2026-12-28) y Pexels con la clave de cada persona. Los créditos de las fotos los pone Umbra.
+- **Fuentes:** se elige en cada producto si la IA usa solo el material de la persona o también la web, con la fuente anotada en cada dato.
+- **Prueba real:** la guía «Cómo usar Umbra», para sus conocidos.
+
+**Cómo se hará**
+- El contenido se guarda por bloques, separado del diseño: corregir un texto o cambiar de estilo no gasta IA. PDF con `playwright-core`, ya instalado.
+- Los «agentes» del documento son pasos de un mismo flujo, no 16 IA a la vez. Se usan los motores de Ajustes, con su relevo, y se cuenta lo gastado.
+- Un producto puede tener varios canales de Publisher o ninguno. Todo queda en el PC; el administrador solo verá cantidades.
+- La guía necesita capturas de Umbra: también se podrán subir imágenes propias (supuesto).
+
+**Plantillas ya hechas (pedido del usuario, 2026-12-28; falta que elija)**
+- Candidata: **Typst** (Apache-2.0), programa gratuito que maqueta PDF en el PC. Su catálogo tiene 48 plantillas de libro, casi todas MIT o MIT-0.
+- Probado con un capítulo de la guía y 21 plantillas de 17 paquetes: todas maquetan, unas 0,1 s por libro de 6 páginas. Programa, 51 MB.
+- Doce de serie: Moderna, Naranja, Pestañas, Ondas, Crema, Ornamento, Bauhaus, Informe, Noche, Abismo, Guía corta y Sobria. Cada una necesita un adaptador pequeño: títulos fijos en otro idioma, avisos, tablas e iconos.
+- «Buscar más plantillas»: busca en el catálogo público de Typst solo licencias que permiten vender. Al probar una, se baja al PC, la IA escribe su adaptador una vez y se comprueba con el texto del usuario; si sale mal, no se añade. Falta probar que la IA escriba bien el adaptador.
+- No hace EPUB (su web lo da como pendiente): lo montaría Umbra con el mismo contenido por bloques.
+- Las portadas de Bookly cortan los subtítulos largos y su página de créditos prohíbe la venta: las portadas y los créditos los pone Umbra.
+- Maquetas de las siete pantallas, tres estilos propios y las doce plantillas: https://claude.ai/artifact/1vL3Xbv8VK8kDkfKcQNJnV (privado).
+
+**Pasos de la parte 1**
+1. Maquetas de las pantallas y de tres estilos de libro, para elegir. **Hecho.**
+2. Base: productos, versiones y la sección en el menú. **Hecho** (`apps/server/src/productos/almacen.ts`, `paginas/Productos.tsx` y `Producto.tsx`, `test/productos.test.ts`). La ficha se guarda sola en `plataforma.db`; volver a una versión guarda antes lo actual, y si otra ventana guardó después, no se pisa. Solo en el PC. «Biblioteca» aparecerá cuando tenga contenido.
+3. Crear: ficha, material y propuesta de índice (pausa 1).
+4. Editor de texto con la página al lado.
+5. Diseño y exportación a PDF y EPUB.
+6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
+7. Imágenes: código, Flow, Openverse, Pexels y propias.
+8. Revisión automática del archivo y prueba real con la guía de Umbra.

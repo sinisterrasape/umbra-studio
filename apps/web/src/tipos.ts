@@ -56,6 +56,11 @@ export interface DetalleProyecto {
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
 }
 
+/** Lo que se rellena de un producto digital (Productos). */
+export interface Ficha { titulo: string; idea: string; publico: string; extension: 'corta' | 'media' | 'larga' }
+export interface Producto extends Ficha { id: string; revision: number; archivado: string | null; creado: string; actualizado: string }
+export interface VersionProducto { numero: number; nota: string; creado: string }
+
 export const ICONO: Record<EstadoFase, string> = {
   pendiente: '□', en_curso: '●', esperando: '‖', hecha: '✔', error: '✖', limite: '!', sin_sesion: '?', interrumpida: '!',
 };

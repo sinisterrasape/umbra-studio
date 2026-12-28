@@ -9,6 +9,8 @@ import { PaginaEditor } from './paginas/Editor';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
+import { PaginaProducto } from './paginas/Producto';
+import { Productos } from './paginas/Productos';
 import { PaginaProyecto } from './paginas/Proyecto';
 import { Proyectos } from './paginas/Proyectos';
 import { RutaPublisher } from './paginas/RutaPublisher';
@@ -77,6 +79,8 @@ export function App() {
   else if (seccion === 'tendencias' && param === 'canal' && resto[0]) pagina = <EstudioCanal key={resto[0]} id={resto[0]} />;
   else if (seccion === 'tendencias' && param === 'video' && resto[0]) pagina = <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
   else if (seccion === 'tendencias') pagina = <Tendencias pestana={param} />;
+  else if (seccion === 'productos' && param === 'p' && resto[0]) pagina = <PaginaProducto key={resto[0]} id={resto[0]} />;
+  else if (seccion === 'productos') pagina = <Productos pestana={param} />;
   else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo key={param} estiloId={decodeURIComponent(param)} />;
@@ -100,6 +104,7 @@ export function App() {
         { ruta: '/', nombre: 'Inicio', icono: <Icono de="inicio" />, aqui: !seccion },
         { ruta: '/proyectos', nombre: 'Proyectos', icono: <Icono de="proyectos" />, aqui: ['proyectos', 'p'].includes(seccion) },
         { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo'].includes(seccion) },
+        { ruta: '/productos', nombre: 'Productos', icono: <Icono de="productos" />, aqui: seccion === 'productos' },
         { ruta: '/tendencias', nombre: 'Tendencias', icono: <Icono de="tendencias" />, aqui: seccion === 'tendencias' },
         { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },
         { ruta: '/voces', nombre: 'Voces', icono: <Icono de="voces" />, aqui: seccion === 'voces' },

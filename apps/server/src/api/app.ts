@@ -32,6 +32,7 @@ import { cancelar as cancelarTendencias } from '../tendencias/tarea.js';
 import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
+import * as productos from '../productos/almacen.js';
 import { abrirCarpeta } from '../util.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
@@ -108,6 +109,7 @@ export function crearApp() {
   app.use('/api/motores/*', soloUmbra);
   app.use('/api/publisher/*', soloUmbra);
   app.use('/api/tendencias/*', soloUmbra);
+  app.use('/api/productos/*', soloUmbra);
 
   // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
   app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales().map((x) => ({ ...x, programados: subida.programados(x.id) })) }); });
@@ -223,6 +225,25 @@ export function crearApp() {
   });
   app.delete('/api/tendencias/videos/:id', (c) => {
     try { desmontaje.borrarDesmontaje(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
+
+  // Productos digitales: fichas y versiones.
+  const pr = '/api/productos/:id';
+  const conVersiones = (id: string) => ({ producto: productos.producto(id), versiones: productos.versiones(id) });
+  app.get('/api/productos', (c) => c.json(productos.productos()));
+  app.post('/api/productos', async (c) => { try { return c.json(productos.crear(await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
+  app.get(pr, (c) => { try { return c.json(conVersiones(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
+  app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
+  app.delete(pr, (c) => { try { productos.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
+  app.post(`${pr}/duplicar`, (c) => { try { return c.json(productos.duplicar(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
+  app.put(`${pr}/archivado`, async (c) => {
+    try { return c.json(productos.archivar(c.req.param('id'), (await c.req.json<{ archivado?: unknown }>()).archivado === true)); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post(`${pr}/versiones`, async (c) => {
+    try { const id = c.req.param('id'); productos.guardarVersion(id, (await c.req.json<{ nota?: unknown }>()).nota); return c.json(conVersiones(id)); } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post(`${pr}/versiones/:numero/recuperar`, (c) => {
+    try { const id = c.req.param('id'); productos.recuperar(id, Number(c.req.param('numero'))); return c.json(conVersiones(id)); } catch (e) { return c.json(error(e), 400); }
   });
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.
