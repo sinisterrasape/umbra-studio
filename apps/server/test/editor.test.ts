@@ -1,5 +1,5 @@
 // Editor del vídeo de prueba, con el motor de verdad y la IA simulada: npx tsx test/editor.test.ts [estilo] (por defecto, plano-tecnico; también un Stickman)
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,6 +46,26 @@ ok('la prueba lleva el subtítulo cambiado', !e.fallo && !e.formatos[0].porAplic
 const p1 = piezas(), cambian = antes.filter((x, i) => x !== p1[i]).length;
 ok(b.separables ? 'sin volver a dibujar ninguna pieza' : 'dibujando solo las piezas de ese subtítulo', b.separables ? cambian === 0 : cambian > 0 && cambian < antes.length, cambian);
 ok('la página de la capa y sus archivos se sirven; los de fuera, no', (await app.request(`/api/proyectos/${id}/edicion/capa/horizontal`)).status === 200 && (await app.request(`/api/proyectos/${id}/edicion/web/capa.js`)).status === 200 && (await app.request(`/api/proyectos/${id}/edicion/web/..%2Fconfig.json`)).status === 404);
+
+// ---------- música, efectos y voz ----------
+/** Volumen medio (dB) de un trozo de la mezcla. */
+const suenaA = (de: number, a: number) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(de), '-t', String(a - de), '-i', path.join(out, 'sonido.m4a'), '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr; return Number(/mean_volume: (-?[\d.]+)/.exec(r)?.[1] ?? -99); };
+const mezclar = async (m: unknown) => { const g = await guardar(m); if (g.s !== 200) throw new Error(JSON.stringify(g.d)); await pedir('/montar', 'POST', { formato: 'horizontal', soloSonido: true }); const x = await quieto(); if (x.fallo) throw new Error(x.fallo); };
+const cat = ed.sonidos(id), l0 = b.lineas[0], conSubs = { subtitulos: subs, estiloSub: { dy: -100, escala: 1.3, color: '#ffee00' } }, nada = { cambios: Object.fromEntries(b.efectos.map(([q, i]) => [`${q.toFixed(3)}|${i}`, { quitar: true }])) };
+ok('hay catálogo de música y efectos', cat.some((x) => x.tipo === 'musica') && cat.some((x) => x.tipo === 'efecto') && cat.every((x) => !('ruta' in x)));
+await mezclar({ ...conSubs, musica: [], efectos: nada }); const conVoz = suenaA(l0.inicio, l0.fin);
+await mezclar({ ...conSubs, musica: [], efectos: nada, voz: { vol: 1, lineas: { 0: 0 } } }); const muda = suenaA(l0.inicio, l0.fin), otra = suenaA(b.lineas[1].inicio, b.lineas[1].fin);
+ok('silenciar una frase calla solo esa frase', muda < -60 && otra > -35, [conVoz, muda, otra]);
+const wav = path.join(tmp, 'pitido.wav'); execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'sine=frequency=900:duration=0.4', wav]);
+const sube = async (f: Buffer, n: string) => { const r = await app.request(`/api/proyectos/${id}/edicion/sonidos`, { method: 'PUT', body: new Uint8Array(f), headers: { 'x-nombre': encodeURIComponent(n) } }); return { s: r.status, d: (await r.json()) as any }; };
+const sub1 = await sube(fs.readFileSync(wav), 'Mi pitido.wav');
+ok('subir un sonido propio; lo que no es sonido, no', sub1.s === 200 && (await sube(Buffer.from('hola'), 'x.mp3')).s === 400 && (await sube(Buffer.from('hola'), 'x.exe')).s === 400 && (await app.request(`/api/proyectos/${id}/edicion/sonido?id=${encodeURIComponent(sub1.d.id)}`)).status === 200, sub1.d);
+const callada = { vol: 0, lineas: {} }, en = (q: number) => ({ ...conSubs, musica: [], voz: callada, efectos: { ...nada, nuevos: [{ id: 'p', t: q, sonido: sub1.d.id, vol: 1 }] } });
+await mezclar(en(1)); const p11 = suenaA(1, 1.4), p31 = suenaA(3, 3.4); await mezclar(en(3)); const p13 = suenaA(1, 1.4), p33 = suenaA(3, 3.4);
+ok('un efecto suena donde se pone y se mueve', p11 > -35 && p31 < -60 && p13 < -60 && p33 > -35, [p11, p31, p13, p33]);
+await mezclar({ ...conSubs, voz: callada, efectos: nada, musica: [[2, 5, cat.find((x) => x.tipo === 'musica')!.id, 1]] });
+ok('la música entra y sale donde se le dice', suenaA(0, 1.8) < -60 && suenaA(3, 4) > -50 && suenaA(5.3, 6.5) < -60, [suenaA(0, 1.8), suenaA(3, 4), suenaA(5.3, 6.5)]);
+await guardar(conSubs); await montar();
 
 // ---------- entrega ----------
 const srt = () => execFileSync('python', ['-c', "import zipfile,sys;sys.stdout.reconfigure(encoding='utf8');z=zipfile.ZipFile(sys.argv[1]);print(z.read([n for n in z.namelist() if n.endswith('.srt')][0]).decode())", path.join(t, 'out/Entrega_Final.zip')], { encoding: 'utf8' });
@@ -96,6 +116,14 @@ ok('si lo que hace la IA falla, la prueba anterior sigue entera', fp.estado === 
 await pedir('/antes', 'POST', {}); e = await quieto();
 ok('se puede dejar como estaba y la nota no se pierde', !e.fallo && motor.fases(id).find((x) => x.nombre === 'prueba')!.estado === 'esperando' && e.notas[0]?.estado === 'pendiente' && fs.readFileSync(escenas, 'utf8') === original, e.fallo);
 fs.rmSync(iaOrden);
+
+// ---------- cambiar lo que dice la voz ----------
+const largo = 'Esta es otra frase, bastante más larga que la de antes, para que todo lo demás se mueva', sig0 = b.lineas.at(-1)!.inicio;
+ok('una frase vacía se rechaza', (await pedir('/decir', 'POST', { formato: 'horizontal', linea: 0, texto: ' ' })).s === 400);
+await pedir('/decir', 'POST', { formato: 'horizontal', linea: 0, texto: largo }); e = await quieto();
+const nb = e.formatos[0].base;
+ok('decir otra cosa graba la voz y mueve el resto', !e.fallo && nb.lineas[0].texto === largo && nb.lineas.at(-1)!.inicio > sig0 && nb.huella !== b.huella, e.fallo);
+ok('y conserva los otros cambios', JSON.stringify(e.formatos[0].montaje).includes('Texto del editor') && e.formatos[0].montaje.estiloSub?.escala === 1.3, e.formatos[0].montaje);
 
 motor.aprobar(id);
 const f2 = await hasta('entrega', ['hecha', 'error']);

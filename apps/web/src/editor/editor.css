@@ -94,3 +94,12 @@
 .ed-trozo input { display: inline-block; width: 78px; min-height: 34px; padding: 4px 8px; font-size: 14px; }
 .ed-antes { margin-bottom: 6px; }
 .ed-aplicar { position: sticky; bottom: 0; }
+.ed-sonidos { list-style: none; margin: 8px 0; padding: 0; }
+.ed-sonidos li { display: flex; align-items: center; gap: 8px; padding: 3px 0; }
+.ed-panel .ed-sonidos button.secundario { flex: none; width: 36px; padding: 0; }
+.ed-panel .ed-elige { display: block; flex: 1; min-width: 0; text-align: left; background: none; border: 0; box-shadow: none; color: inherit; border-radius: 10px; padding: 4px 8px; font-weight: 500; overflow-wrap: anywhere; }
+.ed-panel .ed-elige:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.ed-elige small { display: block; font-weight: 400; }
+.ed-panel select, .ed-panel input[type=search] { margin: 6px 0 0; font-size: 14px; }
+.ed-panel .ed-subir { display: inline-flex; margin: 6px 6px 0 0; min-height: 36px; padding: 6px 14px; font-size: 14px; }
+.ed-poner { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }

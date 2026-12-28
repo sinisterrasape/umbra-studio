@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../editor/editor.css';
-import { cambiarSub, clipsDe, duracionDe, entre, misma, reloj as hora, subsDe, aspecto, enMontado, enOriginal, LIENZO, type Eleccion, type EstiloSub, type Sonido } from '../editor/modelo';
+import { cambiarSub, clipsDe, duracionDe, entre, misma, reloj as hora, subsDe, aspecto, enMontado, enOriginal, LIENZO, type Eleccion, type EstiloSub } from '../editor/modelo';
 import { Marcador, retrato, zonaDe, type Marca, type Util } from '../editor/Marcador';
 import { PanelIA } from '../editor/PanelIA';
 import { PanelSub } from '../editor/PanelSub';
 import { Pistas, type Acciones } from '../editor/Pistas';
+import { Buscador, nuevaMusica, nuevoEfecto, PanelEfecto, PanelMusica, PanelVoz, ponerEfecto, ponerMusica, quitarMusica, usarSonidos, VolumenVoz } from '../editor/Sonidos';
 import { useEdicion, type Uso } from '../editor/usarEdicion';
 import { Visor, type Reloj } from '../editor/Visor';
 import { sonar } from '../sonido';
@@ -41,7 +42,9 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
   const [conIA, setConIA] = useState(() => d.notas.some((n) => n.estado !== 'pendiente')), [rango, setRango] = useState<[number, number]>([0, 0]), [util, setUtil] = useState<Util>('recuadro'), [marcas, setMarcas] = useState<Marca[]>([]), [verAntes, setVerAntes] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null), [W, H] = LIENZO[b.formato], hechas = d.notas.filter((n) => n.estado === 'hecha').length;
   const archivo = (r: string, v: number) => `/api/proyectos/${encodeURIComponent(id)}/archivo?ruta=${encodeURIComponent(r)}&v=${v}`, dir = `out/edicion/${b.formato}`;
-  const imagen = archivo(`${dir}/imagen.mp4`, f.version.imagen), visto = conIA && verAntes && f.hayAntes ? archivo(`${dir}/antes.mp4`, f.version.imagen) : imagen, sonido = archivo(`${dir}/sonido.m4a`, f.version.sonido), subs = useMemo(() => subsDe(m, b), [m, b]), sonidos: Sonido[] = [];
+  const imagen = archivo(`${dir}/imagen.mp4`, f.version.imagen), visto = conIA && verAntes && f.hayAntes ? archivo(`${dir}/antes.mp4`, f.version.imagen) : imagen, sonido = archivo(`${dir}/sonido.m4a`, f.version.sonido), subs = useMemo(() => subsDe(m, b), [m, b]), { lista: sonidos, cargar: recargar } = usarSonidos(u.ruta);
+  const [busca, setBusca] = useState<{ tipo: 'musica' | 'efecto'; n?: number } | null>(null);
+  useEffect(() => setBusca(null), [eleccion, conIA]);
 
   const ir = useCallback((t: number) => {
     reloj.t = entre(t, 0, Math.max(0, dur - 0.02)); const a = audio.current; if (a && Math.abs(a.currentTime - reloj.t) > 0.01) a.currentTime = reloj.t;
@@ -82,6 +85,8 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
   const quitar = useCallback(() => {
     if (!eleccion) return;
     if (eleccion.que === 'sub') u.cambiar((q) => ({ ...q, subtitulos: subsDe(q, b).filter((_, i) => i !== eleccion.n) }));
+    else if (eleccion.que === 'musica') u.cambiar((q) => quitarMusica(q, b, eleccion.n));
+    else if (eleccion.que === 'efecto') u.cambiar((q) => ponerEfecto(q, eleccion.id, { quitar: true }));
     else return;
     elegir(null);
   }, [eleccion, u.cambiar, b]);
@@ -103,10 +108,24 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
 
   const hacer = useMemo<Acciones>(() => ({
     sub: (n, inicio, fin) => u.cambiar((q) => cambiarSub(q, b, n, { inicio, fin }), `sub-${n}`),
+    musica: (n, ini, fin) => u.cambiar((q) => ponerMusica(q, b, n, { ini, fin }), `mus-${n}`), efecto: (i, t) => u.cambiar((q) => ponerEfecto(q, i, { t }), `ef-${i}`),
     ...(conIA && { rango: (a, z) => setRango([a, z]) }),
   }), [u.cambiar, b, conIA]);
   const moverSub = (n: number, e: EstiloSub) => u.cambiar((q) => aspecto(q, b, n, e, todos), `mover-${n}`);
-  const vacio = <><h3>Edita lo que quieras</h3><p className="suave">Pulsa algo en el vídeo o en las pistas para cambiarlo. Todo se guarda solo y siempre puedes deshacer.</p></>;
+  const abrir = (x: typeof busca) => { setSonando(false); setBusca(x); };
+  /** Lo elegido en el buscador: cambia la música que se está mirando o entra donde está la aguja. */
+  const suena = (sonido: string) => {
+    if (busca!.n !== undefined) u.cambiar((q) => ponerMusica(q, b, busca!.n!, { id: sonido }));
+    else if (busca!.tipo === 'musica') { const r = nuevaMusica(m, b, reloj.t, sonido); u.cambiar(() => r.m); elegir({ que: 'musica', n: r.n }); }
+    else { const r = nuevoEfecto(m, Math.min(b.duracion - 0.1, enOriginal(clips, reloj.t).s), sonido); u.cambiar(() => r.m); elegir({ que: 'efecto', id: r.id }); }
+    setBusca(null);
+  };
+  const vacio = <>
+    <h3>Edita lo que quieras</h3><p className="suave ed-nota">Pulsa algo en el vídeo o en las pistas para cambiarlo. Todo se guarda solo y siempre puedes deshacer.</p>
+    <h3>Añadir donde está la aguja</h3>
+    <div className="ed-poner"><button className="secundario" onClick={() => abrir({ tipo: 'musica' })}>♪ Música</button><button className="secundario" onClick={() => abrir({ tipo: 'efecto' })}>Efecto</button></div>
+    {b.narrado && <VolumenVoz u={u} m={m} />}
+  </>;
 
   return (
     <div className="editor">
@@ -127,8 +146,12 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
           {conIA ? <PanelIA u={u} f={f} rango={rango} setRango={setRango} util={util} setUtil={setUtil} marcas={marcas} setMarcas={setMarcas} verAntes={verAntes} setVerAntes={setVerAntes}
             retratar={() => (video.current ? { imagen: retrato(video.current, marcas, W, H), zona: zonaDe(marcas, W, H) } : null)}
             ver={(n) => { if (n.formato !== b.formato) return u.setFormato(n.formato); const t = enMontado(clips, n.desde + 0.01); if (t !== null) { ir(t); setSonando(true); } }} />
+          : busca ? <Buscador u={u} tipo={busca.tipo} lista={sonidos} recargar={recargar} elegir={suena} cerrar={() => setBusca(null)} />
+          : eleccion?.que === 'musica' ? <PanelMusica u={u} b={b} m={m} n={eleccion.n} lista={sonidos} cambiarla={() => abrir({ tipo: 'musica', n: eleccion.n })} alQuitar={quitar} />
+          : eleccion?.que === 'efecto' ? <PanelEfecto u={u} b={b} m={m} id={eleccion.id} lista={sonidos} alQuitar={quitar} />
+          : eleccion?.que === 'voz' ? <PanelVoz u={u} b={b} m={m} n={eleccion.n} />
           : eleccion?.que === 'sub' && subs[eleccion.n] ? <PanelSub u={u} b={b} m={m} n={eleccion.n} todos={todos} setTodos={setTodos} alQuitar={quitar} /> : vacio}
-          {Object.keys(m).some((k) => k !== 'huella') && !eleccion && !conIA && <button className="borrar" onClick={() => { u.cambiar((q) => ({ huella: q.huella })); elegir(null); }}>Volver al original</button>}
+          {Object.keys(m).some((k) => k !== 'huella') && !eleccion && !conIA && !busca && <button className="borrar" onClick={() => { u.cambiar((q) => ({ huella: q.huella })); elegir(null); }}>Volver al original</button>}
         </aside>
       </div>
       <div className="ed-mandos">
