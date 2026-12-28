@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { api } from '../api';
+import { subirImagen } from '../lugar';
 import { Color, Deslizador } from './PanelSub';
 import { LIENZO, nuevoId, reloj, type Base, type Elemento, type Montaje } from './modelo';
 import type { Uso } from './usarEdicion';
@@ -25,9 +25,7 @@ export function Poner({ u, b, s, alPoner }: { u: Uso; b: Base; s: () => number; 
   const subir = async (f?: File) => {
     if (!f) return; setSube(true); u.setError('');
     try {
-      const r = await api<{ archivo: string }>(`${u.ruta}/imagenes`, { method: 'PUT', body: f, headers: { 'x-nombre': encodeURIComponent(f.name) } }), i = new Image();
-      i.src = `/api/proyectos/${encodeURIComponent(u.d!.id)}/archivo?ruta=${encodeURIComponent(`edicion/imagenes/${r.archivo}`)}`; await i.decode();
-      alPoner(crear(b, s(), { archivo: r.archivo, w: i.naturalWidth, h: i.naturalHeight }));
+      alPoner(crear(b, s(), await subirImagen(u.d!.id, f)));
     } catch (e) { u.setError((e as Error).message); }
     setSube(false);
   };

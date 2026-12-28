@@ -10,6 +10,7 @@ import { Pistas, type Acciones } from '../editor/Pistas';
 import { Buscador, nuevaMusica, nuevoEfecto, PanelEfecto, PanelMusica, PanelVoz, ponerEfecto, ponerMusica, quitarMusica, usarSonidos, VolumenVoz } from '../editor/Sonidos';
 import { useEdicion, type Uso } from '../editor/usarEdicion';
 import { Visor, type Reloj } from '../editor/Visor';
+import { useImagenes, useMedio } from '../lugar';
 import { sonar } from '../sonido';
 
 /** Editor del vídeo de prueba: visor, pistas y panel de lo elegido. */
@@ -43,8 +44,9 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
   const [sonando, setSonando] = useState(false), [eleccion, elegir] = useState<Eleccion>(null), [zoom, setZoom] = useState(1), [todos, setTodos] = useState(true), [saliendo, setSaliendo] = useState(false);
   const [conIA, setConIA] = useState(() => d.notas.some((n) => n.estado !== 'pendiente')), [rango, setRango] = useState<[number, number]>([0, 0]), [util, setUtil] = useState<Util>('recuadro'), [marcas, setMarcas] = useState<Marca[]>([]), [verAntes, setVerAntes] = useState(false);
   const video = useRef<HTMLVideoElement | null>(null), [W, H] = LIENZO[b.formato], hechas = d.notas.filter((n) => n.estado === 'hecha').length;
-  const archivo = (r: string, v: number) => `/api/proyectos/${encodeURIComponent(id)}/archivo?ruta=${encodeURIComponent(r)}&v=${v}`, dir = `out/edicion/${b.formato}`;
-  const imagen = archivo(`${dir}/imagen.mp4`, f.version.imagen), visto = conIA && verAntes && f.hayAntes ? archivo(`${dir}/antes.mp4`, f.version.imagen) : imagen, sonido = archivo(`${dir}/sonido.m4a`, f.version.sonido), subs = useMemo(() => subsDe(m, b), [m, b]), { lista: sonidos, cargar: recargar } = usarSonidos(u.ruta);
+  const dir = `out/edicion/${b.formato}`, imagen = useMedio(id, `${dir}/imagen.mp4`, f.version.imagen), antes = useMedio(id, f.hayAntes && conIA && verAntes ? `${dir}/antes.mp4` : null, f.version.antes), visto = conIA && verAntes && f.hayAntes ? antes : imagen;
+  const sonido = useMedio(id, `${dir}/sonido.m4a`, f.version.sonido), voz = useMedio(id, b.narrado ? `${dir}/voz.m4a` : null, f.version.voz, false), imagenDe = useImagenes(id, (m.encima ?? []).flatMap((x) => (x.archivo ? [x.archivo] : [])));
+  const subs = useMemo(() => subsDe(m, b), [m, b]), { lista: sonidos, cargar: recargar } = usarSonidos(u.ruta);
   const [busca, setBusca] = useState<{ tipo: 'musica' | 'efecto'; n?: number } | null>(null);
   useEffect(() => setBusca(null), [eleccion, conIA]);
 
@@ -141,15 +143,15 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
         <button className="secundario" onClick={salir} disabled={saliendo}>← Listo</button>
         <b className="ed-titulo">{d.titulo}</b>
         {d.formatos.length > 1 && <div className="segmentos">{d.formatos.map((x) => <button key={x.formato} aria-pressed={x.formato === u.formato} onClick={() => u.setFormato(x.formato)}>{x.formato === 'horizontal' ? 'Vídeo' : 'Short'}</button>)}</div>}
-        <span className="suave ed-estado" role="status">{saliendo ? 'Pasando tus cambios al vídeo de prueba…' : d.tarea?.que === 'sonido' || u.sonidoViejo ? 'Mezclando el sonido…' : d.tarea ? d.tarea.texto || 'Trabajando…' : d.trabajando ? `${d.ia} está cambiando el vídeo…` : u.guardando ? 'Guardando…' : 'Guardado'}</span>
-        <button className="secundario" title="Deshacer (Ctrl+Z)" disabled={!u.hayPasado} onClick={u.deshacer}>↶ Deshacer</button>
-        <button className="secundario" title="Rehacer (Ctrl+Y)" disabled={!u.hayFuturo} onClick={u.rehacer}>↷ Rehacer</button>
+        <span className={`suave ed-estado ${saliendo || u.ocupado || u.sonidoViejo ? 'activo' : ''}`} role="status">{saliendo ? 'Pasando tus cambios al vídeo de prueba…' : d.tarea?.que === 'sonido' || u.sonidoViejo ? 'Mezclando el sonido…' : d.tarea ? d.tarea.texto || 'Trabajando…' : d.trabajando ? `${d.ia} está cambiando el vídeo…` : u.guardando ? 'Guardando…' : 'Guardado'}</span>
+        <button className="secundario" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!u.hayPasado} onClick={u.deshacer}>↶<span> Deshacer</span></button>
+        <button className="secundario" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled={!u.hayFuturo} onClick={u.rehacer}>↷<span> Rehacer</span></button>
       </header>
       {(u.error || d.fallo || d.avisos.length > 0) && <div className="ed-avisos">{[u.error, d.fallo].filter(Boolean).map((x) => <p key={x} className="error">{x}</p>)}{d.avisos.map((x) => <p key={x} className="aviso">{x}</p>)}</div>}
       <div className="ed-medio">
-        <Visor id={id} formato={b.formato} video={visto} clips={clips} montaje={m} subs={b.con_subtitulos && b.separables ? subs : null} reloj={reloj} sonando={sonando} eleccion={eleccion} elegir={elegir} moverSub={moverSub} cambiarEncima={(i, x) => u.cambiar((q) => cambiarEncima(q, i, x), `enc-${i}`)} alVideo={(v) => { video.current = v; }}
+        <Visor id={id} formato={b.formato} video={visto} clips={clips} montaje={m} subs={b.con_subtitulos && b.separables ? subs : null} reloj={reloj} sonando={sonando} eleccion={eleccion} elegir={elegir} imagenDe={imagenDe} moverSub={moverSub} cambiarEncima={(i, x) => u.cambiar((q) => cambiarEncima(q, i, x), `enc-${i}`)} alVideo={(v) => { video.current = v; }}
           hijos={conIA && !sonando && !u.ocupado ? (e) => <Marcador W={W} H={H} escala={e} util={util} marcas={marcas} poner={marcar} /> : undefined} />
-        <aside className="ed-panel panel">
+        <aside className={`ed-panel panel ${eleccion || conIA || busca ? 'lleno' : ''}`}>
           <div className="segmentos ed-pestanas"><button aria-pressed={!conIA} onClick={() => abrirIA(false)}>Editar</button><button aria-pressed={conIA} onClick={() => abrirIA(true)}>Pedir a la IA{d.notas.length ? ` (${d.notas.length})` : ''}</button></div>
           {conIA ? <PanelIA u={u} f={f} rango={rango} setRango={setRango} util={util} setUtil={setUtil} marcas={marcas} setMarcas={setMarcas} verAntes={verAntes} setVerAntes={setVerAntes}
             retratar={() => (video.current ? { imagen: retrato(video.current, marcas, W, H), zona: zonaDe(marcas, W, H) } : null)}
@@ -171,8 +173,8 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
         <span className="ed-hueco-mandos" />
         <label className="ed-zoom">Zoom<input type="range" min={1} max={12} step={0.5} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /></label>
       </div>
-      <Pistas base={b} montaje={m} reloj={reloj} ir={ir} eleccion={eleccion} elegir={(e) => { if (e && conIA) abrirIA(false); if (!misma(e, eleccion)) elegir(e); }} hacer={hacer} imagen={imagen} voz={b.narrado ? archivo(`${dir}/voz.m4a`, f.version.sonido) : null} sonidos={sonidos} notas={d.notas} rango={conIA && !u.ocupado ? rango : null} zoom={zoom} />
-      <audio ref={audio} src={sonido} preload="auto" />
+      <Pistas base={b} montaje={m} reloj={reloj} ir={ir} eleccion={eleccion} elegir={(e) => { if (e && conIA) abrirIA(false); if (!misma(e, eleccion)) elegir(e); }} hacer={hacer} imagen={imagen} voz={voz || null} sonidos={sonidos} notas={d.notas} rango={conIA && !u.ocupado ? rango : null} zoom={zoom} />
+      <audio ref={audio} src={sonido || undefined} preload="auto" />
     </div>
   );
 }

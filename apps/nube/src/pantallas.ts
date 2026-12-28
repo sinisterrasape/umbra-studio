@@ -40,13 +40,36 @@ pantallas.get('/voces', async (c) => {
   return json(`{"voces":${texto},"clones":${clones},"clonacion":{"instalada":false,"comando":""}}`);
 });
 
+/**
+ * El vídeo, el sonido y las imágenes del editor. Si esa versión ya está en el almacén se da su dirección; si no, se le pide al PC
+ * y se contesta «subiendo» hasta que llega.
+ */
+pantallas.post('/proyectos/:id/edicion/medio', async (c) => {
+  const u = c.get('usuario'), id = c.req.param('id'), { ruta, v } = await c.req.json<{ ruta?: unknown; v?: unknown }>();
+  if (typeof ruta !== 'string' || ruta.length > 200 || !Number.isSafeInteger(v)) throw new Fallo(400, 'Archivo no válido');
+  const busca = c.env.DB.prepare("SELECT id FROM archivos WHERE ruta = ?1 AND estado = 'listo' AND solicitud IN (SELECT id FROM solicitudes WHERE correo = ?2 AND propia = 1)").bind(`editor/${id}/${v as number}/${ruta}`, u.correo);
+  let a = await busca.first<string>('id');
+  if (!a) {
+    const r = await pedir<{ estado: number; texto?: string }>(c.env, u.correo, 'umbra', { metodo: 'POST', ruta: `/api/proyectos/${encodeURIComponent(id)}/edicion/medio`, cuerpo: { ruta, v } });
+    if (r.estado !== 200) throw new Fallo(400, 'Tu ordenador no pudo mandar el vídeo');
+    a = await busca.first<string>('id');
+  }
+  return c.json(a ? { url: `/api/archivos/${a}` } : { subiendo: true });
+});
+
+const EDICION = /^\/api\/proyectos\/[^/]+\/edicion(\/|$)/;
+/** La página que pinta los subtítulos llega del PC, pero solo puede usar el código y las fuentes de esta web. */
+const cabecerasCapa = (origen: string) => ({ 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
+  'content-security-policy': `default-src 'none'; script-src ${origen}/capa/; style-src 'unsafe-inline'; font-src ${origen}/capa/; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` });
 const TIPOS = /^(application\/json|text\/markdown|text\/plain|audio\/(mpeg|wav))$/;
-pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', '/motores', '/voces/:id/muestra', '/proyectos/:id', '/proyectos/:id/:que'], async (c) => {
+pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', '/motores', '/voces/:id/muestra', '/proyectos/:id', '/proyectos/:id/:que', '/proyectos/:id/edicion/*'], async (c) => {
   const u = c.get('usuario'), url = new URL(c.req.url), metodo = c.req.method;
   const texto = metodo === 'POST' || metodo === 'PUT' ? await c.req.text() : '';
-  if (texto.length > 60_000) throw new Fallo(413, 'La petición es demasiado grande');
+  const edicion = EDICION.test(url.pathname);
+  if (texto.length > (edicion ? 1_200_000 : 60_000)) throw new Fallo(413, 'La petición es demasiado grande');
   c.executionCtx.waitUntil(mirar(c.env.DB, u.correo));
   const r = await pedir<{ estado: number; tipo: string; texto?: string; b64?: string }>(c.env, u.correo, 'umbra', { metodo, ruta: url.pathname + url.search, cuerpo: texto ? JSON.parse(texto) : undefined });
+  if (r.tipo === 'text/html' && r.estado === 200 && /\/edicion\/capa\/(horizontal|vertical)$/.test(url.pathname)) return new Response(r.texto ?? '', { headers: cabecerasCapa(url.origin) });
   if (!TIPOS.test(r.tipo)) throw new Fallo(409, 'Eso solo se puede ver en tu ordenador');
   const cuerpo = r.b64 === undefined ? r.texto ?? '' : Uint8Array.from(atob(r.b64), (x) => x.charCodeAt(0));
   return new Response(cuerpo, { status: r.estado >= 200 && r.estado < 600 ? r.estado : 502, headers: {

@@ -133,6 +133,20 @@ for (const [id, solicitud] of [['a1', 'w1'], ['a2', 'w2']]) await atenderPublish
 assert.deepEqual(db.prepare('SELECT solicitud FROM nube_solicitudes WHERE proyecto = ?').all(propio.id).map((x: any) => x.solicitud), ['w2']);
 await atenderPublisher({ id: 'a3', tipo: 'adoptar', datos: { proyecto: '../x', solicitud: 'w3' } });
 assert.equal(JSON.parse((db.prepare("SELECT respuesta FROM nube_publisher WHERE orden = 'a3'").get() as { respuesta: string }).respuesta).ok, false);
+// El editor desde el celular: solo sus archivos, y a trozos en orden.
+const E = `/api/proyectos/${mio.id}/edicion`, t0 = path.join(mio.carpeta, 'trabajo/out/edicion/horizontal'); fs.mkdirSync(t0, { recursive: true }); fs.writeFileSync(path.join(t0, 'imagen.mp4'), 'x'.repeat(9000)); fs.writeFileSync(path.join(t0, 'base.json'), '{}');
+for (const [m, r] of [['PUT', `${E}/sonidos`], ['PUT', `${E}/imagenes`], ['GET', `${E}/web/capa.js`], ['GET', `${E}/capa/otro`], ['POST', `${E}/otra`], ['POST', `${E}/notas/x/borrar`]] as const) await assert.rejects(atenderPantalla({ metodo: m, ruta: r }), /ordenador/, r);
+await assert.rejects(pide('POST', `${E}/medio`, { ruta: 'out/edicion/horizontal/imagen.mp4', v: 0 }), /no está conectada/);
+const { medio, trozo } = await import('../src/nube/editor.js'), v = Math.round(fs.statSync(path.join(t0, 'imagen.mp4')).mtimeMs), antes = subidos.length;
+const suyo = (ruta: string, version = v) => medio(mio.id, { ruta, v: version }, (x) => c.mandar(x));
+for (const ruta of ['out/edicion/horizontal/base.json', '../estado.json', 'out/edicion/horizontal/../../../estado.json', 'guion.json', 'C:/x.mp4']) await assert.rejects(suyo(ruta), /no es del editor/);
+await assert.rejects(suyo('out/edicion/horizontal/imagen.mp4', v - 5), /cambiar/); await assert.rejects(suyo('out/edicion/vertical/imagen.mp4'), /ya no está/);
+bytes = 0; const [m1, m2] = await Promise.all([suyo('out/edicion/horizontal/imagen.mp4'), suyo('out/edicion/horizontal/imagen.mp4')]);
+assert.deepEqual([m1, m2], [{ listo: true }, { listo: true }]); assert.deepEqual(subidos.slice(antes), [`editor/${mio.id}/${v}/out/edicion/horizontal/imagen.mp4`], 'dos peticiones, una subida'); assert.equal(bytes, 9000); assert.equal(dias.at(-1), 1);
+assert.equal((db.prepare("SELECT COUNT(*) AS n FROM nube_archivos WHERE ruta LIKE 'editor/%'").get() as { n: number }).n, 0, 'no cuenta como resultado del vídeo');
+const sube = (x: object) => trozo(mio.id, { subida: 'abcdefgh1', tipo: 'sonidos', nombre: 'a.mp3', b64: 'AAAA', ...x });
+await assert.rejects(sube({ n: 1 }), /entero/); assert.deepEqual(await sube({ n: 0 }), { ok: true }); await assert.rejects(sube({ n: 0 }), /entero/); await assert.rejects(sube({ n: 1, tipo: 'otro' }), /no válido/); await assert.rejects(sube({ subida: '../x', n: 0 }), /no válido/);
+await assert.rejects(sube({ n: 1, b64: 'A'.repeat(36_000_000) }), /25 MB/);
 nube.close();
 console.log('OK: conector con la web');
 process.exit(0);

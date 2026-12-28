@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { escucharProyecto, RITMO_EDITOR } from '../lugar';
 import { firmaSonido, type Edicion, type Formato, type Montaje } from './modelo';
 
 interface Historia { ahora: Montaje; pasado: Montaje[]; futuro: Montaje[] }
@@ -32,12 +33,11 @@ export function useEdicion(id: string) {
   useEffect(() => { void cargar(); }, [cargar]);
   // Mientras algo trabaja, se mira cada segundo; si no, solo cuando avisa el proyecto.
   const ocupado = !!d && (d.trabajando || !!d.tarea);
-  useEffect(() => { if (!ocupado) return; const t = setInterval(() => void cargar(), 1000); return () => clearInterval(t); }, [ocupado, cargar]);
+  useEffect(() => { if (!ocupado) return; const t = setInterval(() => void cargar(), RITMO_EDITOR); return () => clearInterval(t); }, [ocupado, cargar]);
   useEffect(() => {
-    const es = new EventSource(`/api/proyectos/${encodeURIComponent(id)}/eventos`), f = () => void cargar();
-    es.addEventListener('evento', (e) => { if (['edicion', 'fase'].includes((JSON.parse((e as MessageEvent).data) as { tipo: string }).tipo)) f(); });
+    const f = () => void cargar(), dejar = escucharProyecto(id, f);
     window.addEventListener('plataforma-reconectada', f);
-    return () => { es.close(); window.removeEventListener('plataforma-reconectada', f); };
+    return () => { dejar(); window.removeEventListener('plataforma-reconectada', f); };
   }, [id, cargar]);
 
   /** «grupo»: los cambios seguidos del mismo gesto (arrastrar, escribir) se deshacen juntos. */
@@ -82,10 +82,10 @@ export function useEdicion(id: string) {
   const terminar = useCallback(async () => {
     await guardar();
     let x = await cargar();
-    for (let i = 0; i < 600 && x?.trabajando; i++) { await new Promise((r) => setTimeout(r, 500)); x = await cargar(); }
+    for (let i = 0; i < 600 && x?.trabajando; i++) { await new Promise((r) => setTimeout(r, RITMO_EDITOR / 2)); x = await cargar(); }
     for (const f of x?.formatos.filter((y) => y.porAplicar).map((y) => y.formato) ?? []) {
       if (!(await pedir('montar', { formato: f }))) return false;
-      x = await cargar(); for (let i = 0; i < 1200 && x?.tarea; i++) { await new Promise((r) => setTimeout(r, 500)); x = await cargar(); }
+      x = await cargar(); for (let i = 0; i < 1200 && x?.tarea; i++) { await new Promise((r) => setTimeout(r, RITMO_EDITOR / 2)); x = await cargar(); }
       if (x?.fallo) return false;
       sonido.current[f] = firmaSonido(vivo.current[f]!.ahora);
     }

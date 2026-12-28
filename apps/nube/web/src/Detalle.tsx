@@ -77,6 +77,8 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
       {roto && d.mensaje && <pre className="error n-mensaje">{d.mensaje}</pre>}
 
       {v.sin_espacio && <p className="aviso">Hay un vídeo que no cabe en la web. Se subirá solo cuando descargues y borres otros.</p>}
+      {vivo && !vivo.trabajando && !bloqueado && ['listo', 'viejo', 'cerrado'].includes(vivo.editor) && <p><a className={`boton ${vivo.editor === 'cerrado' ? 'secundario' : ''}`} href={`#/p/${encodeURIComponent(vivo.proyecto.id)}/editor`}>✂ Editar el vídeo</a></p>}
+      {vivo?.editorPorAplicar && !vivo.trabajando && <p className="aviso">Has cambiado cosas en el editor que esta prueba todavía no enseña. Ábrelo y pulsa «Listo» para verlas.</p>}
       {v.archivos.length > 0 && <section className="n-videos">
         {archivos.map((a) => a.estado === 'subiendo' ? <p key={a.id} className="suave">Subiendo {a.nombre} ({tamano(a.tam)})…</p> : (
           <figure key={a.id} className={a.tipo === 'application/zip' ? 'n-zip' : ''}>

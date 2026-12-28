@@ -413,6 +413,12 @@ try {
     const audio = await pide(luis('GET', '/voces/v2/muestra?idioma=es'), { estado: 200, tipo: 'audio/mpeg', b64: 'AAAA' }); assert.equal(audio.r.h.get('content-type'), 'audio/mpeg');
     const pagina = await pide(luis('GET', '/proyectos/p1/archivo?ruta=a.md'), { estado: 200, tipo: 'text/html', texto: '<script>1</script>' }); assert.equal(pagina.r.s, 409, 'nunca se sirve una página');
     const doc = await pide(luis('GET', '/proyectos/p1/archivo?ruta=a.md'), { estado: 200, tipo: 'text/markdown', texto: '# Hola' }); assert.match(doc.r.h.get('content-type')!, /text\/plain/); assert.equal(doc.r.h.get('x-content-type-options'), 'nosniff');
+    // El editor: la página que pinta los subtítulos solo puede usar el código de esta web.
+    const capa = await pide(luis('GET', '/proyectos/p1/edicion/capa/horizontal'), { estado: 200, tipo: 'text/html', texto: '<p></p><script>1</script>' }), csp = capa.r.h.get('content-security-policy')!;
+    assert.equal(capa.r.s, 200); assert.match(csp, /default-src 'none'; script-src http:\/\/[\d.:]+\/capa\/;/); assert.ok(!/script-src[^;]*unsafe/.test(csp));
+    assert.equal((await pide(luis('GET', '/proyectos/p1/edicion'), { estado: 200, tipo: 'text/html', texto: '<script>1</script>' })).r.s, 409);
+    const nota = await pide(luis('POST', '/proyectos/p1/edicion/notas', { imagen: 'a'.repeat(300_000) }), { estado: 200, tipo: 'application/json', texto: '{}' }); assert.equal(nota.x.datos.cuerpo.imagen.length, 300_000);
+    assert.equal((await luis('POST', '/proyectos/p1/edicion/notas', { imagen: 'a'.repeat(1_300_000) })).s, 413); assert.equal((await luis('PUT', '/proyectos/p1/opciones', { x: 'a'.repeat(70_000) })).s, 413);
     const no = await pide(luis('POST', '/tendencias/busquedas', { tema: 'x' }), { mensaje: 'Eso solo se puede hacer en tu ordenador' }, false); assert.equal(no.r.s, 400); assert.deepEqual(no.x.datos.cuerpo, { tema: 'x' });
     assert.equal((await como(ANA, { origin: 'https://malo.test' })('POST', '/tendencias/cancelar', {})).s, 403);
     // Proyectos empezados en el PC: se ven al instante y al abrir uno se sigue desde aquí, en privado.
@@ -426,6 +432,24 @@ try {
     assert.equal((await luis('GET', `/solicitudes/${s.d.id}`)).d.origen, 'Una idea');
     assert.equal((await dueno('GET', `/solicitudes/${s.d.id}`)).s, 404, 'el administrador no lo ve'); assert.ok(!JSON.stringify((await dueno('GET', '/estado')).d).includes('Volcanes'));
     assert.equal((await luis('POST', '/seguir/volcanes-1')).d.id, s.d.id, 'abrirlo otra vez no lo repite');
+    // Vídeo del editor: se pide al PC una vez, no sale en las listas, cada versión sustituye a la anterior y nadie más lo ve.
+    const RUTA = 'out/edicion/horizontal/imagen.mp4', editor = async (v: number) => {
+      const q = luis('POST', '/proyectos/volcanes-1/edicion/medio', { ruta: RUTA, v });
+      for (let i = 0; i < 40; i++) {
+        const [o2] = (await vuelta()).publisher.ordenes;
+        if (o2) {
+          const a = (await pcLuis('POST', '/nodo/archivos', { solicitud: s.d.id, ruta: `editor/volcanes-1/${v}/${RUTA}`, tam: 500, dias: 1 })).d, parte = await pcLuis('PUT', `/nodo/archivos/${a.id}/1`, new Uint8Array(500));
+          assert.equal((await pcLuis('POST', `/nodo/archivos/${a.id}/fin`, { partes: [parte.d] })).s, 200);
+          await vuelta({ publisher: { respuestas: [{ id: o2.id, ok: true, datos: { estado: 200, tipo: 'application/json', texto: '{"listo":true}' } }] } }); return (await q).d.url as string;
+        }
+        await new Promise((ok_) => setTimeout(ok_, 100));
+      }
+      throw new Error('no llegó al PC');
+    };
+    const u1 = (await editor(1)).slice(4); assert.equal((await luis('GET', u1)).s, 200); assert.match((await luis('GET', u1)).h.get('cache-control')!, /immutable/); assert.equal((await dueno('GET', u1)).s, 404); assert.equal((await ana('GET', u1)).s, 404);
+    assert.equal((await luis('POST', '/proyectos/volcanes-1/edicion/medio', { ruta: RUTA, v: 1 })).d.url, `/api${u1}`, 'ya está: no se pregunta al PC');
+    const u2 = (await editor(2)).slice(4); assert.equal((await luis('GET', u1)).s, 404); assert.equal((await luis('GET', u2)).s, 200);
+    assert.equal((await luis('GET', `/solicitudes/${s.d.id}`)).d.archivos.length, 0); assert.ok(!JSON.stringify((await luis('GET', '/estado')).d.archivos).includes('editor/'));
     assert.equal((await luis('POST', `/solicitudes/${s.d.id}/orden`, { tipo: 'aprobar', fase: 'guion' })).s, 200);
     assert.equal((await vuelta()).ordenes.some((y: any) => y.solicitud === s.d.id && y.tipo === 'aprobar'), true);
     const hechos = (await luis('GET', '/cuenta')).d; await vuelta({ estados: [{ solicitud: s.d.id, titulo: 'Volcanes', estado: 'terminada', detalle: { fase: 'guion', estado: 'hecha', fases: [] }, documento: null }] });

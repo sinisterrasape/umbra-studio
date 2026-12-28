@@ -10,6 +10,7 @@ import { Cuenta, Puerta, Usuarios } from './Cuenta';
 import { Barra, Icono } from '../../../web/src/componentes/Barra';
 import { Compas } from '../../../web/src/componentes/Logo';
 import { Bienvenida } from '../../../web/src/paginas/Bienvenida';
+import { PaginaEditor } from '../../../web/src/paginas/Editor';
 import { EstudioCanal } from '../../../web/src/paginas/EstudioCanal';
 import { Inicio } from '../../../web/src/paginas/Inicio';
 import { Nuevo } from '../../../web/src/paginas/Nuevo';
@@ -46,6 +47,7 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
     if (!seccion) return <><Invitacion /><Bienvenida conocidos={[...e.solicitudes.filter((v) => v.mia).map((v) => ({ estado: v.estado === 'terminada' ? 'terminado' : v.estado })), ...soloEnPC(e)]} /></>;
     if (seccion === 'proyectos') return <><Almacen espacio={e.espacio} /><Proyectos estado={e} alCambiar={pedir} /></>;
     if (seccion === 'v' && param) return <Detalle key={param} id={param} estado={e} alCambiar={pedir} />;
+    if (seccion === 'p' && param && resto[0] === 'editor') return e.pc.encendido ? <PaginaEditor key={`e${param}`} id={dato} /> : <p className="aviso">Para editar, tu ordenador tiene que estar encendido con Umbra abierta. <a href={`#/p/${param}`}>Volver al vídeo</a></p>;
     if (seccion === 'p' && param) return <AbrirProyecto key={param} id={dato} estado={e} alCambiar={pedir} />;
     if (seccion === 'estilos' || (seccion === 'nuevo' && !param)) return <Inicio />;
     if (seccion === 'grupo') return <Inicio key={param} grupoId={dato} />;

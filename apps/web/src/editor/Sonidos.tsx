@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
+import { muestraSonido, subirSonido } from '../lugar';
 import { Deslizador } from './PanelSub';
 import { duracionDe, clipsDe, efectosDe, musicaDe, nombreSonido, nuevoId, reloj, type Base, type Montaje, type Pieza, type Sonido } from './modelo';
 import type { Uso } from './usarEdicion';
@@ -26,22 +27,23 @@ const porciento = (v: number) => `${Math.round(v * 100)} %`;
 /** Buscador con escucha previa y subida de archivos propios. */
 export function Buscador({ u, tipo, lista, recargar, elegir, cerrar }: { u: Uso; tipo: Sonido['tipo']; lista: Sonido[]; recargar: () => Promise<void>; elegir: (id: string) => void; cerrar: () => void }) {
   const [busca, setBusca] = useState(''), [grupo, setGrupo] = useState(''), [oye, setOye] = useState(''), [sube, setSube] = useState(false), audio = useRef<HTMLAudioElement | null>(null);
-  useEffect(() => () => audio.current?.pause(), []);
+  useEffect(() => () => { audio.current?.pause(); audio.current = null; }, []);
   const suyos = useMemo(() => lista.filter((x) => x.tipo === tipo || x.id.startsWith('propio:')), [lista, tipo]), grupos = useMemo(() => [...new Set(suyos.map(grupoDe))].sort((a, b) => a.localeCompare(b, 'es')), [suyos]);
   const palabras = llano(busca).split(/\s+/).filter(Boolean), salen = suyos.filter((x) => (!grupo || grupoDe(x) === grupo) && palabras.every((p) => llano(`${x.titulo} ${grupoDe(x)} ${x.grupo}`).includes(p)));
   const oir = (id: string) => {
     audio.current?.pause(); if (oye === id) return setOye('');
-    const a = (audio.current = new Audio(`${u.ruta}/sonido?id=${encodeURIComponent(id)}`)); a.volume = 0.7; a.onended = () => setOye(''); setOye(id); void a.play().catch(() => setOye(''));
+    const a = (audio.current = new Audio()); a.volume = 0.7; a.onended = () => setOye(''); setOye(id);
+    void muestraSonido(u.d!.id, id).then((url) => { if (audio.current !== a) return; a.src = url; return a.play(); }).catch(() => { if (audio.current === a) setOye(''); });
   };
   const subir = async (f?: File) => {
     if (!f) return; setSube(true); u.setError('');
-    try { const r = await api<{ id: string }>(`${u.ruta}/sonidos`, { method: 'PUT', body: f, headers: { 'x-nombre': encodeURIComponent(f.name) } }); await recargar(); elegir(r.id); } catch (e) { u.setError((e as Error).message); }
+    try { const r = await subirSonido(u.d!.id, f); await recargar(); elegir(r.id); } catch (e) { u.setError((e as Error).message); }
     setSube(false);
   };
   return (
     <>
       <h3>{tipo === 'musica' ? 'Elegir música' : 'Elegir efecto'}</h3>
-      <input type="search" autoFocus aria-label="Buscar" placeholder={tipo === 'musica' ? 'Alegre, suspense…' : 'Golpe, puerta, papel…'} value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <input type="search" autoFocus={!matchMedia('(pointer: coarse)').matches} aria-label="Buscar" placeholder={tipo === 'musica' ? 'Alegre, suspense…' : 'Golpe, puerta, papel…'} value={busca} onChange={(e) => setBusca(e.target.value)} />
       <select aria-label="Grupo" value={grupo} onChange={(e) => setGrupo(e.target.value)}><option value="">Todos los grupos</option>{grupos.map((g) => <option key={g}>{g}</option>)}</select>
       <ul className="ed-sonidos">
         {salen.slice(0, 80).map((x) => (

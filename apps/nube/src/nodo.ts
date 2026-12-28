@@ -1,7 +1,7 @@
 // Lo que habla el PC. Él llama siempre (cada pocos segundos): la nube nunca se conecta al PC.
 import { Hono } from 'hono';
 import { avisar, avisosDe } from './avisos';
-import { archivosDe, borrarArchivo, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
+import { archivosDe, borrarArchivo, delEditor, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
 import { enviar } from './envio';
 import { exigirNodo } from './identidad';
 import { guardarFoto, sincronizar, type DePc } from './publisher';
@@ -115,7 +115,7 @@ nodo.post('/archivos/:id/fin', async (c) => {
   const a = await subidaMia(c.env, c.get('correo'), c.req.param('id'));
   await terminarSubida(c.env, a, (await c.req.json<{ partes: R2UploadedPart[] }>()).partes);
   // Una copia pedida desde el celular tarda en llegar: se avisa al terminar.
-  if (Date.parse(a.caduca) - Date.parse(a.creado) <= 864e5 + 1000) {
+  if (!delEditor(a.ruta) && Date.parse(a.caduca) - Date.parse(a.creado) <= 864e5 + 1000) {
     const titulo = await c.env.DB.prepare('SELECT titulo FROM solicitudes WHERE id = ?').bind(a.solicitud).first<string>('titulo');
     c.executionCtx.waitUntil(avisar(c.env, c.get('correo'), [{ id: a.solicitud, titulo: titulo ?? 'Umbra Studio', texto: `Ya puedes ver y descargar ${a.nombre}` }]));
   }

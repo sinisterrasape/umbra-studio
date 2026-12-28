@@ -13,6 +13,8 @@ import * as canales from '../publisher/canales.js';
 import { guardarMiniatura, material, materialPublico, miniatura, miniaturas, reducida } from '../publisher/material.js';
 import * as subida from '../publisher/subida.js';
 import * as motor from '../proyectos/motor.js';
+import { paginaDeCapa } from '../proyectos/edicion.js';
+import { medio, muestra, trozo, type Envio } from './editor.js';
 import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
 import { clones } from '../voces/clones.js';
 
@@ -225,10 +227,12 @@ const ID = '[\\w-]{1,120}';
  * iniciar sesión, claves, conectar servicios, abrir ventanas, borrar proyectos y crear vídeos (eso va con «crear», que revisa el origen).
  */
 const PERMITIDO: [string, RegExp][] = [
-  ['GET', new RegExp(`^/api/(tendencias|tendencias/cuotas|tendencias/(busquedas|estudios|videos)/${ID}|motores|voces/${ID}/muestra|proyectos/${ID}|proyectos/${ID}/archivo)$`)],
+  ['GET', new RegExp(`^/api/(tendencias|tendencias/cuotas|tendencias/(busquedas|estudios|videos)/${ID}|motores|voces/${ID}/muestra|proyectos/${ID}|proyectos/${ID}/archivo|proyectos/${ID}/edicion(/sonidos?|/capa/(horizontal|vertical))?)$`)],
   ['POST', new RegExp(`^/api/tendencias/(busquedas|cancelar|(analisis|estudios|videos)/${ID})$`)],
-  ['PUT', new RegExp(`^/api/(tendencias/guardados/${ID}|proyectos/${ID}/opciones)$`)],
+  ['POST', new RegExp(`^/api/proyectos/${ID}/(cancelar|reintentar|edicion/(actualizar|reabrir|montar|notas|aplicar|antes|fuera|decir|medio|trozo|notas/${ID}/(aceptar|volver)))$`)],
+  ['PUT', new RegExp(`^/api/(tendencias/guardados/${ID}|proyectos/${ID}/(opciones|edicion))$`)],
   ['DELETE', new RegExp(`^/api/tendencias/(busquedas|guardados|estudios|videos)/${ID}$`)],
+  ['DELETE', new RegExp(`^/api/proyectos/${ID}/edicion/notas/${ID}$`)],
 ];
 const MAX_RESPUESTA = 1_200_000;
 export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promise<{ estado: number; tipo: string; texto?: string; b64?: string }> {
@@ -237,12 +241,19 @@ export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promi
   if (u.origin !== 'http://127.0.0.1' || !PERMITIDO.some(([m, r]) => m === metodo && r.test(u.pathname))) throw new Error('Eso solo se puede hacer en tu ordenador');
   // De un proyecto solo salen los documentos escritos; los vídeos van por su camino.
   if (u.pathname.endsWith('/archivo') && !/\.md$/i.test(u.searchParams.get('ruta') ?? '')) throw new Error('Ese archivo solo se puede ver en tu ordenador');
+  const [, proyecto, parte] = /^\/api\/proyectos\/([\w-]+)\/edicion(?:\/(.+))?$/.exec(u.pathname) ?? [], d = (cuerpo ?? {}) as Record<string, unknown>;
+  const json = (x: object) => ({ estado: 200, tipo: 'application/json', texto: JSON.stringify(x) });
+  if (parte === 'medio') { const nube = actual; if (!nube) throw new Error('La web no está conectada'); return json(await medio(proyecto, d, (e) => nube.mandar(e))); }
+  if (parte === 'trozo') return json(await trozo(proyecto, d));
+  if (parte === 'sonido') return { estado: 200, tipo: 'audio/mpeg', b64: (await muestra(proyecto, u.searchParams.get('id') ?? '')).toString('base64') };
+  if (parte?.startsWith('capa/')) return { estado: 200, tipo: 'text/html', texto: await paginaDeCapa(proyecto, parte.slice(5), true) };
   const { crearApp } = await import('../api/app.js');
   const r = await (app ??= crearApp()).request(u.pathname + u.search, { method: metodo, ...(metodo === 'GET' || metodo === 'DELETE' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }) });
   const tipo = (r.headers.get('content-type') ?? '').split(';')[0], datos = Buffer.from(await r.arrayBuffer());
   if (datos.length > MAX_RESPUESTA) throw new Error('Es demasiado grande para verlo desde el celular');
   if (tipo.startsWith('audio/')) return { estado: r.status, tipo, b64: datos.toString('base64') };
   let texto = datos.toString('utf8');
+  if (proyecto) texto = texto && sinRutas(JSON.parse(texto));
   if (r.ok && u.pathname === '/api/motores') texto = JSON.stringify({ motores: (JSON.parse(texto) as { motores: { id: string; nombre: string; sesion: boolean }[] }).motores.map(({ id, nombre, sesion }) => ({ id, nombre, sesion })) });
   if (r.ok && metodo === 'GET' && /^\/api\/proyectos\/[^/]+$/.test(u.pathname)) {
     const d = JSON.parse(texto);
@@ -429,6 +440,12 @@ export class Conector {
   private sinSitio = new Set<string>();
 
   private async subir(a: Pendiente) {
+    await this.mandar(a);
+    db.prepare('INSERT OR REPLACE INTO nube_archivos (solicitud, ruta, huella) VALUES (?, ?, ?)').run(a.solicitud, a.ruta, a.huella);
+    db.prepare('DELETE FROM nube_pedidos WHERE solicitud = ? AND ruta = ?').run(a.solicitud, a.ruta);
+  }
+
+  async mandar(a: Envio) {
     const { id, parte } = await this.pedir<{ id: string; parte: number }>('POST', '/archivos', { solicitud: a.solicitud, ruta: a.ruta, tam: a.tam, dias: a.dias });
     try {
       const archivo = await fs.openAsBlob(a.archivo);
@@ -439,8 +456,6 @@ export class Conector {
       await this.pedir('DELETE', `/archivos/${id}`).catch(() => {});
       throw e;
     }
-    db.prepare('INSERT OR REPLACE INTO nube_archivos (solicitud, ruta, huella) VALUES (?, ?, ?)').run(a.solicitud, a.ruta, a.huella);
-    db.prepare('DELETE FROM nube_pedidos WHERE solicitud = ? AND ruta = ?').run(a.solicitud, a.ruta);
   }
 
   private fallo(e: unknown) {

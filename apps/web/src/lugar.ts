@@ -1,5 +1,5 @@
 import { marked } from 'marked';
-import { postJson } from './api';
+import { api, postJson } from './api';
 
 // Lo que cambia entre el PC y la web o el celular. Las pantallas son las mismas: apps/nube pone su propia
 // versión de este archivo, de api.ts y de sonido.ts (ver su vite.config.ts).
@@ -17,3 +17,27 @@ export const urlMini = (tipo: 'estilos' | 'grupos', id: string) => `/api/${tipo}
 export const aHtml = (texto: string) => marked.parse(texto, { async: false });
 /** Crea el vídeo y devuelve la página donde se sigue. */
 export const crearVideo = async (datos: object) => `#/p/${(await postJson<{ id: string }>('/api/proyectos', datos)).id}`;
+
+// ---- Editor
+const deProyecto = (id: string) => `/api/proyectos/${encodeURIComponent(id)}`;
+/** Cada cuánto se mira un trabajo del editor. */
+export const RITMO_EDITOR = 1000;
+/** Dirección de un archivo que usa el editor (vacía mientras llega). «v»: su versión. «entero»: se descarga antes de usarlo. */
+export const useMedio = (id: string, ruta: string | null, v: number, _entero = true) => (ruta ? `${deProyecto(id)}/archivo?ruta=${encodeURIComponent(ruta)}&v=${v}` : '');
+/** Las imágenes que se han puesto encima del vídeo. */
+export const useImagenes = (id: string, _archivos: string[]) => (a: string) => `${deProyecto(id)}/archivo?ruta=edicion/imagenes/${a}`;
+/** Avisa cuando el proyecto cambia. Devuelve cómo dejar de escuchar. */
+export function escucharProyecto(id: string, f: () => void) {
+  const es = new EventSource(`${deProyecto(id)}/eventos`);
+  es.addEventListener('evento', (e) => { if (['edicion', 'fase'].includes((JSON.parse((e as MessageEvent).data) as { tipo: string }).tipo)) f(); });
+  return () => es.close();
+}
+const subir = <T,>(ruta: string, f: File) => api<T>(ruta, { method: 'PUT', body: f, headers: { 'x-nombre': encodeURIComponent(f.name) } });
+export const subirSonido = (id: string, f: File) => subir<{ id: string }>(`${deProyecto(id)}/edicion/sonidos`, f);
+export async function subirImagen(id: string, f: File): Promise<{ archivo: string; w: number; h: number }> {
+  const { archivo } = await subir<{ archivo: string }>(`${deProyecto(id)}/edicion/imagenes`, f), i = new Image();
+  i.src = `${deProyecto(id)}/archivo?ruta=edicion/imagenes/${archivo}`; await i.decode();
+  return { archivo, w: i.naturalWidth, h: i.naturalHeight };
+}
+/** Dirección para escuchar un sonido del catálogo. */
+export const muestraSonido = async (id: string, sonido: string) => `${deProyecto(id)}/edicion/sonido?id=${encodeURIComponent(sonido)}`;

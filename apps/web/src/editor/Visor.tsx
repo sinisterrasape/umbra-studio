@@ -9,7 +9,7 @@ interface Caja { x: number; y: number; w: number; h: number }
 /** El vídeo sin cortar ni subtítulos, y encima la misma página que los pinta en la entrega final. */
 export function Visor(p: {
   id: string; formato: Formato; video: string; clips: Clip[]; montaje: Montaje; subs: Subtitulo[] | null; reloj: Reloj; sonando: boolean; eleccion: Eleccion; elegir: (e: Eleccion) => void;
-  moverSub: (n: number, e: EstiloSub, fin: boolean) => void; cambiarEncima?: (id: string, x: Partial<Elemento>) => void; hijos?: (escala: number) => ReactNode; alVideo?: (v: HTMLVideoElement | null) => void;
+  imagenDe: (archivo: string) => string; moverSub: (n: number, e: EstiloSub, fin: boolean) => void; cambiarEncima?: (id: string, x: Partial<Elemento>) => void; hijos?: (escala: number) => ReactNode; alVideo?: (v: HTMLVideoElement | null) => void;
 }) {
   const [W, H] = LIENZO[p.formato];
   const hueco = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null), marco = useRef<HTMLIFrameElement>(null), arrastre = useRef<((x: number, y: number, fin: boolean) => void) | null>(null);
@@ -29,6 +29,8 @@ export function Visor(p: {
     return () => window.removeEventListener('message', f);
   }, [p.id, p.formato]);
 
+  // Han llegado imágenes: se pinta otra vez.
+  useLayoutEffect(() => { pintado.current = ''; }, [p.imagenDe]);
   // Cada vez que se mueve el reloj: la imagen al segundo que toca y la capa que corresponde.
   useEffect(() => {
     const poner = () => {
@@ -43,7 +45,7 @@ export function Visor(p: {
       if (!ventana?.capa) return;
       const toca = (x: { inicio: number; fin: number }) => x.inicio <= s + 1e-6 && s + 1e-6 < x.fin, n = subs?.findIndex(toca) ?? -1, encima = (montaje.encima ?? []).filter(toca);
       const sub = n >= 0 ? conAspecto(montaje, subs![n]) : null, clave = JSON.stringify([sub, encima]);
-      if (clave !== pintado.current) { pintado.current = clave; void ventana.capa.pintarCapa({ sub, encima }, { W, H, imagen: (a) => `/api/proyectos/${encodeURIComponent(p.id)}/archivo?ruta=edicion/imagenes/${a}` }); }
+      if (clave !== pintado.current) { pintado.current = clave; void ventana.capa.pintarCapa({ sub, encima }, { W, H, imagen: ahora.current.imagenDe }); }
       const el = eleccion?.que === 'sub' && eleccion.n === n ? ventana.document.querySelector('#subtitulo p') : eleccion?.que === 'encima' ? ventana.document.getElementById('encima')?.children[encima.findIndex((x) => x.id === eleccion.id)] : null;
       const dentro = (eleccion?.que === 'encima' && el?.querySelector('path, span')) || el, r = el && dentro!.getBoundingClientRect();
       const c = r && r.width ? { x: r.x, y: r.y, w: r.width, h: r.height } : null;
@@ -53,7 +55,7 @@ export function Visor(p: {
     p.reloj.oir.add(poner);
     const v = video.current; v?.addEventListener('seeked', poner); v?.addEventListener('loadeddata', poner);
     return () => { p.reloj.oir.delete(poner); v?.removeEventListener('seeked', poner); v?.removeEventListener('loadeddata', poner); };
-  }, [p.reloj, p.montaje, p.subs, p.clips, p.sonando, p.eleccion, p.video, p.id, lista, W, H]);
+  }, [p.reloj, p.montaje, p.subs, p.clips, p.sonando, p.eleccion, p.video, p.id, p.imagenDe, lista, W, H]);
   useEffect(() => { p.alVideo?.(video.current); return () => p.alVideo?.(null); }, []);
 
   const punto = (e: Puntero) => { const r = e.currentTarget.getBoundingClientRect(); return [(e.clientX - r.x) / escala, (e.clientY - r.y) / escala] as const; };
@@ -92,7 +94,8 @@ export function Visor(p: {
   return (
     <div className="ed-hueco" ref={hueco}>
       <div className="ed-lienzo" style={{ width: W * escala, height: H * escala }}>
-        <video ref={video} src={p.video} muted playsInline preload="auto" />
+        <video ref={video} src={p.video || undefined} muted playsInline preload="auto" />
+        {!p.video && <p className="ed-llega ed-girando">Trayendo el vídeo de tu ordenador…</p>}
         <iframe ref={marco} key={`${p.id}-${p.formato}`} title="Subtítulos y elementos" src={`/api/proyectos/${encodeURIComponent(p.id)}/edicion/capa/${p.formato}`} style={{ width: W, height: H, transform: `scale(${escala})` }} tabIndex={-1} />
         <div className="ed-manos" onPointerDown={abajo} onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { arrastre.current = null; }}>
           {caja && !p.sonando && <div className="ed-caja" style={{ left: caja.x * escala - 4, top: caja.y * escala - 4, width: caja.w * escala + 8, height: caja.h * escala + 8 }} />}

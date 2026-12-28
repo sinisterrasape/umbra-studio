@@ -91,7 +91,7 @@ export function leer(id: string) {
     if (m[f] && m[f]!.huella !== base.huella) avisos.push(`La voz del ${f === 'horizontal' ? 'vídeo' : 'Short'} ha cambiado desde tu última edición: sus cortes, subtítulos y añadidos no encajan y no se aplican.`);
     const cambios = leerJson<{ fuera: number[] }>(path.join(d, 'cambios.json'), { fuera: [] });
     return [{ formato: f, base, montaje: m[f]?.huella === base.huella ? m[f]! : { huella: base.huella }, porAplicar: base.rev !== (m.rev ?? 0), fuera: cambios.fuera, hayAntes: fs.existsSync(path.join(d, 'antes.mp4')),
-      version: { imagen: mtime(path.join(d, 'imagen.mp4')), sonido: mtime(path.join(d, 'sonido.m4a')) } }];
+      version: { imagen: mtime(path.join(d, 'imagen.mp4')), sonido: mtime(path.join(d, 'sonido.m4a')), voz: mtime(path.join(d, 'voz.m4a')), antes: mtime(path.join(d, 'antes.mp4')) } }];
   });
   return { id, titulo: s.p.titulo, situacion: que, fase: fase && { estado: fase.estado, mensaje: fase.mensaje }, ia: motor.nombreIA(s.p), trabajando: motor.trabajando(id), tarea: tareas.get(id) ?? null, fallo: fallos.get(id) ?? null,
     avisos, rev: m.rev ?? 0, formatos, notas: notas.filter((n) => n.estado !== 'aceptada') };
@@ -198,9 +198,14 @@ export function actualizar(id: string) {
 }
 
 // ---------- página de la capa: el mismo código que pinta el vídeo final ----------
-export async function paginaDeCapa(id: string, f: string): Promise<string> {
+/** «remota»: para la web, que tiene sus propias copias de las fuentes y del código (apps/nube, /capa/) y no ejecuta nada que llegue de aquí. */
+export async function paginaDeCapa(id: string, f: string, remota = false): Promise<string> {
   const s = sitio(id), web = `/api/proyectos/${encodeURIComponent(id)}/edicion/web`;
   const { paginaCapa } = await import('file://' + path.join(ESTILOS_DIR, '_comun/biblioteca/web/pagina.mjs').replaceAll('\\', '/')) as { paginaCapa: (f: string, fuentes: string, web: string) => string };
+  if (remota) {
+    const css = path.join(s.t, 'motor/web/estilo.css'), suyo = fs.existsSync(css) ? fs.readFileSync(css, 'utf8').replaceAll('<', '') : '';
+    return `${paginaCapa(formatoDe(s, f), path.join(s.t, 'motor/web/fuentes'), '/capa').replace('<link rel="stylesheet" href="/capa/estilo.css">', () => `<style>${suyo}</style>`)}<meta name="color-scheme" content="light"><script type="module" src="/capa/editor.js"></script>`;
+  }
   return `${paginaCapa(formatoDe(s, f), path.join(s.t, 'motor/web/fuentes'), web)}<meta name="color-scheme" content="light"><script type="module">import * as capa from '${web}/capa.js';window.capa=capa;document.fonts.ready.then(()=>parent.postMessage('capa-lista',location.origin))</script>`;
 }
 export function archivoWeb(id: string, rel: string): string | null {

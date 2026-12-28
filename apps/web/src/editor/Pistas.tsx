@@ -49,6 +49,14 @@ function usarTira(url: string, dur: number) {
   return { tira, paso };
 }
 
+/** Con el dedo, pasar por encima de las pistas las desplaza: se elige al tocar y solo se arrastra lo que ya está elegido. */
+function alTocar(e: Puntero<HTMLElement>, elegido: boolean, f: () => void) {
+  if (e.pointerType === 'mouse' || elegido) return false;
+  const el = e.currentTarget, x = e.clientX, y = e.clientY, fin = () => { el.onpointerup = el.onpointercancel = null; };
+  el.onpointerup = (q) => { fin(); if (Math.hypot(q.clientX - x, q.clientY - y) < 10) f(); }; el.onpointercancel = fin;
+  return true;
+}
+
 export function Pistas(p: {
   base: Base; montaje: Montaje; reloj: Reloj; ir: (t: number) => void; eleccion: Eleccion; elegir: (e: Eleccion) => void; hacer: Acciones; imagen: string; voz: string | null; sonidos: Sonido[]; notas: Nota[]; rango: [number, number] | null; zoom: number;
 }) {
@@ -93,7 +101,7 @@ export function Pistas(p: {
   };
   const bloque = (x: Bloque) => (
     <div key={x.clave} className={`ed-bloque ${x.clase ?? ''} ${misma(x.que, p.eleccion) ? 'sel' : ''}`} title={x.titulo ?? (typeof x.texto === 'string' ? x.texto : undefined)} style={{ left: x.a * px, width: x.clase?.startsWith('efecto') ? undefined : Math.max(6, (x.b - x.a) * px - 1), top: (x.fila ?? 0) * 30 + 3 }}
-      onPointerDown={(e) => { e.stopPropagation(); p.elegir(x.que); if (p.reloj.t < x.a - 0.01 || p.reloj.t >= x.b) p.ir(x.a + 0.01); tirar(e, x.mover && ((d) => x.mover!(iman(x.a + d) - x.a))); }}>
+      onPointerDown={(e) => { e.stopPropagation(); const elige = () => { p.elegir(x.que); if (p.reloj.t < x.a - 0.01 || p.reloj.t >= x.b) p.ir(x.a + 0.01); }; if (alTocar(e, misma(x.que, p.eleccion), elige)) return; elige(); tirar(e, x.mover && ((d) => x.mover!(iman(x.a + d) - x.a))); }}>
       {x.dentro}<span>{x.texto}</span>
       {x.estirar && (['ini', 'fin'] as const).map((l) => <i key={l} className={l} onPointerDown={(e) => { e.stopPropagation(); p.elegir(x.que); const y = l === 'ini' ? x.a : x.b; tirar(e, (d) => x.estirar!(iman(y + d) - y, l)); }} />)}
     </div>
@@ -104,7 +112,8 @@ export function Pistas(p: {
     return (
       <div key={`${de}-${n}`} className={`ed-bloque clip ${misma(p.eleccion, { que: 'clip', n }) ? 'sel' : ''} ${suelto?.n === n ? 'suelto' : ''}`} style={{ left: ini * px + (suelto?.n === n ? suelto.x : 0), width: Math.max(6, l * px - 1), top: 3 }}
         onPointerDown={(e) => {
-          e.stopPropagation(); p.elegir({ que: 'clip', n }); if (p.reloj.t < ini || p.reloj.t > ini + l) p.ir(ini + 0.01);
+          e.stopPropagation(); const elige = () => { p.elegir({ que: 'clip', n }); if (p.reloj.t < ini || p.reloj.t > ini + l) p.ir(ini + 0.01); };
+          if (alTocar(e, misma(p.eleccion, { que: 'clip', n }), elige)) return; elige();
           tirar(e, h.reordenar && clips.length > 1 ? (d, fin) => {
             setSuelto(fin ? null : { n, x: d * px }); if (!fin) return;
             const centro = ini + d + l / 2; let o = 0, sitio = 0; clips.forEach(([x, z], k) => { if (k !== n && centro > o + (z - x) / 2) sitio = k < n ? k + 1 : k; o += z - x; }); if (sitio !== n) h.reordenar!(n, sitio);
@@ -130,7 +139,7 @@ export function Pistas(p: {
     <div className="ed-pistas">
       <div className="ed-nombres"><span style={{ height: 26 }} /><span style={{ height: 60 }}>Imagen</span>{pistas.map(([n], i) => <span key={n} style={{ height: altos[i] }}>{n}</span>)}</div>
       <div className="ed-tiempo" ref={caja}>
-        <div className="ed-largo" style={{ width: dur * px + 24 }} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as Element).classList.contains('ed-fila')) { p.elegir(null); llevar(e); } }}>
+        <div className="ed-largo" style={{ width: dur * px + 24 }} onPointerDown={(e) => { if (e.target === e.currentTarget || (e.target as Element).classList.contains('ed-fila')) { const x = e.clientX; if (alTocar(e, false, () => { p.elegir(null); p.ir(entre((x - caja.current!.getBoundingClientRect().x + caja.current!.scrollLeft - 12) / px, 0, dur)); })) return; p.elegir(null); llevar(e); } }}>
           <div className="ed-regla" onPointerDown={llevar}>{marcas.map((t) => <b key={t} style={{ left: t * px }}>{hora(t, cada < 1)}</b>)}</div>
           <div className="ed-fila" style={{ height: 60 }}>{clips.map((c, n) => { const x = clip(c, n, o); o += c[1] - c[0]; return x; })}
             {p.notas.filter((n) => n.formato === b.formato).flatMap((n) => salida(clips, n.desde, n.hasta).map((s, k) => <em key={`${n.id}${k}`} className={`ed-nota-marca e-${n.estado}`} style={{ left: s.a * px, width: (s.b - s.a) * px }} title={n.texto} />))}</div>

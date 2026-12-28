@@ -1,7 +1,7 @@
 // Web de Umbra: cuentas (Cloudflare Access), cola de solicitudes, decisiones del dueño del PC y vídeos.
 import { Hono } from 'hono';
 import { avisar, clavePublica, servicioValido } from './avisos';
-import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
+import { archivosDe, borrarArchivo, delEditor, espacio, limpiar, servir } from './almacen';
 import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
@@ -68,7 +68,7 @@ app.get('/estado', async (c) => {
   const [equipos, lista, archivos, ordenes, proyectos] = await Promise.all([
     con(`SELECT correo, visto, creado, version, actualizar, (SELECT nombre FROM usuarios u WHERE u.correo = equipos.correo) AS nombre FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado' | 'version' | 'actualizar'> & { nombre: string | null }>(),
     db.prepare(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes WHERE id IN (${VISIBLES}) ORDER BY creado DESC LIMIT 200`).bind(u.correo).all<Solicitud>(),
-    db.prepare(`SELECT * FROM archivos WHERE solicitud IN (${VISIBLES}) ORDER BY creado`).bind(u.correo).all<Archivo>(),
+    db.prepare(`SELECT * FROM archivos WHERE solicitud IN (${VISIBLES}) AND ruta NOT LIKE 'editor/%' ORDER BY creado`).bind(u.correo).all<Archivo>(),
     db.prepare(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada') AND solicitud IN (${VISIBLES})`).bind(u.correo).all<{ solicitud: string }>(),
     db.prepare('SELECT proyectos FROM equipos WHERE correo = ?').bind(u.correo).first<string>('proyectos'),
   ]);
@@ -131,7 +131,7 @@ app.post('/seguir/:proyecto', async (c) => c.json({ id: await seguir(c.env, c.ge
 app.get('/solicitudes/:id', async (c) => {
   const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
   const orden = await c.env.DB.prepare("SELECT tipo FROM ordenes WHERE solicitud = ? AND estado IN ('pendiente', 'entregada') ORDER BY id LIMIT 1").bind(s.id).first('tipo');
-  return c.json({ ...publica(s, u), origen: s.origen, opciones: JSON.parse(s.opciones), documento: s.documento ? JSON.parse(s.documento) : null, propia: !!s.propia, orden, archivos: (await archivosDe(c.env, s.id)).map(archivoPublico) });
+  return c.json({ ...publica(s, u), origen: s.origen, opciones: JSON.parse(s.opciones), documento: s.documento ? JSON.parse(s.documento) : null, propia: !!s.propia, orden, archivos: (await archivosDe(c.env, s.id)).filter((a) => !delEditor(a.ruta)).map(archivoPublico) });
 });
 
 /** Cambia el estado solo si sigue siendo uno de los esperados (dos pestañas no deciden dos veces). */

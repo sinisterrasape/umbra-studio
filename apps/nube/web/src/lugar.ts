@@ -1,6 +1,7 @@
 // Sustituye a lugar.ts, api.ts y sonido.ts de apps/web cuando sus pantallas se abren aquí.
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
+import { useEffect, useRef, useState } from 'react';
 import { CADUCADA } from './api';
 
 export const EN_PC: boolean = false;
@@ -43,4 +44,78 @@ export async function prepararImagen(f: File): Promise<Blob> {
   c.getContext('2d')!.drawImage(i, 0, 0, c.width, c.height);
   for (const q of [0.88, 0.7, 0.5]) { const b = await new Promise<Blob | null>((ok) => c.toBlob(ok, 'image/jpeg', q)); if (b && b.size < 550_000) return b; }
   throw new Error('La imagen pesa demasiado');
+}
+
+// ---- Editor: el vídeo y los sonidos llegan del PC por el almacén de la web; se descargan una vez y se usan desde aquí.
+const deProyecto = (id: string) => `/api/proyectos/${encodeURIComponent(id)}`, pausa = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+export const RITMO_EDITOR = 3000;
+/** Por encima de esto no se guarda entero en la memoria del celular. */
+const GRANDE = 60e6;
+async function traer(id: string, ruta: string, v: number, entero: boolean, sigue: () => boolean): Promise<string> {
+  let fallos = 0;
+  for (let i = 0; i < 200 && sigue(); i++) {
+    try {
+      const r = await postJson<{ url?: string }>(`${deProyecto(id)}/edicion/medio`, { ruta, v });
+      if (r.url) {
+        if (!entero) return r.url;
+        const x = await fetch(r.url); if (!x.ok) throw new Error('No se pudo descargar el vídeo');
+        if (Number(x.headers.get('content-length')) > GRANDE) { void x.body?.cancel(); return r.url; }
+        return URL.createObjectURL(await x.blob());
+      }
+    } catch (e) { if (++fallos > 3) throw e; }
+    await pausa(1500);
+  }
+  throw new Error('Tu ordenador está tardando en mandar el vídeo');
+}
+const soltar = (url: string) => { if (url.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(url), 5000); };
+/** Mientras llega la versión nueva se sigue viendo la anterior. */
+export function useMedio(id: string, ruta: string | null, v: number, entero = true) {
+  const [url, setUrl] = useState(''), de = useRef('');
+  useEffect(() => {
+    if (!ruta) return;
+    let vale = true; if (de.current !== ruta) setUrl(''); de.current = ruta;
+    void traer(id, ruta, v, entero, () => vale).then((n) => (vale ? setUrl((a) => { soltar(a); return n; }) : soltar(n)), () => {});
+    return () => { vale = false; };
+  }, [id, ruta, v, entero]);
+  return ruta ? url : '';
+}
+const NADA = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+const locales = new Map<string, string>();
+export function useImagenes(id: string, archivos: string[]) {
+  const lista = archivos.join('|'), [de, setDe] = useState(() => (a: string) => locales.get(a) ?? NADA);
+  useEffect(() => {
+    let vale = true;
+    for (const a of lista ? lista.split('|') : []) if (!locales.has(a)) void traer(id, `edicion/imagenes/${a}`, 0, true, () => vale).then((u) => { locales.set(a, u); if (vale) setDe(() => (x: string) => locales.get(x) ?? NADA); }, () => {});
+    return () => { vale = false; };
+  }, [id, lista]);
+  return de;
+}
+/** Aquí no hay avisos en directo: se mira de vez en cuando, y solo con la app delante. */
+export function escucharProyecto(_id: string, f: () => void) {
+  const t = setInterval(() => { if (!document.hidden) f(); }, 15_000);
+  return () => clearInterval(t);
+}
+const TROZO = 600_000;
+async function subir<T>(id: string, tipo: 'sonidos' | 'imagenes', nombre: string, b: Blob): Promise<T> {
+  if (b.size > 25e6) throw new Error('El archivo pesa más de 25 MB. Súbelo desde tu ordenador');
+  const subida = crypto.randomUUID();
+  for (let n = 0; ; n++) {
+    const t = new Uint8Array(await b.slice(n * TROZO, (n + 1) * TROZO).arrayBuffer()); let s = '';
+    for (let i = 0; i < t.length; i += 8192) s += String.fromCharCode(...t.subarray(i, i + 8192));
+    const ultimo = (n + 1) * TROZO >= b.size, r = await postJson<T>(`${deProyecto(id)}/edicion/trozo`, { subida, n, ultimo, tipo, nombre, b64: btoa(s) });
+    if (ultimo) return r;
+  }
+}
+export const subirSonido = (id: string, f: File) => subir<{ id: string }>(id, 'sonidos', f.name, f);
+export async function subirImagen(id: string, f: File): Promise<{ archivo: string; w: number; h: number }> {
+  // Un PNG pequeño conserva su transparencia; lo demás se reduce.
+  const b = f.type === 'image/png' && f.size < 3e6 ? f : await prepararImagen(f), i = await createImageBitmap(b);
+  const { archivo } = await subir<{ archivo: string }>(id, 'imagenes', b === f ? 'imagen.png' : 'imagen.jpg', b);
+  locales.set(archivo, URL.createObjectURL(b));
+  return { archivo, w: i.width, h: i.height };
+}
+export async function muestraSonido(id: string, sonido: string) {
+  const r = await fetch(`${deProyecto(id)}/edicion/sonido?id=${encodeURIComponent(sonido)}`);
+  if (!r.ok) throw new Error('No se puede escuchar ese sonido');
+  return URL.createObjectURL(await r.blob());
 }

@@ -8,7 +8,7 @@ export const PARTE = 50 * 1024 * 1024;
 const TOPE = 10e9;
 /** Con menos que esto libre, no se aceptan vídeos nuevos. */
 const MINIMO = 0.03;
-const TIPOS: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain; charset=utf-8', srt: 'text/plain; charset=utf-8', zip: 'application/zip' };
+const TIPOS: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4', jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain; charset=utf-8', srt: 'text/plain; charset=utf-8', zip: 'application/zip' };
 
 const total = (env: Entorno) => Number(env.TOPE_BYTES) || TOPE;
 /** 2 % de margen: el tamaño que cuenta Cloudflare no es exactamente la suma de los archivos. */
@@ -19,6 +19,9 @@ export async function espacio(env: Entorno) {
   const libre = Math.max(0, util(env) - usado);
   return { total: total(env), usado, libre, lleno: libre < total(env) * MINIMO, dias: DIAS };
 }
+
+/** Lo que usa el editor del celular: «editor/<proyecto>/<versión>/<ruta>». No sale en las listas de vídeos ni avisa. */
+export const delEditor = (ruta: string) => ruta.startsWith('editor/');
 
 const clave = (a: Pick<Archivo, 'id' | 'solicitud'>) => `${a.solicitud}/${a.id}`;
 
@@ -40,14 +43,15 @@ export async function empezarSubida(env: Entorno, correo: string, d: { solicitud
   if (!tipo) throw new Fallo(400, 'Tipo de archivo no admitido');
   if (!(await env.DB.prepare("SELECT 1 FROM solicitudes WHERE id = ? AND propia = 1 AND correo = ? AND estado != 'anulada'").bind(solicitud, correo).first())) throw new Fallo(404, 'No existe la solicitud');
   // La versión nueva sustituye a la anterior del mismo archivo.
-  for (const a of await archivosDe(env, solicitud)) if (a.ruta === ruta) await borrarArchivo(env, a);
+  const mismo = (r: string) => (delEditor(r) ? r.replace(/^(editor\/[^/]+)\/\d+\//, '$1/') : r);
+  for (const a of await archivosDe(env, solicitud)) if (mismo(a.ruta) === mismo(ruta)) await borrarArchivo(env, a);
   const id = crypto.randomUUID();
   // Lo que se pide desde el celular dura 1 día; las vistas previas para revisar, 3.
   const caduca = new Date(Date.now() + (d.dias === 1 ? 1 : DIAS) * 864e5).toISOString();
   const r = await env.DB.prepare(`INSERT INTO archivos (id, solicitud, ruta, nombre, tipo, tam, creado, caduca)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT COALESCE(SUM(tam), 0) FROM archivos) + ?6 <= ?9`)
     .bind(id, solicitud, ruta, nombre, tipo, tam, ahora(), caduca, util(env)).run();
-  await env.DB.prepare('UPDATE solicitudes SET sin_espacio = ? WHERE id = ?').bind(r.meta.changes ? 0 : 1, solicitud).run();
+  if (!delEditor(ruta)) await env.DB.prepare('UPDATE solicitudes SET sin_espacio = ? WHERE id = ?').bind(r.meta.changes ? 0 : 1, solicitud).run();
   if (!r.meta.changes) throw new Fallo(507, 'No queda espacio en el almacén');
   const s = await env.VIDEOS.createMultipartUpload(clave({ id, solicitud }), { httpMetadata: { contentType: tipo } });
   await env.DB.prepare('UPDATE archivos SET subida = ? WHERE id = ?').bind(s.uploadId, id).run();
@@ -78,7 +82,7 @@ export async function terminarSubida(env: Entorno, a: Archivo, partes: R2Uploade
 
 /** Sirve un vídeo con soporte de Range (para poder saltar en el reproductor). */
 export async function servir(env: Entorno, a: Archivo, req: Request, descargar: boolean) {
-  const cab = new Headers({ 'content-type': a.tipo, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store',
+  const cab = new Headers({ 'content-type': a.tipo, 'accept-ranges': 'bytes', 'x-content-type-options': 'nosniff', 'cache-control': delEditor(a.ruta) ? 'private, max-age=86400, immutable' : 'private, no-store',
     'content-disposition': `${descargar ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(a.nombre)}` });
   const m = req.headers.get('range')?.match(/^bytes=(\d*)-(\d*)$/);
   let rango: { offset: number; length: number } | undefined;
