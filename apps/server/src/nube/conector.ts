@@ -339,9 +339,12 @@ export class Conector {
   }
 
   /** Una vuelta. Devuelve true si hubo órdenes (conviene contar el resultado enseguida). */
+  // Leer los estilos cuesta: no en cada vuelta.
+  private leido = 0; private huella = ''; private catalogo?: ReturnType<typeof catalogo>;
   async vuelta(): Promise<boolean> {
     this.porContar = false;
-    const cat = catalogo(), huella = huellaDe(cat);
+    if (Date.now() - this.leido > 15_000) { this.catalogo = catalogo(); this.huella = huellaDe(this.catalogo); this.leido = Date.now(); }
+    const cat = this.catalogo, huella = this.huella;
     const solicitudes = (db.prepare('SELECT solicitud FROM nube_solicitudes').all() as { solicitud: string }[]).map((x) => x.solicitud);
     const cambiados = solicitudes.map((s) => { const estado = estadoDe(s); return { estado, h: huellaDe(estado) }; }).filter((x) => this.enviados.get(x.estado.solicitud) !== x.h).slice(0, 20);
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
@@ -454,12 +457,12 @@ export class Conector {
     if (this.porContar) return;
     const corte = new AbortController();
     const dormir = (ms: number) => new Promise<void>((ok) => { this.reloj = setTimeout(ok, ms); this.despertar = ok; });
-    if (pronto || !this.prisa) await dormir(Math.min(CADA, pronto ? 1500 : CADA));
+    if (!this.prisa) await dormir(Math.min(CADA, pronto ? 1500 : CADA));
     else {
       // Con un vídeo haciéndose, el avance se cuenta más a menudo.
-      const tope = motor.proyectos().some((p) => motor.trabajando(p.id)) ? 4 : 20;
+      const tope = pronto ? 2 : motor.proyectos().some((p) => motor.trabajando(p.id)) ? 4 : 20;
       const escuchar = this.pedir('POST', '/espera', { segundos: tope }, corte.signal).catch(() => new Promise((ok) => setTimeout(ok, 3000)));
-      await Promise.race([dormir(tope * 1000 + 2000), escuchar]);
+      await Promise.race([dormir(pronto ? 1500 : tope * 1000 + 2000), escuchar]);
     }
     clearTimeout(this.reloj); corte.abort(); this.despertar = () => {};
   }

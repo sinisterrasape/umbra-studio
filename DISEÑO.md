@@ -408,7 +408,7 @@ El celular sirve para seguir creando vídeos: tiene los mismos apartados y las m
   que dice de dónde sale cada cosa. Lo que se mejora en el PC mejora en el celular.
 - **Al instante, sin preguntar al PC:** estilos, voces, idiomas y la lista de proyectos, que el PC deja en la web cuando cambian.
 - **Preguntando al PC** (Tendencias, muestras de voz, documentos): `src/pantallas.ts` deja un pedido `umbra` y el PC lo contesta. El PC escucha en
-  `/api/nodo/espera`, así que tarda 1 o 2 segundos. La respuesta se borra al leerla. Con el PC apagado se ve lo guardado y se avisa.
+  `/api/nodo/espera`, así que suele tardar menos de un segundo. La respuesta se borra al leerla. Con el PC apagado se ve lo guardado y se avisa.
 - **Lista cerrada:** `atenderPantalla` (`conector.ts`) solo acepta las rutas de `PERMITIDO` y quita las carpetas del PC de las respuestas. Conectar cuentas,
   claves, instalar programas, actualizar y borrar proyectos no están: se hacen en el PC.
 - **Proyectos empezados en el PC:** al abrir uno en el celular se enlaza (`seguir`, `adoptar`) y se sigue desde ahí. Es privado: el administrador no lo ve.

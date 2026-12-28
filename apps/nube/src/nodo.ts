@@ -77,9 +77,10 @@ nodo.post('/sync', async (c) => {
 nodo.post('/espera', async (c) => {
   const yo = c.get('correo'), hasta = Math.min(20, Math.max(1, Number((await c.req.json<{ segundos?: number }>()).segundos) || 1));
   const mira = c.env.DB.prepare(`SELECT 1 FROM pedidos_pc WHERE correo = ?1 AND estado = 'pendiente' UNION ALL SELECT 1 FROM ordenes WHERE estado = 'pendiente' AND solicitud IN (SELECT id FROM solicitudes WHERE propia = 1 AND correo = ?1) LIMIT 1`).bind(yo);
-  for (let i = 0; i < hasta; i++) {
+  // Dos veces por segundo: 40 consultas como mucho (el plan gratuito permite 50).
+  for (let i = 0; i < hasta * 2; i++) {
     if (await mira.first()) return c.json({ hay: true });
-    await new Promise((ok) => setTimeout(ok, 1000));
+    await new Promise((ok) => setTimeout(ok, 500));
   }
   return c.json({ hay: false });
 });
