@@ -125,7 +125,7 @@ export function Pistas(p: {
     el.onpointermove = (q) => a(q.clientX); el.onpointerup = el.onpointercancel = () => { el.onpointermove = null; };
   };
   let o = 0;
-  const altos = pistas.map(([, , v]) => filas(v, 90 / px) * 30 + 6);
+  const altos = pistas.map(([, clase, v]) => filas(v, clase === 'efectos' ? 90 / px : 0) * 30 + 6);
   return (
     <div className="ed-pistas">
       <div className="ed-nombres"><span style={{ height: 26 }} /><span style={{ height: 60 }}>Imagen</span>{pistas.map(([n], i) => <span key={n} style={{ height: altos[i] }}>{n}</span>)}</div>
@@ -136,7 +136,7 @@ export function Pistas(p: {
             {p.notas.filter((n) => n.formato === b.formato).flatMap((n) => salida(clips, n.desde, n.hasta).map((s, k) => <em key={`${n.id}${k}`} className={`ed-nota-marca e-${n.estado}`} style={{ left: s.a * px, width: (s.b - s.a) * px }} title={n.texto} />))}</div>
           {pistas.map(([n, clase, v], i) => <div key={n} className={`ed-fila p-${clase}`} style={{ height: altos[i] }}>{v.map(bloque)}{!v.length && <small>{{ encima: 'Textos, flechas e imágenes que añadas', subs: 'Este vídeo no lleva subtítulos', voz: 'Este vídeo no lleva voz', musica: 'Sin música', efectos: 'Sin efectos' }[clase]}</small>}</div>)}
           {p.rango && p.hacer.rango && salida(clips, ...p.rango).slice(0, 1).map((s) => (
-            <div key="r" className="ed-rango" style={{ left: s.a * px, width: (p.rango![1] - p.rango![0]) * px }}>
+            <div key="r" className="ed-rango" style={{ left: s.a * px, width: (s.b - s.a) * px }}>
               {(['ini', 'fin'] as const).map((l) => <i key={l} className={l} title="Cambiar el trozo" onPointerDown={(e) => { e.stopPropagation(); const [a, z] = p.rango!; tirar(e, (d) => (l === 'ini' ? p.hacer.rango!(cuadra(entre(a + d, 0, z - 0.2)), z) : p.hacer.rango!(a, cuadra(entre(z + d, a + 0.2, b.duracion))))); }} />)}
             </div>
           ))}

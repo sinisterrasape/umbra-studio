@@ -50,7 +50,7 @@ export interface DetalleProyecto {
   /** Imagen o clip que usa el proyecto (entrada/medio.<ext>), solo con entrada «medio» */
   medio: string | null;
   /** ¿Se puede editar la prueba? (editor/modelo.ts) */
-  editor: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no';
+  editor: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no'; editorPorAplicar: boolean;
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
 }
 

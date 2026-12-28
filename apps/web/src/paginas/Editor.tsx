@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import '../editor/editor.css';
 import { cambiarSub, clipsDe, duracionDe, entre, misma, reloj as hora, subsDe, aspecto, enMontado, enOriginal, LIENZO, type Eleccion, type EstiloSub } from '../editor/modelo';
 import { Marcador, retrato, zonaDe, type Marca, type Util } from '../editor/Marcador';
+import { dividir, moverClip, PanelClip, quitarClip, recortarClip } from '../editor/PanelClip';
 import { PanelIA } from '../editor/PanelIA';
 import { cambiarEncima, PanelEncima, Poner, quitarEncima } from '../editor/PanelEncima';
 import { PanelSub } from '../editor/PanelSub';
@@ -88,10 +89,12 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
     if (eleccion.que === 'sub') u.cambiar((q) => ({ ...q, subtitulos: subsDe(q, b).filter((_, i) => i !== eleccion.n) }));
     else if (eleccion.que === 'musica') u.cambiar((q) => quitarMusica(q, b, eleccion.n));
     else if (eleccion.que === 'efecto') u.cambiar((q) => ponerEfecto(q, eleccion.id, { quitar: true }));
+    else if (eleccion.que === 'clip') { if (clips.length < 2) return; u.cambiar((q) => quitarClip(q, b, eleccion.n)); }
     else if (eleccion.que === 'encima') u.cambiar((q) => quitarEncima(q, eleccion.id));
     else return;
     elegir(null);
-  }, [eleccion, u.cambiar, b]);
+  }, [eleccion, u.cambiar, b, clips]);
+  const cortar = useCallback(() => { const r = dividir(m, b, reloj.t); if (!r) return u.setError('Pon la aguja dentro de un trozo, no en su borde, para dividirlo'); u.setError(''); u.cambiar(() => r.m); elegir({ que: 'clip', n: r.n }); }, [m, b, u.cambiar, u.setError, reloj]);
   const salir = async () => { setSonando(false); setSaliendo(true); const bien = await u.terminar(); setSaliendo(false); if (bien) { sonar('ok'); location.hash = volver.slice(1); } else sonar('error'); };
 
   useEffect(() => {
@@ -100,18 +103,19 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
       const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
       if (c && k === 'z' && !e.shiftKey) u.deshacer(); else if (c && (k === 'y' || (k === 'z' && e.shiftKey))) u.rehacer();
       else if (c || e.altKey) return;
-      else if (k === ' ') { (document.activeElement as HTMLElement | null)?.blur(); setSonando((x) => !x); } else if (k === 'delete' || k === 'backspace') quitar();
+      else if (k === ' ') { (document.activeElement as HTMLElement | null)?.blur(); setSonando((x) => !x); } else if (k === 'delete' || k === 'backspace') quitar(); else if (k === 's' && !conIA) cortar();
       else if (k === 'arrowleft' || k === 'arrowright') ir(reloj.t + (k === 'arrowleft' ? -1 : 1) * (e.shiftKey ? 1 : 1 / b.fps)); else if (k === 'home') ir(0); else if (k === 'end') ir(dur);
       else return;
       e.preventDefault();
     };
     window.addEventListener('keydown', t); return () => window.removeEventListener('keydown', t);
-  }, [u.deshacer, u.rehacer, quitar, ir, b.fps, dur, reloj, saliendo]);
+  }, [u.deshacer, u.rehacer, quitar, cortar, conIA, ir, b.fps, dur, reloj, saliendo]);
 
   const hacer = useMemo<Acciones>(() => ({
     sub: (n, inicio, fin) => u.cambiar((q) => cambiarSub(q, b, n, { inicio, fin }), `sub-${n}`),
     musica: (n, ini, fin) => u.cambiar((q) => ponerMusica(q, b, n, { ini, fin }), `mus-${n}`), efecto: (i, t) => u.cambiar((q) => ponerEfecto(q, i, { t }), `ef-${i}`),
     encima: (i, inicio, fin) => u.cambiar((q) => cambiarEncima(q, i, { inicio, fin }), `enc-${i}`),
+    recortar: (n, de, a) => u.cambiar((q) => recortarClip(q, b, n, de, a), `clip-${n}`), reordenar: (n, a) => { u.cambiar((q) => moverClip(q, b, n, a)); elegir({ que: 'clip', n: a }); },
     ...(conIA && { rango: (a, z) => setRango([a, z]) }),
   }), [u.cambiar, b, conIA]);
   const moverSub = (n: number, e: EstiloSub) => u.cambiar((q) => aspecto(q, b, n, e, todos), `mover-${n}`);
@@ -153,6 +157,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
           : busca ? <Buscador u={u} tipo={busca.tipo} lista={sonidos} recargar={recargar} elegir={suena} cerrar={() => setBusca(null)} />
           : eleccion?.que === 'musica' ? <PanelMusica u={u} b={b} m={m} n={eleccion.n} lista={sonidos} cambiarla={() => abrir({ tipo: 'musica', n: eleccion.n })} alQuitar={quitar} />
           : eleccion?.que === 'efecto' ? <PanelEfecto u={u} b={b} m={m} id={eleccion.id} lista={sonidos} alQuitar={quitar} />
+          : eleccion?.que === 'clip' ? <PanelClip u={u} b={b} m={m} n={eleccion.n} elegir={(n) => elegir({ que: 'clip', n })} dividirAqui={cortar} alQuitar={quitar} />
           : eleccion?.que === 'encima' ? <PanelEncima u={u} b={b} m={m} id={eleccion.id} elegir={(i) => elegir({ que: 'encima', id: i })} alQuitar={quitar} />
           : eleccion?.que === 'voz' ? <PanelVoz u={u} b={b} m={m} n={eleccion.n} />
           : eleccion?.que === 'sub' && subs[eleccion.n] ? <PanelSub u={u} b={b} m={m} n={eleccion.n} todos={todos} setTodos={setTodos} alQuitar={quitar} /> : vacio}
@@ -162,6 +167,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
       <div className="ed-mandos">
         <button className="ed-play" aria-label={sonando ? 'Pausa' : 'Reproducir'} title="Espacio" onClick={() => setSonando(!sonando)}>{sonando ? '❚❚' : '▶'}</button>
         <span className="ed-reloj"><span ref={texto}>{hora(reloj.t)}</span> / {hora(dur)}</span>
+        {!conIA && <button className="secundario ed-dividir" title="Tecla S" onClick={cortar}>✂ Dividir</button>}
         <span className="ed-hueco-mandos" />
         <label className="ed-zoom">Zoom<input type="range" min={1} max={12} step={0.5} value={zoom} onChange={(e) => setZoom(Number(e.target.value))} /></label>
       </div>

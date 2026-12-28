@@ -162,6 +162,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
         </div>
       )}
       {f.nombre === 'prueba' && ['listo', 'viejo', 'cerrado'].includes(d.editor) && f.estado !== 'en_curso' && <p><a className={`boton ${d.editor === 'cerrado' ? 'secundario' : ''}`} href={`#/p/${encodeURIComponent(id)}/editor`}>✂ Editar el vídeo</a></p>}
+      {f.nombre === 'prueba' && d.editorPorAplicar && !d.trabajando && <p className="aviso">Has cambiado cosas en el editor que esta prueba todavía no enseña. Si apruebas, la entrega las llevará. Para verlas antes, abre el editor y pulsa «Listo».</p>}
       {otros.map((e) => <p key={e.ruta}><a href={archivo(id, e.ruta, true)}>⬇ {e.ruta}</a></p>)}
 
       {esActual && (

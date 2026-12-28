@@ -104,3 +104,4 @@
 .ed-panel .ed-subir { display: inline-flex; margin: 6px 6px 0 0; min-height: 36px; padding: 6px 14px; font-size: 14px; }
 .ed-poner { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .ed-poner .ed-subir { margin: 0; }
+.ed-dividir { min-height: 36px; padding: 6px 14px; font-size: 14px; }

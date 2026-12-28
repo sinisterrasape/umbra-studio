@@ -66,6 +66,12 @@ const version = (dir: string) => { try { return Number(/^VERSION = (\d+)/m.exec(
 export const conEditor = (estilo: string) => !!cargarEstilo(estilo)?.plantilla?.replaceAll('\\', '/').endsWith('_comun/stickman/plantilla');
 
 export type Situacion = 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no';
+/** Hay cambios guardados que el vídeo de prueba todavía no enseña. */
+export function porAplicar(id: string): boolean {
+  if (situacion(id) !== 'listo') return false;
+  const s = sitio(id), m = montajes(s);
+  return s.formatos.some((f) => !!m[f] && baseDe(s, f)?.rev !== (m.rev ?? 0));
+}
 export function situacion(id: string): Situacion {
   const s = sitio(id), fases = motor.fases(id), i = fases.findIndex((f) => f.nombre === 'prueba');
   if (i < 0 || !conEditor(s.p.estilo)) return 'no';

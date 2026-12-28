@@ -75,7 +75,7 @@ function detalleProyecto(id: string) {
   return {
     proyecto: p, motor: { id: motorDe(p.motor).id, nombre: motorDe(p.motor).nombre }, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
-    editor: edicion.situacion(id),
+    editor: edicion.situacion(id), editorPorAplicar: edicion.porAplicar(id),
     narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
   };
 }
