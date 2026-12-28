@@ -1,10 +1,10 @@
 {
-  "version": "1.6",
-  "fecha": "2026-12-27",
+  "version": "1.7",
+  "fecha": "2026-12-28",
   "novedades": [
-    "Tendencias, apartado nuevo: busca canales de YouTube que destacan, en varios idiomas, y estudia qué les funciona.",
-    "Desmonta un vídeo parte a parte, cambia lo que quieras y crea tu propia versión con cualquier estilo.",
-    "Proyectos tiene su propio apartado, después de Inicio.",
-    "El celular ahora es igual que el ordenador: crea, revisa y aprueba vídeos, usa Tendencias y escucha las voces. Tu ordenador tiene que estar encendido."
+    "Editor de vídeo, nuevo: cuando la prueba esté hecha, pulsa «✂ Editar el vídeo» en la página del vídeo.",
+    "Cambia subtítulos, música, efectos y volumen, añade textos, flechas e imágenes, y corta o reordena trozos. Se ve al momento y siempre puedes deshacer.",
+    "Señala algo en el vídeo y pide el cambio a la IA: solo se rehacen esos segundos, y puedes comparar el antes y el después.",
+    "También en el celular, con tu ordenador encendido. Los vídeos ya aprobados se pueden volver a abrir para editarlos."
   ]
 }
