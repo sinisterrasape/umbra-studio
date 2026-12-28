@@ -65,18 +65,23 @@
     },
     "prueba": {
       "titulo": "Prueba 1 min",
-      "local": ["node {estilo}/scripts/prueba.mjs"],
+      "local": ["node {estilo}/scripts/prueba.mjs", "node {estilo}/../_comun/editor/editor.mjs incorporar {estilo}"],
       "recurso": "cpu",
       "entregables": ["out/prueba_1min.mp4"]
     },
     "entrega": {
       "titulo": "Entrega",
       "pausa": false,
-      "local": ["node {estilo}/scripts/montar.mjs"],
+      "local": ["node {estilo}/scripts/montar.mjs", "node {estilo}/scripts/verificar.mjs"],
       "recurso": "cpu",
-      "verificar": "node {estilo}/scripts/verificar.mjs",
+      "verificar": "node {estilo}/../_comun/editor/editor.mjs entregar {estilo}",
       "entregables": ["out/video.mp4", "out/miniatura.jpg", "out/metadatos.txt"]
     }
+  },
+  "editor": {
+    "prueba": { "horizontal": "out/prueba_1min.mp4" },
+    "final": { "horizontal": "out/video.mp4" },
+    "bucle": { "video": "bucle.mp4", "sonido": "bucle.wav", "datos": "bucle_video.json" }
   },
   "herramientas_permitidas": ["Read", "Write", "Edit"]
 }

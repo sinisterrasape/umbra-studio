@@ -108,17 +108,18 @@ export function PanelVoz({ u, b, m, n }: { u: Uso; b: Base; m: Montaje; n: numbe
   const poner = (v?: number) => u.cambiar((q) => { const { [n]: _, ...otras } = q.voz?.lineas ?? {}; return { ...q, voz: { vol: q.voz?.vol ?? 1, lineas: v === undefined ? otras : { ...otras, [n]: v } } }; }, `voz-${n}`);
   return (
     <>
-      <h3>Voz <small className="suave">{reloj(l.inicio)} – {reloj(l.fin)}</small></h3>
+      <h3>{b.externo ? 'Sonido del vídeo' : 'Voz'} <small className="suave">{reloj(l.inicio)} – {reloj(l.fin)}</small></h3>
       <Deslizador nombre="Volumen de esta frase" valor={Math.round(vol * 100)} min={0} max={200} paso={5} texto={vol ? porciento(vol) : 'En silencio'} alCambiar={(v) => poner(v / 100)} />
-      {suyo !== undefined && <button className="enlace" onClick={() => poner()}>Como el resto de la voz</button>}
+      {suyo !== undefined && <button className="enlace" onClick={() => poner()}>Como el resto {b.externo ? 'del vídeo' : 'de la voz'}</button>}
+      {b.externo ? <><p>«{l.texto}»</p><p className="suave ed-nota">En este estilo la voz y su música van juntas: el volumen cambia las dos. Para cambiar lo que dice, pídelo a la IA desde la página del vídeo.</p></> : <>
       <h3>Lo que dice</h3>
       <textarea rows={4} aria-label="Lo que dice la voz" value={dice} onChange={(e) => setDice(e.target.value)} />
       <p className="suave ed-nota">Se vuelve a grabar la voz y se rehace la prueba entera, porque los tiempos cambian. Tus otros cambios se conservan. No gasta IA.</p>
-      <button disabled={u.ocupado || !dice.trim() || dice.trim() === l.texto.trim()} onClick={async () => { await u.guardar(); await u.pedir('decir', { formato: b.formato, linea: n, texto: dice }); }}>Decir esto</button>
+      <button disabled={u.ocupado || !dice.trim() || dice.trim() === l.texto.trim()} onClick={async () => { await u.guardar(); await u.pedir('decir', { formato: b.formato, linea: n, texto: dice }); }}>Decir esto</button></>}
     </>
   );
 }
-export function VolumenVoz({ u, m }: { u: Uso; m: Montaje }) {
+export function VolumenVoz({ u, b, m }: { u: Uso; b: Base; m: Montaje }) {
   const v = m.voz?.vol ?? 1;
-  return <Deslizador nombre="Volumen de la voz" valor={Math.round(v * 100)} min={0} max={200} paso={5} texto={v ? porciento(v) : 'En silencio'} alCambiar={(x) => u.cambiar((q) => ({ ...q, voz: { lineas: q.voz?.lineas, vol: x / 100 } }), 'voz')} />;
+  return <Deslizador nombre={b.externo ? 'Volumen del sonido del vídeo' : 'Volumen de la voz'} valor={Math.round(v * 100)} min={0} max={200} paso={5} texto={v ? porciento(v) : 'En silencio'} alCambiar={(x) => u.cambiar((q) => ({ ...q, voz: { lineas: q.voz?.lineas, vol: x / 100 } }), 'voz')} />;
 }

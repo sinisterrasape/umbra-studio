@@ -36,4 +36,4 @@ if __name__ == '__main__':
     py = base / 'venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     if not py.exists(): sys.exit('Falta la skill de Stickman. En la carpeta de Umbra, ejecuta: python scripts/instalar_stickman.py')
     env = {**os.environ, 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'STICKMAN_DATOS': str(d)}
-    sys.exit(subprocess.run([str(py), str(AQUI / 'nucleo.py'), *sys.argv[1:]], env=env).returncode)
+    sys.exit(subprocess.run([str(py), str(AQUI / ('externo.py' if (AQUI / 'externo.py').exists() else 'nucleo.py')), *sys.argv[1:]], env=env).returncode)

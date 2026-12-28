@@ -8,9 +8,10 @@ if (!existsSync("out/Entrega_Final.zip")) {
   process.exit(1);
 }
 mkdirSync("renders", { recursive: true });
-for (const f of ["video_master.mp4", "short_01.mp4"]) {
+// «edicion» y las pruebas son del editor: vuelven a out/ al final de la entrega (estilos/_comun/editor/editor.mjs).
+for (const f of ["video_master.mp4", "short_01.mp4", "edicion", "prueba_baja.mp4", "short_baja.mp4"]) {
   if (existsSync(`out/${f}`)) {
-    rmSync(`renders/${f}`, { force: true });
+    rmSync(`renders/${f}`, { recursive: true, force: true });
     renameSync(`out/${f}`, `renders/${f}`);
   }
 }

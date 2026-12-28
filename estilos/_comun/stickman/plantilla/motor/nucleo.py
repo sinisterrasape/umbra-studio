@@ -58,9 +58,15 @@ def preparar(o):
     if (estilo / 'mundo.py').exists():      # estilo con personajes 3D
         import estudio3d
         estudio3d.comprobar(); shutil.copy2(estilo / 'mundo.py', MOTOR)
+    if (estilo / 'estilo_imagenes.json').exists(): shutil.copy2(estilo / 'estilo_imagenes.json', MOTOR)
+    (TRABAJO / 'recursos.md').write_text(catalogar(sk), encoding='utf8')
+    print('Proyecto preparado con', estilo.name)
+
+
+def catalogar(sk):
+    """Los sonidos disponibles: motor/catalogo.json para el editor y, para la IA, el texto de recursos.md."""
     import sonidos
     sonidos.hacer(MOTOR / 'sonidos')
-    if (estilo / 'estilo_imagenes.json').exists(): shutil.copy2(estilo / 'estilo_imagenes.json', MOTOR)
     cat = json.loads((sk / 'assets/b-audio-library/catalog.json').read_text(encoding='utf8'))['assets']
     l = ['# Música y efectos disponibles', '', 'Todo con licencia CC0 o CC-BY; los créditos los escribe el motor.', '', '## Música (`musica` en guion.json)', '']
     ok = lambda a: a['license'].get('commercial_use') and a['license'].get('modifications_allowed') and (sk / 'assets/b-audio-library' / a['path']).exists()
@@ -73,8 +79,7 @@ def preparar(o):
     fichas = [{'id': n, 'titulo': q[:1].upper() + q[1:], 'dura': 0, 'tipo': 'efecto', 'grupo': 'Hechos por Umbra', 'ruta': f'motor/sonidos/{n}.wav'} for n, q in sonidos.QUE.items()]
     fichas += [{'id': a['id'], 'titulo': a['title'], 'dura': round(a['duration'], 1), 'tipo': 'musica' if a['id'].startswith('bgm-') else 'efecto', 'grupo': a['category'], 'ruta': str(sk / 'assets/b-audio-library' / a['path'])} for a in cat if ok(a)]
     guardar('motor/catalogo.json', fichas)      # lo ofrece el editor
-    (TRABAJO / 'recursos.md').write_text('\n'.join(l) + '\n', encoding='utf8')
-    print('Proyecto preparado con', estilo.name)
+    return '\n'.join(l) + '\n'
 
 
 # ---------- guion y voz ----------

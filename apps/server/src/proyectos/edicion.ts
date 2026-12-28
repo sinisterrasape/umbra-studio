@@ -62,8 +62,8 @@ const mtime = (f: string) => { try { return Math.round(fs.statSync(f).mtimeMs); 
 // ---------- ¿se puede editar? ----------
 const PLANTILLA = path.join(ESTILOS_DIR, '_comun/stickman/plantilla/motor');
 const version = (dir: string) => { try { return Number(/^VERSION = (\d+)/m.exec(fs.readFileSync(path.join(dir, 'edicion.py'), 'utf8'))?.[1] ?? 0); } catch { return 0; } };
-/** Solo los estilos del motor común (biblioteca y Stickman) se dibujan por piezas. */
-export const conEditor = (estilo: string) => !!cargarEstilo(estilo)?.plantilla?.replaceAll('\\', '/').endsWith('_comun/stickman/plantilla');
+/** Los estilos del motor común (biblioteca y Stickman) se dibujan por piezas; los que tienen «editor» en estilo.json se editan sobre el vídeo ya montado. */
+export const conEditor = (estilo: string) => !!cargarEstilo(estilo)?.editor || !!cargarEstilo(estilo)?.plantilla?.replaceAll('\\', '/').endsWith('_comun/stickman/plantilla');
 
 export type Situacion = 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no';
 /** Hay cambios guardados que el vídeo de prueba todavía no enseña. */
@@ -75,10 +75,10 @@ export function porAplicar(id: string): boolean {
 export function situacion(id: string): Situacion {
   const s = sitio(id), fases = motor.fases(id), i = fases.findIndex((f) => f.nombre === 'prueba');
   if (i < 0 || !conEditor(s.p.estilo)) return 'no';
-  const hay = s.formatos.some((f) => fs.existsSync(path.join(s.t, `out/${f === 'horizontal' ? 'video' : 'short'}_baja.mp4`)));
+  const prueba = (f: Formato) => path.join(s.t, s.e!.editor?.prueba[f] ?? `out/${f === 'horizontal' ? 'video' : 'short'}_baja.mp4`), hay = s.formatos.some((f) => fs.existsSync(prueba(f)) || (s.e!.editor && baseDe(s, f)));
   if (!hay) return 'sin_prueba';
   if (fases[i].estado === 'hecha') return 'cerrado';
-  return version(path.join(s.t, 'motor')) < version(PLANTILLA) || s.formatos.some((f) => !baseDe(s, f)) ? 'viejo' : 'listo';
+  return version(path.join(s.t, 'motor')) < version(PLANTILLA) || s.formatos.some((f) => !baseDe(s, f) || !fs.existsSync(prueba(f))) ? 'viejo' : 'listo';
 }
 
 export function leer(id: string) {
@@ -169,7 +169,7 @@ function trabajar(id: string, que: string, ordenes: string[], fin?: { mal?: () =
   void (async () => {
     try {
       for (const o of ordenes) {
-        const r = await encolar({ nombre: `editor ${o.split(' ')[0]}`, comando: `python motor/motor.py ${o}`, cwd: s.t, recurso: /^(render|retocar)/.test(o) ? 'gpu' : 'cpu', proyectoId: id, fase: 'prueba', carpetaLogs: motor.rutas(s.p).logs,
+        const r = await encolar({ nombre: `editor ${que}`, comando: o.startsWith('node ') ? o : `python motor/motor.py ${o}`, cwd: s.t, recurso: /^(render|retocar)/.test(o) ? 'gpu' : 'cpu', proyectoId: id, fase: 'prueba', carpetaLogs: motor.rutas(s.p).logs,
           onLinea: (l) => { const t = tareas.get(id); if (t && /fotogramas/.test(l)) t.texto = l.slice(0, 100); } });
         if (!r.ok) throw new Error(r.cancelado ? 'Cancelado' : r.resumen.replace(/^[\s\S]*?ERROR: /, ''));
       }
@@ -193,6 +193,8 @@ export function actualizar(id: string) {
   if (situacion(id) !== 'viejo') return;
   const s = sitio(id);
   if (motor.trabajando(id)) throw new Error('El proyecto está trabajando: espera a que termine');
+  // Sobre un vídeo ya montado no hay nada que repetir: se parte el que hay.
+  if (s.e!.editor) return trabajar(id, 'preparar', [`${motor.comandosDe(s.e!.fases.prueba, leerOpciones(s.p.opciones)).find((c) => c.includes('editor.mjs incorporar'))!.replaceAll('{estilo}', `"${s.e!.dir}"`)} --obligatorio`]);
   fs.cpSync(PLANTILLA, path.join(s.t, 'motor'), { recursive: true });
   motor.lanzarEdicion(id, [...(s.e!.preparar ?? []), ...motor.comandosDe(s.e!.fases.prueba, leerOpciones(s.p.opciones))]);
 }
@@ -262,6 +264,7 @@ export function anotar(id: string, x: { formato: Formato; desde: number; hasta: 
   const s = abierto(id), f = formatoDe(s, x.formato), b = baseDe(s, f)!, notas = notasDe(s), [W, H] = f === 'horizontal' ? [1920, 1080] : [1080, 1920];
   const t = texto(x.texto, 2000).trim();
   if (!t) throw new Error('Escribe qué quieres cambiar');
+  if (!puedeIA(s)) throw new Error('En este estilo no hay escenas que la IA pueda redibujar');
   const n: Nota = { id: nuevoId(), formato: f, desde: num(x.desde, 0, b.duracion, 'Tiempo'), hasta: num(x.hasta, 0, b.duracion, 'Tiempo'), texto: t, estado: 'pendiente' };
   if (n.hasta - n.desde < 0.03) throw new Error('Elige un trozo del vídeo');
   if (x.zona) n.zona = { x: Math.round(num(x.zona.x, 0, W, 'Zona')), y: Math.round(num(x.zona.y, 0, H, 'Zona')), w: Math.round(num(x.zona.w, 0, W, 'Zona')), h: Math.round(num(x.zona.h, 0, H, 'Zona')) };
@@ -282,9 +285,11 @@ export function borrarNota(id: string, nota: string) {
   guardarNotas(s, notas.filter((x) => x !== n));
 }
 
+const puedeIA = (s: Sitio) => !s.e!.editor || !!s.e!.editor.remotion;
 const CODIGO = /\.(js|py|json|md)$/;
 /** Lo que la IA puede cambiar de un vídeo: el código, los datos sueltos y los tiempos de la voz. */
-const copiaCodigo = (de: string, a: string) => {
+const copiaCodigo = (de: string, a: string, dirs: string[] = []) => {
+  for (const d of dirs) if (fs.existsSync(path.join(de, d))) fs.cpSync(path.join(de, d), path.join(a, d), { recursive: true, filter: (f) => !/node_modules|__pycache__/.test(f) && (fs.statSync(f).isDirectory() || /\.([cm]?[jt]sx?|py|json|css|md)$/.test(f)) });
   for (const f of ['voz/tiempos_horizontal.json', 'voz/tiempos_vertical.json', 'voz/voz_horizontal.wav', 'voz/voz_vertical.wav', 'material/fuentes.json']) if (fs.existsSync(path.join(de, f))) { fs.mkdirSync(path.dirname(path.join(a, f)), { recursive: true }); fs.copyFileSync(path.join(de, f), path.join(a, f)); }
   fs.mkdirSync(a, { recursive: true }); for (const f of fs.readdirSync(de)) if (CODIGO.test(f) && f !== 'umbra_opciones.json' && fs.statSync(path.join(de, f)).isFile()) fs.copyFileSync(path.join(de, f), path.join(a, f)); };
 const seg = (t: number) => t.toFixed(2);
@@ -302,8 +307,8 @@ ${notas.map(una).join('\n\n')}
 ### Cómo hacerlo
 - Cambia solo el código de las escenas y solo lo que se ve en esos segundos. Todo lo demás tiene que salir idéntico: la plataforma compara el resto del vídeo con el de antes.
 - Si algo compartido con otros segundos (una función, un color, un tamaño) tiene que cambiar, hazlo depender del tiempo o usa una variante nueva.
-- No toques \`guion.json\`, la voz ni la carpeta \`edicion/\`, salvo para leer las imágenes. Los subtítulos, la música y lo añadido encima los lleva el editor.
-- Compruébalo con \`python motor/motor.py hoja --formato … --t …\` en esos segundos. No renderices: la plataforma rehace solo esos trozos.
+- No toques ${s.e!.editor ? 'el guion ni su duración' : '\`guion.json\`'}, la voz ni ${s.e!.editor ? 'las carpetas \`motor/\` y' : 'la carpeta'} \`edicion/\`, salvo para leer las imágenes. ${s.e!.editor ? 'La música, los cortes' : 'Los subtítulos, la música'} y lo añadido encima los lleva el editor.
+- Compruébalo con ${s.e!.editor ? `la orden de fotogramas que dan las instrucciones de esta fase (fotograma = segundo × ${baseDe(s, notas[0].formato)!.fps})` : '\`python motor/motor.py hoja --formato … --t …\`'} en esos segundos. No renderices: la plataforma rehace solo esos trozos.
 - Si un cambio no se puede hacer, dilo en la respuesta final y haz los demás.`;
 }
 
@@ -312,9 +317,10 @@ export function aplicar(id: string) {
   const s = abierto(id), notas = notasDe(s), van = notas.filter((n) => n.estado === 'pendiente' && s.formatos.includes(n.formato));
   if (!van.length) throw new Error('No hay cambios que aplicar');
   if (motor.trabajando(id)) throw new Error('El proyecto está trabajando: espera un momento');
+  if (!puedeIA(s)) throw new Error('En este estilo no hay escenas que la IA pueda redibujar');
   const texto = peticion(s, van);
   fs.rmSync(path.join(s.d, 'antes'), { recursive: true, force: true });
-  copiaCodigo(s.t, path.join(s.d, 'antes'));
+  copiaCodigo(s.t, path.join(s.d, 'antes'), s.e!.editor?.codigo);
   for (const f of s.formatos) for (const x of ['antes', 'antes.mp4', 'cambios.json']) fs.rmSync(path.join(s.out(f), x), { recursive: true, force: true });
   const ordenes = s.formatos.map((f) => `python motor/motor.py retocar --formato ${f} --comparar --rangos ${van.filter((n) => n.formato === f).map((n) => `${seg(n.desde)}-${seg(n.hasta)}`).join(',') || 'nada'}`);
   fallos.delete(id);
@@ -343,10 +349,11 @@ export function volverAntes(id: string) {
   const ahora = path.join(s.d, 'ahora');
   if (motor.trabajando(id)) throw new Error('El proyecto está trabajando: espera un momento');
   fs.rmSync(ahora, { recursive: true, force: true });
-  copiaCodigo(s.t, ahora);
-  copiaCodigo(antes, s.t);
+  const dirs = s.e!.editor?.codigo;
+  copiaCodigo(s.t, ahora, dirs);
+  copiaCodigo(antes, s.t, dirs);
   trabajar(id, 'volver', s.formatos.map((f) => `volver --formato ${f}`), {
-    mal: () => copiaCodigo(ahora, s.t),
+    mal: () => copiaCodigo(ahora, s.t, dirs),
     bien: () => {
       motor.darPorBuena(id); // si la IA falló a medias, la prueba vuelve a esperar la aprobación
       guardarNotas(s, notasDe(s).map((n) => (n.estado === 'hecha' ? { ...n, estado: 'aceptada' } : n.estado === 'enviada' ? { ...n, estado: 'pendiente' } : n))); 

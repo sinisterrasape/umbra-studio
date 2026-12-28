@@ -474,7 +474,7 @@ skill «Juano.IA» del usuario. El PC hace el trabajo; también se usa desde el 
 - **Freno:** consultas de dos en dos y una búsqueda a la vez. Si YouTube pide confirmar que no es un robot, se para y se avisa; nunca se intenta
   saltar. No se piden fichas de vídeos, que es lo que lo provoca. Las normas de YouTube no permiten la lectura automática: riesgo aceptado por el usuario.
 
-## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; pasos 1 a 6 hechos)
+## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; los 9 pasos, hechos)
 
 Al terminar la prueba en baja calidad se abre un editor multipista, como CapCut, en el PC y en el celular. La persona edita directamente o señala algo y
 pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
@@ -579,3 +579,24 @@ Los pasos 1 a 8 son para los 104 estilos del motor común.
 - Los trozos (`clips`) son partes del original que no se repiten. Voz, subtítulos, efectos y lo de encima van con su trozo; la música sigue seguida. El .srt sale con
   los tiempos nuevos y nada se vuelve a dibujar.
 - «Listo» pone los cambios en la prueba. Si se cierra sin pulsarlo, la página del vídeo avisa; al aprobar, la entrega los lleva igual.
+
+**Cómo quedó (paso 7, 2026-12-28)**
+- Antes de la entrega, `proyectos/traducciones.ts` compara los subtítulos del editor con los de la voz, línea a línea. La IA solo trabaja si hay texto nuevo, y solo traduce
+  esas entradas. Los cortes, movimientos y volúmenes llegan a los doblajes sin IA.
+
+**Cómo quedó (paso 8, 2026-12-28)**
+- El celular abre el mismo editor. Las órdenes van por el canal rápido; el vídeo, el sonido y las imágenes, por el almacén de la web
+  (`nube/editor.ts`, ruta `editor/<proyecto>/<versión>/…`): 1 día, fuera de las listas, y cada versión sustituye a la anterior.
+- Lo que se sube desde el celular va en trozos de 600 KB, hasta 25 MB. Una música se escucha con una muestra de 25 s.
+- La página que pinta los subtítulos llega del PC, pero la web solo le deja usar su propio código (`cabecerasCapa` en `pantallas.ts`).
+- En las pistas, deslizar mueve la línea de tiempo y tocar elige; solo se arrastra lo ya elegido.
+
+**Cómo quedó (paso 9, 2026-12-28): estilos que entregan el vídeo ya montado**
+- `estilos/_comun/editor/`: `editor.mjs` son los comandos de `estilo.json`; `externo.py` parte la prueba en piezas y usa el mismo montaje. Para otro estilo
+  basta con el bloque `editor` de su `estilo.json`: dónde están la prueba, el final, los tiempos y la composición de Remotion.
+- **100 vs 100 y Animatomía:** cortes, textos, imágenes, música, efectos y volumen por frase. La IA rehace solo los segundos pedidos (`remotion render --frames`; en
+  Animatomía, antes, los planos de Blender que cambiaron). La voz y su música son un solo sonido: no se separan, y una frase no se regraba desde el editor.
+- **Entrega:** se fabrica y se comprueba como siempre, y al final `entregar` aplica el montaje al vídeo, los doblajes, los subtítulos, los capítulos y el guion del ZIP. Sin
+  cambios en el editor, no toca nada. El render final se guarda enlazado: reabrir y volver a aprobar no lo repite si el código es el mismo.
+- **Positive Music:** sin cortes ni IA. Lo que dura toda la prueba se queda todo el vídeo; lo demás sale solo en el primer minuto.
+- Si el editor no puede preparar el vídeo (falta la skill de Stickman), la fase sigue igual y solo se pierde el editor.

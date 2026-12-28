@@ -55,7 +55,7 @@ def dibujar_capas(N, f, cal, capas, d):
         if not p.exists(): faltan[p] = c
     if faltan:
         with tempfile.TemporaryDirectory(prefix='umbra-') as t:
-            pedido = Path(t) / 'pedido.json'; pedido.write_text(json.dumps({'raiz': N.config()['raiz'], 'web': str(web), 'imagenes': str(im), 'formato': f, 'escala': 1 if cal == 'alta' else .5, 'capas': [*faltan.values()], 'salida': t}, ensure_ascii=False), encoding='utf8')
+            pedido = Path(t) / 'pedido.json'; pedido.write_text(json.dumps({'raiz': N.config()['raiz'], 'web': str(web), 'imagenes': str(im), 'formato': f, 'escala': N.tam_de(f, cal)[0] / N.TAM[f][0], 'capas': [*faltan.values()], 'salida': t}, ensure_ascii=False), encoding='utf8')
             q = subprocess.run(['node', str(web / 'capas.mjs'), str(pedido)], stderr=subprocess.PIPE, text=True, encoding='utf8', errors='replace')
             if q.returncode: N.fallo(q.stderr.strip().removeprefix('ERROR: ')[-1500:] or 'no se pudieron dibujar los subtítulos')
             for i, p in enumerate(faltan): shutil.move(Path(t) / f'{i:05d}.png', p)
@@ -65,20 +65,24 @@ def dibujar_capas(N, f, cal, capas, d):
 def rotular(N, f, n, ks, pngs, cual):
     """Pone las capas encima de las piezas seguidas ks, solo en la zona que ocupan. Deja rotuladas/00000.mp4…"""
     from PIL import Image
-    d = carpeta(N, f); p = N.FPS * PASO; a, z = ks[0] * p, min(n, (ks[-1] + 1) * p); sale = d / 'rotuladas'; sale.mkdir(exist_ok=True)
-    ims = {k: Image.open(pngs[k]).convert('RGBA') for k in {*cual[a:z]} if pngs[k]}; cajas = [c for c in (im.getchannel('A').getbbox() for im in ims.values()) if c] or [(0, 0, 2, 2)]
-    x0, y0 = (min(c[i] for c in cajas) // 2 * 2 for i in (0, 1)); x1, y1 = (-(-max(c[i] for c in cajas) // 2) * 2 for i in (2, 3))
-    capas = {k: im.crop((x0, y0, x1, y1)).tobytes() for k, im in ims.items()}; nada = bytes((x1 - x0) * (y1 - y0) * 4); trozo = d / 'trozo.mp4'; unir(N, d, 'piezas', ks, trozo)
+    d = carpeta(N, f); p = N.FPS * PASO; a, z = ks[0] * p, min(n, (ks[-1] + 1) * p); sale = d / 'rotuladas'; sale.mkdir(exist_ok=True); trozo = d / 'trozo.mp4'; unir(N, d, 'piezas', ks, trozo)
     cortes = ['-segment_frames', ','.join(str(i) for i in range(p, z - a, p))] if len(ks) > 1 else ['-segment_time', '99999']
-    r = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-i', str(trozo), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{x1 - x0}x{y1 - y0}', '-r', str(N.FPS), '-i', '-', '-filter_complex',
-                          f'[1:v]scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuva420p[s];[0:v][s]overlay={x0}:{y0}:format=yuv420,format=yuv420p[v]', '-map', '[v]', *X264,
-                          '-g', str(p), '-keyint_min', str(p), '-sc_threshold', '0', '-f', 'segment', '-reset_timestamps', '1', '-segment_start_number', str(ks[0]), *cortes, str(sale / '%05d.mp4')], stdin=subprocess.PIPE)
+    tapar(N, ['-i', trozo], cual[a:z], pngs, [*X264, '-g', p, '-keyint_min', p, '-sc_threshold', 0, '-f', 'segment', '-reset_timestamps', 1, '-segment_start_number', ks[0], *cortes, sale / '%05d.mp4']); trozo.unlink()
+
+
+def tapar(N, entrada, cual, pngs, salida, antes=''):
+    """Pone encima del vídeo de «entrada», en el fotograma i, la capa pngs[cual[i]]. Solo viaja la zona que ocupan."""
+    from PIL import Image
+    ims = {k: Image.open(pngs[k]).convert('RGBA') for k in {*cual} if pngs[k]}; cajas = [c for c in (im.getchannel('A').getbbox() for im in ims.values()) if c] or [(0, 0, 2, 2)]
+    x0, y0 = (min(c[i] for c in cajas) // 2 * 2 for i in (0, 1)); x1, y1 = (-(-max(c[i] for c in cajas) // 2) * 2 for i in (2, 3))
+    capas = {k: im.crop((x0, y0, x1, y1)).tobytes() for k, im in ims.items()}; nada = bytes((x1 - x0) * (y1 - y0) * 4)
+    r = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', *map(str, entrada), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', f'{x1 - x0}x{y1 - y0}', '-r', str(N.FPS), '-i', '-', '-filter_complex',
+                          f'[1:v]scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuva420p[s];[0:v]{antes}null[f];[f][s]overlay={x0}:{y0}:format=yuv420,format=yuv420p[v]', '-map', '[v]', *map(str, salida)], stdin=subprocess.PIPE)
     try:
-        for i in range(a, z): r.stdin.write(capas.get(cual[i], nada))
+        for k in cual: r.stdin.write(capas.get(k, nada))
         r.stdin.close()
     except OSError: pass          # ffmpeg se cerró: lo dice su código de salida
-    if r.wait(): N.fallo('ffmpeg no pudo poner los subtítulos')
-    trozo.unlink()
+    if r.wait(): N.fallo('ffmpeg no pudo poner las capas')
 
 
 def cortar(N, f, M, de, destino):
@@ -142,7 +146,7 @@ def montar(N, f, n, salida, ks=(), solo_sonido=False):
     nuevo = d / 'prueba.mp4'; N.ff('-i', imagen, '-i', d / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', M.duracion, '-movflags', '+faststart', nuevo)
     os.replace(nuevo, N.TRABAJO / salida); imagen.unlink()
     N.guardar(f'out/edicion/{f}/base.json', {'formato': f, 'fps': N.FPS, 'n': n, 'duracion': n / N.FPS, 'tam': N.tam_de(f, CAL), 'paso': PASO, 'separables': sep, 'con_subtitulos': M.con_subtitulos(),
-                                             'huella': huella_voz(M.T), 'rev': M.rev, **base, 'lineas': M.T['lineas'], 'subtitulos': M.T['subtitulos']})
+                                             'huella': huella_voz(M.T), 'rev': M.rev, **base, **getattr(kit, 'BASE', {}), 'lineas': M.T['lineas'], 'subtitulos': M.T['subtitulos']})
 
 
 def entera(N, f, n, salida):
@@ -196,7 +200,7 @@ def fuera(N, f, n, hechas, limite=11):
     """Piezas que no se pidieron y que con el código nuevo saldrían distintas. Mira el fotograma central de cada una."""
     import numpy as np
     from PIL import Image
-    kit, esc = N.cargar_escenas(); d = carpeta(N, f); p = N.FPS * PASO; ks = [k for k in range(total(N, n)) if k not in hechas]; tope = 24 if hasattr(kit, 'rodar') else 240
+    kit, esc = N.cargar_escenas(); d = carpeta(N, f); p = N.FPS * PASO; ks = [k for k in range(total(N, n)) if k not in hechas]; tope = getattr(kit, 'TOPE', 24 if hasattr(kit, 'rodar') else 240)
     if len(ks) > tope: ks = [ks[round(i * (len(ks) - 1) / (tope - 1))] for i in range(tope)]
     if not ks: return []
     medio = {k: (k * p + min(n, (k + 1) * p)) // 2 for k in ks}; tam = N.tam_de(f, CAL)

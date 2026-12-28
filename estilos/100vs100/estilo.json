@@ -46,7 +46,8 @@
         {
           "comando": "npm run prueba-short",
           "si": "vertical"
-        }
+        },
+        "node {estilo}/../_comun/editor/editor.mjs incorporar {estilo}"
       ],
       "recurso": "gpu",
       "entregables": [
@@ -68,11 +69,11 @@
       "pausa": false,
       "local": [
         {
-          "comando": "npm run master",
+          "comando": "node {estilo}/../_comun/editor/editor.mjs final {estilo} horizontal \"npm run master\"",
           "si": "horizontal"
         },
         {
-          "comando": "npm run short",
+          "comando": "node {estilo}/../_comun/editor/editor.mjs final {estilo} vertical \"npm run short\"",
           "si": "vertical"
         },
         "npm run entrega",
@@ -80,10 +81,11 @@
           "comando": "npm run tempos",
           "si": "doblaje"
         },
-        "node {estilo}/scripts/limpiar_out.mjs"
+        "node {estilo}/scripts/limpiar_out.mjs",
+        "npm run verificar"
       ],
       "recurso": "gpu",
-      "verificar": "npm run verificar",
+      "verificar": "node {estilo}/../_comun/editor/editor.mjs entregar {estilo}",
       "entregables": [
         "out/Entrega_Final.zip",
         {
@@ -126,5 +128,43 @@
       "vertical"
     ],
     "bloquear_tras": "prueba"
+  },
+  "editor": {
+    "prueba": {
+      "horizontal": "out/prueba_baja.mp4",
+      "vertical": "out/short_baja.mp4"
+    },
+    "render": {
+      "horizontal": "out/video_master.mp4",
+      "vertical": "out/short_01.mp4"
+    },
+    "final": {
+      "horizontal": "renders/video_master.mp4",
+      "vertical": "renders/short_01.mp4"
+    },
+    "lineas": {
+      "horizontal": {
+        "tiempos": "public/audio/timeline.json",
+        "guion": "public/audio/guion.json"
+      },
+      "vertical": {
+        "tiempos": "public/audio/timeline_short.json",
+        "guion": "public/audio/guion_short.json"
+      }
+    },
+    "remotion": {
+      "horizontal": {
+        "composicion": "VideoCompleto"
+      },
+      "vertical": {
+        "composicion": "Short"
+      }
+    },
+    "codigo": [
+      "src"
+    ],
+    "material": [
+      "public"
+    ]
   }
 }

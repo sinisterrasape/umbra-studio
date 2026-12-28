@@ -88,7 +88,7 @@ export function Pistas(p: {
       estirar: (d: number, lado: 'ini' | 'fin') => { const f = z ?? dur; if (lado === 'ini') h.musica!(n, cuadra(entre(a + d, 0, f - 0.5)), z); else { const x = cuadra(entre(f + d, a + 0.5, dur)); h.musica!(n, a, x > dur - 0.05 ? null : x); } },
     }) }));
     const efectos = ef.flatMap((x) => varios({ inicio: x.t, fin: x.t + 0.02 }, (s) => ({ clave: x.id, que: { que: 'efecto', id: x.id }, a: s.a, b: s.a, texto: nombreSonido(x.sonido, p.sonidos), clase: `efecto ${x.suyo ? 'suyo' : ''} ${x.vol ? '' : 'mudo'}`, mover: h.efecto && ((d) => h.efecto!(x.id, cuadra(entre(x.t + d, 0, b.duracion - 0.1)))) })));
-    return [['Encima', 'encima', encima], ['Subtítulos', 'subs', sub], ['Voz', 'voz', voz], ['Música', 'musica', musica], ['Efectos', 'efectos', efectos]] as [string, string, Bloque[]][];
+    return ([['Encima', 'encima', encima], ['Subtítulos', 'subs', sub], [b.externo ? 'Sonido' : 'Voz', 'voz', voz], ['Música', 'musica', musica], ['Efectos', 'efectos', efectos]] as [string, string, Bloque[]][]).filter(([, x]) => !b.externo || (x !== 'subs' && (x !== 'voz' || b.lineas.length)));
   }, [m, b, p.hacer, p.sonidos, onda, px]);
 
   /** Arrastre común: pasa el desplazamiento en segundos desde donde se pulsó. */
@@ -143,7 +143,7 @@ export function Pistas(p: {
           <div className="ed-regla" onPointerDown={llevar}>{marcas.map((t) => <b key={t} style={{ left: t * px }}>{hora(t, cada < 1)}</b>)}</div>
           <div className="ed-fila" style={{ height: 60 }}>{clips.map((c, n) => { const x = clip(c, n, o); o += c[1] - c[0]; return x; })}
             {p.notas.filter((n) => n.formato === b.formato).flatMap((n) => salida(clips, n.desde, n.hasta).map((s, k) => <em key={`${n.id}${k}`} className={`ed-nota-marca e-${n.estado}`} style={{ left: s.a * px, width: (s.b - s.a) * px }} title={n.texto} />))}</div>
-          {pistas.map(([n, clase, v], i) => <div key={n} className={`ed-fila p-${clase}`} style={{ height: altos[i] }}>{v.map(bloque)}{!v.length && <small>{{ encima: 'Textos, flechas e imágenes que añadas', subs: 'Este vídeo no lleva subtítulos', voz: 'Este vídeo no lleva voz', musica: 'Sin música', efectos: 'Sin efectos' }[clase]}</small>}</div>)}
+          {pistas.map(([n, clase, v], i) => <div key={n} className={`ed-fila p-${clase}`} style={{ height: altos[i] }}>{v.map(bloque)}{!v.length && <small>{{ encima: 'Textos, flechas e imágenes que añadas', subs: 'Este vídeo no lleva subtítulos', voz: 'Este vídeo no lleva voz', musica: b.externo ? 'Música que añadas' : 'Sin música', efectos: b.externo ? 'Efectos que añadas' : 'Sin efectos' }[clase]}</small>}</div>)}
           {p.rango && p.hacer.rango && salida(clips, ...p.rango).slice(0, 1).map((s) => (
             <div key="r" className="ed-rango" style={{ left: s.a * px, width: (s.b - s.a) * px }}>
               {(['ini', 'fin'] as const).map((l) => <i key={l} className={l} title="Cambiar el trozo" onPointerDown={(e) => { e.stopPropagation(); const [a, z] = p.rango!; tirar(e, (d) => (l === 'ini' ? p.hacer.rango!(cuadra(entre(a + d, 0, z - 0.2)), z) : p.hacer.rango!(a, cuadra(entre(z + d, a + 0.2, b.duracion))))); }} />)}

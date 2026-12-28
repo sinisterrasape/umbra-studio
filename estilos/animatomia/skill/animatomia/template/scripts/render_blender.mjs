@@ -63,11 +63,14 @@ for (const id of lista) {
   if (!beat) { console.error(`El beat ${id} no está en escena.json (tramos)`); process.exit(1); }
   const firma = createHash("sha1").update(JSON.stringify(beat) + res + muestras).digest("hex").slice(0, 12);
   const meta = join(RAIZ, "public", "blender", `${id}.json`);
-  const hecho = existsSync(meta) && JSON.parse(readFileSync(meta, "utf8")).firma === firma && existsSync(join(RAIZ, "public", "blender", `${id}.mp4`));
+  const plano = createHash("sha1").update(JSON.stringify(beat)).digest("hex").slice(0, 12), ya = existsSync(meta) ? JSON.parse(readFileSync(meta, "utf8")) : {};
+  // Un plano igual y con más calidad (el del vídeo final) también vale para la prueba.
+  const mejor = ya.plano === plano && Number(ya.res?.split("x")[0]) >= Number(res.split("x")[0]) && Number(ya.muestras) >= Number(muestras);
+  const hecho = (ya.firma === firma || mejor) && existsSync(join(RAIZ, "public", "blender", `${id}.mp4`));
   if (hecho && !tiene("forzar")) { console.log(`[blender] ${id}: sin cambios, se reutiliza`); continue; }
   const t = Date.now();
   run(blender, ["-b", "--factory-startup", "--python", "blender/planos/video.py", "--", "--beat", id, "--res", res, "--muestras", muestras, "--escena", archivoEscena]);
-  writeFileSync(meta, JSON.stringify({ firma, res, muestras, segundos: Math.round((Date.now() - t) / 1000) }));
+  writeFileSync(meta, JSON.stringify({ firma, plano, res, muestras, segundos: Math.round((Date.now() - t) / 1000) }));
   console.log(`[blender] ${id}: ${Math.round((Date.now() - t) / 1000)} s`);
 }
 console.log(`[blender] listo en ${Math.round((Date.now() - t0) / 60000)} min`);

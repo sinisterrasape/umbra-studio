@@ -3,7 +3,7 @@
 Equivale a la sesión S3 de `PROTOCOLO.md` (léelo por rangos con `grep -n`), sin pausas. Lee `ESTADO.md` y
 aplica las notas pendientes.
 
-1. Espacio: borra `out/prueba_baja.mp4`, `out/short_baja.mp4` y `out/check/`. Hacen falta 5 GB libres.
+1. Espacio: borra `out/check/` (no toques `out/edicion/` ni las pruebas: son del editor). Hacen falta 5 GB libres.
 2. Antes del máster: `python scripts/revisar_numeros.py`, relee la narración completa (un `python -c` que
    imprima solo los textos de `public/audio/guion.json`) y `npm run hud -- <frames>` con los beats donde el
    narrador dice cifras: los números del HUD tienen que coincidir.

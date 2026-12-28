@@ -18,6 +18,8 @@ export interface Linea { texto: string; inicio: number; fin: number }
 export interface Base {
   formato: Formato; fps: number; n: number; duracion: number; tam: [number, number]; paso: number; separables: boolean; con_subtitulos: boolean; huella: string; narrado: boolean;
   musica: Pieza[]; efectos: [number, string, number][]; lineas: Linea[]; subtitulos: Subtitulo[];
+  /** El vídeo llega ya montado: su voz y su música son un solo sonido. «cortes» e «ia» en false: este estilo no los admite. */
+  externo?: boolean; cortes?: false; ia?: false;
 }
 export interface Zona { x: number; y: number; w: number; h: number }
 export interface Nota { id: string; formato: Formato; desde: number; hasta: number; texto: string; zona?: Zona; imagen?: string; estado: 'pendiente' | 'enviada' | 'hecha'; deshace?: string }

@@ -77,6 +77,8 @@ export interface Estilo {
   narrador?: boolean;
   /** Opciones propias del estilo que el usuario elige en cada vídeo (van a umbra_opciones.json → estilo). */
   opciones?: CampoOpcion[];
+  /** Estilos que entregan el vídeo ya montado: cómo editarlo por encima (estilos/_comun/editor/externo.py). */
+  editor?: { prueba: Partial<Record<'horizontal' | 'vertical', string>>; /** Carpetas con el código que la IA cambia al pedir retoques. */ codigo?: string[]; remotion?: unknown };
   /** Rutas absolutas resueltas por el cargador. */
   dir: string;
   errores: string[];
