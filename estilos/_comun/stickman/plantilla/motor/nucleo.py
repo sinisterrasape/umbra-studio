@@ -252,7 +252,7 @@ def tam_de(f, calidad): w, h = TAM[f]; return (w, h) if calidad == 'alta' else (
 def tramo(a):
     f, calidad, ini, fin, destino = a; tam = tam_de(f, calidad); kit, esc = cargar_escenas()
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{tam[0]}x{tam[1]}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-threads', '2',
-                          '-crf', '16' if calidad == 'alta' else '22', '-preset', 'medium' if calidad == 'alta' else 'veryfast', '-pix_fmt', 'yuv420p', destino], stdin=subprocess.PIPE)
+                          '-crf', '16' if calidad == 'alta' else '22', '-preset', 'medium' if calidad == 'alta' else 'veryfast', *(['-bf', '0'] if calidad == 'baja' else []), '-pix_fmt', 'yuv420p', destino], stdin=subprocess.PIPE)
     n = ini
     try:
         for n in range(ini, fin): p.stdin.write(fotograma(kit, esc, n / FPS, f, tam).tobytes())
@@ -317,8 +317,8 @@ def pista_efectos(ef, cat, dur, destino):
     return destino
 
 
-def mezclar(f, pista_voz, destino, dur):
-    """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py."""
+def mezclar(f, pista_voz, destino, dur, solo=None):
+    """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py. «solo»: una pista suelta para el editor; False si no hay."""
     g, op, cat = guion(), opciones(), catalogo(); _, esc = cargar_escenas(); ent = []; fil = []; suma = []
     def entrada(*a): ent.extend(map(str, a)); return sum(1 for x in ent if x == '-i') - 1
     if pista_voz:
@@ -342,25 +342,52 @@ def mezclar(f, pista_voz, destino, dur):
         b = min(b, dur); n = entrada('-stream_loop', -1, '-i', recurso(cat, i)); fil.append(f'[{n}:a]atrim=0:{b - a:.3f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-9,aresample=48000,afade=t=in:d=0.2,afade=t=out:st={max(0, b - a - .25):.3f}:d=0.25,adelay={round(a * 1000)}:all=1[b{k}]'); suma.append(f'[b{k}]')
     ef = efectos_de(esc, f); wav = destino.with_name(destino.stem + '_efectos.wav')
     if ef: n = entrada('-i', pista_efectos(ef, cat, dur, wav)); suma.append(f'[{n}:a]')
+    if solo:
+        es = lambda x: 'voz' if x == '[v]' else 'musica' if x == '[m]' else 'efectos'; otras = [x for x in suma if es(x) != solo]; suma = [x for x in suma if es(x) == solo]
+        if not suma: wav.unlink(missing_ok=True); return False
+        fil += [f'{x}anullsink' for x in otras]
     if not suma: entrada('-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo'); fil.append('[0:a]anull[z]'); suma.append('[z]')
     fil.append(f"{''.join(suma)}amix=inputs={len(suma)}:normalize=0:duration=longest,apad=whole_dur={dur},atrim=0:{dur},alimiter=limit=0.89:level=0[a]")
     destino.parent.mkdir(parents=True, exist_ok=True)
-    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino); wav.unlink(missing_ok=True)
+    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino); wav.unlink(missing_ok=True); return True
 
 
 def nombre_video(f, calidad): return f"out/{'video' if f == 'horizontal' else 'short'}{'_baja' if calidad == 'baja' else ''}.mp4"
 
 
-def render(o): hacer_video(o.formato, o.calidad, nombre_video(o.formato, o.calidad))
+def render(o):
+    if o.calidad == 'alta': return hacer_video(o.formato, 'alta', nombre_video(o.formato, 'alta'))
+    prueba(o.formato)
 
 
-def por_tramos(f, cal, n, tmp):
-    hilos = max(1, min(8, (os.cpu_count() or 2) // 3)); paso = max(FPS * 2, math.ceil(n / (hilos * 2)))
-    tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4')) for a in range(0, n, paso)]; hechos = 0
+def retocar(o): prueba(o.formato, (o.desde, o.hasta))
+
+
+def prueba(f, rango=None):
+    """La prueba en baja, por piezas (edicion.py): entera o solo un rango de segundos."""
+    import edicion
+    from tiempos import cargar
+    kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); salida = nombre_video(f, 'baja'); yo = sys.modules[__name__]
+    if rango: edicion.rango(yo, f, *rango, dur, n, salida)
+    else: edicion.entera(yo, f, dur, n, salida)
+    if hasattr(kit, 'rodar'): kit.recoger(f, tam_de(f, 'baja'))
+    print(salida, f'{dur:.1f} s')
+
+
+def hilos(): return max(1, min(8, (os.cpu_count() or 2) // 3))
+
+
+def por_tramos(tareas):
+    """Dibuja a la vez varios trozos: [(formato, calidad, primero, último + 1, archivo)]."""
+    f, cal = tareas[0][:2]; n = sum(t[3] - t[2] for t in tareas); hechos = 0
     try:
-        with ProcessPoolExecutor(hilos) as ex:
+        with ProcessPoolExecutor(min(len(tareas), hilos())) as ex:
             for r in ex.map(tramo, tareas): hechos += r; print(f'{f} {cal}: {hechos}/{n} fotogramas', flush=True)
     except RuntimeError as x: fallo(x)
+
+
+def en_trozos(f, cal, n, tmp):
+    paso = max(FPS * 2, math.ceil(n / (hilos() * 2))); tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4')) for a in range(0, n, paso)]; por_tramos(tareas)
     lista = tmp / 'lista.txt'; lista.write_text(''.join(f"file '{Path(t[4]).name}'\n" for t in tareas), encoding='utf8')
     ff('-f', 'concat', '-safe', 0, '-i', lista, '-c', 'copy', tmp / 'imagen.mp4')
 
@@ -368,14 +395,14 @@ def por_tramos(f, cal, n, tmp):
 def hacer_video(f, cal, salida):
     from tiempos import cargar
     kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); tam = tam_de(f, cal)
-    if hasattr(kit, 'rodar'): kit.rodar(f, tam, range(n), muestras=12 if cal == 'baja' else 20)
+    if hasattr(kit, 'rodar'): kit.rodar(f, tam, range(n), muestras=20)
     tmp = TRABAJO / f'out/tmp_{f}_{cal}'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
     if hasattr(kit, 'filmar'): kit.filmar(f, cal, n, tmp / 'imagen.mp4')
-    else: por_tramos(f, cal, n, tmp)
+    else: en_trozos(f, cal, n, tmp)
     pista = TRABAJO / f'voz/voz_{f}.wav'; mezclar(f, pista if narrado() else None, tmp / 'sonido.m4a', dur)
     (TRABAJO / salida).parent.mkdir(parents=True, exist_ok=True)
     ff('-i', tmp / 'imagen.mp4', '-i', tmp / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', dur, '-movflags', '+faststart', TRABAJO / salida)
-    if hasattr(kit, 'rodar') and (cal == 'baja' or narrado()): kit.recoger(f, tam)     # sin narrador, los otros idiomas reutilizan la imagen
+    if hasattr(kit, 'rodar') and narrado(): kit.recoger(f, tam)     # sin narrador, los otros idiomas reutilizan la imagen
     shutil.rmtree(tmp); print(salida, f'{dur:.1f} s')
 
 
@@ -501,6 +528,7 @@ def main():
     s.add_parser('preparar').add_argument('--estilo', required=True); s.add_parser('voz')
     h = s.add_parser('hoja'); h.add_argument('--formato', choices=FORMATOS); h.add_argument('--t')
     r = s.add_parser('render'); r.add_argument('--formato', choices=FORMATOS, required=True); r.add_argument('--calidad', choices=('baja', 'alta'), default='baja')
+    q = s.add_parser('retocar'); q.add_argument('--formato', choices=FORMATOS, required=True); q.add_argument('--desde', type=float, required=True); q.add_argument('--hasta', type=float, required=True)
     m = s.add_parser('imagen'); m.add_argument('--id', required=True); m.add_argument('--archivo', required=True)
     w = s.add_parser('material'); w.add_argument('--buscar'); w.add_argument('--tipo', choices=('foto', 'clip'), default='foto'); w.add_argument('--nombre'); w.add_argument('--archivo'); w.add_argument('--desde', type=float, default=0); w.add_argument('--dura', type=float, default=6)
     for x in ('doblar', 'empaquetar', 'verificar', 'lista', 'muestrario'): s.add_parser(x)

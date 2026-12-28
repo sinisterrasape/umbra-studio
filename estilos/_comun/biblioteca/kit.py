@@ -30,6 +30,16 @@ def filmar(f, calidad, n, destino):
     shutil.rmtree(d)
 
 
+def piezas(f, calidad, lista):
+    """Trozos sueltos y sin subtítulos, para el editor: [(primer fotograma, último + 1, archivo)]."""
+    with tempfile.TemporaryDirectory(prefix='umbra-') as d: _node('piezas', f, calidad, Path(d) / 'p', piezas=lista, n=sum(z - a for a, z, _ in lista))
+
+
+def rotulos(f, calidad, subs, destino):
+    """Cada subtítulo en su PNG transparente (00000.png…), como se ve en el vídeo."""
+    _node('rotulos', f, calidad, destino / 'p', rotulos=subs)
+
+
 def _pagina(modo, f, **mas):
     from PIL import Image
     with tempfile.TemporaryDirectory(prefix='umbra-') as d:

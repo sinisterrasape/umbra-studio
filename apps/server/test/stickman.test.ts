@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { probarRetoque } from './retoque.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const raiz = path.resolve(dir, '../../..');
@@ -77,6 +78,7 @@ ok('guion para aprobar con tiempos reales', /Se dice[\s\S]*¿Mañana empiezo\?/.
 await post(`/api/proyectos/${p.id}/aprobar`);
 d = await enP((d) => fase(d, 'prueba').estado === 'esperando');
 ok('prueba en baja: vídeo y Short', fase(d, 'prueba').entregables.length === 2 && fase(d, 'prueba').entregables.every((e: any) => e.existe));
+probarRetoque(ok, trabajo, false);
 await post(`/api/proyectos/${p.id}/aprobar`);
 d = await enP((d) => d.proyecto.estado === 'terminado');
 ok('entrega verificada: ZIP, vídeo y Short finales', fase(d, 'entrega').entregables.every((e: any) => e.existe));
@@ -139,6 +141,7 @@ if (toca('3d')) {
   await post(`${url}/aprobar`);
   d = await esperar((d) => fase(d, 'prueba').estado === 'esperando', 400000, q.id);
   ok('prueba 3D en baja: vídeo y Short', fase(d, 'prueba').entregables.length === 2 && fase(d, 'prueba').entregables.every((e: any) => e.existe));
+  probarRetoque(ok, tq, false);
   const m = JSON.parse(fs.readFileSync(path.join(tq, 'revision/montaje_horizontal.json'), 'utf8'));
   ok('montaje con rebobinado, latigazo y efectos', m.cortes.some((c: any) => c[1] === 'rebobina') && m.cortes.some((c: any) => c[1] === 'latigo') && m.efectos.length > 2);
   ok('sonidos automáticos: pasos y ambiente del lugar', m.foley.some((x: any) => x[1] === 'paso') && m.ambiente.length > 0);

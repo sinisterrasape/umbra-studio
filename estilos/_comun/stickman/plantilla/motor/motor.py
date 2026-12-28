@@ -7,6 +7,7 @@
   muestrario               revision/imagenes.png con todas las imágenes, su nombre y su pose
   hoja --formato horizontal|vertical [--t 1,2.5,8]   hoja de fotogramas en revision/ para mirar escenas.py
   render --calidad baja|alta --formato F             vídeo completo con sonido en out/
+  retocar --formato F --desde S --hasta S            rehace solo esos segundos de la prueba en baja
   doblar                   doblajes de los idiomas adicionales
   empaquetar               out/Entrega_Final.zip
   verificar                comprueba lo entregado

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { probarRetoque } from './retoque.js';
 
 const dir = path.dirname(fileURLToPath(import.meta.url));
 const raiz = path.resolve(dir, '../../..');
@@ -62,6 +63,7 @@ ok('las recomendaciones llegan a Claude y a umbra_opciones.json', fs.readFileSyn
 await post(`/api/proyectos/${p.id}/aprobar`);
 d = await esperar((d) => fase(d, 'prueba').estado === 'esperando');
 ok(`prueba en baja: vídeo y Short (${lapso()})`, fase(d, 'prueba').entregables.length === 2 && fase(d, 'prueba').entregables.every((e: any) => e.existe));
+probarRetoque(ok, trabajo, true);
 await post(`/api/proyectos/${p.id}/aprobar`);
 d = await esperar((d) => d.proyecto.estado === 'terminado');
 ok(`entrega verificada: ZIP, vídeo y Short finales (${lapso()})`, fase(d, 'entrega').entregables.every((e: any) => e.existe));

@@ -84,8 +84,9 @@ export function medir(g, s, size, font = 'Inter, "Segoe UI", sans-serif', peso =
 
 // ---------- subtítulos ----------
 let puesto = null;
-export function subtitular(t) {
-  const s = D.subtitulos.find((x) => x.inicio <= t && t < x.fin) ?? null; if (s === puesto) return; puesto = s;
+export function subtitular(t) { verSubtitulo(D.subtitulos.find((x) => x.inicio <= t && t < x.fin) ?? null); }
+export function verSubtitulo(s) {
+  if (s === puesto) return; puesto = s;
   const c = document.getElementById('subtitulo'); c.hidden = !s; if (!s) return;
   const claves = (s.destacar ?? []).map(limpia), p = c.firstElementChild; p.replaceChildren();
   s.texto.split(/(\s+)/).forEach((w) => { const e = document.createElement(claves.includes(limpia(w)) && w.trim() ? 'b' : 'span'); e.textContent = w; p.append(e); });

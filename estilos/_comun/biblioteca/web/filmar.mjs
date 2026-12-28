@@ -1,5 +1,5 @@
 // Abre escenas.js en Chrome o Edge y saca fotogramas. Lo llama kit.py:  node filmar.mjs pedido.json
-// pedido: { trabajo, raiz, modo: 'video'|'hoja'|'datos', calidad, fps, datos, ts, n, salida }
+// pedido: { trabajo, raiz, modo: 'video'|'piezas'|'rotulos'|'hoja'|'datos', calidad, fps, datos, ts, n, piezas, rotulos, salida }
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -30,6 +30,7 @@ if (typeof escenas.dibujar !== 'function') throw new Error('escenas.js debe expo
 const de = (x) => (typeof x === 'function' ? x(base.FORMATO) : Array.isArray(x) ? x : x?.[base.FORMATO]) ?? null;
 window.montaje = { efectos: de(escenas.EFECTOS) ?? [], musica: de(escenas.MUSICA), ambiente: de(escenas.AMBIENTE) ?? [] };
 const pinta = (t) => { base.TEXTOS.length = 0; estilo.empezar?.(t); escenas.dibujar(t, base.FORMATO); estilo.acabar?.(t); base.subtitular(t); };
+window.verSubtitulo = base.verSubtitulo;
 // Una foto o un fotograma de clip que aún no está en memoria se carga y el cuadro se dibuja otra vez.
 window.pintar = async (t) => { for (let i = 0; i < 6; i++) { pinta(t); if (!(await base.cargarPendientes())) return; } throw new Error('no se pueden cargar las fotos o clips de material/'); };
 window.revisar = () => { const { SUB, W, H } = base, conSub = !document.getElementById('subtitulo').hidden, r = [];
@@ -46,7 +47,7 @@ const srv = http.createServer((q, r) => {
   const u = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   const dar = (c, tipo) => { r.writeHead(200, { 'content-type': tipo, 'cache-control': 'no-store' }); r.end(c); };
   if (u === '/') return dar(html, 'text/html; charset=utf-8');
-  if (u === '/datos.json') return dar(JSON.stringify({ ...P.datos, calidad: P.calidad, fps: P.fps, material: material() }), MIME['.json']);
+  if (u === '/datos.json') return dar(JSON.stringify({ ...P.datos, ...(P.modo === 'piezas' && { subtitulos: [] }), calidad: P.calidad, fps: P.fps, material: material() }), MIME['.json']);
   const f = u === '/escenas.js' ? path.join(P.trabajo, 'escenas.js') : u.startsWith('/web/') ? dentro(web, u.slice(5)) : u.startsWith('/three/') ? dentro(tres, u.slice(7)) : u.startsWith('/material/') ? dentro(path.join(P.trabajo, 'material'), u.slice(10)) : u.startsWith('/recursos/') ? dentro(path.join(P.trabajo, 'recursos'), u.slice(10)) : null;
   if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
   dar(fs.readFileSync(f), MIME[path.extname(f)] ?? 'application/octet-stream');
@@ -80,23 +81,46 @@ async function foto(p, t) {
   return p.screenshot({ type: 'jpeg', quality: P.calidad === 'alta' ? 95 : 88 });
 }
 
+// Dibuja los fotogramas a…z-1 y los codifica en su propio archivo.
+let hechos = 0;
+async function rodar(p, a, z, f, extra = []) {
+  const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(P.fps), '-c:v', 'mjpeg', '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-threads', '3',
+    '-preset', esc === 1 ? 'medium' : 'veryfast', '-crf', esc === 1 ? '16' : '22', ...extra, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', f], { stdio: ['pipe', 'inherit', 'inherit'] });
+  procesos.add(ff); const fin = new Promise((r) => ff.on('close', r)); ff.stdin.on('error', () => {});
+  for (let i = a; i < z; i++) {
+    const im = await foto(p, i / P.fps);
+    if (ff.exitCode !== null) await fallo('ffmpeg se cerró a mitad del vídeo');
+    if (!ff.stdin.write(im)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), fin]);
+    if (++hechos % 60 === 0 || hechos === P.n) console.log(`${P.datos.formato} ${P.calidad}: ${hechos}/${P.n} fotogramas`);
+  }
+  ff.stdin.end(); if (await fin) await fallo('ffmpeg no pudo codificar un tramo'); procesos.delete(ff);
+}
+const hilos = Math.min(P.hilos ?? 4, Math.max(1, Math.floor(os.cpus().length / 3)));
+
 if (P.modo === 'video') {
-  const hilos = Math.min(P.hilos ?? 4, Math.max(1, Math.floor(os.cpus().length / 3))), por = Math.ceil(P.n / hilos), partes = []; let hechos = 0;
+  const por = Math.ceil(P.n / hilos), partes = [];
   await Promise.all(Array.from({ length: hilos }, async (_, k) => {
     const a = k * por, z = Math.min(P.n, a + por); if (a >= z) return;
     const f = `${P.salida}.${k}.mp4`; partes[k] = f; const { b, p } = await abrir();
-    const ff = spawn('ffmpeg', ['-y', '-v', 'error', '-f', 'image2pipe', '-framerate', String(P.fps), '-c:v', 'mjpeg', '-i', '-', '-vf', 'scale=in_range=pc:out_range=tv:out_color_matrix=bt709,format=yuv420p', '-c:v', 'libx264', '-threads', '3',
-      '-preset', esc === 1 ? 'medium' : 'veryfast', '-crf', esc === 1 ? '16' : '22', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', f], { stdio: ['pipe', 'inherit', 'inherit'] });
-    procesos.add(ff); const fin = new Promise((r) => ff.on('close', r)); ff.stdin.on('error', () => {});
-    for (let i = a; i < z; i++) {
-      const im = await foto(p, i / P.fps);
-      if (ff.exitCode !== null) await fallo('ffmpeg se cerró a mitad del vídeo');
-      if (!ff.stdin.write(im)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), fin]);
-      if (++hechos % 60 === 0 || hechos === P.n) console.log(`${P.datos.formato} ${P.calidad}: ${hechos}/${P.n} fotogramas`);
-    }
-    ff.stdin.end(); if (await fin) await fallo('ffmpeg no pudo codificar un tramo'); procesos.delete(ff); await b.close(); abiertos.delete(b);
+    await rodar(p, a, z, f); await b.close(); abiertos.delete(b);
   }));
   fs.writeFileSync(`${P.salida}.txt`, partes.filter(Boolean).map((f) => `file '${path.basename(f)}'`).join('\n'));
+} else if (P.modo === 'piezas') {
+  // Cada navegador coge la siguiente pieza libre. Sin fotogramas B, se unen después sin volver a codificar.
+  const cola = [...P.piezas];
+  await Promise.all(Array.from({ length: Math.min(hilos, cola.length) }, async () => {
+    const { b, p } = await abrir();
+    for (let x; (x = cola.shift());) await rodar(p, ...x, ['-bf', '0']);
+    await b.close(); abiertos.delete(b);
+  }));
+} else if (P.modo === 'rotulos') {
+  const { b, p } = await abrir();
+  await p.addStyleTag({ content: 'html,body{background:transparent!important}#escena{display:none!important}' });
+  for (const [i, s] of P.rotulos.entries()) {
+    await p.evaluate((s) => window.verSubtitulo(s), s);
+    await p.screenshot({ type: 'png', omitBackground: true, path: path.join(path.dirname(P.salida), `${String(i).padStart(5, '0')}.png`) });
+  }
+  await b.close();
 } else {
   const { b, p } = await abrir(), r = { montaje: await p.evaluate(() => window.montaje), avisos: [] };
   if (P.modo === 'hoja') for (const [i, t] of P.ts.entries()) {

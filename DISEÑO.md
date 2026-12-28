@@ -459,7 +459,7 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - **Freno:** consultas de dos en dos y una búsqueda a la vez. Si YouTube pide confirmar que no es un robot, se para y se avisa; nunca se intenta
   saltar. No se piden fichas de vídeos, que es lo que lo provoca. Las normas de YouTube no permiten la lectura automática: riesgo aceptado por el usuario.
 
-## Editor: retocar el vídeo de prueba (decisiones del usuario 2026-12-27; diseño pendiente de aprobar)
+## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; paso 1 hecho)
 
 Al terminar la prueba en baja calidad se abre un editor multipista, como CapCut, en el PC y en el celular. La persona edita directamente o señala algo y
 pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
@@ -482,7 +482,7 @@ pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
 
 | Cambio | IA | Imagen que se rehace |
 |---|---|---|
-| Texto, sitio, tamaño o color de un subtítulo | No | Ninguna |
+| Texto, sitio, tamaño o color de un subtítulo | No | Ninguna; en los 5 Stickman, sus segundos |
 | Volumen, quitar, mover o añadir un sonido | No | Ninguna |
 | Texto, flecha o imagen encima | No | Ninguna |
 | Cortar, quitar o reordenar | No | Ninguna |
@@ -491,7 +491,9 @@ pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
 
 **Motor**
 - La prueba saca la imagen sin subtítulos y las pistas de voz, música y efectos por separado (hoy los subtítulos van quemados y el sonido, mezclado).
-- `render --desde --hasta` fabrica solo un rango. La imagen se guarda en piezas cortas: se cambian las afectadas y se unen sin volver a codificar el resto.
+- `python motor/motor.py retocar --formato F --desde S --hasta S` (`motor/edicion.py`) fabrica solo un rango. La imagen se guarda en piezas de un segundo:
+  se cambian las afectadas y se unen sin volver a codificar el resto. El sonido y los subtítulos solo se rehacen si cambian. Todo queda en `out/edicion/<formato>/`,
+  con `base.json` para el editor. Si algo falla al dibujar, la prueba anterior sigue entera.
 - Los subtítulos y lo de encima se pintan con el mismo código en el editor y en la entrega, para que salgan iguales.
 - La primera entrega en alta calidad necesita el render completo de lo que quede en el montaje.
 
@@ -523,5 +525,12 @@ Los pasos 1 a 8 son para los 104 estilos del motor común.
 - Un subtítulo editado sale en la entrega como se ve en el editor.
 - El mismo cambio se puede pedir desde un celular real.
 
-**Por comprobar en el paso 1:** si dibujar dos veces el mismo segundo da la misma imagen en todos los estilos (si no, la comparación necesita margen), y en
-qué estilos el acabado (papel, grano) pasa por encima de los subtítulos, porque ahí separarlos cambia un poco su aspecto.
+**Comprobado en el paso 1 (2026-12-27)**
+- Vídeo real de 12,4 s (Acuarela): prueba entera, 19,4 s; rehacer 3 s, 5,5 s. De 13 piezas cambian 3 y las otras 10 quedan idénticas byte a byte.
+- El sonido sale igual que con el motor anterior. Ni fotogramas perdidos ni repetidos en las uniones.
+- **Dibujar dos veces el mismo segundo** da casi la misma imagen en los 99 estilos de la biblioteca (4 fotogramas de cada uno, en orden y al revés): 26 idénticos y
+  71 con diferencias que no se ven (43 dB o más). `un-bit` (33,8 dB) cambia puntos sueltos de la trama y `libro-desplegable` (35,2 dB) mueve el sol y el árbol
+  menos de un píxel. La comparación del paso 3 necesita ese margen.
+- **Subtítulos:** en los 99 son una capa por encima de todo y se separan sin cambiar su aspecto. En los 5 Stickman van dentro del acabado
+  (`separables: false`): cambiar uno rehace sus segundos, sin IA.
+- **Por hacer en el paso 2:** los proyectos creados antes llevan una copia del motor viejo; para editarlos hay que actualizarla y rehacer su prueba.
