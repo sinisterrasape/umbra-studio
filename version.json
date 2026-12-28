@@ -1,10 +1,10 @@
 {
-  "version": "1.7",
+  "version": "1.8",
   "fecha": "2026-12-28",
   "novedades": [
-    "Editor de vídeo, nuevo: cuando la prueba esté hecha, pulsa «✂ Editar el vídeo» en la página del vídeo.",
-    "Cambia subtítulos, música, efectos y volumen, añade textos, flechas e imágenes, y corta o reordena trozos. Se ve al momento y siempre puedes deshacer.",
-    "Señala algo en el vídeo y pide el cambio a la IA: solo se rehacen esos segundos, y puedes comparar el antes y el después.",
-    "También en el celular, con tu ordenador encendido. Los vídeos ya aprobados se pueden volver a abrir para editarlos."
+    "Horario fijo para cada canal: en Publisher → Canales, pulsa «Horario» y elige días y horas, para vídeos largos, Shorts o los dos.",
+    "Al publicar, «Siguiente hueco» ya viene elegido con su fecha. También puedes repartir varios vídeos en los huecos de una vez.",
+    "El calendario enseña los huecos libres: toca uno para elegir el vídeo. Si quitas un vídeo, su hueco queda libre y los demás no se mueven.",
+    "También en el celular, con tu ordenador encendido."
   ]
 }
