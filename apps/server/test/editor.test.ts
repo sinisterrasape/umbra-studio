@@ -1,4 +1,4 @@
-// Editor del vídeo de prueba, con el motor de verdad y la IA simulada: npx tsx test/editor.test.ts [estilo] [sonido | encima | ia | voz] [vertical]
+// Editor del vídeo de prueba, con el motor de verdad y la IA simulada: npx tsx test/editor.test.ts [estilo] [sonido | encima | ia | voz | doblaje] [vertical]
 // Por defecto, plano-tecnico y todo. También vale un Stickman. Los trozos se pueden pasar a la vez.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -12,7 +12,7 @@ const datosReales = process.env.PLATAFORMA_DATOS_REAL ?? path.join(raiz, 'datos'
 fs.mkdirSync(path.join(tmp, 'datos'));
 fs.symlinkSync(path.join(datosReales, 'skills'), path.join(tmp, 'datos/skills'), 'junction');
 const iaOrden = path.join(tmp, 'ia.json');
-Object.assign(process.env, { PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_ESTILOS: path.join(raiz, 'estilos'), PLATAFORMA_CLAUDE_FAKE: path.join(aqui, 'claude-editor.mjs'), FAKE_EDITOR: iaOrden });
+Object.assign(process.env, { PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_ESTILOS: path.join(raiz, 'estilos'), PLATAFORMA_CLAUDE_FAKE: path.join(aqui, 'claude-editor.mjs'), FAKE_EDITOR: iaOrden, FAKE_PROMPTS: '1' });
 const { crearApp } = await import('../src/api/app.js'), motor = await import('../src/proyectos/motor.js'), ed = await import('../src/proyectos/edicion.js');
 const app = crearApp(), parte = process.argv[3], toca = (p: string) => !parte || parte === p;
 const F = process.argv[4] === 'vertical' ? 'vertical' : 'horizontal', [AN, AL] = F === 'vertical' ? [1080, 1920] : [1920, 1080], VIDEO = F === 'vertical' ? 'short' : 'video';
@@ -23,7 +23,7 @@ const hasta = async (n: string, estados: string[]) => { for (let i = 0; i < 1200
 const quieto = async () => { for (let i = 0; i < 1200 && motor.trabajando(id); i++) await new Promise((r) => setTimeout(r, 100)); return ed.leer(id); };
 const huella = (f: string) => createHash('sha1').update(fs.readFileSync(f)).digest('hex');
 
-const id = motor.crearProyecto({ estilo: estiloId, titulo: 'Editor', origen: 'Una idea', opciones: { horizontal: F === 'horizontal', vertical: F === 'vertical', estilo: { duracion: 10, duracion_short: 10 } } as any }).id;
+const id = motor.crearProyecto({ estilo: estiloId, titulo: 'Editor', origen: 'Una idea', opciones: { horizontal: F === 'horizontal', vertical: F === 'vertical', estilo: { duracion: 10, duracion_short: 10 }, ...(parte === 'doblaje' && { extras: { en: { horizontal: F === 'horizontal', vertical: F === 'vertical', subtitulos: true, metadatos: true } } }) } as any }).id;
 const t = path.join(motor.proyecto(id)!.carpeta, 'trabajo'), out = path.join(t, `out/edicion/${F}`);
 ok('sin prueba no se puede editar', ed.situacion(id) === 'sin_prueba' && (await pedir('', 'PUT', { rev: 0, formato: F, montaje: {} })).s === 400);
 await hasta('guion', ['esperando', 'error']); motor.aprobar(id);
@@ -74,6 +74,11 @@ await guardar(conSubs); await montar();
 
 // ---------- entrega ----------
 const srt = () => execFileSync('python', ['-c', "import zipfile,sys;sys.stdout.reconfigure(encoding='utf8');z=zipfile.ZipFile(sys.argv[1]);print(z.read([n for n in z.namelist() if n.endswith('.srt')][0]).decode())", path.join(t, 'out/Entrega_Final.zip')], { encoding: 'utf8' });
+if (parte === 'doblaje') {
+  // Texto cambiado, frase sin subtítulo, otra más tarde y un corte.
+  const l = b.lineas, linea = (s: { inicio: number }) => l.findLastIndex((x) => x.inicio <= s.inicio + 0.01);
+  await guardar({ clips: [[0, b.duracion - 1.5]], subtitulos: subs.filter((s) => linea(s) !== 0).map((s) => (linea(s) === 2 ? { ...s, inicio: s.inicio + 0.3 } : s)) }); await montar();
+}
 motor.aprobar(id);
 const f1 = await hasta('entrega', ['hecha', 'error']);
 ok('la entrega sale con el subtítulo del editor', f1.estado === 'hecha' && srt().includes('Texto del editor'), f1.mensaje);
@@ -159,10 +164,25 @@ ok('decir otra cosa graba la voz y mueve el resto', !e.fallo && nb.lineas[0].tex
 ok('y conserva los otros cambios', JSON.stringify(e.formatos[0].montaje).includes('Texto del editor') && e.formatos[0].montaje.estiloSub?.escala === 1.3, e.formatos[0].montaje);
 }
 
+// ---------- doblajes ----------
+const ingles = () => execFileSync('python', ['-c', "import zipfile,sys;sys.stdout.reconfigure(encoding='utf8');z=zipfile.ZipFile(sys.argv[1]);print(z.read([n for n in z.namelist() if n.endswith('.srt')][1]).decode())", path.join(t, 'out/Entrega_Final.zip')], { encoding: 'utf8' });
+const tr = () => JSON.parse(fs.readFileSync(path.join(t, 'traducciones/en.json'), 'utf8'));
+if (parte === 'doblaje') {
+  const s1 = ingles(), oro = path.join(t, `out/doblajes/en_${VIDEO}.m4a`), antes1 = tr();
+  ok('el doblaje dura lo que el vídeo cortado', Math.abs(dura(oro) - (b.duracion - 1.5)) < 0.12, dura(oro));
+  ok('el .srt en inglés lleva el texto cambiado, sin la frase quitada', s1.includes('EN ') && s1.includes('Texto del editor') && !s1.includes(antes1[F][0]) && s1.includes(antes1[F][2]), s1);
+  await pedir('/decir', 'POST', { formato: F, linea: 0, texto: 'Ahora digo otra cosa.' }); await quieto();
+  const a1 = huella(oro); motor.aprobar(id); const fd = await hasta('entrega', ['hecha', 'error']), d2 = tr();
+  ok('al cambiar una frase se traduce solo esa', fd.estado === 'hecha' && fd.rondas === rondas + 1 && d2[F][0] === 'New words.' && JSON.stringify(d2[F].slice(1)) === JSON.stringify(antes1[F].slice(1)) && huella(oro) !== a1, [fd.mensaje, fd.rondas, d2[F]]);
+  const env = fs.readFileSync(path.join(t, 'prompts.log'), 'utf8').split('\n=====\n').at(-2)!;
+  ok('y a la IA se le pide solo eso', env.includes('Ahora digo otra cosa.') && (env.match(/^- en\.json/gm) ?? []).length === 1, env.slice(-900));
+  await pedir('/reabrir', 'POST', {});
+}
+const rondas2 = motor.fases(id).find((x) => x.nombre === 'entrega')!.rondas;
 motor.aprobar(id);
 const f2 = await hasta('entrega', ['hecha', 'error']);
 if (toca('encima') && parte) ok('la entrega y su .srt van cortados', Math.abs(dura(path.join(t, `out/${VIDEO}.mp4`)) - (b.duracion - 2)) < 0.12 && Number(/--> 00:00:(\d+)/.exec(srt().split('\n\n').filter((x) => x.includes('-->')).at(-1)!)![1]) <= b.duracion - 1.9, srt());
-ok('al aprobar otra vez se repite la entrega sin gastar IA', f2.estado === 'hecha' && f2.rondas === rondas, f2.mensaje);
+ok('al aprobar otra vez se repite la entrega sin gastar IA', f2.estado === 'hecha' && f2.rondas === rondas2, f2.mensaje);
 
 // ---------- proyecto de antes del editor ----------
 await pedir('/reabrir', 'POST', {});

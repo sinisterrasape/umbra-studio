@@ -8,6 +8,7 @@ import { ahora } from '../util.js';
 import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaIA, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
+import { porTraducir, sellarTraducciones, sinTraducir } from './traducciones.js';
 import { esClon } from '../voces/clones.js';
 import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
 import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
@@ -247,6 +248,8 @@ export function reabrirPrueba(id: string) {
   if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine o cancélalo');
   const lista = fases(id), i = lista.findIndex((f) => f.nombre === 'prueba');
   if (lista[i]?.estado !== 'hecha') throw new Error('La prueba no está aprobada');
+  const p = proyecto(id)!;
+  sellarTraducciones(rutas(p).trabajo, leerOpciones(p.opciones), true); // para saber después qué frases cambiaron
   for (const f of lista.slice(i + 1)) {
     db.prepare("UPDATE fases SET estado = 'pendiente', mensaje = NULL, etapa = ? WHERE proyecto_id = ? AND nombre = ?").run(f.estado === 'hecha' || f.etapa?.startsWith('local') ? 'local:0' : null, id, f.nombre);
   }
@@ -279,7 +282,7 @@ async function asegurarDependencias(p: Proyecto, fase: string): Promise<{ ok: bo
   return r.ok ? { ok: true } : { ok: false, mensaje: r.cancelado ? 'Cancelado.' : `Falló «${comando}» al reinstalar las librerías del proyecto (código ${r.codigo}).\n\n${r.resumen}\n\nPulsa «Reintentar».` };
 }
 
-async function ejecutarFase(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean }) {
+async function ejecutarFase(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean; nota?: string }) {
   const p = proyecto(id)!;
   const e = cargarEstilo(p.estilo);
   if (!e) throw new Error(`El estilo «${p.estilo}» ya no existe`);
@@ -302,6 +305,12 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   const desde = etapa.startsWith('local:') ? Number(etapa.slice(6)) || 0 : 0;
   if (etapa.startsWith('local')) etapa = 'local';
 
+  // Entrega de un vídeo editado: si cambió algún texto, primero se traduce solo eso.
+  if (nombre === 'entrega' && usaIA(cfg)) {
+    const nota = porTraducir(rutas(p).trabajo, elegidas);
+    if (nota) { opciones = { ...opciones, nota }; etapa = 'claude'; }
+  }
+
   if (etapa === 'claude') {
     ponerFase(id, nombre, { estado: 'en_curso', etapa: 'claude', mensaje: `${motorDe(p.motor).nombre} está trabajando…` });
     const r = await turnoConRelevo(p, e, nombre, cfg, f, opciones);
@@ -312,6 +321,11 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
         : r.sinSesion ? `${ia.nombre} no está conectado. Conéctalo aquí: en cuanto entres con tu cuenta, la fase continúa sola.`
         : r.texto;
       return ponerFase(id, nombre, { estado, mensaje });
+    }
+    if (nombre === 'entrega') {
+      const faltan = sinTraducir(rutas(p).trabajo, elegidas);
+      if (faltan.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'claude', mensaje: `${motorDe(p.motor).nombre} no ha traducido los subtítulos que cambiaste (${faltan.join('; ')}). Pulsa «Reintentar».` });
+      sellarTraducciones(rutas(p).trabajo, elegidas);
     }
   }
   if (etapa === 'claude' || etapa === 'local') {
@@ -405,7 +419,7 @@ function ponerMotor(p: Proyecto, id: string | null) {
 }
 
 /** Hace el turno y, si la IA llega a su límite, lo sigue la siguiente conectada. Si ninguna puede, todo queda como estaba. */
-async function turnoConRelevo(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean }): Promise<ResultadoIA> {
+async function turnoConRelevo(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean; nota?: string }): Promise<ResultadoIA> {
   const primero = p.motor, sesion = db.prepare('UPDATE fases SET sesion_id = ? WHERE proyecto_id = ? AND nombre = ?');
   const primera = await turnoIA(p, e, nombre, cfg, f, o);
   const antes = fases(p.id), usados = new Set([motorDe(p.motor).id]);
@@ -423,26 +437,27 @@ async function turnoConRelevo(p: Proyecto, e: Estilo, nombre: string, cfg: FaseE
     for (const x of antes) sesion.run(null, p.id, x.nombre); // las conversaciones de una IA no valen en otra
     emitir(p.id, nombre, 'aviso', { texto: `${anterior.nombre} no puede seguir ahora (límite de uso o servidores saturados): continúa ${m.nombre}.` });
     ponerFase(p.id, nombre, { mensaje: `${m.nombre} está trabajando…` });
-    r = await turnoIA(p, e, nombre, cfg, { ...f, sesion_id: null, rondas: 1 }, { comentario: o.comentario, relevo: true });
+    r = await turnoIA(p, e, nombre, cfg, { ...f, sesion_id: null, rondas: 1 }, { comentario: o.comentario, nota: o.nota, relevo: true });
   }
   return r;
 }
 
-async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean; relevo?: boolean }): Promise<ResultadoIA> {
+async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean; nota?: string; relevo?: boolean }): Promise<ResultadoIA> {
   const r = rutas(p), ia = motorDe(p.motor);
   let prompt: string;
   let resume: string | undefined;
-  if (f.sesion_id && (o.comentario || o.continuar)) {
+  if (f.sesion_id && (o.comentario || o.continuar || o.nota)) {
     resume = f.sesion_id;
     const ultimoError = f.estado === 'error' && f.etapa?.startsWith('local') ? `\n\nÚltimo error de los comandos locales:\n${f.mensaje}` : '';
     prompt = o.comentario
       ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.${e.entrada === 'medio' ? ' El usuario puede haber cambiado la imagen o el clip: si el cambio tiene que ver con lo que se ve, mira otra vez vista.jpg de la carpeta de entrada.' : ''}`
-      : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
+      : o.nota ? `El usuario ha editado el vídeo y se va a repetir esta fase.${ultimoError}` : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
     prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
   } else {
     // Con rondas y sin conversación: la fase la empezó otra IA.
     prompt = instruccionInicial(p, e, nombre, cfg) + (f.rondas ? '\n\n--- Aviso ---\n\nOtra IA ya trabajó en esta fase: mira primero lo que hay en la carpeta de trabajo, aprovecha lo que esté bien y termina lo que falte.' : '') + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');
   }
+  if (o.nota) { prompt += `\n\n--- Textos cambiados en el editor ---\n\n${o.nota}`; if (!o.relevo) emitir(p.id, nombre, 'aviso', { texto: 'Se traducen los textos que cambiaste en el editor.' }); }
   if (o.comentario && !o.relevo) emitir(p.id, nombre, 'usuario', { texto: o.comentario });
   const turno = (prompt: string, resume?: string, reserva?: number) => {
     const { proceso, resultado } = lanzarTurno(ia, {

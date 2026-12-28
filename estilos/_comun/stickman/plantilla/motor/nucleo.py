@@ -335,7 +335,7 @@ def pista_efectos(ef, cat, dur, destino):
 
 def mezclar(f, pista_voz, destino, dur):
     """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py, con lo cambiado en el editor. «dur» es la del original; la mezcla dura lo que el montaje."""
-    g, op, cat = guion(), opciones(), catalogo(); _, esc = cargar_escenas(); ent = []; fil = []; suma = []
+    destino.parent.mkdir(parents=True, exist_ok=True); g, op, cat = guion(), opciones(), catalogo(); _, esc = cargar_escenas(); ent = []; fil = []; suma = []
     M = montaje(f); dur = M.duracion; hablada = destino.with_name(destino.stem + '_voz.wav'); propia = M.d.get('musica') is not None
     nivel = {'suave': -30, 'presente': -25}.get(op['estilo'].get('musica', 'suave'), -30 if M.d.get('musica') else None); tramos = M.musica(musica_de(esc, f)) if nivel is not None else None
     if propia and not tramos: nivel = None
@@ -364,7 +364,6 @@ def mezclar(f, pista_voz, destino, dur):
     if ef: n = entrada('-i', pista_efectos(ef, cat, dur, wav)); suma.append(f'[{n}:a]')
     if not suma: entrada('-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo'); fil.append('[0:a]anull[z]'); suma.append('[z]')
     fil.append(f"{''.join(suma)}amix=inputs={len(suma)}:normalize=0:duration=longest,apad=whole_dur={dur},atrim=0:{dur},alimiter=limit=0.89:level=0[a]")
-    destino.parent.mkdir(parents=True, exist_ok=True)
     ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino); wav.unlink(missing_ok=True); hablada.unlink(missing_ok=True)
 
 
@@ -466,6 +465,20 @@ def lineas_de(c, f):
     return ls
 
 
+def con_editadas(sub, c, f):
+    """Los subtítulos de otro idioma con lo que la persona cambió en el editor: frases quitadas, movidas o con otro texto (traducciones/editadas.json)."""
+    a = TRABAJO / 'traducciones/editadas.json'; e = (leer('traducciones/editadas.json').get(f) or {}) if a.exists() else {}; r = []
+    for k, l in enumerate(sub):
+        x = e.get(str(k), {})
+        if x is None: continue
+        if x.get('texto'):
+            t = ((traduccion(c).get('subtitulos') or {}).get(f) or {}).get(str(k))
+            if not t: fallo(f'traducciones/{c}.json: falta «subtitulos.{f}.{k}», el subtítulo que cambió la persona: «{x["texto"]}»')
+            l = {**l, 'texto': t}
+        r.append({**l, 'inicio': x.get('inicio', l['inicio']), 'fin': max(x.get('fin', l['fin']), x.get('inicio', l['inicio']) + .3)})
+    return sorted(r, key=lambda l: l['inicio'])
+
+
 def doblar(o):
     for c, i in opciones()['idiomas'].items():
         if i['principal']: continue
@@ -484,6 +497,7 @@ def doblar(o):
                     trozos.append((orig[k]['inicio'], wav)); sub[k]['fin'] = round(orig[k]['inicio'] + d, 3)
                 pista = TRABAJO / f'voz/voz_{f}_{c}.wav'; montar_voz(sub, trozos, pista, T['duracion'])
                 mezclar(f, pista, TRABAJO / f"out/doblajes/{c}_{'video' if f == 'horizontal' else 'short'}.m4a", T['duracion']); print(f'Doblaje {c} {f} listo')
+            sub = con_editadas(sub, c, f)
             if not narrado():
                 for l in sub: l['palabras'] = repartir(l['texto'], l['inicio'], l['fin'])
                 sub = subtitular(sub, f, c)
