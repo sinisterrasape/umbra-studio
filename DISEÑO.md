@@ -459,7 +459,7 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - **Freno:** consultas de dos en dos y una búsqueda a la vez. Si YouTube pide confirmar que no es un robot, se para y se avisa; nunca se intenta
   saltar. No se piden fichas de vídeos, que es lo que lo provoca. Las normas de YouTube no permiten la lectura automática: riesgo aceptado por el usuario.
 
-## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; pasos 1 a 4 hechos)
+## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; pasos 1 a 5 hechos)
 
 Al terminar la prueba en baja calidad se abre un editor multipista, como CapCut, en el PC y en el celular. La persona edita directamente o señala algo y
 pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
@@ -555,3 +555,7 @@ Los pasos 1 a 8 son para los 104 estilos del motor común.
 - Buscador del catálogo en español (los grupos se traducen en `Sonidos.tsx`), con escucha y subida de archivos propios (`trabajo/edicion/sonidos/`).
 - La música nueva entra donde está la aguja, corta la que sonaba y dura hasta la siguiente. La mezcla se rehace sola menos de un segundo después de cada cambio.
 - **Cambiar lo que dice una frase:** voz nueva y prueba entera otra vez, sin IA. Los demás cambios se mueven con su frase. Si falla, vuelve la voz de antes.
+
+**Cómo quedó (paso 5, 2026-12-27)**
+- Texto, flecha, marco, círculo e imagen (`trabajo/edicion/imagenes/`), en píxeles de 1920×1080 o 1080×1920. Se mueven y se estiran en el vídeo y su pista dice cuándo se ven.
+- Van unidos al segundo del original: si se corta o se mueve ese trozo, se van con él. Ponerlos no vuelve a dibujar la imagen del vídeo.

@@ -3,6 +3,7 @@ import '../editor/editor.css';
 import { cambiarSub, clipsDe, duracionDe, entre, misma, reloj as hora, subsDe, aspecto, enMontado, enOriginal, LIENZO, type Eleccion, type EstiloSub } from '../editor/modelo';
 import { Marcador, retrato, zonaDe, type Marca, type Util } from '../editor/Marcador';
 import { PanelIA } from '../editor/PanelIA';
+import { cambiarEncima, PanelEncima, Poner, quitarEncima } from '../editor/PanelEncima';
 import { PanelSub } from '../editor/PanelSub';
 import { Pistas, type Acciones } from '../editor/Pistas';
 import { Buscador, nuevaMusica, nuevoEfecto, PanelEfecto, PanelMusica, PanelVoz, ponerEfecto, ponerMusica, quitarMusica, usarSonidos, VolumenVoz } from '../editor/Sonidos';
@@ -87,6 +88,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
     if (eleccion.que === 'sub') u.cambiar((q) => ({ ...q, subtitulos: subsDe(q, b).filter((_, i) => i !== eleccion.n) }));
     else if (eleccion.que === 'musica') u.cambiar((q) => quitarMusica(q, b, eleccion.n));
     else if (eleccion.que === 'efecto') u.cambiar((q) => ponerEfecto(q, eleccion.id, { quitar: true }));
+    else if (eleccion.que === 'encima') u.cambiar((q) => quitarEncima(q, eleccion.id));
     else return;
     elegir(null);
   }, [eleccion, u.cambiar, b]);
@@ -109,6 +111,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
   const hacer = useMemo<Acciones>(() => ({
     sub: (n, inicio, fin) => u.cambiar((q) => cambiarSub(q, b, n, { inicio, fin }), `sub-${n}`),
     musica: (n, ini, fin) => u.cambiar((q) => ponerMusica(q, b, n, { ini, fin }), `mus-${n}`), efecto: (i, t) => u.cambiar((q) => ponerEfecto(q, i, { t }), `ef-${i}`),
+    encima: (i, inicio, fin) => u.cambiar((q) => cambiarEncima(q, i, { inicio, fin }), `enc-${i}`),
     ...(conIA && { rango: (a, z) => setRango([a, z]) }),
   }), [u.cambiar, b, conIA]);
   const moverSub = (n: number, e: EstiloSub) => u.cambiar((q) => aspecto(q, b, n, e, todos), `mover-${n}`);
@@ -123,7 +126,8 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
   const vacio = <>
     <h3>Edita lo que quieras</h3><p className="suave ed-nota">Pulsa algo en el vídeo o en las pistas para cambiarlo. Todo se guarda solo y siempre puedes deshacer.</p>
     <h3>Añadir donde está la aguja</h3>
-    <div className="ed-poner"><button className="secundario" onClick={() => abrir({ tipo: 'musica' })}>♪ Música</button><button className="secundario" onClick={() => abrir({ tipo: 'efecto' })}>Efecto</button></div>
+    <div className="ed-poner"><button className="secundario" onClick={() => abrir({ tipo: 'musica' })}>♪ Música</button><button className="secundario" onClick={() => abrir({ tipo: 'efecto' })}>Efecto</button>
+      <Poner u={u} b={b} s={() => enOriginal(clips, reloj.t).s} alPoner={(e) => { setSonando(false); u.cambiar((q) => ({ ...q, encima: [...(q.encima ?? []), e] })); elegir({ que: 'encima', id: e.id }); }} /></div>
     {b.narrado && <VolumenVoz u={u} m={m} />}
   </>;
 
@@ -139,7 +143,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
       </header>
       {(u.error || d.fallo || d.avisos.length > 0) && <div className="ed-avisos">{[u.error, d.fallo].filter(Boolean).map((x) => <p key={x} className="error">{x}</p>)}{d.avisos.map((x) => <p key={x} className="aviso">{x}</p>)}</div>}
       <div className="ed-medio">
-        <Visor id={id} formato={b.formato} video={visto} clips={clips} montaje={m} subs={b.con_subtitulos && b.separables ? subs : null} reloj={reloj} sonando={sonando} eleccion={eleccion} elegir={elegir} moverSub={moverSub} alVideo={(v) => { video.current = v; }}
+        <Visor id={id} formato={b.formato} video={visto} clips={clips} montaje={m} subs={b.con_subtitulos && b.separables ? subs : null} reloj={reloj} sonando={sonando} eleccion={eleccion} elegir={elegir} moverSub={moverSub} cambiarEncima={(i, x) => u.cambiar((q) => cambiarEncima(q, i, x), `enc-${i}`)} alVideo={(v) => { video.current = v; }}
           hijos={conIA && !sonando && !u.ocupado ? (e) => <Marcador W={W} H={H} escala={e} util={util} marcas={marcas} poner={marcar} /> : undefined} />
         <aside className="ed-panel panel">
           <div className="segmentos ed-pestanas"><button aria-pressed={!conIA} onClick={() => abrirIA(false)}>Editar</button><button aria-pressed={conIA} onClick={() => abrirIA(true)}>Pedir a la IA{d.notas.length ? ` (${d.notas.length})` : ''}</button></div>
@@ -149,6 +153,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
           : busca ? <Buscador u={u} tipo={busca.tipo} lista={sonidos} recargar={recargar} elegir={suena} cerrar={() => setBusca(null)} />
           : eleccion?.que === 'musica' ? <PanelMusica u={u} b={b} m={m} n={eleccion.n} lista={sonidos} cambiarla={() => abrir({ tipo: 'musica', n: eleccion.n })} alQuitar={quitar} />
           : eleccion?.que === 'efecto' ? <PanelEfecto u={u} b={b} m={m} id={eleccion.id} lista={sonidos} alQuitar={quitar} />
+          : eleccion?.que === 'encima' ? <PanelEncima u={u} b={b} m={m} id={eleccion.id} elegir={(i) => elegir({ que: 'encima', id: i })} alQuitar={quitar} />
           : eleccion?.que === 'voz' ? <PanelVoz u={u} b={b} m={m} n={eleccion.n} />
           : eleccion?.que === 'sub' && subs[eleccion.n] ? <PanelSub u={u} b={b} m={m} n={eleccion.n} todos={todos} setTodos={setTodos} alQuitar={quitar} /> : vacio}
           {Object.keys(m).some((k) => k !== 'huella') && !eleccion && !conIA && !busca && <button className="borrar" onClick={() => { u.cambiar((q) => ({ huella: q.huella })); elegir(null); }}>Volver al original</button>}

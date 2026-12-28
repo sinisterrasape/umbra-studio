@@ -1,4 +1,5 @@
-// Editor del vídeo de prueba, con el motor de verdad y la IA simulada: npx tsx test/editor.test.ts [estilo] (por defecto, plano-tecnico; también un Stickman)
+// Editor del vídeo de prueba, con el motor de verdad y la IA simulada: npx tsx test/editor.test.ts [estilo] [sonido | encima | ia | voz]
+// Por defecto, plano-tecnico y todo. También vale un Stickman. Los trozos se pueden pasar a la vez.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ fs.symlinkSync(path.join(datosReales, 'skills'), path.join(tmp, 'datos/skills'),
 const iaOrden = path.join(tmp, 'ia.json');
 Object.assign(process.env, { PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_ESTILOS: path.join(raiz, 'estilos'), PLATAFORMA_CLAUDE_FAKE: path.join(aqui, 'claude-editor.mjs'), FAKE_EDITOR: iaOrden });
 const { crearApp } = await import('../src/api/app.js'), motor = await import('../src/proyectos/motor.js'), ed = await import('../src/proyectos/edicion.js');
-const app = crearApp();
+const app = crearApp(), parte = process.argv[3], toca = (p: string) => !parte || parte === p;
 let mal = 0;
 const ok = (n: string, c: unknown, x?: unknown) => { if (!c) { mal++; process.exitCode = 1; } console.log(`${c ? '✔' : '✖'} ${n}`, !c && x !== undefined ? x : ''); };
 const pedir = async (r: string, metodo = 'GET', cuerpo?: unknown) => { const x = await app.request(`/api/proyectos/${id}/edicion${r}`, { method: metodo, ...(cuerpo !== undefined && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) }) }); return { s: x.status, d: (await x.json().catch(() => ({}))) as any }; };
@@ -29,6 +30,7 @@ const f0 = await hasta('prueba', ['esperando', 'error']);
 ok('la prueba termina y se puede editar', f0.estado === 'esperando' && ed.situacion(id) === 'listo', f0.mensaje);
 const e0 = (await pedir('')).d, b = e0.formatos[0].base as import('../src/proyectos/edicion.js').Base;
 const piezas = () => fs.readdirSync(path.join(out, 'piezas')).map((f) => huella(path.join(out, 'piezas', f)));
+const distintas = (a: string[], z: string[]) => a.flatMap((x, i) => (x !== z[i] ? [i] : [])).join();
 const video = path.join(t, 'out/video_baja.mp4'), dura = (v: string) => Number(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', v]).toString());
 let rev = 0;
 const guardar = async (m: unknown) => { const r = await pedir('', 'PUT', { rev, formato: 'horizontal', montaje: m }); if (r.s === 200) rev = r.d.rev; return r; };
@@ -47,6 +49,7 @@ const p1 = piezas(), cambian = antes.filter((x, i) => x !== p1[i]).length;
 ok(b.separables ? 'sin volver a dibujar ninguna pieza' : 'dibujando solo las piezas de ese subtítulo', b.separables ? cambian === 0 : cambian > 0 && cambian < antes.length, cambian);
 ok('la página de la capa y sus archivos se sirven; los de fuera, no', (await app.request(`/api/proyectos/${id}/edicion/capa/horizontal`)).status === 200 && (await app.request(`/api/proyectos/${id}/edicion/web/capa.js`)).status === 200 && (await app.request(`/api/proyectos/${id}/edicion/web/..%2Fconfig.json`)).status === 404);
 
+if (toca('sonido')) {
 // ---------- música, efectos y voz ----------
 /** Volumen medio (dB) de un trozo de la mezcla. */
 const suenaA = (de: number, a: number) => { const r = spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-ss', String(de), '-t', String(a - de), '-i', path.join(out, 'sonido.m4a'), '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr; return Number(/mean_volume: (-?[\d.]+)/.exec(r)?.[1] ?? -99); };
@@ -66,6 +69,7 @@ ok('un efecto suena donde se pone y se mueve', p11 > -35 && p31 < -60 && p13 < -
 await mezclar({ ...conSubs, voz: callada, efectos: nada, musica: [[2, 5, cat.find((x) => x.tipo === 'musica')!.id, 1]] });
 ok('la música entra y sale donde se le dice', suenaA(0, 1.8) < -60 && suenaA(3, 4) > -50 && suenaA(5.3, 6.5) < -60, [suenaA(0, 1.8), suenaA(3, 4), suenaA(5.3, 6.5)]);
 await guardar(conSubs); await montar();
+}
 
 // ---------- entrega ----------
 const srt = () => execFileSync('python', ['-c', "import zipfile,sys;sys.stdout.reconfigure(encoding='utf8');z=zipfile.ZipFile(sys.argv[1]);print(z.read([n for n in z.namelist() if n.endswith('.srt')][0]).decode())", path.join(t, 'out/Entrega_Final.zip')], { encoding: 'utf8' });
@@ -76,11 +80,37 @@ ok('aprobado: hay que volver a abrirlo para editar', ed.situacion(id) === 'cerra
 const rondas = f1.rondas;
 ok('se puede volver a abrir', (await pedir('/reabrir', 'POST', {})).s === 200 && ed.situacion(id) === 'listo');
 
+if (toca('encima')) {
+// ---------- encima ----------
+/** Color medio de un cuadro pequeño de la prueba, en coordenadas de 1920×1080. */
+const color = (q: number, x: number, y: number) => { const [w, h] = b.tam, r = execFileSync('ffmpeg', ['-v', 'error', '-ss', String(q), '-i', video, '-frames:v', '1', '-vf', `crop=8:8:${Math.round((x * w) / 1920) - 4}:${Math.round((y * h) / 1080) - 4},scale=1:1,format=rgb24`, '-f', 'rawvideo', '-']); return [...r]; };
+const verde = (c: number[]) => c[1] > 120 && c[1] > c[0] + 50 && c[1] > c[2] + 50;
+const png = path.join(tmp, 'verde.png'); execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=c=0x00c800:s=120x80', '-frames:v', '1', png]);
+const sube = async (f: Buffer, n: string) => { const r = await app.request(`/api/proyectos/${id}/edicion/imagenes`, { method: 'PUT', body: new Uint8Array(f), headers: { 'x-nombre': encodeURIComponent(n) } }); return { s: r.status, d: (await r.json()) as any }; };
+const img = await sube(fs.readFileSync(png), 'verde.png');
+ok('subir una imagen; lo que no es imagen, no', img.s === 200 && (await sube(Buffer.from('hola'), 'x.png')).s === 400, img.d);
+const q1 = piezas(), encima = [
+  { id: 'i', tipo: 'imagen', archivo: img.d.archivo, inicio: 1, fin: 3, x: 400, y: 300, w: 240, h: 160, opacidad: 1 }, { id: 'm', tipo: 'marco', forma: 'rectangulo', inicio: 1, fin: 3, x: 1300, y: 700, w: 400, h: 200, color: '#00c800', grosor: 40 },
+  { id: 'f', tipo: 'flecha', inicio: 1, fin: 3, x: 800, y: 200, x2: 1200, y2: 200, color: '#00c800', grosor: 40 }, { id: 't', tipo: 'texto', inicio: 1, fin: 3, x: 960, y: 900, w: 1200, texto: 'IIII', tam: 200, color: '#00c800', fondo: '#00c800', negrita: true }];
+await guardar({ subtitulos: subs, estiloSub: { dy: -100, escala: 1.3, color: '#ffee00' }, encima }); e = await montar();
+const puntos: [string, number, number][] = [['imagen', 400, 300], ['marco', 1100, 700], ['flecha', 900, 200], ['texto', 960, 900]];
+ok('imagen, marco, flecha y texto salen en su sitio', !e.fallo && puntos.every(([, x, y]) => verde(color(2, x, y))), [e.fallo, puntos.map(([n, x, y]) => [n, color(2, x, y)])]);
+ok('y solo mientras les toca', puntos.every(([, x, y]) => !verde(color(0.5, x, y)) && !verde(color(3.5, x, y))));
+ok('sin volver a dibujar la imagen del vídeo', !distintas(q1, piezas()));
+
+// ---------- cortar y reordenar ----------
+const D = b.duracion, clips = [[4, D], [0, 2]], total = D - 2;
+await guardar({ subtitulos: subs, clips, encima: [encima[0]] }); e = await montar();
+ok('cortado y reordenado dura lo que debe', !e.fallo && Math.abs(dura(video) - total) < 0.12 && Math.abs(dura(path.join(out, 'sonido.m4a')) - total) < 0.12, [e.fallo, dura(video), total]);
+ok('lo de encima se va con su trozo', verde(color(D - 4 + 1.5, 400, 300)) && !verde(color(1.5, 400, 300)));
+ok('sin volver a dibujar nada', !distintas(q1, piezas()));
+}
+
+if (toca('ia')) {
 // ---------- cambios con la IA ----------
 const js = fs.existsSync(path.join(t, 'escenas.js')), escenas = path.join(t, js ? 'escenas.js' : 'escenas.py');
 /** La IA simulada hace que en esos segundos se vea otro momento del vídeo. */
 const cambiaIA = (...r: [number, number][]) => fs.writeFileSync(iaOrden, JSON.stringify([js ? ['export function dibujar(t) {', `export function dibujar(t) {\n  if (${r.map(([a, z]) => `(t >= ${a} && t < ${z})`).join(' || ')}) t = t < 4 ? ${b.duracion - 0.5} : 0.5;`] : ['def dibujar(im, t, formato):', `def dibujar(im, t, formato):\n    if ${r.map(([a, z]) => `${a} <= t < ${z}`).join(' or ')}: t = ${b.duracion - 0.5} if t < 4 else 0.5`]]));
-const distintas = (a: string[], z: string[]) => a.flatMap((x, i) => (x !== z[i] ? [i] : [])).join();
 const anota = (desde: number, hasta: number, texto = 'Cámbialo') => pedir('/notas', 'POST', { formato: 'horizontal', desde, hasta, texto, zona: { x: 10, y: 10, w: 300, h: 200 }, imagen: `data:image/jpeg;base64,${Buffer.from('foto').toString('base64')}` });
 await montar();
 const original = fs.readFileSync(escenas, 'utf8'), q0 = piezas();
@@ -116,7 +146,9 @@ ok('si lo que hace la IA falla, la prueba anterior sigue entera', fp.estado === 
 await pedir('/antes', 'POST', {}); e = await quieto();
 ok('se puede dejar como estaba y la nota no se pierde', !e.fallo && motor.fases(id).find((x) => x.nombre === 'prueba')!.estado === 'esperando' && e.notas[0]?.estado === 'pendiente' && fs.readFileSync(escenas, 'utf8') === original, e.fallo);
 fs.rmSync(iaOrden);
+}
 
+if (toca('voz')) {
 // ---------- cambiar lo que dice la voz ----------
 const largo = 'Esta es otra frase, bastante más larga que la de antes, para que todo lo demás se mueva', sig0 = b.lineas.at(-1)!.inicio;
 ok('una frase vacía se rechaza', (await pedir('/decir', 'POST', { formato: 'horizontal', linea: 0, texto: ' ' })).s === 400);
@@ -124,9 +156,11 @@ await pedir('/decir', 'POST', { formato: 'horizontal', linea: 0, texto: largo })
 const nb = e.formatos[0].base;
 ok('decir otra cosa graba la voz y mueve el resto', !e.fallo && nb.lineas[0].texto === largo && nb.lineas.at(-1)!.inicio > sig0 && nb.huella !== b.huella, e.fallo);
 ok('y conserva los otros cambios', JSON.stringify(e.formatos[0].montaje).includes('Texto del editor') && e.formatos[0].montaje.estiloSub?.escala === 1.3, e.formatos[0].montaje);
+}
 
 motor.aprobar(id);
 const f2 = await hasta('entrega', ['hecha', 'error']);
+if (toca('encima') && parte) ok('la entrega y su .srt van cortados', Math.abs(dura(path.join(t, 'out/video.mp4')) - (b.duracion - 2)) < 0.12 && Number(/--> 00:00:(\d+)/.exec(srt().split('\n\n').filter((x) => x.includes('-->')).at(-1)!)![1]) <= b.duracion - 1.9, srt());
 ok('al aprobar otra vez se repite la entrega sin gastar IA', f2.estado === 'hecha' && f2.rondas === rondas, f2.mensaje);
 
 // ---------- proyecto de antes del editor ----------

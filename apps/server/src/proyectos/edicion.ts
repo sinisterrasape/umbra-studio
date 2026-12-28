@@ -238,6 +238,8 @@ export async function subirImagen(id: string, nombre: string, cuerpo: ReadableSt
   const s = abierto(id), dir = path.join(s.d, 'imagenes'), tmp = path.join(s.d, `sube-${nuevoId()}`);
   try {
     const f = await recibirImagen(nombre, cuerpo, tmp), archivo = `${nuevoId()}${path.extname(f)}`;
+    const r = await encolar({ nombre: 'editor imagen', comando: ['ffmpeg', '-v', 'error', '-nostdin', '-xerror', '-i', f, '-frames:v', '1', '-f', 'null', '-'], cwd: s.t, proyectoId: id, fase: 'prueba', carpetaLogs: motor.rutas(s.p).logs });
+    if (!r.ok) throw new Error('No se puede leer esa imagen');
     fs.mkdirSync(dir, { recursive: true });
     fs.renameSync(f, path.join(dir, archivo));
     return { archivo };
