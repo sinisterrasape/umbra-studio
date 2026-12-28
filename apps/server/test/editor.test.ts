@@ -56,6 +56,47 @@ ok('aprobado: hay que volver a abrirlo para editar', ed.situacion(id) === 'cerra
 const rondas = f1.rondas;
 ok('se puede volver a abrir', (await pedir('/reabrir', 'POST', {})).s === 200 && ed.situacion(id) === 'listo');
 
+// ---------- cambios con la IA ----------
+const js = fs.existsSync(path.join(t, 'escenas.js')), escenas = path.join(t, js ? 'escenas.js' : 'escenas.py');
+/** La IA simulada hace que en esos segundos se vea otro momento del vídeo. */
+const cambiaIA = (...r: [number, number][]) => fs.writeFileSync(iaOrden, JSON.stringify([js ? ['export function dibujar(t) {', `export function dibujar(t) {\n  if (${r.map(([a, z]) => `(t >= ${a} && t < ${z})`).join(' || ')}) t = t < 4 ? ${b.duracion - 0.5} : 0.5;`] : ['def dibujar(im, t, formato):', `def dibujar(im, t, formato):\n    if ${r.map(([a, z]) => `${a} <= t < ${z}`).join(' or ')}: t = ${b.duracion - 0.5} if t < 4 else 0.5`]]));
+const distintas = (a: string[], z: string[]) => a.flatMap((x, i) => (x !== z[i] ? [i] : [])).join();
+const anota = (desde: number, hasta: number, texto = 'Cámbialo') => pedir('/notas', 'POST', { formato: 'horizontal', desde, hasta, texto, zona: { x: 10, y: 10, w: 300, h: 200 }, imagen: `data:image/jpeg;base64,${Buffer.from('foto').toString('base64')}` });
+await montar();
+const original = fs.readFileSync(escenas, 'utf8'), q0 = piezas();
+ok('una nota sin texto o fuera del vídeo se rechaza', (await anota(1, 2, ' ')).s === 400 && (await anota(1, 999)).s === 400);
+const suelta = (await anota(0, 1, 'Para borrar')).d.id;
+ok('una nota pendiente se puede quitar', (await pedir(`/notas/${suelta}`, 'DELETE')).s === 200 && !ed.leer(id).notas.length);
+const n1 = (await anota(2, 3)).d.id;
+cambiaIA([2, 3]);
+ok('aplicar manda las notas juntas', (await pedir('/aplicar', 'POST', {})).s === 200);
+let fp = await hasta('prueba', ['esperando', 'error']); e = ed.leer(id);
+const pedido = (motor.fases(id), (await import('../src/eventos.js')).eventosDe(id)).filter((x: any) => x.tipo === 'usuario').map((x: any) => x.datos.texto).findLast((x: string) => x.includes('Cambio 1')) ?? '';
+ok('la IA recibe segundos, zona, fotograma y la frase', /segundos 2\.00–3\.00/.test(pedido) && pedido.includes('x 10–310') && pedido.includes(`edicion/notas/${n1}.jpg`) && /Suena la línea/.test(pedido), pedido);
+ok('solo se rehacen esos segundos', fp.estado === 'esperando' && distintas(q0, piezas()) === '2', [fp.mensaje, distintas(q0, piezas())]);
+ok('nada más ha cambiado y hay un antes para comparar', !e.formatos[0].fuera.length && e.formatos[0].hayAntes && e.notas[0].estado === 'hecha', e.formatos[0].fuera);
+await pedir(`/notas/${n1}/volver`, 'POST', {}); e = await quieto();
+ok('volver al anterior deja código e imagen idénticos', !e.fallo && fs.readFileSync(escenas, 'utf8') === original && !distintas(q0, piezas()) && !e.notas.length, e.fallo);
+
+const n2 = (await anota(2, 3)).d.id, n3 = (await anota(5, 5.5)).d.id;
+cambiaIA([2, 3], [5, 6], [7, 8]);
+await pedir('/aplicar', 'POST', {}); fp = await hasta('prueba', ['esperando', 'error']); e = ed.leer(id);
+ok('avisa de lo que la IA cambió sin pedirlo', fp.estado === 'esperando' && e.formatos[0].fuera.join() === '7' && distintas(q0, piezas()) === '2,5', [fp.mensaje, e.formatos[0].fuera]);
+await pedir('/fuera', 'POST', {}); e = await quieto();
+ok('aceptarlo lo rehace', !e.fallo && !e.formatos[0].fuera.length && distintas(q0, piezas()) === '2,5,7', e.fallo);
+await pedir(`/notas/${n2}/aceptar`, 'POST', {});
+ok('volver atrás uno de varios lo deja pedido para la próxima tanda', (await pedir(`/notas/${n3}/volver`, 'POST', {})).d.pendiente === true && ed.leer(id).notas[0].deshace === n3);
+await pedir('/antes', 'POST', {}); e = await quieto();
+ok('deshacer la tanda entera', !e.fallo && fs.readFileSync(escenas, 'utf8') === original && !distintas(q0, piezas()), e.fallo);
+
+for (const n of ed.leer(id).notas) await pedir(`/notas/${n.id}`, 'DELETE');
+await anota(1, 2); fs.writeFileSync(iaOrden, JSON.stringify([[js ? 'export function dibujar(t) {' : 'def dibujar(im, t, formato):', js ? 'export function dibujar(t) { noExiste();' : 'def dibujar(im, t, formato):\n    noExiste()']]));
+await pedir('/aplicar', 'POST', {}); fp = await hasta('prueba', ['esperando', 'error']);
+ok('si lo que hace la IA falla, la prueba anterior sigue entera', fp.estado === 'error' && !distintas(q0, piezas()), fp.mensaje);
+await pedir('/antes', 'POST', {}); e = await quieto();
+ok('se puede dejar como estaba y la nota no se pierde', !e.fallo && motor.fases(id).find((x) => x.nombre === 'prueba')!.estado === 'esperando' && e.notas[0]?.estado === 'pendiente' && fs.readFileSync(escenas, 'utf8') === original, e.fallo);
+fs.rmSync(iaOrden);
+
 motor.aprobar(id);
 const f2 = await hasta('entrega', ['hecha', 'error']);
 ok('al aprobar otra vez se repite la entrega sin gastar IA', f2.estado === 'hecha' && f2.rondas === rondas, f2.mensaje);

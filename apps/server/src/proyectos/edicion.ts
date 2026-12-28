@@ -87,7 +87,7 @@ export function leer(id: string) {
     return [{ formato: f, base, montaje: m[f]?.huella === base.huella ? m[f]! : { huella: base.huella }, porAplicar: base.rev !== (m.rev ?? 0), fuera: cambios.fuera, hayAntes: fs.existsSync(path.join(d, 'antes.mp4')),
       version: { imagen: mtime(path.join(d, 'imagen.mp4')), sonido: mtime(path.join(d, 'sonido.m4a')) } }];
   });
-  return { titulo: s.p.titulo, situacion: que, fase: fase && { estado: fase.estado, mensaje: fase.mensaje }, ia: motor.nombreIA(s.p), trabajando: motor.trabajando(id), tarea: tareas.get(id) ?? null, fallo: fallos.get(id) ?? null,
+  return { id, titulo: s.p.titulo, situacion: que, fase: fase && { estado: fase.estado, mensaje: fase.mensaje }, ia: motor.nombreIA(s.p), trabajando: motor.trabajando(id), tarea: tareas.get(id) ?? null, fallo: fallos.get(id) ?? null,
     avisos, rev: m.rev ?? 0, formatos, notas: notas.filter((n) => n.estado !== 'aceptada') };
 }
 
@@ -270,7 +270,10 @@ export function borrarNota(id: string, nota: string) {
 }
 
 const CODIGO = /\.(js|py|json|md)$/;
-const copiaCodigo = (de: string, a: string) => { fs.mkdirSync(a, { recursive: true }); for (const f of fs.readdirSync(de)) if (CODIGO.test(f) && f !== 'umbra_opciones.json' && fs.statSync(path.join(de, f)).isFile()) fs.copyFileSync(path.join(de, f), path.join(a, f)); };
+/** Lo que la IA puede cambiar de un vídeo: el código, los datos sueltos y los tiempos de la voz. */
+const copiaCodigo = (de: string, a: string) => {
+  for (const f of ['voz/tiempos_horizontal.json', 'voz/tiempos_vertical.json', 'voz/voz_horizontal.wav', 'voz/voz_vertical.wav', 'material/fuentes.json']) if (fs.existsSync(path.join(de, f))) { fs.mkdirSync(path.dirname(path.join(a, f)), { recursive: true }); fs.copyFileSync(path.join(de, f), path.join(a, f)); }
+  fs.mkdirSync(a, { recursive: true }); for (const f of fs.readdirSync(de)) if (CODIGO.test(f) && f !== 'umbra_opciones.json' && fs.statSync(path.join(de, f)).isFile()) fs.copyFileSync(path.join(de, f), path.join(a, f)); };
 const seg = (t: number) => t.toFixed(2);
 
 function peticion(s: Sitio, notas: Nota[]): string {
@@ -331,7 +334,12 @@ export function volverAntes(id: string) {
   copiaCodigo(antes, s.t);
   trabajar(id, 'volver', s.formatos.map((f) => `volver --formato ${f}`), {
     mal: () => copiaCodigo(ahora, s.t),
-    bien: () => { guardarNotas(s, notasDe(s).map((n) => (n.estado === 'hecha' ? { ...n, estado: 'aceptada' } : n))); fs.rmSync(antes, { recursive: true, force: true }); fs.rmSync(ahora, { recursive: true, force: true }); },
+    bien: () => {
+      motor.darPorBuena(id); // si la IA falló a medias, la prueba vuelve a esperar la aprobación
+      guardarNotas(s, notasDe(s).map((n) => (n.estado === 'hecha' ? { ...n, estado: 'aceptada' } : n.estado === 'enviada' ? { ...n, estado: 'pendiente' } : n))); 
+      fs.rmSync(antes, { recursive: true, force: true });
+      fs.rmSync(ahora, { recursive: true, force: true });
+    },
   });
 }
 /** La IA cambió también otros segundos y la persona lo acepta: se rehacen. */

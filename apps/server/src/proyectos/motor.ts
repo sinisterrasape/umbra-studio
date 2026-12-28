@@ -235,6 +235,13 @@ export function lanzarEdicion(id: string, ordenes: string[], comentario?: string
   if (!comentario) ponerFase(id, 'prueba', { etapa: 'local:0' });
   lanzar(id, 'prueba', comentario ? { comentario } : { continuar: true });
 }
+/** Tras deshacer un cambio que falló, la prueba de antes sigue siendo buena. */
+export function darPorBuena(id: string) {
+  const f = faseActual(id);
+  if (f.nombre !== 'prueba' || !['error', 'limite', 'sin_sesion', 'interrumpida'].includes(f.estado)) return;
+  fs.rmSync(archivoOrdenes(proyecto(id)!), { force: true });
+  ponerFase(id, 'prueba', { estado: 'esperando', etapa: 'aprobar', mensaje: 'Revisa y aprueba, o pide cambios.' });
+}
 /** Vuelve a abrir una prueba ya aprobada. Lo que la IA escribió para la entrega se conserva: al aprobar solo se repite la fabricación. */
 export function reabrirPrueba(id: string) {
   if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine o cancélalo');

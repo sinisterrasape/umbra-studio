@@ -23,7 +23,7 @@ export interface Zona { x: number; y: number; w: number; h: number }
 export interface Nota { id: string; formato: Formato; desde: number; hasta: number; texto: string; zona?: Zona; imagen?: string; estado: 'pendiente' | 'enviada' | 'hecha'; deshace?: string }
 export interface DatosFormato { formato: Formato; base: Base; montaje: Montaje; /** La prueba todavía no lleva lo último que se guardó. */ porAplicar: boolean; fuera: number[]; hayAntes: boolean; version: { imagen: number; sonido: number } }
 export interface Edicion {
-  titulo: string; situacion: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no'; fase?: { estado: string; mensaje: string | null }; ia: string; trabajando: boolean;
+  id: string; titulo: string; situacion: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no'; fase?: { estado: string; mensaje: string | null }; ia: string; trabajando: boolean;
   tarea: { que: string; texto: string } | null; fallo: string | null; avisos: string[]; rev: number; formatos: DatosFormato[]; notas: Nota[];
 }
 export interface Sonido { id: string; titulo: string; dura: number; tipo: 'musica' | 'efecto'; grupo: string }

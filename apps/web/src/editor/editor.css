@@ -81,3 +81,16 @@
 @media (max-width: 900px) {
   .ed-medio { flex-direction: column; } .ed-hueco { min-height: 200px; } .ed-panel { width: auto; max-height: 34vh; } .ed-nombres { width: 64px; } .ed-nombres span { padding: 0 6px; } .ed-estado { display: none; } .ed-titulo { flex: 1; }
 }
+.ed-marcador { position: absolute; inset: 0; width: 100%; height: 100%; cursor: crosshair; touch-action: none; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ed-pestanas { display: flex; width: 100%; margin-bottom: 12px; }
+.ed-pestanas button { flex: 1; padding: 5px 8px; }
+.ed-tarjeta { margin: 8px 0; padding: 8px 11px; border: 1px solid var(--borde); border-radius: 12px; font-size: 14px; overflow-wrap: anywhere; }
+.ed-tarjeta > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.ed-tarjeta .ed-x { float: right; text-decoration: none; }
+.ed-utiles { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.ed-panel .ed-utiles button.secundario { padding: 5px 10px; font-size: 13px; }
+.ed-utiles button[aria-pressed=true] { background: var(--azul); color: #fff; }
+.ed-trozo { font-size: 14px; margin: 8px 0; }
+.ed-trozo input { display: inline-block; width: 78px; min-height: 34px; padding: 4px 8px; font-size: 14px; }
+.ed-antes { margin-bottom: 6px; }
+.ed-aplicar { position: sticky; bottom: 0; }
