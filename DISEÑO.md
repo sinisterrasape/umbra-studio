@@ -357,6 +357,9 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
 - Sección «Publisher» con **Por publicar, Calendario y Canales**; la cola y el historial van dentro. En español.
 - **Publicar:** todo en una página (canal, fecha, textos ya rellenos, miniatura, idiomas, declaraciones).
 - **Calendario:** mes (con los pendientes al lado para arrastrarlos) y semana con una fila por canal; un botón cambia de uno a otro.
+- **Horario fijo de cada canal** (aprobado 2026-12-28): horas y días, y si es para largos, Shorts o los dos. Al publicar, «Siguiente hueco» viene elegido; «Repartir» puede llenar los huecos y
+  el calendario enseña los libres con línea de puntos. No hay cola aparte: cada vídeo lleva su fecha normal de YouTube, y un hueco está ocupado si ya hay uno de ese canal a esa hora. Por eso, al quitar
+  un vídeo, su hueco queda libre y los demás no se mueven; cambiar el horario tampoco mueve lo programado. Un hueco sin vídeo se queda vacío. El horario se guarda en el PC; el celular lo cambia con una orden.
 - **Miniatura:** un fotograma propuesto o una imagen del usuario.
 - **Fecha:** si se elige, `publishAt` va en la propia subida y el PC se puede apagar al terminarla. Si no, una hora después de que YouTube
   termine de procesar, con el PC encendido hasta que quede programado. Se sube en privado, salvo «Subir en oculto» (2026-12-26): lo ve quien tenga el

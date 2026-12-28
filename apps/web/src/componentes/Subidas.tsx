@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { EN_PC, REFRESCO } from '../lugar';
 import { bonita, recordarHora, type Modo } from '../fechas';
+import { siguiente } from '../huecos';
 import { COLORES, type Canal } from '../paginas/Publisher';
 import { sonar } from '../sonido';
 import { Cuando, faltaFecha, type Fecha } from './Cuando';
@@ -65,9 +66,9 @@ export function Estado({ s }: { s: Subida }) {
 
 /** Aún se le puede cambiar la fecha. */
 export const cambiable = (s: Subida) => (s.video ? !['public', 'borrado'].includes(s.privacidad ?? '') && !(s.modo === 'fecha' && paso(s)) : !s.empezada);
-export const cambiarFecha = async (id: string, f: Fecha & { canal?: string }) => {
+export const cambiarFecha = async (id: string, { hueco, ...f }: Fecha & { canal?: string }) => {
   await api(`/api/publisher/publicaciones/${id}/fecha`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(f) });
-  if (f.modo === 'fecha' && f.cuando) recordarHora(f.cuando);
+  if (f.modo === 'fecha' && f.cuando && !hueco) recordarHora(f.cuando);
 };
 export async function quitarSubida(s: Subida) {
   const sigue = s.modo === 'fecha' && !paso(s) ? 'El vídeo sigue en YouTube y se publicará en su fecha. Si no quieres que se publique, déjalo antes en privado.' : 'El vídeo sigue en YouTube: si quieres borrarlo, hazlo en YouTube Studio.';
@@ -77,9 +78,11 @@ export async function quitarSubida(s: Subida) {
 }
 export const reintentarSubida = (s: Subida) => postJson(`/api/publisher/publicaciones/${s.id}/reintentar`, {});
 
-export function DialogoSubida({ s, canales, onCerrar }: { s: Subida; canales: Canal[]; onCerrar: () => void }) {
-  const [f, setF] = useState<Fecha>({ modo: s.modo, cuando: s.cuando });
+export function DialogoSubida({ s, canales, publicaciones, onCerrar }: { s: Subida; canales: Canal[]; publicaciones: Subida[]; onCerrar: () => void }) {
+  const [elegida, setF] = useState<Fecha>({ modo: s.modo, cuando: s.cuando });
   const [canal, setCanal] = useState(s.canal);
+  const hueco = siguiente(canales.find((c) => c.id === canal), s.formato, publicaciones.filter((x) => x.id !== s.id));
+  const f: Fecha = elegida.hueco ? { modo: hueco ? 'fecha' : null, cuando: hueco, hueco: !!hueco } : elegida;
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const mio = canales.find((c) => c.id === s.canal), puede = cambiable(s), igual = f.modo === s.modo && (f.modo !== 'fecha' || f.cuando === s.cuando) && canal === s.canal;
@@ -92,7 +95,7 @@ export function DialogoSubida({ s, canales, onCerrar }: { s: Subida; canales: Ca
     <Dialogo titulo={s.titulo} ocupado={ocupado} onCerrar={onCerrar}>
       <p className="suave">{mio && <NombreCanal c={mio} />} · {FORMATO[s.formato]} · {s.idioma}</p>
       <Estado s={s} />
-      {puede ? <><label>Cuándo se publica</label><Cuando valor={f} onValor={setF} /></> : s.empezada && !s.video && <p className="suave">Podrás cambiar la fecha en cuanto termine de subir.</p>}
+      {puede ? <><label>Cuándo se publica</label><Cuando valor={f} onValor={setF} hueco={hueco} /></> : s.empezada && !s.video && <p className="suave">Podrás cambiar la fecha en cuanto termine de subir.</p>}
       {puede && !s.video && canales.length > 1 && (
         <><label>Canal</label><div className="ops">{canales.filter((c) => c.estado === 'conectado').map((c) => <button key={c.id} type="button" className="op" aria-pressed={canal === c.id} onClick={() => setCanal(c.id)}><NombreCanal c={c} /></button>)}</div></>
       )}

@@ -141,6 +141,7 @@ publisher.put('/material/:proyecto/:formato/miniatura', async (c) => {
   return c.json(r);
 });
 publisher.post('/publicaciones', async (c) => c.json(await pedir(c.env, yo(c), 'publicar', await cuerpo(c))));
+publisher.put('/canales/:id/horario', async (c) => c.json(await pedir(c.env, yo(c), 'horario', { horario: (await cuerpo(c)).horario, id: c.req.param('id') })));
 publisher.put('/publicaciones/:id/fecha', async (c) => c.json(await pedir(c.env, yo(c), 'fecha', { ...await cuerpo(c), id: c.req.param('id') })));
 publisher.put('/publicaciones/:id/audios/:idioma', async (c) => c.json(await pedir(c.env, yo(c), 'audio', { id: c.req.param('id'), idioma: c.req.param('idioma'), hecho: (await cuerpo(c)).hecho === true })));
 publisher.post('/publicaciones/:id/reintentar', async (c) => c.json(await pedir(c.env, yo(c), 'reintentar', { id: c.req.param('id') })));

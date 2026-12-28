@@ -64,7 +64,7 @@ export function PorPublicar() {
         </div>
       )}
       {!antes && terminados}
-      {elegida && <DialogoSubida s={elegida} canales={d.canales} onCerrar={() => { setAbierta(''); void pedir(); }} />}
+      {elegida && <DialogoSubida s={elegida} canales={d.canales} publicaciones={d.publicaciones} onCerrar={() => { setAbierta(''); void pedir(); }} />}
     </>
   );
 }

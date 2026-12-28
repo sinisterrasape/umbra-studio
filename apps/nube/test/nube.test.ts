@@ -360,6 +360,8 @@ try {
     assert.deepEqual((await pc('POST', '/nodo/sync', { huella: 'h1', estados: [], resultados: [], publisher: { respuestas: [{ id: o.id, ok: true, datos: { colado: 1 } }] } })).d.publisher.ordenes, [], 'el PC de otro ni la ve ni la contesta');
     assert.equal((await vuelta()).ordenes[0].id, o.id, 'sin respuesta, se repite');
     assert.deepEqual((await vuelta({ respuestas: [{ id: o.id, ok: true, datos: { ok: true } }] })).ordenes, []); assert.deepEqual((await pide).d, { ok: true });
+    const hor = luis('PUT', '/publisher/canales/UC1/horario', { id: 'otro', horario: [{ hora: '18:00', dias: [0], formato: '' }], colado: 1 }), oh = await orden('horario');
+    assert.deepEqual(oh.datos, { id: 'UC1', horario: [{ hora: '18:00', dias: [0], formato: '' }] }); await vuelta({ respuestas: [{ id: oh.id, ok: true, datos: { ok: true } }] }); assert.equal((await hor).s, 200);
     const mal = luis('POST', '/publisher/publicaciones/pub1/reintentar'), o2 = await orden('reintentar');
     await vuelta({ respuestas: [{ id: o2.id, ok: false, mensaje: 'Ahora no' }] }); const rm = await mal; assert.equal(rm.s, 400); assert.equal(rm.d.error, 'Ahora no');
     const mat = luis('GET', '/publisher/material/gatos/short'), o3 = await orden('material');

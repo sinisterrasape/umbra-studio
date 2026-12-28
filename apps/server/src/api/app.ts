@@ -118,6 +118,9 @@ export function crearApp() {
     c.header('Cache-Control', 'no-store'); c.header('Referrer-Policy', 'no-referrer');
     try { return c.html(canales.paginaVuelta(`«${await canales.terminar(c.req.query())}» está conectado`, true)); } catch (e) { return c.html(canales.paginaVuelta(error(e).error, false), 400); }
   });
+  app.put('/api/publisher/canales/:id/horario', async (c) => {
+    try { canales.ponerHorario(c.req.param('id'), (await c.req.json()).horario); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
   app.delete('/api/publisher/canales/:id', async (c) => {
     try { const aviso = await canales.desconectar(c.req.param('id')); subida.limpiar(); return c.json({ aviso }); } catch (e) { return c.json(error(e), 404); }
   });

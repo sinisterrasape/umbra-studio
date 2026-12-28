@@ -282,6 +282,21 @@ assert.deepEqual(x15.streams.map((s: any) => s.codec_name), ['h264', 'aac']); as
 assert.deepEqual([vpt.canal, Date.parse(vpt.cuerpo.status.publishAt)], ['UC1', manana]); assert.ok(vpt.bytes.equals(fs.readFileSync(ptv)));
 assert.ok(!fs.readdirSync(path.join(tmp, 'datos/publisher')).some((x) => x.endsWith('.mp4')), 'los vídeos unidos se borran al subirlos');
 
+// ---- Horario fijo de cada canal
+{
+  const poner = (horario: unknown, id = 'UC1') => pedir(`canales/${id}/horario`, json({ horario }, 'PUT')), leer = async () => (await pedir('canales')).d.canales.find((x: any) => x.id === 'UC1').horario;
+  assert.deepEqual(await leer(), []);
+  const f = (hora: unknown, dias: unknown, formato: unknown = '') => ({ hora, dias, formato });
+  assert.equal((await poner([f('18:00', [4, 0, 0], 'largo'), f('09:30', [5], 'short')])).codigo, 200);
+  const bueno = [f('09:30', [5], 'short'), f('18:00', [0, 4], 'largo')]; assert.deepEqual(await leer(), bueno);
+  for (const malo of [null, {}, 'x', [null], [f('24:00', [1])], [f('9:30', [1])], [f(5, [1])], [f('10:00', [])], [f('10:00', [7, -1, 1.5, '1'])], [f('10:00', [1], 'otro')], [f('10:00', [1]), f('10:00', [1, 2], 'short')], Array(21).fill(f('10:00', [1]))]) assert.equal((await poner(malo)).codigo, 400, JSON.stringify(malo));
+  assert.deepEqual(await leer(), bueno, 'lo que no vale no cambia nada');
+  assert.equal((await poner([f('10:00', [1], 'largo'), f('10:00', [1], 'short'), f('10:00', [2])])).codigo, 200); assert.match((await poner([], 'otro')).d.error, /no está conectado/);
+  const otro = g.canal; g.canal = { id: 'UC1', titulo: 'Curiosidades', usuario: '@curiosidades' }; await conectar(); g.canal = otro;
+  assert.equal((await leer()).length, 3, 'volver a conectar no lo borra');
+  assert.equal((await poner([])).codigo, 200); assert.deepEqual(await leer(), []);
+}
+
 // ---- Desde el celular: el conector de verdad contra una web simulada
 {
   const { Conector } = await import('../src/nube/conector.js');
@@ -324,6 +339,11 @@ assert.ok(!fs.readdirSync(path.join(tmp, 'datos/publisher')).some((x) => x.endsW
   assert.equal(Date.parse((await nubeDe(id20)).cuerpo.status.publishAt), manana); await con.vuelta();
   assert.equal(estado.publicaciones.find((x: any) => x.id === id20).estado, 'lista'); assert.ok(estado.publicaciones.find((x: any) => x.id === id20).fecha);
   assert.equal((await orden('fecha', { id: id20, modo: 'privado' })).ok, true); assert.equal((await nubeDe(id20)).cuerpo.status.publishAt, undefined);
+  // Horario fijo: desde el celular se guarda en el PC y vuelve con los canales.
+  const h20 = [{ hora: '18:00', dias: [4, 0], formato: 'largo' }];
+  assert.equal((await orden('horario', { id: 'UC1', horario: h20 })).ok, true); await con.vuelta();
+  assert.deepEqual(estado.canales.find((x: any) => x.id === 'UC1').horario, [{ hora: '18:00', dias: [0, 4], formato: 'largo' }]);
+  assert.match((await orden('horario', { id: 'UC1', horario: [{ hora: '25:00', dias: [0], formato: '' }] })).mensaje, /no es válido/);
   // Nada secreto ni de este equipo sale hacia la web.
   const todo = mandado.join('\n') + JSON.stringify(m20), llave = fs.existsSync(path.join(tmp, 'datos/publisher.llave')) ? fs.readFileSync(path.join(tmp, 'datos/publisher.llave'), 'utf8').trim() : '';
   for (const x of [...g.vivos.keys(), JSON.stringify(tmp).slice(1, -1), tmp, tmp.replaceAll('\\', '/'), os.homedir(), JSON.parse(APP_FALSA).installed.client_secret, 'clave-de-la-web', llave].filter(Boolean)) assert.ok(!todo.includes(x), 'se escapó un dato');

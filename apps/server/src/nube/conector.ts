@@ -293,6 +293,7 @@ async function hacerPublisher({ tipo, datos: d }: OrdenPublisher): Promise<unkno
   if (tipo === 'miniatura') await guardarMiniatura(String(d.proyecto), String(d.formato), Buffer.from(String(d.jpg), 'base64'));
   else if (tipo === 'publicar') return { ids: await subida.publicar(d) };
   else if (tipo === 'fecha') await subida.cambiar(String(d.id), { modo: d.modo, cuando: d.cuando, canal: d.canal });
+  else if (tipo === 'horario') canales.ponerHorario(String(d.id), d.horario);
   else if (tipo === 'audio') subida.marcarAudio(String(d.id), String(d.idioma), d.hecho === true);
   else if (tipo === 'reintentar') subida.reintentar(String(d.id));
   else if (tipo === 'quitar') subida.quitar(String(d.id));

@@ -1,8 +1,9 @@
 // Publisher → Calendario: el mes entero, o la semana con una fila por canal. Los vídeos sin publicar se arrastran a un día,
-// o se pulsa el día; los ya programados se arrastran para cambiarlos de día.
+// o se pulsa el día; los ya programados se arrastran para cambiarlos de día. Los huecos libres del horario salen con línea de puntos.
 import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
 import { EN_PC } from '../lugar';
-import { bonita, dia, hora, juntar, lunes, propuesta, sumarDias } from '../fechas';
+import { bonita, campo, dia, hora, juntar, lunes, propuesta, sumarDias } from '../fechas';
+import { libres, textoHueco, type Hueco } from '../huecos';
 import type { Canal } from '../paginas/Publisher';
 import { sonar } from '../sonido';
 import { Dialogo } from './Dialogo';
@@ -28,7 +29,7 @@ export function Calendario() {
   const [canal, setCanal] = useState('');
   const [formato, setFormato] = useState<'' | 'largo' | 'short'>('');
   const [abierta, setAbierta] = useState('');
-  const [hueco, setHueco] = useState<{ dia: string; canal: string } | null>(null);
+  const [hueco, setHueco] = useState<{ dia: string; canal: string; libre?: Hueco } | null>(null);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [repartir, setRepartir] = useState(false);
   const [sobre, setSobre] = useState('');
@@ -41,17 +42,20 @@ export function Calendario() {
   const elegidos = pendientes.filter((l) => marcados.includes(clave(l)));
   const ver = (x: boolean) => { setSemana(x); try { localStorage.setItem('umbra-calendario', x ? 'semana' : 'mes'); } catch { /* sin almacenamiento */ } };
   const mover = (n: number) => setAncla(semana ? sumarDias(ancla, 7 * n) : new Date(ancla.getFullYear(), ancla.getMonth() + n, 1));
+  const huecos = (en: string, c = '') => d.canales.filter((x) => x.estado === 'conectado' && (!canal || x.id === canal) && (!c || x.id === c))
+    .flatMap((x) => libres(x, d.publicaciones, en)).filter((h) => !formato || !h.formato || h.formato === formato).sort((a, b) => a.cuando - b.cuando);
   const ir = (l: Listo, en: string, c: string) => { location.hash = `#/publisher/publicar/${encodeURIComponent(l.proyecto)}/${l.formato}/${en}${c ? `/${c}` : ''}`; };
 
-  const soltar = async (e: DragEvent, en: string, c: string) => {
-    e.preventDefault(); setSobre(''); setAviso('');
+  const soltar = async (e: DragEvent, en: string, c: string, libre?: Hueco) => {
+    e.preventDefault(); e.stopPropagation(); setSobre(''); setAviso('');
+    const cabe = (f: string) => { if (!libre?.formato || libre.formato === f) return true; setAviso(`Ese hueco es para ${libre.formato === 'short' ? 'Shorts' : 'vídeos largos'}.`); sonar('error'); return false; };
     const [tipo, id] = e.dataTransfer.getData('text/plain').split('|');
-    if (tipo === 'listo') { const l = pendientes.find((x) => clave(x) === id); if (l) ir(l, en, c || canal); return; }
+    if (tipo === 'listo') { const l = pendientes.find((x) => clave(x) === id); if (l && cabe(l.formato)) ir(l, libre ? campo(libre.cuando) : en, c || canal); return; }
     const s = d.publicaciones.find((x) => tipo === 'subida' && x.id === id);
-    if (!s || dia(s.cuando!) === en && (!c || c === s.canal)) return;
+    if (!s || !libre && dia(s.cuando!) === en && (!c || c === s.canal) || !cabe(s.formato)) return;
     const mueve = c && c !== s.canal;
     if (mueve && s.video) { setAviso('Ese vídeo ya está en YouTube: no se puede pasar a otro canal.'); sonar('error'); return; }
-    try { const cuando = juntar(en, hora(s.cuando!)); await cambiarFecha(s.id, { modo: 'fecha', cuando, canal: c || s.canal }); setAviso(`«${s.titulo}» se publicará: ${bonita(cuando)}`); sonar('ok'); } catch (x) { setAviso((x as Error).message); sonar('error'); }
+    try { const cuando = libre?.cuando ?? juntar(en, hora(s.cuando!)); await cambiarFecha(s.id, { modo: 'fecha', cuando, canal: c || s.canal, hueco: !!libre }); setAviso(`«${s.titulo}» se publicará: ${bonita(cuando)}`); sonar('ok'); } catch (x) { setAviso((x as Error).message); sonar('error'); }
     void pedir();
   };
   const ficha = (s: Subida) => {
@@ -71,12 +75,16 @@ export function Calendario() {
         onDragOver={en >= hoy ? (e) => { e.preventDefault(); if (sobre !== k) setSobre(k); } : undefined} onDragLeave={() => setSobre('')} onDrop={en >= hoy ? (e) => void soltar(e, en, c) : undefined}>
         {extra}
         {contenido.map(ficha)}
+        {huecos(en, c).map((h) => {
+          const x = d.canales.find((y) => y.id === h.canal);
+          return <button key={`${h.canal}${h.cuando}${h.formato}`} type="button" className="libre" style={{ borderColor: colorDe(x) }} aria-label={`Hueco libre de ${x?.nombre}: ${textoHueco(h)}`} onDragOver={(e) => e.preventDefault()} onDrop={(e) => void soltar(e, en, h.canal, h)} onClick={() => setHueco({ dia: campo(h.cuando), canal: h.canal, libre: h })}><b>{hora(h.cuando)}</b> {h.formato === 'short' ? 'Short libre' : 'Libre'}</button>;
+        })}
         {abre && <button type="button" className="mas" aria-label={`Publicar el ${t.toLocaleDateString('es', { day: 'numeric', month: 'long' })}`} onClick={() => setHueco({ dia: en, canal: c || canal })}>＋</button>}
       </div>
     );
   };
   // En pantallas estrechas no hay cuadrícula: una lista por días.
-  const lista = (xs: Subida[]) => [...new Set(xs.map((s) => dia(s.cuando!)))].map((k) => (
+  const lista = (xs: Subida[], hs: Hueco[] = []) => [...new Set([...xs, ...hs].map((s) => dia(s.cuando!)))].sort((a, b) => (hs.length ? a.localeCompare(b) : 0)).map((k) => (
     <section key={k}>
       <h3 className="cab">{new Date(`${k}T12:00`).toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' })}</h3>
       {xs.filter((s) => dia(s.cuando!) === k).map((s) => {
@@ -88,12 +96,17 @@ export function Calendario() {
           </button>
         );
       })}
+      {hs.filter((h) => dia(h.cuando) === k).map((h) => {
+        const c = d.canales.find((x) => x.id === h.canal);
+        return <button key={`${h.canal}${h.cuando}${h.formato}`} type="button" className="libre grande" style={{ borderColor: colorDe(c) }} onClick={() => setHueco({ dia: campo(h.cuando), canal: h.canal, libre: h })}><span><b>{hora(h.cuando)}</b> {h.formato === 'short' ? 'Hueco libre para un Short' : 'Hueco libre'}</span>{c && <span><NombreCanal c={c} /></span>}</button>;
+      })}
     </section>
   ));
   const proximas = visibles.filter((s) => dia(s.cuando!) >= hoy), pasadas = visibles.filter((s) => dia(s.cuando!) < hoy).reverse().slice(0, 30);
+  const abiertos = estrecha ? Array.from({ length: 14 }, (_, i) => huecos(dia(sumarDias(new Date(), i)))).flat() : [];
   const agenda = (
     <>
-      {proximas.length ? lista(proximas) : <p>No hay nada programado.</p>}
+      {proximas.length || abiertos.length ? lista(proximas, abiertos) : <p>No hay nada programado.</p>}
       {pasadas.length > 0 && <details className="pasadas"><summary>Anteriores</summary>{lista(pasadas)}</details>}
     </>
   );
@@ -101,6 +114,7 @@ export function Calendario() {
   const filas = Math.ceil((lunes(new Date(ancla.getFullYear(), ancla.getMonth() + 1, 0)).getTime() - inicio.getTime()) / (7 * 86_400_000) + 0.5);
   const elegida = d.publicaciones.find((s) => s.id === abierta);
   const canalesVistos: Canal[] = d.canales.filter((c) => !canal || c.id === canal);
+  const paraHueco = pendientes.filter((l) => !hueco?.libre?.formato || l.formato === hueco.libre.formato);
   const titulo = semana ? `Semana del ${inicio.toLocaleDateString('es', { day: 'numeric', month: 'long' })}` : ancla.toLocaleDateString('es', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
 
   const bandeja = (
@@ -155,15 +169,16 @@ export function Calendario() {
       </div>
       {semana && bandeja}</>}
       <p className="suave">Las horas son las de este {EN_PC ? 'equipo' : 'aparato'}.</p>
-      {elegida && <DialogoSubida s={elegida} canales={d.canales} onCerrar={() => { setAbierta(''); void pedir(); }} />}
+      {elegida && <DialogoSubida s={elegida} canales={d.canales} publicaciones={d.publicaciones} onCerrar={() => { setAbierta(''); void pedir(); }} />}
       {hueco && (
         <Dialogo titulo="¿Qué vídeo?" onCerrar={() => setHueco(null)}>
-          <p className="suave">{bonita(propuesta(hueco.dia))}. Podrás cambiar la hora.</p>
-          <div className="lista">{pendientes.map((l) => <button key={clave(l)} type="button" className="op" onClick={() => ir(l, hueco.dia, hueco.canal)}>{l.titulo} · {FORMATO[l.formato]}</button>)}</div>
+          <p className="suave">{hueco.libre ? textoHueco(hueco.libre) : bonita(propuesta(hueco.dia))}. Podrás cambiar la hora.</p>
+          {!paraHueco.length && <p>No hay vídeos pendientes para este hueco. Se queda vacío.</p>}
+          <div className="lista">{paraHueco.map((l) => <button key={clave(l)} type="button" className="op" onClick={() => ir(l, hueco.dia, hueco.canal)}>{l.titulo} · {FORMATO[l.formato]}</button>)}</div>
           <div className="acciones"><button className="secundario" onClick={() => setHueco(null)}>Cerrar</button></div>
         </Dialogo>
       )}
-      {repartir && <Repartir videos={elegidos} canales={d.canales} canal={canal} onCerrar={(hechos) => { setRepartir(false); setMarcados(marcados.filter((k) => !hechos.includes(k))); void pedir(); }} />}
+      {repartir && <Repartir videos={elegidos} canales={d.canales} canal={canal} publicaciones={d.publicaciones} onCerrar={(hechos) => { setRepartir(false); setMarcados(marcados.filter((k) => !hechos.includes(k))); void pedir(); }} />}
     </>
   );
 }

@@ -12,6 +12,7 @@ db.exec(`CREATE TABLE IF NOT EXISTS canales (
   id TEXT PRIMARY KEY, nombre TEXT NOT NULL, usuario TEXT, color INTEGER NOT NULL,
   estado TEXT NOT NULL, desde TEXT NOT NULL, permiso TEXT NOT NULL
 )`);
+if (!db.prepare("SELECT 1 FROM pragma_table_info('canales') WHERE name = 'horario'").get()) db.exec("ALTER TABLE canales ADD COLUMN horario TEXT NOT NULL DEFAULT '[]'");
 
 const ALCANCE = 'https://www.googleapis.com/auth/youtube.force-ssl';
 /** UMBRA_GOOGLE: un Google simulado (pruebas). */
@@ -45,7 +46,22 @@ export function guardarAplicacion(texto: string) {
 }
 export const listo = () => { try { return !!aplicacion(); } catch { return false; } };
 
-export const canales = () => db.prepare('SELECT id, nombre, usuario, color, estado FROM canales ORDER BY rowid').all() as Omit<Fila, 'permiso' | 'desde'>[];
+/** Horario fijo: a qué horas y días publica el canal. dias: 0 = lunes. formato: '' = largos y Shorts. Los huecos los calculan las pantallas. */
+export interface Franja { hora: string; dias: number[]; formato: '' | 'largo' | 'short' }
+export const canales = () => (db.prepare('SELECT id, nombre, usuario, color, estado, horario FROM canales ORDER BY rowid').all() as (Omit<Fila, 'permiso' | 'desde'> & { horario: string })[]).map((c) => ({ ...c, horario: JSON.parse(c.horario) as Franja[] }));
+export function ponerHorario(id: string, q: unknown) {
+  if (!Array.isArray(q) || q.length > 20) throw new Error('El horario no es válido');
+  const horario = q.map((f): Franja => {
+    const dias = [...new Set(Array.isArray(f?.dias) ? f.dias as unknown[] : [])].filter((d): d is number => Number.isInteger(d) && (d as number) >= 0 && (d as number) < 7).sort();
+    if (typeof f?.hora !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(f.hora) || !['', 'largo', 'short'].includes(f.formato)) throw new Error('El horario no es válido');
+    if (!dias.length) throw new Error(`Elige los días de las ${f.hora}`);
+    return { hora: f.hora, dias, formato: f.formato };
+  }).sort((a, b) => a.hora.localeCompare(b.hora));
+  for (const [i, a] of horario.entries()) for (const b of horario.slice(i + 1)) {
+    if (a.hora === b.hora && (!a.formato || !b.formato || a.formato === b.formato) && a.dias.some((d) => b.dias.includes(d))) throw new Error(`Las ${a.hora} están repetidas el mismo día`);
+  }
+  if (!db.prepare('UPDATE canales SET horario = ? WHERE id = ?').run(JSON.stringify(horario), id).changes) throw new Error('Ese canal no está conectado');
+}
 const fila = (id: string) => db.prepare('SELECT * FROM canales WHERE id = ?').get(id) as Fila | undefined;
 
 /** Error de Google por su código corto; la respuesta entera nunca se enseña ni se anota. */

@@ -397,6 +397,16 @@ button.ev .nombre { display: -webkit-box; -webkit-box-orient: vertical; -webkit-
 .cal .bj .foto + span { flex: 1 1 100%; }
 .cal .bj > input + span { flex: 1; min-width: 0; }
 .bandeja.ancha .lista { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+button.libre { display: block; width: 100%; min-height: 0; padding: 5px; border: 1.5px dashed; border-radius: 9px; background: transparent; box-shadow: none; color: var(--suave); text-align: left; font-size: 12px; font-weight: 400; line-height: 1.25; }
+button.libre b { color: var(--texto); }
+button.libre:hover, button.libre:focus-visible { background: var(--relleno); color: var(--texto); }
+button.libre.grande { margin: 12px 0; padding: 14px; border-radius: 14px; font-size: 15px; }
+button.libre.grande span { display: block; }
+.franja { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--linea); }
+.franja input[type=time], .franja select { width: auto; }
+.dias-semana { display: flex; flex-wrap: wrap; gap: 4px; }
+.dias-semana button { width: 38px; min-height: 40px; padding: 0; border-radius: 99px; background: var(--relleno); color: var(--texto); box-shadow: none; font-size: 14px; }
+.dias-semana button[aria-pressed=true] { background: var(--azul); color: #fff; }
 button.agenda { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: start; justify-content: stretch; width: 100%; background: transparent; color: var(--texto); border: 0; border-bottom: 1px solid var(--linea); border-radius: 0; box-shadow: none; padding: 12px 0; text-align: left; font-size: 15px; font-weight: 400; }
 .agenda > span > * { display: block; margin-bottom: 3px; overflow-wrap: anywhere; }
 .agenda .foto, .con-foto .foto, .bj .foto { display: block; width: 104px; height: 59px; }

@@ -2,12 +2,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { EN_PC } from '../lugar';
+import { porSemana, type Franja } from '../huecos';
 import { sonar } from '../sonido';
 import { Calendario } from '../componentes/Calendario';
 import { Dialogo } from '../componentes/Dialogo';
+import { Horario } from '../componentes/Horario';
 import { PorPublicar } from '../componentes/PorPublicar';
 
-export interface Canal { programados: number; id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado' }
+export interface Canal { programados: number; id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado';
+  /** Falta si el ordenador tiene una Umbra anterior. */
+  horario?: Franja[] }
 export const COLORES = ['#1597c9', '#e0408c', '#8a4dff', '#c98a00', '#2a9d47', '#d95b00', '#3f74e8', '#8e8e93'];
 
 function Conectar({ texto }: { texto: string }) {
@@ -32,6 +36,7 @@ export function Publisher({ pestana }: { pestana?: string }) {
 function Canales() {
   const [datos, setDatos] = useState<{ listo: boolean; canales: Canal[] } | null>(null);
   const [quitar, setQuitar] = useState<Canal | null>(null);
+  const [horario, setHorario] = useState<Canal | null>(null);
   const [aviso, setAviso] = useState('');
   const [error, setError] = useState('');
   const pedir = useCallback(() => api<{ listo: boolean; canales: Canal[] }>('/api/publisher/canales').then((d) => { setDatos(d); setError(''); }, (e: Error) => setError(e.message)), []);
@@ -58,11 +63,12 @@ function Canales() {
               {canales.map((c) => (
                 <li key={c.id}>
                   <div><b><i className="canal-color" style={{ background: COLORES[c.color % COLORES.length] }} />{c.nombre}</b>{c.usuario && <span className="suave">{c.usuario}</span>}</div>
-                  <div>{c.estado === 'conectado' ? <><span className="pc-on">✔ Conectado</span><span className="suave">{c.programados === 1 ? '1 vídeo programado' : `${c.programados} vídeos programados`}</span></> : <><span className="aviso">Hay que volver a conectarlo</span><span className="suave">Si no, se quita de aquí a los 7 días.</span></>}</div>
-                  {EN_PC && <div className="acciones">
-                    {c.estado === 'caducado' && <Conectar texto="Conectar" />}
-                    <button className="secundario" onClick={() => { setAviso(''); setQuitar(c); }}>Desconectar</button>
-                  </div>}
+                  <div>{c.estado === 'conectado' ? <><span className="pc-on">✔ Conectado</span><span className="suave">{c.programados === 1 ? '1 vídeo programado' : `${c.programados} vídeos programados`}{!!c.horario?.length && ` · ${porSemana(c.horario) === 1 ? '1 hueco' : `${porSemana(c.horario)} huecos`} por semana`}</span></> : <><span className="aviso">Hay que volver a conectarlo</span><span className="suave">Si no, se quita de aquí a los 7 días.</span></>}</div>
+                  <div className="acciones">
+                    {EN_PC && c.estado === 'caducado' && <Conectar texto="Conectar" />}
+                    {c.horario && <button className="secundario" onClick={() => { setAviso(''); setHorario(c); }}>Horario</button>}
+                    {EN_PC && <button className="secundario" onClick={() => { setAviso(''); setQuitar(c); }}>Desconectar</button>}
+                  </div>
                 </li>
               ))}
             </ul>
@@ -78,6 +84,7 @@ function Canales() {
           )}
         </div>
       )}
+      {horario && <Horario canal={horario} onCerrar={(si) => { setHorario(null); if (si) { setAviso(`Horario de «${horario.nombre}» guardado.`); void pedir(); } }} />}
       {quitar && <DialogoQuitar canal={quitar} onCerrar={() => setQuitar(null)} onListo={(a) => { setQuitar(null); setAviso(a ?? ''); void pedir(); }} />}
     </>
   );
