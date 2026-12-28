@@ -10,6 +10,7 @@ import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProyecto } from './paginas/Proyecto';
+import { Proyectos } from './paginas/Proyectos';
 import { RutaPublisher } from './paginas/RutaPublisher';
 import { EstudioCanal } from './paginas/EstudioCanal';
 import { RehacerVideo } from './paginas/RehacerVideo';
@@ -68,6 +69,7 @@ export function App() {
   const [, seccion, param, ...resto] = ruta.split('/');
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
   if (!seccion) pagina = <Bienvenida />;
+  else if (seccion === 'proyectos') pagina = <Proyectos />;
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
@@ -96,7 +98,8 @@ export function App() {
       <footer className="pie"><Compas className="logo-simbolo" /><span>Umbra Studio · © {new Date().getFullYear()} ShadowYield Networks</span></footer>
       <Barra destinos={[
         { ruta: '/', nombre: 'Inicio', icono: <Icono de="inicio" />, aqui: !seccion },
-        { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo', 'p'].includes(seccion) },
+        { ruta: '/proyectos', nombre: 'Proyectos', icono: <Icono de="proyectos" />, aqui: ['proyectos', 'p'].includes(seccion) },
+        { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo'].includes(seccion) },
         { ruta: '/tendencias', nombre: 'Tendencias', icono: <Icono de="tendencias" />, aqui: seccion === 'tendencias' },
         { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },
         { ruta: '/voces', nombre: 'Voces', icono: <Icono de="voces" />, aqui: seccion === 'voces' },

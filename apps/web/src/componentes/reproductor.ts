@@ -1,7 +1,11 @@
 // Un solo audio a la vez: al pulsar otra voz, la anterior se calla.
 import { useEffect, useRef, useState } from 'react';
 import { SIN_SERVIDOR } from '../api';
+import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
+
+/** Un instante de silencio: el iPhone solo deja sonar después un audio que empezó con la pulsación. */
+const SILENCIO = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
 
 export function useReproductor() {
   const audio = useRef<HTMLAudioElement | null>(null);
@@ -27,12 +31,14 @@ export function useReproductor() {
     if (misma) return;
     const mio = turno.current;
     setCargando(clave);
+    const a = new Audio();
+    if (!EN_PC) { a.src = SILENCIO; void a.play().catch(() => {}); }
     try {
       const r = await fetch(url).catch(() => { throw new Error(SIN_SERVIDOR); });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error ?? `Error ${r.status}`);
       const datos = await r.blob();
       if (mio !== turno.current) return;
-      const a = new Audio(URL.createObjectURL(datos));
+      a.src = URL.createObjectURL(datos);
       audio.current = a;
       a.onended = parar;
       await a.play();

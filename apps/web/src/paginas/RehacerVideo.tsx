@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { enlace, Marcha, useSeguir, type Estado } from '../componentes/ComunTendencias';
 import { QuienAnaliza, type EstadoGemini } from '../componentes/QuienAnaliza';
 import { usarReferencia } from '../componentes/Referencia';
+import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 import type { Estudio } from './EstudioCanal';
 
@@ -72,6 +73,7 @@ export function RehacerVideo({ id, canal, idea }: { id: string; canal?: string; 
         <p><b>Vídeo de referencia:</b> <a href={enlace(id)} target="_blank" rel="noreferrer">{d?.titulo || 'Ver en YouTube'}</a>{d?.canal && <><br /><span className="suave">{d.canal}{d.segundos > 0 && ` · ${minutos(d.segundos)}`}</span></>}</p>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
+      {!aparte && !error && <p className="suave">{EN_PC ? 'Cargando…' : 'Preguntando a tu ordenador…'}</p>}
       {d && <Marcha t={d} cancelada="Análisis cancelado." />}
 
       {aparte && (!lista || otraVez) && d?.estado !== 'en_curso' && <div className="panel">

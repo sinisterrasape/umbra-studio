@@ -1,6 +1,7 @@
 // Elegir quién analiza un vídeo: Gemini viéndolo entero, o cualquiera de las IA de esta persona con el texto y las imágenes.
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC } from '../lugar';
 import { FormularioClave, type FichaMotor } from './MotorIA';
 
 export interface EstadoGemini { instalado: boolean; clave: boolean; usados: number; tope: number }
@@ -36,21 +37,22 @@ export function QuienAnaliza({ gemini, segundos, texto, onAnalizar, onCambio, ch
         return (
           <label key={o.id} className={sin ? 'sin' : ''}>
             <input type="radio" name="quien" checked={puesta?.id === o.id} disabled={sin} onChange={() => elegir(o.id)} />
-            <span><b>{o.nombre}</b><small>{o.ve}{sin && <> Sin conectar: <a href="#/ajustes">Ajustes</a>.</>}{o.id === COMPLETO && !listo && ' Falta prepararlo.'}</small></span>
+            <span><b>{o.nombre}</b><small>{o.ve}{sin && <> Sin conectar{EN_PC ? <>: <a href="#/ajustes">Ajustes</a></> : ' en tu ordenador'}.</>}{o.id === COMPLETO && !listo && ' Falta prepararlo.'}</small></span>
           </label>
         );
       })}
     </fieldset>
     {puesta?.id === COMPLETO && <>
-      {!gemini.instalado && <div className="preparar"><p>Falta <b>gemini-api</b>, el programa oficial de Google. Se abrirá una ventana que lo descarga (7 MB) y lo instala.</p>
+      {!EN_PC && !listo && <p className="aviso">Falta prepararlo. Hazlo en tu ordenador, desde esta misma pantalla.</p>}
+      {EN_PC && !gemini.instalado && <div className="preparar"><p>Falta <b>gemini-api</b>, el programa oficial de Google. Se abrirá una ventana que lo descarga (7 MB) y lo instala.</p>
         <button type="button" className="secundario" onClick={() => void instalar()}>{instalando ? 'Abrir otra vez la ventana' : 'Instalar gemini-api'}</button>
         {instalando && <p className="aviso">Esperando a que termine la instalación… Se detecta sola.</p>}</div>}
-      {gemini.instalado && !gemini.clave && <div className="preparar"><FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void onCambio()} /></div>}
+      {EN_PC && gemini.instalado && !gemini.clave && <div className="preparar"><FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void onCambio()} /></div>}
       {segundos !== null && segundos > 3600 && cabe && <p className="aviso">Este vídeo dura {tiempo(segundos)}. Gemini lo verá con menos imágenes por minuto y gastará {tiempo(segundos)} de las {tiempo(queda)} que te quedan hoy. Si prefieres guardarlas, elige otra IA.</p>}
       {!cabe && <p className="aviso">Este vídeo dura {tiempo(segundos!)} y hoy te quedan {tiempo(queda)} de Gemini. Elige otra IA o espera a mañana.</p>}
       <p className="suave">Hoy llevas {tiempo(gemini.usados)} de {tiempo(gemini.tope)}, según lo que cuenta Umbra. Solo ve vídeos públicos. Con la clave gratis, Google puede usar lo que se le envía para mejorar sus productos: aquí, el enlace, el título y las instrucciones. Si no puede, sigue otra de tus IA.</p>
     </>}
-    {!puesta && <p className="aviso">No tienes ninguna IA conectada. Conéctala en <a href="#/ajustes">Ajustes</a>.</p>}
+    {!puesta && <p className="aviso">No tienes ninguna IA conectada. Conéctala en {EN_PC ? <a href="#/ajustes">Ajustes</a> : 'Ajustes, en tu ordenador'}.</p>}
     {error && <p className="error" role="alert">{error}</p>}
     <div className="acciones"><button disabled={!puesta?.lista} onClick={() => onAnalizar(puesta!.id)}>{texto}</button>{children}</div>
   </>;

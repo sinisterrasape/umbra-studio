@@ -7,6 +7,8 @@ export interface EstiloResumen {
   grupo?: string;
   narrador?: boolean;
   opciones?: CampoOpcion[];
+  /** Solo en la web y el celular: parte de imágenes o clips y se empieza en el PC. */
+  soloPC?: boolean;
   fases: { id: string; titulo: string; modelo?: string; pausa: boolean }[];
 }
 export interface Grupo { id: string; nombre: string; descripcion: string; miniatura?: string; /** categoría de la biblioteca (si no, grupo de los originales) */ categoria?: boolean }

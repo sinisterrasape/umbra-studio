@@ -22,7 +22,7 @@ export function PorPublicar() {
         {listos.map((l) => (
           <li key={l.proyecto + l.formato}>
             <MiniaturaListo l={l} />
-            <div>{EN_PC ? <a href={`#/p/${encodeURIComponent(l.proyecto)}`}>{l.titulo}</a> : <b>{l.titulo}</b>}<span className="suave">{FORMATO[l.formato]}</span></div>
+            <div><a href={`#/p/${encodeURIComponent(l.proyecto)}`}>{l.titulo}</a><span className="suave">{FORMATO[l.formato]}</span></div>
             <div>{l.canales.length > 0 && <span className="suave">Ya en {[...new Set(l.canales)].map((c) => canal(c)?.nombre).filter(Boolean).join(', ')}</span>}</div>
             <div className="acciones">{d.canales.length > 0 && <a className="boton" href={`#/publisher/publicar/${encodeURIComponent(l.proyecto)}/${l.formato}`}>Publicar</a>}</div>
           </li>

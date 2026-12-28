@@ -5,7 +5,8 @@ import { archivosDe, borrarArchivo, espacio, limpiar, servir } from './almacen';
 import { enviar } from './envio';
 import { esLocal, huellaClave, usuarioDe, type Usuario } from './identidad';
 import { nodo } from './nodo';
-import { limpiarPublisher, olvidar, publisher } from './publisher';
+import { catalogoDe, pantallas, seguir } from './pantallas';
+import { limpiarPublisher, mirar, olvidar, publisher } from './publisher';
 import { cuenta, exigirActivo, usuarios } from './usuarios';
 import { umbraDe } from './version';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
@@ -43,15 +44,16 @@ app.route('/cuenta', cuenta);
 app.use('*', async (c, next) => { await exigirActivo(c); await next(); });
 app.route('/usuarios', usuarios);
 app.route('/publisher', publisher);
+app.route('/', pantallas);
 
 async function solicitudDe(env: Entorno, u: Usuario, id: string): Promise<Solicitud> {
   const s = await env.DB.prepare('SELECT * FROM solicitudes WHERE id = ?').bind(id).first<Solicitud>();
   // Lo de otra persona responde igual que lo que no existe.
-  if (!s || (!u.admin && s.correo !== u.correo)) throw new Fallo(404, 'No existe ese vídeo');
+  if (!s || (s.correo !== u.correo && (!u.admin || s.privada))) throw new Fallo(404, 'No existe ese vídeo');
   return s;
 }
 const publica = (s: Solicitud, u: Usuario) => {
-  const { opciones, documento, origen, propia, ...r } = s;
+  const { opciones, documento, origen, propia, plan, privada, ...r } = s;
   return { ...r, detalle: s.detalle ? JSON.parse(s.detalle) : null, mia: s.correo === u.correo, sin_espacio: !!s.sin_espacio };
 };
 const archivoPublico = ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado, caduca }: Archivo) => ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado, caduca });
@@ -59,26 +61,26 @@ const archivoPublico = ({ id, solicitud, ruta, nombre, tipo, tam, estado, creado
 app.get('/estado', async (c) => {
   const u = c.get('usuario'), db = c.env.DB;
   const filtro = u.admin ? '' : ' WHERE correo = ?1';
+  c.executionCtx.waitUntil(mirar(db, u.correo));
+  // El dueño ve los pedidos de todos, menos lo que cada uno empezó en su propio PC.
+  const VISIBLES = `SELECT id FROM solicitudes WHERE correo = ?1${u.admin ? ' OR privada = 0' : ''}`;
   const con = (q: string) => (u.admin ? db.prepare(q) : db.prepare(q).bind(u.correo));
-  const [equipos, lista, archivos, ordenes] = await Promise.all([
+  const [equipos, lista, archivos, ordenes, proyectos] = await Promise.all([
     con(`SELECT correo, visto, creado, version, actualizar, (SELECT nombre FROM usuarios u WHERE u.correo = equipos.correo) AS nombre FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado' | 'version' | 'actualizar'> & { nombre: string | null }>(),
-    con(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes${filtro} ORDER BY creado DESC LIMIT 200`).all<Solicitud>(),
-    con(`SELECT * FROM archivos${u.admin ? '' : ' WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'} ORDER BY creado`).all<Archivo>(),
-    con(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada')${u.admin ? '' : ' AND solicitud IN (SELECT id FROM solicitudes WHERE correo = ?1)'}`).all<{ solicitud: string }>(),
+    db.prepare(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes WHERE id IN (${VISIBLES}) ORDER BY creado DESC LIMIT 200`).bind(u.correo).all<Solicitud>(),
+    db.prepare(`SELECT * FROM archivos WHERE solicitud IN (${VISIBLES}) ORDER BY creado`).bind(u.correo).all<Archivo>(),
+    db.prepare(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada') AND solicitud IN (${VISIBLES})`).bind(u.correo).all<{ solicitud: string }>(),
+    db.prepare('SELECT proyectos FROM equipos WHERE correo = ?').bind(u.correo).first<string>('proyectos'),
   ]);
   const pcs = new Map(equipos.results.map((e) => [e.correo, { correo: e.correo, nombre: e.nombre, visto: e.visto, encendido: encendido(e.visto), umbra: umbraDe(e) }]));
   return c.json({
     usuario: u, espacio: await espacio(c.env),
     // Cada uno ve su PC; el dueño, además, la lista de todos.
-    pc: { conectado: pcs.has(u.correo), encendido: !!pcs.get(u.correo)?.encendido, visto: pcs.get(u.correo)?.visto ?? null, umbra: pcs.get(u.correo)?.umbra ?? null },
+    pc: { conectado: pcs.has(u.correo), encendido: !!pcs.get(u.correo)?.encendido, visto: pcs.get(u.correo)?.visto ?? null, umbra: pcs.get(u.correo)?.umbra ?? null, proyectos: JSON.parse(proyectos ?? '[]') },
     equipos: u.admin ? [...pcs.values()].filter((e) => e.correo !== u.correo) : [],
     solicitudes: lista.results.map((s) => ({ ...publica(s, u), pc: !!pcs.get(s.correo)?.encendido })), archivos: archivos.results.map(archivoPublico), ordenes: ordenes.results.map((o) => o.solicitud),
   });
 });
-
-/** Los estilos del PC de quien pregunta; si aún no tiene, los del dueño. */
-const catalogoDe = (env: Entorno, u: Usuario) => env.DB.prepare('SELECT catalogo FROM equipos WHERE catalogo IS NOT NULL AND correo IN (?1, ?2) ORDER BY correo = ?1 DESC LIMIT 1')
-  .bind(u.correo, env.ADMIN_CORREO!.trim().toLowerCase()).first<string>('catalogo');
 
 app.get('/catalogo', async (c) => {
   const t = await catalogoDe(c.env, c.get('usuario'));
@@ -98,27 +100,33 @@ app.post('/solicitudes', async (c) => {
   const u = c.get('usuario'), db = c.env.DB;
   const texto = await c.req.text();
   if (texto.length > 60_000) throw new Fallo(413, 'La petición es demasiado grande');
-  const b = JSON.parse(texto) as { estilo?: string; titulo?: string; origen?: string; opciones?: unknown };
-  const catalogo = JSON.parse((await catalogoDe(c.env, u)) ?? '{"estilos":[]}') as { estilos: { id: string; nombre: string; entrada: string }[] };
+  const b = JSON.parse(texto) as { estilo?: string; titulo?: string; origen?: string; plan?: unknown; opciones?: unknown };
+  const catalogo = JSON.parse((await catalogoDe(c.env, u)) ?? '{"estilos":[]}') as { pc?: object; estilos: { id: string; nombre: string; entrada: string }[] };
   const e = catalogo.estilos.find((x) => x.id === b.estilo);
   if (!e) throw new Fallo(400, 'Elige un estilo');
   const origen = typeof b.origen === 'string' ? b.origen.trim() : '';
   if (!origen || origen.length > 20_000) throw new Fallo(400, 'Escribe la idea o pega un link (máximo 20.000 caracteres)');
   origenValido(origen, e.entrada);
+  const plan = typeof b.plan === 'string' && /^https?:\/\/\S+$/i.test(origen) ? b.plan.trim() : '';
+  if (plan.length > 20_000) throw new Fallo(400, 'El análisis es demasiado largo (máximo 20.000 caracteres)');
+  if (plan && !catalogo.pc) throw new Fallo(409, 'Actualiza Umbra en tu ordenador para usar el análisis del vídeo');
   if (!b.opciones || typeof b.opciones !== 'object' || Array.isArray(b.opciones)) throw new Fallo(400, 'Faltan las opciones del vídeo');
   if ((await espacio(c.env)).lleno) throw new Fallo(507, 'El almacén está lleno: descarga y borra vídeos para continuar');
   const primera = origen.split('\n')[0].trim();
   const titulo = (typeof b.titulo === 'string' && b.titulo.trim()) || (/^https?:/i.test(primera) ? 'Vídeo nuevo' : primera);
   const id = crypto.randomUUID(), t = ahora(), opciones = JSON.stringify(b.opciones), corto = titulo.slice(0, 80);
-  const r = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado)
-    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, 'en_espera', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('en_espera', 'enviada')) < ?10`)
-    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES).run();
+  const r = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, estilo, estilo_nombre, titulo, origen, opciones, plan, estado, creado, actualizado)
+    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, ?11, 'en_espera', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('en_espera', 'enviada')) < ?10`)
+    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES, plan || null).run();
   if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
   await db.prepare('UPDATE usuarios SET pedidos = pedidos + 1 WHERE correo = ?').bind(u.correo).run();
   // Va directo al PC de quien lo pide, con su cuenta de IA, nunca al de otra persona. Sin PC conectado, espera a que lo conecte.
-  if (u.admin || await db.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(u.correo).first()) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones });
+  if (u.admin || await db.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(u.correo).first()) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones, plan: plan || null });
   return c.json({ id }, 201);
 });
+
+/** Abrir un proyecto que se empezó en el PC. */
+app.post('/seguir/:proyecto', async (c) => c.json({ id: await seguir(c.env, c.get('usuario'), c.req.param('proyecto')) }));
 
 app.get('/solicitudes/:id', async (c) => {
   const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));

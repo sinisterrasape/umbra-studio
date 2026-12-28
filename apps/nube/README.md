@@ -3,7 +3,7 @@
 Cada persona pide, revisa y descarga aquí los vídeos que hace su PC. Todo en planes gratuitos: Workers (página y API),
 D1 (base de datos), R2 (vídeos, 10 GB) y Access (entrada con código al correo).
 
-- **El PC llama a la web, nunca al revés**: `apps/server/src/nube/conector.ts` pregunta cada 10 s. Sin `datos/nube.json`, Umbra funciona como siempre.
+- **El PC llama a la web, nunca al revés**: `apps/server/src/nube/conector.ts` pregunta cada 10 s y, entre medias, escucha en `/api/nodo/espera` para contestar en un segundo o menos. Sin `datos/nube.json`, Umbra funciona como siempre.
 - **Cada vídeo lo hace el PC de quien lo pidió, con su motor de IA** (Claude, Antigravity, ChatGPT o Gemini). Sale sin aprobación de nadie: `src/envio.ts` crea la orden al pedirlo o, si aún no hay PC, al conectarlo. El dueño ve los vídeos de todos y puede quitarlos de la web, pero no dar órdenes sobre ellos. `/api/nodo/*` solo deja a cada PC ver y cambiar lo de su dueño (`MIAS`): no quitar esa barrera, el Claude de una persona no puede atender a otra.
 - **Entrada**: Access comprueba que el correo es de quien entra (código) y el Worker vuelve a comprobar su firma. **Quién tiene acceso lo decide la web**: cualquiera puede pedirlo y solo `ADMIN_CORREO` lo acepta, lo quita o elimina la cuenta (`src/usuarios.ts`). Todo lo que se registre en `index.ts` después de `exigirActivo` queda cerrado a quien no esté aceptado, y también su PC. Los PC necesitan además un token de servicio y su propia clave (la del dueño, `NODO_CLAVE`; las demás, guardadas como huella en `equipos`). Sin configurar, responde 503 a todos.
 - **Desde la web** solo valen ideas y links https de YouTube, Instagram, Facebook o TikTok. Lo comprueban la web y el PC.
@@ -12,6 +12,8 @@ D1 (base de datos), R2 (vídeos, 10 GB) y Access (entrada con código al correo)
 - **Avisos**: `src/avisos.ts` los cifra y los manda a los aparatos de su dueño cuando toca revisar, termina, llega una copia o falla. Se firman con `AVISOS_CLAVE`; si se cambia, cada persona tiene que activarlos otra vez.
 
 - **Publisher** (`src/publisher.ts`): el PC cuenta en `/sync` sus canales, publicaciones y vídeos listos, sin el permiso de YouTube ni rutas; el celular le deja órdenes en `pedidos_pc` y espera la respuesta. Todo va por `correo`: nadie ve lo de otro, tampoco el dueño. Con el PC apagado no se guarda ninguna orden. Las órdenes y los textos se borran al día siguiente; lo demás, a los 28 días sin noticias del PC. Las pantallas son las de `apps/web`, con `web/src/lugar.ts` en lugar de su `api.ts`.
+
+- **Las pantallas del PC en el celular** (`src/pantallas.ts`; `DISEÑO.md`, «El celular, igual que el PC»): catálogo y proyectos salen de lo que guarda el PC en `equipos`; lo demás se le pregunta con un pedido `umbra`, que se borra al leerlo. El PC solo contesta lo que está en su lista `PERMITIDO`: no ampliarla con claves, conexiones, instalaciones ni borrados. Los proyectos empezados en el PC son privados (`solicitudes.privada`), también para el administrador.
 
 ## Probar en local
 

@@ -79,7 +79,7 @@ interface Marcha { fase?: string; estado?: string; fases?: { nombre: string; tit
 export async function avisosDe(env: Entorno, correo: string, estados: { solicitud: string; titulo: string; estado: string; detalle: unknown }[]): Promise<Aviso[]> {
   const nuevos = estados.slice(0, 50).filter((e) => e.estado === 'terminada' || ['esperando', ...Object.keys(FALLOS)].includes((e.detalle as Marcha | null)?.estado ?? ''));
   if (!env.AVISOS_CLAVE || !nuevos.length) return [];
-  const { results } = await env.DB.prepare("SELECT id, estado, detalle FROM solicitudes WHERE propia = 1 AND correo = ?1 AND estado != 'anulada' AND id IN (SELECT value FROM json_each(?2))")
+  const { results } = await env.DB.prepare("SELECT id, estado, detalle FROM solicitudes WHERE propia = 1 AND (privada = 0 OR detalle IS NOT NULL) AND correo = ?1 AND estado != 'anulada' AND id IN (SELECT value FROM json_each(?2))")
     .bind(correo, JSON.stringify(nuevos.map((e) => e.solicitud))).all<{ id: string; estado: string; detalle: string | null }>();
   return nuevos.flatMap((e): Aviso[] => {
     const antes = results.find((x) => x.id === e.solicitud);

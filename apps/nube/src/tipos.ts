@@ -28,6 +28,10 @@ export interface Entorno {
 export type EstadoSolicitud = 'en_espera' | 'enviada' | 'en_marcha' | 'terminada' | 'anulada' | 'error';
 export interface Solicitud {
   id: string; correo: string; propia: number; estilo: string; estilo_nombre: string; titulo: string; origen: string; opciones: string;
+  /** Análisis y cambios del vídeo de referencia (Tendencias). */
+  plan: string | null;
+  /** Se empezó en el PC de esa persona: solo la ve ella. */
+  privada: number;
   estado: EstadoSolicitud; detalle: string | null; documento: string | null; aviso: string | null; sin_espacio: number; creado: string; actualizado: string;
 }
 export interface Archivo {
@@ -35,7 +39,7 @@ export interface Archivo {
 }
 export interface Orden { id: number; solicitud: string; tipo: string; datos: string; estado: string }
 
-export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string; version: string | null; actualizar: string | null }
+export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string; version: string | null; actualizar: string | null; proyectos: string | null }
 
 /** Error con un mensaje para el usuario. */
 export class Fallo extends Error {

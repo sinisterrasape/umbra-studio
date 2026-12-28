@@ -64,7 +64,6 @@ export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; est
       <div className="n-perfil"><Avatar correo={c.correo} color={color} lado={88} /><div><h1>{c.nombre ?? 'Tu cuenta'}</h1><p className="suave">{c.correo}</p>{c.admin && <p className="n-on">Administrador</p>}</div></div>
 
       <nav className="n-menu" aria-label="Ajustes">
-        {c.admin && <a href="#/usuarios">Usuarios {!!c.espera && <b className="cuantos">{c.espera} {c.espera === 1 ? 'solicitud' : 'solicitudes'}</b>}</a>}
         <a href="#/pc">{c.admin ? 'Los PC' : 'Mi PC'}</a>
         <a href="#/app">App y avisos</a>
       </nav>
@@ -123,8 +122,7 @@ export function Usuarios({ alCambiar }: { alCambiar: () => Promise<void> }) {
   const grupos: [string, Persona['estado']][] = [['Quieren entrar', 'pendiente'], ['Con acceso', 'activo'], ['Sin acceso', 'bloqueado']];
   return (
     <>
-      <p><a href="#/cuenta">← Cuenta</a></p>
-      <h1>Usuarios</h1>
+      <h1>Personas</h1>
       <p>Cualquiera puede pedir entrar con su correo, pero solo entra quien tú aceptas.</p>
       {(error || fallo) && <p className="error" role="alert">{fallo || error}</p>}
       {!dato && !error && <p className="suave">Cargando…</p>}

@@ -58,6 +58,8 @@ export function avisosDe(antes: Foto, ahora_: Foto): Aviso[] {
 }
 
 // ---- Lo que pide el celular
+/** Su dueño tiene abierta la web: el PC se queda a la escucha. Se apunta como mucho cada 20 segundos. */
+export const mirar = (db: D1Database, correo: string) => db.prepare('UPDATE equipos SET mirando = ?1 WHERE correo = ?2 AND (mirando IS NULL OR mirando < ?3)').bind(ahora(), correo, new Date(Date.now() - 20_000).toISOString()).run();
 async function fotoDe(env: Entorno, correo: string) {
   const e = await env.DB.prepare('SELECT publisher FROM equipos WHERE correo = ?').bind(correo).first<{ publisher: string | null }>();
   if (!e) throw new Fallo(409, 'Conecta primero tu ordenador, en «Mi PC»');
@@ -65,16 +67,18 @@ async function fotoDe(env: Entorno, correo: string) {
   return JSON.parse(e.publisher) as Foto;
 }
 /** Deja una orden y espera a que el PC conteste (pregunta él, cada pocos segundos). */
-async function pedir<T = { ok: true }>(env: Entorno, correo: string, tipo: string, datos: object): Promise<T> {
+export async function pedir<T = { ok: true }>(env: Entorno, correo: string, tipo: string, datos: object): Promise<T> {
   const db = env.DB, id = crypto.randomUUID();
   if (!encendido(await db.prepare('SELECT visto FROM equipos WHERE correo = ?').bind(correo).first<string>('visto'))) throw new Fallo(409, 'Tu ordenador está apagado o tiene Umbra cerrada. Enciéndelo para hacer esto.');
   const r = await db.prepare(`INSERT INTO pedidos_pc (id, correo, tipo, datos, creado) SELECT ?1, ?2, ?3, ?4, ?5
-    WHERE (SELECT COUNT(*) FROM pedidos_pc WHERE correo = ?2 AND estado IN ('pendiente', 'entregado') AND creado > ?6) < 10`).bind(id, correo, tipo, JSON.stringify(datos), ahora(), new Date(Date.now() - 120_000).toISOString()).run();
+    WHERE (SELECT COUNT(*) FROM pedidos_pc WHERE correo = ?2 AND estado IN ('pendiente', 'entregado') AND creado > ?6) < 20`).bind(id, correo, tipo, JSON.stringify(datos), ahora(), new Date(Date.now() - 120_000).toISOString()).run();
   if (!r.meta.changes) throw new Fallo(409, 'Tu ordenador tiene varias órdenes en camino. Espera un momento');
   // El plan gratuito permite 50 consultas por petición.
   for (let i = 0; i < 34; i++) {
-    await new Promise((ok) => setTimeout(ok, 1200));
+    await new Promise((ok) => setTimeout(ok, i < 12 ? 500 : 1600));
     const x = await db.prepare("SELECT estado, respuesta FROM pedidos_pc WHERE id = ? AND estado IN ('hecho', 'error')").bind(id).first<{ estado: string; respuesta: string }>();
+    // Lo que se consulta en las demás pantallas no se guarda aquí.
+    if (x && tipo === 'umbra') await db.prepare('DELETE FROM pedidos_pc WHERE id = ?').bind(id).run();
     if (x?.estado === 'hecho') return JSON.parse(x.respuesta) as T;
     if (x) throw new Fallo(400, (JSON.parse(x.respuesta) as { mensaje: string }).mensaje);
   }
@@ -97,13 +101,13 @@ async function cuerpo(c: { req: { text: () => Promise<string> } }) {
 }
 
 publisher.get('/publicaciones', async (c) => {
-  const db = c.env.DB, correo = yo(c), f = await fotoDe(c.env, correo), t = ahora();
+  const db = c.env.DB, correo = yo(c), f = await fotoDe(c.env, correo);
   const [e, hay] = await Promise.all([
-    db.prepare('SELECT visto, mirando FROM equipos WHERE correo = ?').bind(correo).first<{ visto: string | null; mirando: string | null }>(),
+    db.prepare('SELECT visto FROM equipos WHERE correo = ?').bind(correo).first<{ visto: string | null }>(),
     db.prepare('SELECT clave FROM fotos WHERE correo = ?').bind(correo).all<{ clave: string }>(),
   ]);
   // Mientras se mira, el PC pregunta más a menudo.
-  if (!e?.mirando || Date.now() - Date.parse(e.mirando) > 20_000) c.executionCtx.waitUntil(db.prepare('UPDATE equipos SET mirando = ? WHERE correo = ?').bind(t, correo).run());
+  c.executionCtx.waitUntil(mirar(db, correo));
   const con = new Set(hay.results.map((x) => x.clave));
   return c.json({ pc: encendido(e?.visto), publicaciones: f.publicaciones.map((p) => ({ ...p, miniatura: con.has(p.id) })), listos: f.listos.map((l) => ({ ...l, foto: con.has(`${l.proyecto}-${l.formato}`) })) });
 });

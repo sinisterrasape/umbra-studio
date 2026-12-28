@@ -112,6 +112,27 @@ assert.deepEqual(contestadas, [['ana@ejemplo.test', { estado: 'activo' }]]);
 assert.equal(JSON.parse(fs.readFileSync(archivo, 'utf8')).clave, 'clave');
 assert.equal((await (await app.request('/api/nube', { method: 'DELETE' })).json() as { conectado: boolean }).conectado, false);
 assert.ok(!fs.existsSync(archivo));
+// Las pantallas del PC desde el celular: solo lo que está en la lista, y sin rutas de este ordenador.
+const { atenderPantalla, atenderPublisher, fotoProyectos } = await import('../src/nube/conector.js');
+const no: [string, string][] = [['GET', '/api/herramientas'], ['GET', '/api/nube'], ['GET', '/api/nube/personas'], ['GET', '/api/publisher/conectar'], ['GET', '/api/tendencias/fuentes'], ['GET', '/api/tendencias/fuentes/vidiq/conectar'], ['DELETE', '/api/tendencias/fuentes/vidiq'], ['PUT', '/api/tendencias/plan'],
+  ['POST', '/api/tendencias/gemini/instalar'], ['PUT', '/api/motores'], ['PUT', '/api/motores/gemini/clave'], ['POST', '/api/motores/claude/login'], ['POST', '/api/version/actualizar'], ['GET', '/api/proyectos'], ['POST', '/api/proyectos'], ['DELETE', '/api/proyectos/x'], ['POST', '/api/proyectos/x/aprobar'], ['PUT', '/api/proyectos/x/archivo'],
+  ['PUT', '/api/tendencias/guardados'], ['GET', '/api/tendencias/../nube'], ['GET', '/api/tendencias/busquedas/..%2f..%2fnube'], ['GET', '//malo.test/api/tendencias'], ['GET', 'http://malo.test/api/tendencias'], ['PATCH', '/api/tendencias'], ['GET', '/api/sonidos'], ['DELETE', '/api/clones/x']];
+for (const [metodo, ruta] of no) await assert.rejects(atenderPantalla({ metodo, ruta }), /ordenador/, `${metodo} ${ruta}`);
+const mio = motor.proyectos()[0], pide = (metodo: string, ruta: string, cuerpo?: unknown) => atenderPantalla({ metodo, ruta, cuerpo });
+for (const ruta of ['../estado.json', 'out.mp4', '']) await assert.rejects(pide('GET', `/api/proyectos/${mio.id}/archivo?ruta=${encodeURIComponent(ruta)}`), /ordenador/);
+assert.equal((await pide('GET', `/api/proyectos/${mio.id}/archivo?ruta=${encodeURIComponent('../../secreto.md')}`)).estado, 404);
+assert.match((await pide('GET', `/api/proyectos/${mio.id}/archivo?ruta=analisis.md`)).texto!, /Documento falso/);
+const ficha = (await pide('GET', `/api/proyectos/${mio.id}`)).texto!; { const i = ficha.indexOf(JSON.stringify(tmp).slice(1, -1)); assert.equal(i < 0 ? '' : ficha.slice(i - 200, i + 80), '', 'sin rutas del PC'); } assert.equal(JSON.parse(ficha).proyecto.origen, 'Ícaro y el sol');
+assert.equal((await pide('GET', '/api/tendencias')).estado, 200);
+assert.equal((await pide('POST', '/api/tendencias/busquedas', { tema: '' })).estado, 400);
+const lista = fotoProyectos(); assert.equal(lista[0].solicitud, 's1'); assert.ok(!JSON.stringify(lista).includes('carpeta'));
+const cat = catalogo(); assert.deepEqual(cat.pc.estilos[0].fases.map((f) => f.id), ['guion', 'prueba', 'entrega']); assert.ok(cat.pc.voces.length > 100); assert.ok(!JSON.stringify(cat.pc.estilos).includes('"dir"'));
+// Un proyecto empezado aquí pasa a seguirse desde la web; repetirlo cambia el enlace, no crea otro.
+const propio = motor.crearProyecto({ estilo: 'prueba', origen: 'Hecho en el PC', opciones: { horizontal: true } });
+for (const [id, solicitud] of [['a1', 'w1'], ['a2', 'w2']]) await atenderPublisher({ id, tipo: 'adoptar', datos: { proyecto: propio.id, solicitud } });
+assert.deepEqual(db.prepare('SELECT solicitud FROM nube_solicitudes WHERE proyecto = ?').all(propio.id).map((x: any) => x.solicitud), ['w2']);
+await atenderPublisher({ id: 'a3', tipo: 'adoptar', datos: { proyecto: '../x', solicitud: 'w3' } });
+assert.equal(JSON.parse((db.prepare("SELECT respuesta FROM nube_publisher WHERE orden = 'a3'").get() as { respuesta: string }).respuesta).ok, false);
 nube.close();
 console.log('OK: conector con la web');
 process.exit(0);

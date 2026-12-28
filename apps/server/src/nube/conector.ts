@@ -2,19 +2,22 @@
 // recoge órdenes y sube resultados. No abre ningún puerto. Sin datos/nube.json no hace nada.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { actualizar, resumenVersion } from '../actualizar.js';
-import { DATOS_DIR } from '../config.js';
+import { DATOS_DIR, PROYECTOS_DIR } from '../config.js';
 import { db } from '../db.js';
+import { bus, type Evento } from '../eventos.js';
 import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
 import * as canales from '../publisher/canales.js';
 import { guardarMiniatura, material, materialPublico, miniatura, miniaturas, reducida } from '../publisher/material.js';
 import * as subida from '../publisher/subida.js';
 import * as motor from '../proyectos/motor.js';
-import { IDIOMAS, leerOpciones, type OpcionesEntrega } from '../proyectos/opciones.js';
+import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
+import { clones } from '../voces/clones.js';
 
 export interface ConfigNube { url: string; clave: string; accesoId?: string; accesoSecreto?: string }
-interface Orden { id: number; solicitud: string; tipo: string; datos: { estilo?: string; titulo?: string; origen?: string; opciones?: Partial<OpcionesEntrega>; fase?: string; texto?: string; ruta?: string } }
+interface Orden { id: number; solicitud: string; tipo: string; datos: { estilo?: string; titulo?: string; origen?: string; opciones?: Partial<OpcionesEntrega>; plan?: string; fase?: string; texto?: string; ruta?: string } }
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS nube_solicitudes (solicitud TEXT PRIMARY KEY, proyecto TEXT NOT NULL);
@@ -69,8 +72,19 @@ export function origenRechazado(origen: unknown, entrada = 'video'): string | nu
 
 /** Los estilos que se pueden pedir desde la web: los que parten de una idea o un link y no necesitan subir imágenes. */
 export function catalogo() {
+  const todos = cargarEstilos().filter((e) => !e.errores.length), soloPC = (e: (typeof todos)[number]) => e.entrada === 'medio' || Object.values(e.fases).some((f) => f.imagenes);
   return {
-    estilos: cargarEstilos().filter((e) => !e.errores.length && e.entrada !== 'medio' && !Object.values(e.fases).some((f) => f.imagenes)).map((e) => ({
+    // Lo mismo que ven las pantallas del PC: la web y el celular las reutilizan.
+    pc: {
+      estilos: todos.map((e) => ({ id: e.id, nombre: e.nombre, descripcion: e.descripcion, errores: [], entrega: e.entrega, entrada: e.entrada, grupo: e.grupo, narrador: e.narrador, opciones: e.opciones, soloPC: soloPC(e) || undefined,
+        fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) })),
+      grupos: cargarGrupos().map(({ id, nombre, descripcion, categoria }) => ({ id, nombre, descripcion, categoria })),
+      idiomas: { idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO },
+      voces: CATALOGO,
+      // Solo se le enseñan a su dueño. La grabación y lo que dijo en ella no salen de aquí.
+      clones: clones().map(({ id, nombre, genero, idioma }) => ({ id, nombre, genero, idioma })),
+    },
+    estilos: todos.filter((e) => !soloPC(e)).map((e) => ({
       id: e.id, nombre: e.nombre, descripcion: e.descripcion, grupo: e.grupo, entrada: e.entrada ?? 'video',
       formatos: e.entrega?.formatos ?? ['horizontal', 'vertical'], narrador: e.narrador !== false, campos: e.opciones ?? [],
     })),
@@ -106,7 +120,7 @@ function ejecutar(o: Orden) {
     if (!e || !catalogo().estilos.some((x) => x.id === e.id)) throw new Error('Ese estilo no se puede usar desde la web');
     const motivo = origenRechazado(d.origen, e.entrada);
     if (motivo) throw new Error(motivo);
-    const p = motor.crearProyecto({ estilo: e.id, titulo: d.titulo, origen: d.origen, opciones: d.opciones });
+    const p = motor.crearProyecto({ estilo: e.id, titulo: d.titulo, origen: d.origen, plan: d.plan, opciones: d.opciones });
     db.prepare('INSERT OR REPLACE INTO nube_solicitudes (solicitud, proyecto) VALUES (?, ?)').run(o.solicitud, p.id);
     return;
   }
@@ -194,8 +208,73 @@ export function fotoPublisher() {
     publicaciones: subida.publicaciones().slice(0, 100).map((p) => ({ ...p, miniatura: false, fecha: p.cuando && fecha(p.cuando) })),
   };
 }
+/** La lista de Proyectos, para verla en el celular aunque el PC se apague. Sin carpetas ni rutas. */
+export function fotoProyectos() {
+  const de = new Map((db.prepare('SELECT solicitud, proyecto FROM nube_solicitudes').all() as { solicitud: string; proyecto: string }[]).map((x) => [x.proyecto, x.solicitud]));
+  return motor.proyectos().slice(0, 100).map((p) => {
+    const e = estilo(p.estilo), titulo = (f: string | null) => (f === 'entrada' ? 'Entrada' : (f && e?.fases[f]?.titulo) || f);
+    return { id: p.id, titulo: p.titulo, estilo: e?.nombre ?? p.estilo, estado: p.estado, fase: titulo(p.fase_actual), creado: p.creado, fases: motor.fases(p.id).map((f) => f.estado), solicitud: de.get(p.id) ?? null };
+  });
+}
+
+// ---- Las demás pantallas desde el celular
+interface Peticion { metodo?: unknown; ruta?: unknown; cuerpo?: unknown }
+const ID = '[\\w-]{1,120}';
+/**
+ * Lista cerrada de lo que el celular puede hacer con las pantallas del PC. Lo que no está aquí se rechaza: instalar programas,
+ * iniciar sesión, claves, conectar servicios, abrir ventanas, borrar proyectos y crear vídeos (eso va con «crear», que revisa el origen).
+ */
+const PERMITIDO: [string, RegExp][] = [
+  ['GET', new RegExp(`^/api/(tendencias|tendencias/cuotas|tendencias/(busquedas|estudios|videos)/${ID}|motores|voces/${ID}/muestra|proyectos/${ID}|proyectos/${ID}/archivo)$`)],
+  ['POST', new RegExp(`^/api/tendencias/(busquedas|cancelar|(analisis|estudios|videos)/${ID})$`)],
+  ['PUT', new RegExp(`^/api/(tendencias/guardados/${ID}|proyectos/${ID}/opciones)$`)],
+  ['DELETE', new RegExp(`^/api/tendencias/(busquedas|guardados|estudios|videos)/${ID}$`)],
+];
+const MAX_RESPUESTA = 1_200_000;
+export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promise<{ estado: number; tipo: string; texto?: string; b64?: string }> {
+  if (typeof metodo !== 'string' || typeof ruta !== 'string' || ruta.length > 2000) throw new Error('Petición no válida');
+  const u = new URL(ruta, 'http://127.0.0.1');
+  if (u.origin !== 'http://127.0.0.1' || !PERMITIDO.some(([m, r]) => m === metodo && r.test(u.pathname))) throw new Error('Eso solo se puede hacer en tu ordenador');
+  // De un proyecto solo salen los documentos escritos; los vídeos van por su camino.
+  if (u.pathname.endsWith('/archivo') && !/\.md$/i.test(u.searchParams.get('ruta') ?? '')) throw new Error('Ese archivo solo se puede ver en tu ordenador');
+  const { crearApp } = await import('../api/app.js');
+  const r = await (app ??= crearApp()).request(u.pathname + u.search, { method: metodo, ...(metodo === 'GET' || metodo === 'DELETE' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }) });
+  const tipo = (r.headers.get('content-type') ?? '').split(';')[0], datos = Buffer.from(await r.arrayBuffer());
+  if (datos.length > MAX_RESPUESTA) throw new Error('Es demasiado grande para verlo desde el celular');
+  if (tipo.startsWith('audio/')) return { estado: r.status, tipo, b64: datos.toString('base64') };
+  let texto = datos.toString('utf8');
+  if (r.ok && u.pathname === '/api/motores') texto = JSON.stringify({ motores: (JSON.parse(texto) as { motores: { id: string; nombre: string; sesion: boolean }[] }).motores.map(({ id, nombre, sesion }) => ({ id, nombre, sesion })) });
+  if (r.ok && metodo === 'GET' && /^\/api\/proyectos\/[^/]+$/.test(u.pathname)) {
+    const d = JSON.parse(texto);
+    // Lo justo: nada de rutas de este PC, y solo lo último del progreso.
+    d.proyecto = { ...d.proyecto, carpeta: '', opciones: undefined, origen: origenPublico(d.proyecto) };
+    texto = sinRutas({ ...d, medio: null, trabajos: [], eventos: d.eventos.slice(-60).map((e: { datos: object }) => ({ ...e, datos: { ...e.datos, log: undefined } })), fases: d.fases.map((f: object) => ({ ...f, sesion_id: null, imagenes: null, entregables: [] })) });
+  }
+  return { estado: r.status, tipo, texto };
+}
+/** Los programas y los errores nombran carpetas de este PC: se quitan antes de mandar nada. */
+function sinRutas(x: unknown) {
+  let t = JSON.stringify(x);
+  for (const [dir, por] of [[PROYECTOS_DIR, 'proyectos'], [DATOS_DIR, 'datos'], [os.homedir(), '~']]) for (const v of [dir, dir.replaceAll('\\', '/')]) t = t.replaceAll(JSON.stringify(v).slice(1, -1), por);
+  return t;
+}
+let app: { request: (ruta: string, init: RequestInit) => Response | Promise<Response> } | undefined;
+const origenPublico = (p: { tipo_origen: string; origen: string }) => (['link', 'idea'].includes(p.tipo_origen) ? p.origen : 'Un archivo de tu ordenador');
+
+/** Un proyecto empezado en este PC pasa a seguirse también desde la web, a petición de su dueño. */
+function adoptar(d: { proyecto?: unknown; solicitud?: unknown }) {
+  const p = typeof d.proyecto === 'string' ? motor.proyecto(d.proyecto) : undefined;
+  if (!p || typeof d.solicitud !== 'string') throw new Error('Ese proyecto ya no está en el ordenador');
+  for (const { solicitud } of db.prepare('SELECT solicitud FROM nube_solicitudes WHERE proyecto = ?').all(p.id) as { solicitud: string }[])
+    for (const t of ['nube_solicitudes', 'nube_archivos', 'nube_pedidos']) db.prepare(`DELETE FROM ${t} WHERE solicitud = ?`).run(solicitud);
+  db.prepare('INSERT INTO nube_solicitudes (solicitud, proyecto) VALUES (?, ?)').run(d.solicitud, p.id);
+  return { titulo: p.titulo, estilo: p.estilo, estiloNombre: estilo(p.estilo)?.nombre ?? p.estilo, origen: origenPublico(p).slice(0, 20_000), opciones: leerOpciones(p.opciones) };
+}
+
 /** Lista cerrada: conectar o desconectar canales y abrir carpetas solo se puede en el propio PC. */
 async function hacerPublisher({ tipo, datos: d }: OrdenPublisher): Promise<unknown> {
+  if (tipo === 'umbra') return atenderPantalla(d);
+  if (tipo === 'adoptar') return adoptar(d);
   if (tipo === 'material') {
     const m = await materialPublico(String(d.proyecto), String(d.formato));
     return { ...m, fotos: Object.fromEntries(await Promise.all(m.miniaturas.map(async (x) => [x, await reducida(miniatura(d.proyecto, d.formato, x)!, 480)]))) };
@@ -224,7 +303,7 @@ export class Conector {
   /** Cuántas personas esperan respuesta. Solo lo recibe el PC del dueño de la web; en los demás es null. */
   esperan: number | null = null;
   private reloj?: NodeJS.Timeout;
-  private parado = false;
+  private ronda = 0;
   constructor(readonly c: ConfigNube) {
     // Lo que se estaba haciendo cuando se cerró Umbra: no se sabe si llegó a hacerse, así que no se repite.
     db.prepare("UPDATE nube_ordenes SET ok = 0, mensaje = 'Umbra se cerró mientras hacía esto: compruébalo y repítelo si hace falta' WHERE ok IS NULL").run();
@@ -233,13 +312,19 @@ export class Conector {
   }
   private publisher = '';
   private conFotos = false;
-  /** Alguien mira Publisher en el celular. */
+  /** Alguien tiene abierta la web o el celular. */
   private prisa = false;
+  private proyectos = '';
+  /** Hay una respuesta que contar cuanto antes. */
+  private porContar = false;
+  private despertar = () => {};
+  /** Consultas del celular: contestadas y enviadas, no hace falta recordarlas. */
+  private lecturas = new Set<string>();
 
-  private async pedir<T>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  private async pedir<T>(metodo: string, ruta: string, cuerpo?: unknown, corte?: AbortSignal): Promise<T> {
     const blob = cuerpo instanceof Blob;
     const r = await fetch(`${this.c.url}/api/nodo${ruta}`, {
-      method: metodo, redirect: 'manual', signal: AbortSignal.timeout(blob ? 30 * 60_000 : 30_000),
+      method: metodo, redirect: 'manual', signal: AbortSignal.any([AbortSignal.timeout(blob ? 30 * 60_000 : 30_000), ...(corte ? [corte] : [])]),
       headers: {
         authorization: `Bearer ${this.c.clave}`, 'user-agent': 'UmbraStudio/1',
         ...(this.c.accesoId && this.c.accesoSecreto ? { 'cf-access-client-id': this.c.accesoId, 'cf-access-client-secret': this.c.accesoSecreto } : {}),
@@ -254,15 +339,21 @@ export class Conector {
   }
 
   /** Una vuelta. Devuelve true si hubo órdenes (conviene contar el resultado enseguida). */
+  // Leer los estilos cuesta: no en cada vuelta.
+  private leido = 0; private huella = ''; private catalogo?: ReturnType<typeof catalogo>;
   async vuelta(): Promise<boolean> {
-    const cat = catalogo(), huella = huellaDe(cat);
+    this.porContar = false;
+    if (Date.now() - this.leido > 15_000) { this.catalogo = catalogo(); this.huella = huellaDe(this.catalogo); this.leido = Date.now(); }
+    const cat = this.catalogo, huella = this.huella;
     const solicitudes = (db.prepare('SELECT solicitud FROM nube_solicitudes').all() as { solicitud: string }[]).map((x) => x.solicitud);
     const cambiados = solicitudes.map((s) => { const estado = estadoDe(s); return { estado, h: huellaDe(estado) }; }).filter((x) => this.enviados.get(x.estado.solicitud) !== x.h).slice(0, 20);
     const resultados = (db.prepare('SELECT orden, ok, mensaje FROM nube_ordenes WHERE avisada = 0 AND ok IS NOT NULL LIMIT 50').all() as { orden: number; ok: number; mensaje: string | null }[]).map((r) => ({ ...r, ok: !!r.ok }));
     const foto = fotoPublisher(), hf = huellaDe(foto);
+    const suyos = fotoProyectos(), hp = huellaDe(suyos);
     const respuestas = (db.prepare('SELECT respuesta FROM nube_publisher WHERE avisada = 0 AND respuesta IS NOT NULL LIMIT 5').all() as { respuesta: string }[]).map((x) => JSON.parse(x.respuesta) as Respuesta);
-    const r = await this.pedir<{ youtubeApp?: string; publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), publisher: { respuestas, ...(canales.listo() ? {} : { sinApp: true }), ...(hf === this.publisher ? {} : { estado: foto }) } });
-    for (const x of respuestas) db.prepare('UPDATE nube_publisher SET avisada = 1 WHERE orden = ?').run(x.id);
+    const r = await this.pedir<{ faltanProyectos?: boolean; youtubeApp?: string; publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), ...(hp === this.proyectos ? {} : { proyectos: suyos }), publisher: { respuestas, ...(canales.listo() ? {} : { sinApp: true }), ...(hf === this.publisher ? {} : { estado: foto }) } });
+    this.proyectos = r.faltanProyectos === false ? hp : '';
+    for (const x of respuestas) db.prepare(this.lecturas.delete(x.id) ? 'DELETE FROM nube_publisher WHERE orden = ?' : 'UPDATE nube_publisher SET avisada = 1 WHERE orden = ?').run(x.id);
     if (typeof r.youtubeApp === 'string') try { canales.guardarAplicacion(r.youtubeApp); } catch (e) { this.fallo(e); }
     const pub = r.publisher; // una web anterior no lo manda
     this.publisher = pub && !pub.falta ? hf : '';
@@ -278,7 +369,12 @@ export class Conector {
     for (const x of resultados) db.prepare('UPDATE nube_ordenes SET avisada = 1 WHERE orden = ?').run(x.orden);
     if (r.pedirCatalogo) await this.pedir('PUT', '/catalogo', { huella, catalogo: cat });
     for (const o of r.ordenes) atender(o);
-    for (const o of pub?.ordenes ?? []) await atenderPublisher(o);
+    for (const o of pub?.ordenes ?? []) {
+      if (o.tipo !== 'umbra') { await atenderPublisher(o); continue; }
+      // Una consulta lenta no frena a las demás; en cuanto termina, se cuenta.
+      if ((o.datos as Peticion).metodo === 'GET') this.lecturas.add(o.id);
+      void atenderPublisher(o).finally(() => this.contar());
+    }
     if (pub?.prisa) void subida.sincronizar(); // lo están mirando
     if (pub && !pub.falta && !this.conFotos) {
       this.conFotos = true;
@@ -353,22 +449,44 @@ export class Conector {
     this.ultimoError = m;
   }
 
-  iniciar() {
-    this.parado = false;
-    const girar = async () => {
-      let pronto = false;
-      try {
-        pronto = await this.vuelta();
-        if (this.ultimoError) { console.log('Web de Umbra: conectada otra vez.'); this.ultimoError = ''; }
-      } catch (e) { this.fallo(e); }
-      if (!this.parado) this.reloj = setTimeout(girar, Math.min(CADA, pronto ? 1500 : this.prisa ? 3000 : CADA));
-    };
-    void girar();
+  /** Hay novedades: la próxima vuelta, ya. */
+  contar() { this.porContar = true; this.despertar(); }
+
+  /** Hasta la próxima vuelta. Con la web abierta, se queda a la escucha para contestar en un momento. */
+  private async descanso(pronto: boolean) {
+    if (this.porContar) return;
+    const corte = new AbortController();
+    const dormir = (ms: number) => new Promise<void>((ok) => { this.reloj = setTimeout(ok, ms); this.despertar = ok; });
+    if (!this.prisa) await dormir(Math.min(CADA, pronto ? 1500 : CADA));
+    else {
+      // Con un vídeo haciéndose, el avance se cuenta más a menudo.
+      const tope = pronto ? 2 : motor.proyectos().some((p) => motor.trabajando(p.id)) ? 4 : 20;
+      const escuchar = this.pedir('POST', '/espera', { segundos: tope }, corte.signal).catch(() => new Promise((ok) => setTimeout(ok, 3000)));
+      await Promise.race([dormir(pronto ? 1500 : tope * 1000 + 2000), escuchar]);
+    }
+    clearTimeout(this.reloj); corte.abort(); this.despertar = () => {};
   }
-  parar() { this.parado = true; clearTimeout(this.reloj); }
+
+  iniciar() {
+    // Al parar y volver a empezar, la ronda anterior se retira sola: nunca hay dos a la vez.
+    const mio = ++this.ronda;
+    void (async () => {
+      while (mio === this.ronda) {
+        let pronto = false;
+        try {
+          pronto = await this.vuelta();
+          if (this.ultimoError) { console.log('Web de Umbra: conectada otra vez.'); this.ultimoError = ''; }
+        } catch (e) { this.fallo(e); }
+        if (mio === this.ronda) await this.descanso(pronto);
+      }
+    })();
+  }
+  parar() { this.ronda++; this.despertar(); }
 }
 
 let actual: Conector | null = null;
+// Una fase que cambia se cuenta enseguida: quien mira desde el celular la ve al momento.
+bus.on('global', (e: Evento) => { if (['fase', 'terminado', 'opciones'].includes(e.tipo)) actual?.contar(); });
 
 /** Nunca devuelve las claves. */
 export const estadoNube = () => ({ conectado: !!actual, url: actual?.c.url ?? null, error: actual?.ultimoError || null, esperan: actual?.esperan ?? null });

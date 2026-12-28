@@ -26,7 +26,7 @@ interface Resultado { orden: number; ok: boolean; mensaje: string | null }
 
 nodo.post('/sync', async (c) => {
   const db = c.env.DB, t = ahora(), yo = c.get('correo');
-  const b = await c.req.json<{ huella: string; estados: Estado[]; resultados: Resultado[]; version?: unknown; publisher?: DePc }>();
+  const b = await c.req.json<{ huella: string; estados: Estado[]; resultados: Resultado[]; version?: unknown; proyectos?: unknown; publisher?: DePc }>();
   const version = limpiarVersion(b.version);
   // Se mira antes de guardar: tras un fallo, la orden de reintentar se entrega y se da por recibida en la misma vuelta.
   const pedida = await db.prepare('SELECT actualizar FROM equipos WHERE correo = ?').bind(yo).first('actualizar');
@@ -43,10 +43,14 @@ nodo.post('/sync', async (c) => {
     if (e.estado === 'borrada') {
       lote.push(db.prepare("UPDATE solicitudes SET estado = 'anulada', aviso = 'El proyecto se borró en el PC', actualizado = ? WHERE id = ? AND propia = 1 AND correo = ?").bind(t, e.solicitud, yo));
     } else {
-      if (e.estado === 'terminada') lote.push(db.prepare(`UPDATE usuarios SET terminados = terminados + 1 WHERE correo = ?1 AND EXISTS (SELECT 1 FROM solicitudes WHERE id = ?2 AND propia = 1 AND correo = ?1 AND estado NOT IN ('terminada', 'anulada'))`).bind(yo, e.solicitud));
+      if (e.estado === 'terminada') lote.push(db.prepare(`UPDATE usuarios SET terminados = terminados + 1 WHERE correo = ?1 AND EXISTS (SELECT 1 FROM solicitudes WHERE id = ?2 AND propia = 1 AND privada = 0 AND correo = ?1 AND estado NOT IN ('terminada', 'anulada'))`).bind(yo, e.solicitud));
       lote.push(db.prepare("UPDATE solicitudes SET estado = ?, titulo = ?, detalle = ?, documento = ?, actualizado = ? WHERE id = ? AND propia = 1 AND correo = ? AND estado != 'anulada'")
         .bind(e.estado === 'terminada' ? 'terminada' : 'en_marcha', String(e.titulo).slice(0, 200), JSON.stringify(e.detalle), e.documento ? JSON.stringify(e.documento) : null, t, e.solicitud, yo));
     }
+  }
+  if (Array.isArray(b.proyectos)) {
+    const texto = JSON.stringify(b.proyectos.slice(0, 100));
+    if (texto.length < 200_000) lote.push(db.prepare('UPDATE equipos SET proyectos = ? WHERE correo = ?').bind(texto, yo));
   }
   // Se compara con lo que había antes de guardar: cada cambio avisa una sola vez.
   const avisos = await avisosDe(c.env, yo, b.estados ?? []);
@@ -61,12 +65,24 @@ nodo.post('/sync', async (c) => {
   // Se entregan también las ya entregadas sin respuesta (el PC pudo apagarse): él sabe cuáles hizo y no las repite.
   const { results } = await db.prepare(`UPDATE ordenes SET estado = 'entregada' WHERE estado IN ('pendiente', 'entregada')
     AND solicitud IN (${MIAS}) RETURNING id, solicitud, tipo, datos`).bind(yo).all<Orden>();
-  const huella = await db.prepare('SELECT huella FROM equipos WHERE correo = ?').bind(yo).first('huella');
+  const mio = await db.prepare('SELECT huella, proyectos IS NULL AS faltan FROM equipos WHERE correo = ?').bind(yo).first<{ huella: string | null; faltan: number }>();
   // Solo el PC del dueño sabe que lo es y cuánta gente espera respuesta.
   const esperan = esDueno(c.env, yo) ? Number(await db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE estado = 'pendiente'").first('n')) : undefined;
   // Solo a un PC con la cuenta activa, y solo si dice que le falta. Al navegador y al celular no llega nunca.
   const youtubeApp = b.publisher?.sinApp === true ? c.env.YOUTUBE_APP : undefined;
-  return c.json({ esperan, youtubeApp, publisher: pub?.salida, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: huella !== b.huella, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
+  return c.json({ esperan, youtubeApp, publisher: pub?.salida, ordenes: results.sort((a, z) => a.id - z.id).map((o) => ({ ...o, datos: JSON.parse(o.datos) })), pedirCatalogo: mio?.huella !== b.huella, faltanProyectos: !!mio?.faltan, actualizar: !!pedida && !!version && !alDia(version), libre: (await espacio(c.env)).libre });
+});
+
+/** El PC se queda a la escucha mientras su dueño tiene abierta la web: contesta en cuanto hay algo para él, o al acabar el tiempo. */
+nodo.post('/espera', async (c) => {
+  const yo = c.get('correo'), hasta = Math.min(20, Math.max(1, Number((await c.req.json<{ segundos?: number }>()).segundos) || 1));
+  const mira = c.env.DB.prepare(`SELECT 1 FROM pedidos_pc WHERE correo = ?1 AND estado = 'pendiente' UNION ALL SELECT 1 FROM ordenes WHERE estado = 'pendiente' AND solicitud IN (SELECT id FROM solicitudes WHERE propia = 1 AND correo = ?1) LIMIT 1`).bind(yo);
+  // Dos veces por segundo: 40 consultas como mucho (el plan gratuito permite 50).
+  for (let i = 0; i < hasta * 2; i++) {
+    if (await mira.first()) return c.json({ hay: true });
+    await new Promise((ok) => setTimeout(ok, 500));
+  }
+  return c.json({ hay: false });
 });
 
 nodo.put('/catalogo', async (c) => {

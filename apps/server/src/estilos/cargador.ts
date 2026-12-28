@@ -165,17 +165,16 @@ export function cargarGrupos(): Grupo[] {
 
 export function cargarEstilos(): Estilo[] {
   if (!fs.existsSync(ESTILOS_DIR)) return [];
-  return fs.readdirSync(ESTILOS_DIR, { withFileTypes: true })
-    .filter((d) => fs.existsSync(path.join(ESTILOS_DIR, d.name, 'estilo.json')))
-    .map((d) => {
-      const dir = path.join(ESTILOS_DIR, d.name);
-      try {
-        const e = JSON.parse(fs.readFileSync(path.join(dir, 'estilo.json'), 'utf8'));
-        return { ...e, dir, errores: validarEstilo(e, dir) } as Estilo;
-      } catch (x) {
-        return { id: d.name, nombre: d.name, descripcion: '', skill: '', fases: {}, dir, errores: [`estilo.json no es JSON válido: ${x}`] };
-      }
-    });
+  return fs.readdirSync(ESTILOS_DIR).filter((d) => fs.existsSync(path.join(ESTILOS_DIR, d, 'estilo.json'))).map(leer);
+}
+function leer(carpeta: string): Estilo {
+  const dir = path.join(ESTILOS_DIR, carpeta);
+  try {
+    const e = JSON.parse(fs.readFileSync(path.join(dir, 'estilo.json'), 'utf8'));
+    return { ...e, dir, errores: validarEstilo(e, dir) } as Estilo;
+  } catch (x) {
+    return { id: carpeta, nombre: carpeta, descripcion: '', skill: '', fases: {}, dir, errores: [`estilo.json no es JSON válido: ${x}`] };
+  }
 }
 
 /** Lo que necesitan las opciones de entrega de un estilo (formatos, narrador y campos propios). */
@@ -184,6 +183,8 @@ export const infoOpciones = (e?: Estilo): InfoOpciones => ({ formatos: e?.entreg
 export const usaIA = (f?: FaseEstilo) => !!f?.modelo;
 
 export function estilo(id: string): Estilo | undefined {
+  // Su carpeta se llama igual: se lee solo esa. Leer las cien en cada proyecto de una lista se notaba.
+  if (/^[\w-]+$/.test(id) && fs.existsSync(path.join(ESTILOS_DIR, id, 'estilo.json'))) { const e = leer(id); if (e.id === id) return e; }
   return cargarEstilos().find((e) => e.id === id);
 }
 

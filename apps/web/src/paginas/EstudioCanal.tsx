@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { corto, enlace, hace, Marcha, NIVELES, SelectorIA, useEleccion, useSeguir, veces, type Estado, type Nivel, type Video } from '../componentes/ComunTendencias';
+import { copia, EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 
 interface Grupo { nombre: string; explica: string; videos: number; mediana: number; mejor: Video }
@@ -34,8 +35,8 @@ function TablaGrupos({ titulo, grupos }: { titulo: string; grupos: Grupo[] }) {
 }
 
 export function EstudioCanal({ id }: { id: string }) {
-  const [d, setD] = useState<Ficha | null>(null);
-  const [idiomas, setIdiomas] = useState<{ codigo: string; nombre: string }[]>([]);
+  const [d, setD] = useState<Ficha | null>(() => copia(`/api/tendencias/estudios/${id}`));
+  const [idiomas, setIdiomas] = useState<{ codigo: string; nombre: string }[]>(() => copia<{ idiomas: { codigo: string; nombre: string }[] }>('/api/tendencias')?.idiomas ?? []);
   const [mio, setMio] = useState('es');
   const [comparar, setComparar] = useState<string[]>(['en', 'pt']);
   const [eleccion, elegir] = useEleccion();
@@ -70,6 +71,7 @@ export function EstudioCanal({ id }: { id: string }) {
         {!!e?.leidos && ` · ${e.leidos} vídeos leídos · lo normal: ${corto.format(e.mediana)} vistas`}</p>
       {error && <p className="error" role="alert">{error}</p>}
 
+      {!d && !error && <p className="suave">{EN_PC ? 'Cargando…' : 'Preguntando a tu ordenador…'}</p>}
       {formulario && (
         <form className="panel" onSubmit={(x) => { x.preventDefault(); void estudiar(); }}>
           <h2>{e ? 'Estudiarlo otra vez' : 'Estudiar este canal'}</h2>
