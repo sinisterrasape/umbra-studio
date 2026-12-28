@@ -5,6 +5,7 @@ import { Compas } from './componentes/Logo';
 import { actualizando, useVersion } from './componentes/Version';
 import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
+import { PaginaEditor } from './paginas/Editor';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
@@ -77,6 +78,7 @@ export function App() {
   else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
   else if (seccion === 'nuevo' && param) pagina = <Nuevo key={param} estiloId={decodeURIComponent(param)} />;
+  else if (seccion === 'p' && param && resto[0] === 'editor') pagina = <PaginaEditor key={`e${param}`} id={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
   return (
     <>

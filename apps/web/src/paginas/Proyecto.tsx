@@ -161,6 +161,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
           ))}
         </div>
       )}
+      {f.nombre === 'prueba' && ['listo', 'viejo', 'cerrado'].includes(d.editor) && f.estado !== 'en_curso' && <p><a className={`boton ${d.editor === 'cerrado' ? 'secundario' : ''}`} href={`#/p/${encodeURIComponent(id)}/editor`}>✂ Editar el vídeo</a></p>}
       {otros.map((e) => <p key={e.ruta}><a href={archivo(id, e.ruta, true)}>⬇ {e.ruta}</a></p>)}
 
       {esActual && (

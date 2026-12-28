@@ -459,7 +459,7 @@ skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se u
 - **Freno:** consultas de dos en dos y una búsqueda a la vez. Si YouTube pide confirmar que no es un robot, se para y se avisa; nunca se intenta
   saltar. No se piden fichas de vídeos, que es lo que lo provoca. Las normas de YouTube no permiten la lectura automática: riesgo aceptado por el usuario.
 
-## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; paso 1 hecho)
+## Editor: retocar el vídeo de prueba (diseño aprobado 2026-12-27; pasos 1 y 2 hechos)
 
 Al terminar la prueba en baja calidad se abre un editor multipista, como CapCut, en el PC y en el celular. La persona edita directamente o señala algo y
 pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
@@ -490,7 +490,7 @@ pide el cambio a la IA. Solo se vuelve a fabricar el tramo afectado.
 | Cambiar lo que dice la voz | No para el texto; sí si hay que adaptar el dibujo | Esa frase; si dura distinto, también lo que va detrás |
 
 **Motor**
-- La prueba saca la imagen sin subtítulos y las pistas de voz, música y efectos por separado (hoy los subtítulos van quemados y el sonido, mezclado).
+- La prueba saca la imagen sin subtítulos, la voz suelta y la mezcla montada.
 - `python motor/motor.py retocar --formato F --desde S --hasta S` (`motor/edicion.py`) fabrica solo un rango. La imagen se guarda en piezas de un segundo:
   se cambian las afectadas y se unen sin volver a codificar el resto. El sonido y los subtítulos solo se rehacen si cambian. Todo queda en `out/edicion/<formato>/`,
   con `base.json` para el editor. Si algo falla al dibujar, la prueba anterior sigue entera.
@@ -533,4 +533,13 @@ Los pasos 1 a 8 son para los 104 estilos del motor común.
   menos de un píxel. La comparación del paso 3 necesita ese margen.
 - **Subtítulos:** en los 99 son una capa por encima de todo y se separan sin cambiar su aspecto. En los 5 Stickman van dentro del acabado
   (`separables: false`): cambiar uno rehace sus segundos, sin IA.
-- **Por hacer en el paso 2:** los proyectos creados antes llevan una copia del motor viejo; para editarlos hay que actualizarla y rehacer su prueba.
+
+**Cómo quedó (paso 2, 2026-12-27)**
+- **Montaje** (`motor/montaje.py`): los tiempos son segundos del original; los de la música, del vídeo ya montado. Lleva la `huella` de la voz: si la voz cambia, el
+  montaje no se aplica. Los efectos de la escena se guardan como cambios («este, más bajo»), para que lo que toque la IA siga llegando.
+- **La misma capa en todas partes** (`biblioteca/web/capa.js`): la usan el visor (dentro de un `iframe` con las fuentes y el CSS del estilo), la prueba en baja y la
+  entrega. `montar` pone el montaje en la prueba; `montar --solo-sonido` solo vuelve a mezclar. Ya no se guardan las pistas de música y efectos sueltas: el editor
+  oye la mezcla de verdad.
+- **Volver a abrir:** un vídeo aprobado vuelve a la prueba y, al aprobarlo otra vez, se repite solo la fabricación (sin IA). Uno de antes del editor recibe el motor
+  nuevo y repite su prueba (`VERSION` en `edicion.py`).
+- La interfaz guarda sola con un número de revisión: dos ventanas no se pisan.

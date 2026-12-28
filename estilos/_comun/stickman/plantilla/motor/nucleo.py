@@ -1,6 +1,7 @@
 """Voz, tiempos, render, mezcla, doblaje y entrega comunes a los estilos Stickman. Se llama desde motor.py."""
 import argparse, asyncio, hashlib, importlib, json, math, os, re, shutil, subprocess, sys, zipfile
 from concurrent.futures import ProcessPoolExecutor
+from functools import lru_cache
 from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent; TRABAJO = MOTOR.parent
@@ -36,22 +37,24 @@ def medir(f):
 
 
 # ---------- preparar ----------
+def raiz_umbra(estilo): scripts = os.environ.get('UMBRA_SCRIPTS'); return Path(scripts).parents[2] if scripts else estilo.parents[1]
 def preparar_web(estilo):
-    comun = estilo.parent / '_comun/biblioteca'; scripts = os.environ.get('UMBRA_SCRIPTS'); raiz = Path(scripts).parents[2] if scripts else estilo.parents[1]
-    if not (raiz / 'node_modules/playwright-core').exists(): fallo('faltan librerías de Umbra: cierra Umbra y ábrela con iniciar.cmd, o ejecuta «npm install» en su carpeta')
+    comun = estilo.parent / '_comun/biblioteca'
+    if not (raiz_umbra(estilo) / 'node_modules/playwright-core').exists(): fallo('faltan librerías de Umbra: cierra Umbra y ábrela con iniciar.cmd, o ejecuta «npm install» en su carpeta')
     shutil.copytree(comun / 'web', MOTOR / 'web', dirs_exist_ok=True); [shutil.copy2(comun / f, MOTOR) for f in ('kit.py', 'material.py')]; shutil.copy2(comun / 'LICENCIA-MIT.txt', MOTOR / 'web')
     for f in ('estilo.js', 'estilo.css'): shutil.copy2(estilo / f, MOTOR / 'web')
     for f in ('ESTILO.md', 'ejemplo_escenas.js'): shutil.copy2(estilo / f, TRABAJO)
-    guardar('motor/config.json', {**config(), 'raiz': str(raiz)})
 
 
 def preparar(o):
     estilo = Path(o.estilo).resolve(); datos = Path(os.environ['STICKMAN_DATOS']); sk = datos / 'skills/stickman/directing-stickman-videos'
     if not (sk / 'SKILL.md').exists(): fallo('falta la skill: python scripts/instalar_stickman.py')
-    guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name, 'fps': json.loads((estilo / 'estilo.json').read_text(encoding='utf8')).get('fps', 30)})
+    guardar('motor/config.json', {'datos': str(datos), 'skill': str(sk), 'estilo': estilo.name, 'raiz': str(raiz_umbra(estilo)), 'fps': json.loads((estilo / 'estilo.json').read_text(encoding='utf8')).get('fps', 30)})
     if (estilo / 'estilo.js').exists(): preparar_web(estilo)      # estilos de la biblioteca: se dibujan en el navegador
     else:
         for f in ('kit.py', 'ESTILO.md', 'ejemplo_escenas.py'): shutil.copy2(estilo / f, (MOTOR if f == 'kit.py' else TRABAJO) / f)
+        web = estilo.parent / '_comun/biblioteca/web'; shutil.copytree(web / 'fuentes', MOTOR / 'web/fuentes', dirs_exist_ok=True)      # lo que se pone encima en el editor
+        for f in ('capa.js', 'capas.mjs', 'pagina.mjs'): shutil.copy2(web / f, MOTOR / 'web')
     if (estilo / 'mundo.py').exists():      # estilo con personajes 3D
         import estudio3d
         estudio3d.comprobar(); shutil.copy2(estilo / 'mundo.py', MOTOR)
@@ -67,6 +70,9 @@ def preparar(o):
     for a in cat:
         if not a['id'].startswith('bgm-') and ok(a) and a['duration'] <= 12: por.setdefault(a['category'], []).append(a)
     for c, v in sorted(por.items()): l.append(f'- **{c}**: ' + ', '.join(f"`{a['id']}` ({a['duration']:.1f} s)" for a in v[:24]))
+    fichas = [{'id': n, 'titulo': q[:1].upper() + q[1:], 'dura': 0, 'tipo': 'efecto', 'grupo': 'Hechos por Umbra', 'ruta': f'motor/sonidos/{n}.wav'} for n, q in sonidos.QUE.items()]
+    fichas += [{'id': a['id'], 'titulo': a['title'], 'dura': round(a['duration'], 1), 'tipo': 'musica' if a['id'].startswith('bgm-') else 'efecto', 'grupo': a['category'], 'ruta': str(sk / 'assets/b-audio-library' / a['path'])} for a in cat if ok(a)]
+    guardar('motor/catalogo.json', fichas)      # lo ofrece el editor
     (TRABAJO / 'recursos.md').write_text('\n'.join(l) + '\n', encoding='utf8')
     print('Proyecto preparado con', estilo.name)
 
@@ -228,34 +234,43 @@ def cargar_escenas():
 
 
 def fotograma(kit, esc, t, f, tam):
-    from tiempos import cargar
-    T = cargar(f); im = kit.lienzo(f, tam); r = esc.dibujar(im, t, f); im = r if r is not None else im
-    otro = en_idioma(f); s = (T if otro is None else otro).subtitulo(t) if opciones()['estilo'].get('subtitulos', 'si') == 'si' or not narrado() else None
+    im = kit.lienzo(f, tam); r = esc.dibujar(im, t, f); im = r if r is not None else im
+    M = montaje(f); s = next((x for x in subtitulos(f) if x['inicio'] <= t + 1e-6 < x['fin']), None) if M.con_subtitulos() else None
     im = kit.acabar(im, t, f, tam, s)
     if im.size != tam or im.mode != 'RGB': raise ValueError(f'el fotograma mide {im.size} {im.mode}; se esperaba {tam} RGB')
     return im
 
 
-def en_idioma(f):
-    """Sin narrador, cada idioma adicional tiene su propio vídeo: los subtítulos traducidos sustituyen a los originales."""
-    c = os.environ.get('STICKMAN_IDIOMA')
-    if not c: return None
-    from tiempos import Tiempos
-    if (c, f) not in _IDIOMA: _IDIOMA[c, f] = Tiempos({'duracion': 0, 'lineas': [], 'subtitulos': leer(f'voz/subtitulos_{f}_{c}.json')})
-    return _IDIOMA[c, f]
-_IDIOMA = {}
+@lru_cache(maxsize=4)
+def montaje(f):
+    """Lo que la persona cambió en el editor (montaje.py)."""
+    from montaje import Montaje
+    return Montaje(sys.modules[__name__], f)
+
+
+@lru_cache(maxsize=8)
+def _subtitulos(f, c):
+    ls = montaje(f).subtitulos(leer(f'voz/subtitulos_{f}_{c}.json') if c else None)
+    for s in ls:
+        if 'tiempos' not in s: s['tiempos'] = [x[0] for x in repartir(s['texto'], s['inicio'], s['fin'])]      # texto cambiado en el editor
+    return ls
+def subtitulos(f): return _subtitulos(f, os.environ.get('STICKMAN_IDIOMA'))      # sin narrador, cada idioma tiene su vídeo con los suyos
 
 
 def tam_de(f, calidad): w, h = TAM[f]; return (w, h) if calidad == 'alta' else (w // 2, h // 2)
 
 
 def tramo(a):
-    f, calidad, ini, fin, destino = a; tam = tam_de(f, calidad); kit, esc = cargar_escenas()
+    from PIL import Image
+    f, calidad, ini, fin, destino, *plan = a; cuadros, cual, capas = plan[0] if plan else (None, None, None); tam = tam_de(f, calidad); kit, esc = cargar_escenas()
     p = subprocess.Popen(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{tam[0]}x{tam[1]}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-threads', '2',
                           '-crf', '16' if calidad == 'alta' else '22', '-preset', 'medium' if calidad == 'alta' else 'veryfast', *(['-bf', '0'] if calidad == 'baja' else []), '-pix_fmt', 'yuv420p', destino], stdin=subprocess.PIPE)
     n = ini
     try:
-        for n in range(ini, fin): p.stdin.write(fotograma(kit, esc, n / FPS, f, tam).tobytes())
+        for i in range(ini, fin):
+            n = cuadros[i] if cuadros else i; im = fotograma(kit, esc, n / FPS, f, tam); c = capas[cual[i]] if cuadros else None
+            if c: c = Image.open(c).convert('RGBA'); im.paste(c, (0, 0), c)
+            p.stdin.write(im.tobytes())
     except Exception as x:
         import traceback
         p.kill(); raise RuntimeError(f'escenas.py falla en el segundo {n / FPS:.2f} ({f}): {x}\n{traceback.format_exc()[-1500:]}') from None
@@ -288,6 +303,7 @@ def catalogo(): return {a['id']: a for a in json.loads((skill() / 'assets/b-audi
 
 
 def recurso(cat, i):
+    if i.startswith('propio:'): return TRABAJO / 'edicion/sonidos' / Path(i[7:]).name      # subido por la persona en el editor
     if (MOTOR / f'sonidos/{i}.wav').exists(): return MOTOR / f'sonidos/{i}.wav'
     a = cat.get(i)
     if not a: fallo(f'«{i}» no está en recursos.md')
@@ -317,20 +333,24 @@ def pista_efectos(ef, cat, dur, destino):
     return destino
 
 
-def mezclar(f, pista_voz, destino, dur, solo=None):
-    """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py. «solo»: una pista suelta para el editor; False si no hay."""
+def mezclar(f, pista_voz, destino, dur):
+    """Voz a -16 LUFS, música por debajo (baja cuando se habla) y efectos de escenas.py, con lo cambiado en el editor. «dur» es la del original; la mezcla dura lo que el montaje."""
     g, op, cat = guion(), opciones(), catalogo(); _, esc = cargar_escenas(); ent = []; fil = []; suma = []
+    M = montaje(f); dur = M.duracion; hablada = destino.with_name(destino.stem + '_voz.wav'); propia = M.d.get('musica') is not None
+    nivel = {'suave': -30, 'presente': -25}.get(op['estilo'].get('musica', 'suave'), -30 if M.d.get('musica') else None); tramos = M.musica(musica_de(esc, f)) if nivel is not None else None
+    if propia and not tramos: nivel = None
     def entrada(*a): ent.extend(map(str, a)); return sum(1 for x in ent if x == '-i') - 1
     if pista_voz:
-        n = entrada('-i', pista_voz); fil.append(f'[{n}:a]loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,pan=stereo|c0=c0|c1=c0,apad=whole_dur={dur},asplit[v][vk]'); suma.append('[v]')
-    nivel = {'suave': -30, 'presente': -25}.get(op['estilo'].get('musica', 'suave'))
+        nivelar = 'loudnorm=I=-16:TP=-2:LRA=9,aresample=48000,pan=stereo|c0=c0|c1=c0'
+        if M.cambia_voz(): ff('-i', pista_voz, '-af', nivelar, '-ar', 48000, hablada); M.voz(hablada); pista_voz, nivelar = hablada, 'anull'
+        n = entrada('-i', pista_voz); fil.append(f'[{n}:a]{nivelar},apad=whole_dur={dur},asplit[v][vk]'); suma.append('[v]')
     if nivel is not None:
-        fin = '[mk]' if pista_voz else '[m]'; lufs = nivel if pista_voz else nivel + 8; tramos = musica_de(esc, f)
+        fin = '[mk]' if pista_voz else '[m]'; lufs = nivel if pista_voz else nivel + 8
         if tramos:                                   # varias músicas y silencios, elegidos en escenas.py
             for j, (a, b, i, vol) in enumerate(tramos):
-                b = min(b, dur)
+                b = min(b, dur); x0, x1 = (.6, 1.2) if propia else (.08, .12)      # los de la persona entran y salen suaves
                 if not 0 <= a < b: fallo(f'MUSICA: el tramo {i} ({a:.2f}–{b:.2f} s) no es válido')
-                n = entrada('-stream_loop', -1, '-i', recurso(cat, i)); fil.append(f'[{n}:a]atrim=0:{b - a:.3f},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-4,aresample=48000,volume={max(0, min(2, vol))},afade=t=in:d=0.08,afade=t=out:st={max(0, b - a - (1.2 if b > dur - .1 else .12)):.3f}:d={1.2 if b > dur - .1 else .12},adelay={round(a * 1000)}:all=1[m{j}]')
+                n = entrada('-stream_loop', -1, '-i', recurso(cat, i)); fil.append(f'[{n}:a]atrim=0:{b - a:.3f},asetpts=PTS-STARTPTS,aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-4,aresample=48000,volume={max(0, min(2, vol))},afade=t=in:d={x0},afade=t=out:st={max(0, b - a - (1.2 if b > dur - .1 else x1)):.3f}:d={1.2 if b > dur - .1 else x1},adelay={round(a * 1000)}:all=1[m{j}]')
             fil.append(''.join(f'[m{j}]' for j in range(len(tramos))) + f'amix=inputs={len(tramos)}:normalize=0:duration=longest{fin}')
         else:
             if not g.get('musica'): fallo('guion.json: falta «musica» (un id de recursos.md)')
@@ -338,18 +358,14 @@ def mezclar(f, pista_voz, destino, dur, solo=None):
         if pista_voz: fil.append('[mk][vk]sidechaincompress=threshold=0.03:ratio=3:attack=30:release=500[m]')
         suma.append('[m]')
     elif pista_voz: fil.append('[vk]anullsink')
-    for k, (a, b, i, lufs) in enumerate(ambientes_de(esc, f)):       # el sonido del lugar, siempre muy por debajo
+    for k, (a, b, i, lufs) in enumerate(M.ambiente(ambientes_de(esc, f))):       # el sonido del lugar, siempre muy por debajo
         b = min(b, dur); n = entrada('-stream_loop', -1, '-i', recurso(cat, i)); fil.append(f'[{n}:a]atrim=0:{b - a:.3f},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,loudnorm=I={lufs}:TP=-9,aresample=48000,afade=t=in:d=0.2,afade=t=out:st={max(0, b - a - .25):.3f}:d=0.25,adelay={round(a * 1000)}:all=1[b{k}]'); suma.append(f'[b{k}]')
-    ef = efectos_de(esc, f); wav = destino.with_name(destino.stem + '_efectos.wav')
+    ef = M.efectos(efectos_de(esc, f)); wav = destino.with_name(destino.stem + '_efectos.wav')
     if ef: n = entrada('-i', pista_efectos(ef, cat, dur, wav)); suma.append(f'[{n}:a]')
-    if solo:
-        es = lambda x: 'voz' if x == '[v]' else 'musica' if x == '[m]' else 'efectos'; otras = [x for x in suma if es(x) != solo]; suma = [x for x in suma if es(x) == solo]
-        if not suma: wav.unlink(missing_ok=True); return False
-        fil += [f'{x}anullsink' for x in otras]
     if not suma: entrada('-f', 'lavfi', '-t', dur, '-i', 'anullsrc=r=48000:cl=stereo'); fil.append('[0:a]anull[z]'); suma.append('[z]')
     fil.append(f"{''.join(suma)}amix=inputs={len(suma)}:normalize=0:duration=longest,apad=whole_dur={dur},atrim=0:{dur},alimiter=limit=0.89:level=0[a]")
     destino.parent.mkdir(parents=True, exist_ok=True)
-    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino); wav.unlink(missing_ok=True); return True
+    ff(*ent, '-filter_complex', ';'.join(fil), '-map', '[a]', '-c:a', 'aac', '-b:a', '192k', '-ar', 48000, destino); wav.unlink(missing_ok=True); hablada.unlink(missing_ok=True)
 
 
 def nombre_video(f, calidad): return f"out/{'video' if f == 'horizontal' else 'short'}{'_baja' if calidad == 'baja' else ''}.mp4"
@@ -360,16 +376,27 @@ def render(o):
     prueba(o.formato)
 
 
-def retocar(o): prueba(o.formato, (o.desde, o.hasta))
+def retocar(o):
+    if o.rangos == 'nada': r = []
+    elif o.rangos: r = [tuple(float(y) for y in x.split('-')) for x in o.rangos.split(',')]
+    elif o.desde is None or o.hasta is None: fallo('retocar: pon --desde y --hasta, o --rangos 3-5,8-9')
+    else: r = [(o.desde, o.hasta)]
+    prueba(o.formato, 'rangos', r, comparar=o.comparar)
 
 
-def prueba(f, rango=None):
-    """La prueba en baja, por piezas (edicion.py): entera o solo un rango de segundos."""
+def montar(o): prueba(o.formato, 'montar', solo_sonido=o.solo_sonido)
+def volver(o): prueba(o.formato, 'volver')
+
+
+def prueba(f, que='entera', rangos=None, comparar=False, solo_sonido=False):
+    """La prueba en baja, por piezas (edicion.py): entera, unos rangos de segundos, solo el montaje o volver atrás."""
     import edicion
     from tiempos import cargar
     kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); salida = nombre_video(f, 'baja'); yo = sys.modules[__name__]
-    if rango: edicion.rango(yo, f, *rango, dur, n, salida)
-    else: edicion.entera(yo, f, dur, n, salida)
+    if que == 'entera': edicion.entera(yo, f, n, salida)
+    elif que == 'rangos': edicion.rangos(yo, f, rangos, n, salida, comparar)
+    elif que == 'volver': edicion.al_dia(yo, f, n); edicion.volver(yo, f, n, salida)
+    else: edicion.al_dia(yo, f, n); edicion.montar(yo, f, n, salida, solo_sonido=solo_sonido)
     if hasattr(kit, 'rodar'): kit.recoger(f, tam_de(f, 'baja'))
     print(salida, f'{dur:.1f} s')
 
@@ -386,20 +413,25 @@ def por_tramos(tareas):
     except RuntimeError as x: fallo(x)
 
 
-def en_trozos(f, cal, n, tmp):
-    paso = max(FPS * 2, math.ceil(n / (hilos() * 2))); tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4')) for a in range(0, n, paso)]; por_tramos(tareas)
+def en_trozos(f, cal, n, tmp, plan):
+    paso = max(FPS * 2, math.ceil(n / (hilos() * 2))); tareas = [(f, cal, a, min(n, a + paso), str(tmp / f'{a:06d}.mp4'), *plan) for a in range(0, n, paso)]; por_tramos(tareas)
     lista = tmp / 'lista.txt'; lista.write_text(''.join(f"file '{Path(t[4]).name}'\n" for t in tareas), encoding='utf8')
     ff('-f', 'concat', '-safe', 0, '-i', lista, '-c', 'copy', tmp / 'imagen.mp4')
 
 
 def hacer_video(f, cal, salida):
     from tiempos import cargar
-    kit, _ = cargar_escenas(); dur = cargar(f).duracion; n = round(dur * FPS); tam = tam_de(f, cal)
-    if hasattr(kit, 'rodar'): kit.rodar(f, tam, range(n), muestras=20)
+    kit, _ = cargar_escenas(); dur = cargar(f).duracion; tam = tam_de(f, cal); M = montaje(f); cuadros = M.cuadros
+    if hasattr(kit, 'rodar'): kit.rodar(f, tam, sorted(cuadros), muestras=20)
     tmp = TRABAJO / f'out/tmp_{f}_{cal}'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir(parents=True)
-    if hasattr(kit, 'filmar'): kit.filmar(f, cal, n, tmp / 'imagen.mp4')
-    else: en_trozos(f, cal, n, tmp)
-    pista = TRABAJO / f'voz/voz_{f}.wav'; mezclar(f, pista if narrado() else None, tmp / 'sonido.m4a', dur)
+    if hasattr(kit, 'filmar'): kit.filmar(f, cal, cuadros, tmp / 'imagen.mp4', subtitulos(f) if M.con_subtitulos() else [], M.encima())
+    else:
+        plan = []
+        if M.d:
+            import edicion
+            capas, cual = M.capas([], cuadros); plan = [(cuadros, cual, [x and str(x) for x in edicion.dibujar_capas(sys.modules[__name__], f, cal, capas, tmp / 'capas')])]
+        en_trozos(f, cal, len(cuadros), tmp, plan)
+    pista = TRABAJO / f'voz/voz_{f}.wav'; mezclar(f, pista if narrado() else None, tmp / 'sonido.m4a', dur); dur = M.duracion
     (TRABAJO / salida).parent.mkdir(parents=True, exist_ok=True)
     ff('-i', tmp / 'imagen.mp4', '-i', tmp / 'sonido.m4a', '-map', '0:v', '-map', '1:a', '-c', 'copy', '-t', dur, '-movflags', '+faststart', TRABAJO / salida)
     if hasattr(kit, 'rodar') and narrado(): kit.recoger(f, tam)     # sin narrador, los otros idiomas reutilizan la imagen
@@ -457,7 +489,7 @@ def doblar(o):
                 sub = subtitular(sub, f, c)
             guardar(f'voz/subtitulos_{f}_{c}.json', sub)
             if i[f] and not narrado():
-                os.environ['STICKMAN_IDIOMA'] = c; _IDIOMA.clear()
+                os.environ['STICKMAN_IDIOMA'] = c
                 try: hacer_video(f, 'alta', f"out/idiomas/{c}_{'video' if f == 'horizontal' else 'short'}.mp4")
                 finally: del os.environ['STICKMAN_IDIOMA']
 
@@ -470,7 +502,7 @@ def metadatos_txt(m, creditos):
 
 def creditos():
     g, cat = guion(), catalogo(); _, esc = cargar_escenas(); con = opciones()['estilo'].get('musica') != 'no'; ids = []
-    for f in elegidos(): ids += ([x[2] for x in musica_de(esc, f) or []] or [g['musica']] * bool(g.get('musica'))) * con + [x[1] for x in efectos_de(esc, f)] + [x[2] for x in ambientes_de(esc, f)]
+    for f in elegidos(): ids += [x[2] for x in montaje(f).musica(None)] if montaje(f).d.get('musica') is not None else ([x[2] for x in musica_de(esc, f) or []] or [g['musica']] * bool(g.get('musica'))) * con + [x[1] for x in montaje(f).efectos(efectos_de(esc, f))] + [x[2] for x in ambientes_de(esc, f)]
     r = [cat[i]['license']['attribution'].split('\nLibrary copy')[0] for i in dict.fromkeys(ids) if i in cat and cat[i]['license'].get('attribution_required')]
     return '\n\n'.join((['Música y efectos (recortados y mezclados):'] + r) if r else [])
 
@@ -484,11 +516,11 @@ def empaquetar(o):
                 n = 'video' if f == 'horizontal' else 'short'
                 if i['principal']:
                     h.write(TRABAJO / nombre_video(f, 'alta'), f"{i['carpeta']}/{n}.mp4", zipfile.ZIP_STORED)
-                    h.writestr(f"{i['carpeta']}/{n}.srt", srt(leer(f'voz/tiempos_{f}.json')['lineas' if corto else 'subtitulos']))
+                    h.writestr(f"{i['carpeta']}/{n}.srt", srt(montaje(f).para_srt(leer(f'voz/tiempos_{f}.json')['lineas'] if corto and montaje(f).d.get('subtitulos') is None else subtitulos(f))))
                 else:
                     if i[f] and narrado(): h.write(TRABAJO / f'out/doblajes/{c}_{n}.m4a', f"{i['carpeta']}/{n}_audio.m4a", zipfile.ZIP_STORED)
                     if i[f] and not narrado(): h.write(TRABAJO / f'out/idiomas/{c}_{n}.mp4', f"{i['carpeta']}/{n}.mp4", zipfile.ZIP_STORED)
-                    if i['subtitulos']: h.writestr(f"{i['carpeta']}/{n}.srt", srt(leer(f'voz/subtitulos_{f}_{c}.json')))
+                    if i['subtitulos']: h.writestr(f"{i['carpeta']}/{n}.srt", srt(montaje(f).para_srt(leer(f'voz/subtitulos_{f}_{c}.json'))))
             if i['metadatos']: h.writestr(f"{i['carpeta']}/metadatos.txt", metadatos_txt(m if i['principal'] else traduccion(c)['metadatos'], cred))
     print('out/Entrega_Final.zip', f'{z.stat().st_size / 1e6:.1f} MB')
 
@@ -496,7 +528,7 @@ def empaquetar(o):
 def verificar(o):
     op = opciones(); mal = []; esperado = []
     for f in elegidos():
-        v = TRABAJO / nombre_video(f, 'alta'); dur = leer(f'voz/tiempos_{f}.json')['duracion']
+        v = TRABAJO / nombre_video(f, 'alta'); dur = montaje(f).duracion
         r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,width,height,duration', '-of', 'json', str(v)], capture_output=True, text=True)
         ss = {s['codec_type']: s for s in json.loads(r.stdout or '{}').get('streams', [])}
         if 'video' not in ss or 'audio' not in ss: mal.append(f'{v.name}: falta imagen o sonido'); continue
@@ -528,7 +560,9 @@ def main():
     s.add_parser('preparar').add_argument('--estilo', required=True); s.add_parser('voz')
     h = s.add_parser('hoja'); h.add_argument('--formato', choices=FORMATOS); h.add_argument('--t')
     r = s.add_parser('render'); r.add_argument('--formato', choices=FORMATOS, required=True); r.add_argument('--calidad', choices=('baja', 'alta'), default='baja')
-    q = s.add_parser('retocar'); q.add_argument('--formato', choices=FORMATOS, required=True); q.add_argument('--desde', type=float, required=True); q.add_argument('--hasta', type=float, required=True)
+    q = s.add_parser('retocar'); q.add_argument('--formato', choices=FORMATOS, required=True); q.add_argument('--desde', type=float); q.add_argument('--hasta', type=float); q.add_argument('--rangos'); q.add_argument('--comparar', action='store_true')
+    q = s.add_parser('montar'); q.add_argument('--formato', choices=FORMATOS, required=True); q.add_argument('--solo-sonido', action='store_true')
+    q = s.add_parser('volver'); q.add_argument('--formato', choices=FORMATOS, required=True)
     m = s.add_parser('imagen'); m.add_argument('--id', required=True); m.add_argument('--archivo', required=True)
     w = s.add_parser('material'); w.add_argument('--buscar'); w.add_argument('--tipo', choices=('foto', 'clip'), default='foto'); w.add_argument('--nombre'); w.add_argument('--archivo'); w.add_argument('--desde', type=float, default=0); w.add_argument('--dura', type=float, default=6)
     for x in ('doblar', 'empaquetar', 'verificar', 'lista', 'muestrario'): s.add_parser(x)

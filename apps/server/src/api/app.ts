@@ -11,6 +11,7 @@ import { bus, eventosDe, type Evento } from '../eventos.js';
 import { estadoCola } from '../jobs/cola.js';
 import { db } from '../db.js';
 import * as motor from '../proyectos/motor.js';
+import * as edicion from '../proyectos/edicion.js';
 import { borrarProyecto, tamanoProyecto } from '../proyectos/borrado.js';
 import { elegirPrimera, fichaMotor, iniciarSesion, instalarMotor, motorActivo, motorDe, ordenMotores, primeraElegida } from '../motores/index.js';
 import { guardarClaveGemini } from '../motores/gemini.js';
@@ -38,7 +39,7 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.jsonl': 'text/plain; charset=utf-8',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.zip': 'application/zip', '.srt': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.aac': 'audio/aac', '.zip': 'application/zip', '.srt': 'text/plain; charset=utf-8',
 };
 
 /** Sirve un archivo con soporte de Range (para que el reproductor de vídeo pueda saltar). */
@@ -74,6 +75,7 @@ function detalleProyecto(id: string) {
   return {
     proyecto: p, motor: { id: motorDe(p.motor).id, nombre: motorDe(p.motor).nombre }, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
+    editor: edicion.situacion(id),
     narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
   };
 }
@@ -365,6 +367,31 @@ export function crearApp() {
     const ruta = p && motor.rutaSegura(p, c.req.query('ruta') ?? '');
     return ruta ? servirArchivo(ruta, c.req.header('range'), c.req.query('descargar') === '1') : c.json({ error: 'No existe el archivo' }, 404);
   });
+  // Editor del vídeo de prueba.
+  const ed = '/api/proyectos/:id/edicion';
+  app.use(ed, soloUmbra);
+  app.use(`${ed}/*`, soloUmbra);
+  app.get(ed, (c) => { try { return c.json(edicion.leer(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
+  app.put(ed, async (c) => { try { return c.json(edicion.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
+  for (const [ruta, accion] of [
+    ['actualizar', edicion.actualizar], ['reabrir', motor.reabrirPrueba], ['montar', edicion.montar], ['notas', edicion.anotar], ['aplicar', edicion.aplicar], ['antes', edicion.volverAntes], ['fuera', edicion.aceptarFuera], ['decir', edicion.decir],
+  ] as [string, (id: string, x: any) => unknown][]) {
+    app.post(`${ed}/${ruta}`, async (c) => { try { return c.json(accion(c.req.param('id')!, await c.req.json().catch(() => ({}))) ?? { ok: true }); } catch (e) { return c.json(error(e), 400); } });
+  }
+  app.post(`${ed}/notas/:nota/:que`, (c) => { try { return c.json(edicion.resolver(c.req.param('id'), c.req.param('nota'), c.req.param('que') === 'volver' ? 'volver' : 'aceptar')); } catch (e) { return c.json(error(e), 400); } });
+  app.delete(`${ed}/notas/:nota`, (c) => { try { edicion.borrarNota(c.req.param('id'), c.req.param('nota')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
+  app.get(`${ed}/capa/:formato`, async (c) => { try { return c.html(await edicion.paginaDeCapa(c.req.param('id'), c.req.param('formato'))); } catch (e) { return c.json(error(e), 400); } });
+  app.get(`${ed}/web/*`, (c) => { const f = edicion.archivoWeb(c.req.param('id'), decodeURIComponent(c.req.path.split('/edicion/web/')[1] ?? '')); return f ? servirArchivo(f, undefined) : c.notFound(); });
+  app.get(`${ed}/sonidos`, (c) => c.json(edicion.sonidos(c.req.param('id'))));
+  app.get(`${ed}/sonido`, (c) => { const f = edicion.archivoSonido(c.req.param('id'), c.req.query('id') ?? ''); return f ? servirArchivo(f, c.req.header('range')) : c.json({ error: 'No existe el sonido' }, 404); });
+  for (const [ruta, subir] of [['sonidos', edicion.subirSonido], ['imagenes', edicion.subirImagen]] as const) {
+    app.put(`${ed}/${ruta}`, async (c) => {
+      try {
+        if (!c.req.raw.body) throw new Error('Falta el archivo');
+        return c.json(await subir(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body));
+      } catch (e) { return c.json(error(e), 400); }
+    });
+  }
   app.get('/api/proyectos/:id/eventos', (c) => {
     const id = c.req.param('id');
     return streamSSE(c, async (s) => {

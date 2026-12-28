@@ -1,38 +1,31 @@
 // Abre escenas.js en Chrome o Edge y saca fotogramas. Lo llama kit.py:  node filmar.mjs pedido.json
-// pedido: { trabajo, raiz, modo: 'video'|'piezas'|'rotulos'|'hoja'|'datos', calidad, fps, datos, ts, n, piezas, rotulos, salida }
+// pedido: { trabajo, raiz, modo: 'video'|'piezas'|'hoja'|'cuadros'|'datos', calidad, fps, datos, ts, n, piezas, salida }
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { cabeza, medidas } from './pagina.mjs';
 
 const P = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
 const pedirDe = createRequire(path.join(P.raiz, 'apps/server/package.json'));
 const { chromium } = pedirDe('playwright-core');
 const web = path.join(P.trabajo, 'motor/web'), tres = path.resolve(path.dirname(pedirDe.resolve('three')), '..');
-const V = P.datos.formato === 'vertical', W = V ? 1080 : 1920, H = V ? 1920 : 1080, esc = P.calidad === 'alta' ? 1 : 0.5;
+const { W, H } = medidas(P.datos.formato), esc = P.calidad === 'alta' ? 1 : 0.5;
 const MIME = { '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.woff2': 'font/woff2', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp' };
-const fuentes = fs.readdirSync(path.join(web, 'fuentes')).map((f) => /^(.+)-(latin|latin-ext)-(\d+)-normal\.woff2$/.exec(f)).filter(Boolean);
-const NOMBRE = { b612: 'B612', 'b612-mono': 'B612 Mono', 'ibm-plex-sans': 'IBM Plex Sans', 'ibm-plex-mono': 'IBM Plex Mono', 'press-start-2p': 'Press Start 2P', vt323: 'VT323', 'im-fell-english': 'IM Fell English' };
-const familia = (n) => NOMBRE[n] ?? n.split('-').map((x) => x[0].toUpperCase() + x.slice(1)).join(' ');
-const caras = fuentes.map((m) => `@font-face{font-family:"${familia(m[1])}";font-weight:${m[3]};src:url(/web/fuentes/${m[0]});${m[2] === 'latin-ext' ? 'unicode-range:U+0100-02BA,U+1E00-1EFF,U+20A0-20AB' : 'unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02DC,U+2000-206F,U+20AC,U+2122,U+2190-2193,U+2212,U+2215'}}`).join('\n');
-const html = `<!doctype html><meta charset="utf-8"><style>${caras}
-*{margin:0;box-sizing:border-box} body{width:${W}px;height:${H}px;overflow:hidden;background:#000} canvas{position:absolute;inset:0;width:${W}px;height:${H}px}
-#subtitulo{position:absolute;z-index:9;display:flex;justify-content:center;align-items:center;text-align:center;left:${V ? 60 : 260}px;width:${V ? 960 : 1400}px;top:${V ? 1380 : 920}px;height:${V ? 200 : 120}px;font:600 ${V ? 54 : 42}px/1.25 Inter,"Segoe UI",sans-serif}
-#subtitulo p{text-wrap:balance} #subtitulo[hidden]{display:none} #subtitulo b{font-weight:inherit}</style><link rel="stylesheet" href="/web/estilo.css">
+const html = `${cabeza(P.datos.formato, path.join(web, 'fuentes'))}
 <script type="importmap">{"imports":{"estilo":"/web/estilo.js","three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
-<div id="escena"></div><div id="subtitulo" hidden><p dir="auto"></p></div><script type="module">
+<div id="escena"></div><div id="encima"></div><div id="subtitulo" hidden><p dir="auto"></p></div><script type="module">
 import * as base from '/web/base.js';
 await Promise.all([...document.fonts].map((f) => f.load()));
 const estilo = await import('estilo'), escenas = await import('/escenas.js');
 if (typeof escenas.dibujar !== 'function') throw new Error('escenas.js debe exportar la función dibujar(t, formato)');
 const de = (x) => (typeof x === 'function' ? x(base.FORMATO) : Array.isArray(x) ? x : x?.[base.FORMATO]) ?? null;
 window.montaje = { efectos: de(escenas.EFECTOS) ?? [], musica: de(escenas.MUSICA), ambiente: de(escenas.AMBIENTE) ?? [] };
-const pinta = (t) => { base.TEXTOS.length = 0; estilo.empezar?.(t); escenas.dibujar(t, base.FORMATO); estilo.acabar?.(t); base.subtitular(t); };
-window.verSubtitulo = base.verSubtitulo;
+const pinta = (t) => { base.TEXTOS.length = 0; estilo.empezar?.(t); escenas.dibujar(t, base.FORMATO); estilo.acabar?.(t); return base.subtitular(t); };
 // Una foto o un fotograma de clip que aún no está en memoria se carga y el cuadro se dibuja otra vez.
-window.pintar = async (t) => { for (let i = 0; i < 6; i++) { pinta(t); if (!(await base.cargarPendientes())) return; } throw new Error('no se pueden cargar las fotos o clips de material/'); };
+window.pintar = async (t) => { for (let i = 0; i < 6; i++) { await pinta(t); if (!(await base.cargarPendientes())) return; } throw new Error('no se pueden cargar las fotos o clips de material/'); };
 window.revisar = () => { const { SUB, W, H } = base, conSub = !document.getElementById('subtitulo').hidden, r = [];
   for (const x of base.TEXTOS) { if (x.x1 < 0 || x.y1 < 0 || x.x0 > W || x.y0 > H) continue;
     if (x.x0 < 4 || x.y0 < 4 || x.x1 > W - 4 || x.y1 > H - 4) r.push('se corta por el borde: «' + x.texto + '»');
@@ -47,8 +40,8 @@ const srv = http.createServer((q, r) => {
   const u = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   const dar = (c, tipo) => { r.writeHead(200, { 'content-type': tipo, 'cache-control': 'no-store' }); r.end(c); };
   if (u === '/') return dar(html, 'text/html; charset=utf-8');
-  if (u === '/datos.json') return dar(JSON.stringify({ ...P.datos, ...(P.modo === 'piezas' && { subtitulos: [] }), calidad: P.calidad, fps: P.fps, material: material() }), MIME['.json']);
-  const f = u === '/escenas.js' ? path.join(P.trabajo, 'escenas.js') : u.startsWith('/web/') ? dentro(web, u.slice(5)) : u.startsWith('/three/') ? dentro(tres, u.slice(7)) : u.startsWith('/material/') ? dentro(path.join(P.trabajo, 'material'), u.slice(10)) : u.startsWith('/recursos/') ? dentro(path.join(P.trabajo, 'recursos'), u.slice(10)) : null;
+  if (u === '/datos.json') return dar(JSON.stringify({ ...P.datos, ...(['piezas', 'cuadros'].includes(P.modo) && { subtitulos: [], encima: [] }), calidad: P.calidad, fps: P.fps, material: material() }), MIME['.json']);
+  const f = u === '/escenas.js' ? path.join(P.trabajo, 'escenas.js') : u.startsWith('/web/') ? dentro(web, u.slice(5)) : u.startsWith('/three/') ? dentro(tres, u.slice(7)) : u.startsWith('/material/') ? dentro(path.join(P.trabajo, 'material'), u.slice(10)) : u.startsWith('/encima/') ? dentro(path.join(P.trabajo, 'edicion/imagenes'), u.slice(8)) : u.startsWith('/recursos/') ? dentro(path.join(P.trabajo, 'recursos'), u.slice(10)) : null;
   if (!f || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }
   dar(fs.readFileSync(f), MIME[path.extname(f)] ?? 'application/octet-stream');
 });
@@ -88,7 +81,7 @@ async function rodar(p, a, z, f, extra = []) {
     '-preset', esc === 1 ? 'medium' : 'veryfast', '-crf', esc === 1 ? '16' : '22', ...extra, '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', f], { stdio: ['pipe', 'inherit', 'inherit'] });
   procesos.add(ff); const fin = new Promise((r) => ff.on('close', r)); ff.stdin.on('error', () => {});
   for (let i = a; i < z; i++) {
-    const im = await foto(p, i / P.fps);
+    const im = await foto(p, (P.cuadros?.[i] ?? i) / P.fps);
     if (ff.exitCode !== null) await fallo('ffmpeg se cerró a mitad del vídeo');
     if (!ff.stdin.write(im)) await Promise.race([new Promise((r) => ff.stdin.once('drain', r)), fin]);
     if (++hechos % 60 === 0 || hechos === P.n) console.log(`${P.datos.formato} ${P.calidad}: ${hechos}/${P.n} fotogramas`);
@@ -113,20 +106,16 @@ if (P.modo === 'video') {
     for (let x; (x = cola.shift());) await rodar(p, ...x, ['-bf', '0']);
     await b.close(); abiertos.delete(b);
   }));
-} else if (P.modo === 'rotulos') {
-  const { b, p } = await abrir();
-  await p.addStyleTag({ content: 'html,body{background:transparent!important}#escena{display:none!important}' });
-  for (const [i, s] of P.rotulos.entries()) {
-    await p.evaluate((s) => window.verSubtitulo(s), s);
-    await p.screenshot({ type: 'png', omitBackground: true, path: path.join(path.dirname(P.salida), `${String(i).padStart(5, '0')}.png`) });
-  }
-  await b.close();
 } else {
-  const { b, p } = await abrir(), r = { montaje: await p.evaluate(() => window.montaje), avisos: [] };
-  if (P.modo === 'hoja') for (const [i, t] of P.ts.entries()) {
-    fs.writeFileSync(`${P.salida}_${String(i).padStart(3, '0')}.jpg`, await foto(p, t));
-    for (const x of await p.evaluate(() => window.revisar())) r.avisos.push([t, x]);
-  }
-  fs.writeFileSync(`${P.salida}.json`, JSON.stringify(r)); await b.close();
+  const r = { avisos: [] }, cola = P.modo === 'datos' ? [] : [...P.ts.entries()];
+  await Promise.all(Array.from({ length: P.modo === 'cuadros' ? Math.min(hilos, Math.ceil(cola.length / 8)) : 1 }, async () => {
+    const { b, p } = await abrir(); r.montaje ??= await p.evaluate(() => window.montaje);
+    for (let x; (x = cola.shift());) {
+      const [i, t] = x; fs.writeFileSync(`${P.salida}_${String(i).padStart(3, '0')}.jpg`, await foto(p, t));
+      if (P.modo === 'hoja') for (const y of await p.evaluate(() => window.revisar())) r.avisos.push([t, y]);
+    }
+    await b.close();
+  }));
+  fs.writeFileSync(`${P.salida}.json`, JSON.stringify(r));
 }
 srv.close(); srv.closeAllConnections?.();

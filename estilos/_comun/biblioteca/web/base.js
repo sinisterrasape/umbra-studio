@@ -1,4 +1,5 @@
 // Lo común a todos los estilos de la biblioteca: formato, tiempos de la voz, curvas, texto y subtítulos.
+import { pintarCapa } from './capa.js';
 const D = await (await fetch('/datos.json')).json();
 export const FORMATO = D.formato, V = D.formato === 'vertical', CALIDAD = D.calidad;
 export const W = V ? 1080 : 1920, H = V ? 1920 : 1080, FPS = D.fps, TAU = Math.PI * 2;
@@ -83,13 +84,11 @@ export function rotular(g, s, x, y, o = {}) {
 export function medir(g, s, size, font = 'Inter, "Segoe UI", sans-serif', peso = 600) { g.save(); g.font = `${peso} ${size}px ${font}`; const w = g.measureText(s).width; g.restore(); return w; }
 
 // ---------- subtítulos ----------
-let puesto = null;
-export function subtitular(t) { verSubtitulo(D.subtitulos.find((x) => x.inicio <= t && t < x.fin) ?? null); }
-export function verSubtitulo(s) {
-  if (s === puesto) return; puesto = s;
-  const c = document.getElementById('subtitulo'); c.hidden = !s; if (!s) return;
-  const claves = (s.destacar ?? []).map(limpia), p = c.firstElementChild; p.replaceChildren();
-  s.texto.split(/(\s+)/).forEach((w) => { const e = document.createElement(claves.includes(limpia(w)) && w.trim() ? 'b' : 'span'); e.textContent = w; p.append(e); });
+let puesto = '';
+/** Subtítulo de ese segundo y lo que la persona puso encima en el editor. */
+export async function subtitular(t) {
+  const toca = (x) => x.inicio <= t + 1e-6 && t + 1e-6 < x.fin, i = D.subtitulos.findIndex(toca), e = (D.encima ?? []).filter(toca), k = `${i}|${e.map((x) => D.encima.indexOf(x))}`; if (k === puesto) return; puesto = k;
+  await pintarCapa({ sub: D.subtitulos[i], encima: e }, { W, H, imagen: (a) => `/encima/${a}` });
 }
 
 // ---------- material real (fotos y clips de material/) ----------

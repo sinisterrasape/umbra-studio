@@ -7,7 +7,9 @@
   muestrario               revision/imagenes.png con todas las imágenes, su nombre y su pose
   hoja --formato horizontal|vertical [--t 1,2.5,8]   hoja de fotogramas en revision/ para mirar escenas.py
   render --calidad baja|alta --formato F             vídeo completo con sonido en out/
-  retocar --formato F --desde S --hasta S            rehace solo esos segundos de la prueba en baja
+  retocar --formato F --desde S --hasta S            rehace solo esos segundos de la prueba en baja (o --rangos 3-5,8-9)
+  montar --formato F       pone al día la prueba con lo cambiado en el editor (edicion/montaje.json)
+  volver --formato F       deshace en la imagen el último «retocar --comparar»
   doblar                   doblajes de los idiomas adicionales
   empaquetar               out/Entrega_Final.zip
   verificar                comprueba lo entregado

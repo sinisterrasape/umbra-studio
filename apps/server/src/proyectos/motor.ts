@@ -214,6 +214,38 @@ export async function cambiarMedio(id: string, nombre: string, cuerpo: ReadableS
   return { rehecha: primera };
 }
 
+// ---------- editor (edicion.ts) ----------
+export const nombreIA = (p: Proyecto) => motorDe(p.motor).nombre;
+/** Reserva el proyecto para un trabajo del editor. Devuelve cómo soltarlo. */
+export function reservar(id: string): () => void {
+  if (borrando.has(id)) throw new Error('El proyecto se está borrando');
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera un momento');
+  ocupados.add(id);
+  return () => ocupados.delete(id);
+}
+/** Órdenes que sustituyen a los comandos locales de la prueba mientras se aplica un cambio del editor. Van a disco para que un reinicio no las pierda. */
+const archivoOrdenes = (p: Proyecto) => path.join(rutas(p).trabajo, 'edicion/ordenes.json');
+/** Repite la prueba con otras órdenes; con «comentario», antes trabaja la IA. */
+export function lanzarEdicion(id: string, ordenes: string[], comentario?: string) {
+  const p = proyecto(id)!, f = faseActual(id);
+  if (f.nombre !== 'prueba' || f.estado === 'en_curso') throw new Error('La prueba no se puede cambiar ahora');
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera un momento');
+  fs.mkdirSync(path.dirname(archivoOrdenes(p)), { recursive: true });
+  fs.writeFileSync(archivoOrdenes(p), JSON.stringify(ordenes));
+  if (!comentario) ponerFase(id, 'prueba', { etapa: 'local:0' });
+  lanzar(id, 'prueba', comentario ? { comentario } : { continuar: true });
+}
+/** Vuelve a abrir una prueba ya aprobada. Lo que la IA escribió para la entrega se conserva: al aprobar solo se repite la fabricación. */
+export function reabrirPrueba(id: string) {
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine o cancélalo');
+  const lista = fases(id), i = lista.findIndex((f) => f.nombre === 'prueba');
+  if (lista[i]?.estado !== 'hecha') throw new Error('La prueba no está aprobada');
+  for (const f of lista.slice(i + 1)) {
+    db.prepare("UPDATE fases SET estado = 'pendiente', mensaje = NULL, etapa = ? WHERE proyecto_id = ? AND nombre = ?").run(f.estado === 'hecha' || f.etapa?.startsWith('local') ? 'local:0' : null, id, f.nombre);
+  }
+  ponerFase(id, 'prueba', { estado: 'esperando', etapa: 'aprobar', mensaje: 'Abierta otra vez para editarla. Al aprobar se repite la entrega.' });
+}
+
 /** Ejecuta una fase en segundo plano (un proyecto no corre dos cosas a la vez). */
 function lanzar(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean } = {}) {
   if (borrando.has(id)) throw new Error('El proyecto se está borrando');
@@ -276,7 +308,8 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
     }
   }
   if (etapa === 'claude' || etapa === 'local') {
-    const comandos = comandosDe(cfg, elegidas);
+    const aparte = nombre === 'prueba' ? archivoOrdenes(p) : '', suyas = !!aparte && fs.existsSync(aparte);
+    const comandos = suyas ? JSON.parse(fs.readFileSync(aparte, 'utf8')) as string[] : comandosDe(cfg, elegidas);
     const inicio = etapa === 'local' && desde < comandos.length ? desde : 0;
     if (inicio < comandos.length) {
       const dep = await asegurarDependencias(p, nombre);
@@ -297,6 +330,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
       });
       emitir(id, nombre, 'trabajo', { nombre: comando, estado: t.ok ? 'ok' : t.cancelado ? 'cancelado' : 'error', resumen: t.resumen, log: t.log });
       if (!t.ok) {
+        if (suyas) { fs.rmSync(aparte, { force: true }); ponerFase(id, nombre, { etapa: 'local:0' }); } // «Reintentar» hace entonces la prueba entera
         return ponerFase(id, nombre, {
           estado: t.cancelado ? 'interrumpida' : 'error',
           mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que la IA lo corrija (recibe este error) o «Reintentar» para seguir desde este comando.`,
@@ -304,6 +338,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
       }
     }
   }
+  if (nombre === 'prueba') fs.rmSync(archivoOrdenes(p), { force: true });
   const faltan = entregablesDe(cfg, elegidas).filter((r) => !fs.existsSync(path.join(rutas(p).trabajo, r)));
   if (faltan.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'local', mensaje: `Faltan entregables: ${faltan.join(', ')}` });
 
@@ -500,7 +535,8 @@ function avanzar(id: string, e: Estilo, actual: string) {
   }
   // Pasar a la siguiente fase dentro del mismo «lanzar»: se libera el candado y se vuelve a tomar.
   setImmediate(() => {
-    try { lanzar(id, siguiente); } catch (x) { emitir(id, siguiente, 'aviso', { texto: String(x) }); }
+    // Una entrega reabierta desde el editor ya tiene lo que escribió la IA.
+    try { lanzar(id, siguiente, { continuar: !!fase(id, siguiente).etapa?.startsWith('local') }); } catch (x) { emitir(id, siguiente, 'aviso', { texto: String(x) }); }
   });
 }
 

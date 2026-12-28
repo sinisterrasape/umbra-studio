@@ -13,7 +13,7 @@ export function probarRetoque(ok: (n: string, c: boolean) => void, trabajo: stri
   const fechas = () => Object.fromEntries(fs.readdirSync(path.join(d, 'piezas')).map((f) => [f, fs.statSync(path.join(d, 'piezas', f)).mtimeMs]));
   const tiempos = (v: string) => execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'frame=pts_time', '-of', 'csv=p=0', v]).toString().split('\n').map((x) => parseFloat(x)).filter((x) => !isNaN(x));
   const seguidos = (v: string) => { const t = tiempos(v); return t.length === base.n && t.every((x, i) => Math.abs(x - i / base.fps) < 0.002); };
-  ok('la prueba deja una pieza por segundo y las pistas sueltas', base.separables === separables && Object.keys(fechas()).length === Math.ceil(base.n / base.fps) && base.pistas.includes('voz') && base.pistas.every((x: string) => fs.existsSync(path.join(d, `${x}.m4a`))));
+  ok('la prueba deja una pieza por segundo, la voz suelta y la mezcla', base.separables === separables && Object.keys(fechas()).length === Math.ceil(base.n / base.fps) && ['voz', 'sonido'].every((x) => fs.existsSync(path.join(d, `${x}.m4a`))));
   const antes = fechas(), hecho = fs.statSync(video).mtimeMs, fallo = retocar(1.5, 2.5), despues = fechas();
   if (fallo) console.log(fallo);
   ok('retocar 1,5–2,5 s rehace solo las piezas 1 y 2', !fallo && Object.keys(antes).filter((f) => antes[f] !== despues[f]).join() === '00001.mp4,00002.mp4' && Object.keys(despues).length === Object.keys(antes).length);

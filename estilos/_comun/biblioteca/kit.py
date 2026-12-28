@@ -1,5 +1,5 @@
 """Estilos de la biblioteca: escenas.js se dibuja en Chrome o Edge (web/filmar.mjs). El resto (voz, mezcla, entrega) es del motor común."""
-import json, os, shutil, subprocess, sys, tempfile
+import hashlib, json, os, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent; TRABAJO = MOTOR.parent
@@ -10,21 +10,21 @@ _AVISOS = {}
 def _leer(rel): return json.loads((TRABAJO / rel).read_text(encoding='utf8'))
 
 
-def _node(modo, f, calidad, salida, **mas):
-    cfg, op, tiempos = _leer('motor/config.json'), _leer('umbra_opciones.json'), _leer(f'voz/tiempos_{f}.json'); c = os.environ.get('STICKMAN_IDIOMA')
-    subs = _leer(f'voz/subtitulos_{f}_{c}.json') if c else tiempos['subtitulos']
+def _node(modo, f, calidad, salida, subs=None, encima=(), **mas):
+    cfg, op, tiempos = _leer('motor/config.json'), _leer('umbra_opciones.json'), _leer(f'voz/tiempos_{f}.json')
+    if subs is None: subs = tiempos['subtitulos']
     if op['estilo'].get('subtitulos', 'si') != 'si' and op['estilo'].get('narracion', 'si') == 'si': subs = []
     pedido = Path(f'{salida}.pedido.json')
     pedido.write_text(json.dumps({'trabajo': str(TRABAJO), 'raiz': cfg['raiz'], 'modo': modo, 'calidad': calidad, 'fps': cfg['fps'], 'salida': str(salida),
-                                  'datos': {'formato': f, 'tiempos': tiempos, 'subtitulos': subs}, **mas}, ensure_ascii=False), encoding='utf8')
+                                  'datos': {'formato': f, 'tiempos': tiempos, 'subtitulos': subs, 'encima': encima}, **mas}, ensure_ascii=False), encoding='utf8')
     r = subprocess.run(['node', str(MOTOR / 'web/filmar.mjs'), str(pedido)], stderr=subprocess.PIPE, text=True, encoding='utf8', errors='replace')
     if r.returncode: sys.exit(r.stderr.strip()[-2500:] or 'ERROR: no se pudo dibujar el vídeo')
     if r.stderr.strip(): print(r.stderr.strip()[-1500:])
 
 
-def filmar(f, calidad, n, destino):
-    """El vídeo entero sin sonido, con sus subtítulos."""
-    d = destino.parent / 'partes'; d.mkdir(exist_ok=True); _node('video', f, calidad, d / 'p', n=n)
+def filmar(f, calidad, cuadros, destino, subs, encima):
+    """El vídeo final sin sonido: los fotogramas del original que quedan en el montaje, en su orden, con sus subtítulos y lo añadido encima."""
+    d = destino.parent / 'partes'; d.mkdir(exist_ok=True); _node('video', f, calidad, d / 'p', subs, encima, cuadros=cuadros, n=len(cuadros))
     r = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-y', '-f', 'concat', '-safe', '0', '-i', str(d / 'p.txt'), '-c', 'copy', str(destino)], capture_output=True, text=True)
     if r.returncode: sys.exit(f'ERROR: ffmpeg: {r.stderr[-800:]}')
     shutil.rmtree(d)
@@ -35,9 +35,9 @@ def piezas(f, calidad, lista):
     with tempfile.TemporaryDirectory(prefix='umbra-') as d: _node('piezas', f, calidad, Path(d) / 'p', piezas=lista, n=sum(z - a for a, z, _ in lista))
 
 
-def rotulos(f, calidad, subs, destino):
-    """Cada subtítulo en su PNG transparente (00000.png…), como se ve en el vídeo."""
-    _node('rotulos', f, calidad, destino / 'p', rotulos=subs)
+def cuadros(f, ts):
+    """Fotogramas sueltos en baja y sin subtítulos, para comparar."""
+    return _pagina('cuadros', f, ts=ts)[1]
 
 
 def _pagina(modo, f, **mas):
@@ -68,5 +68,9 @@ class Escenas:
         if not (TRABAJO / 'escenas.js').exists(): sys.exit('ERROR: falta escenas.js')
         self.hecho = {}; self.EFECTOS, self.MUSICA, self.AMBIENTE = (_PorFormato(self, k) for k in ('efectos', 'musica', 'ambiente'))
     def montaje(self, f):
-        if f not in self.hecho: self.hecho[f] = _pagina('datos', f)[0]['montaje']
+        if f not in self.hecho:      # leerlos abre el navegador: se guardan mientras no cambie nada de lo que miran
+            c = TRABAJO / f'out/sonidos_{f}.json'; h = hashlib.sha1(b'|'.join(x.read_bytes() for x in [TRABAJO / 'escenas.js', TRABAJO / 'umbra_opciones.json', TRABAJO / f'voz/tiempos_{f}.json', *sorted((MOTOR / 'web').glob('*.js'))])).hexdigest()
+            d = json.loads(c.read_text(encoding='utf8')) if c.exists() else {}
+            if d.get('huella') != h: d = {'huella': h, 'montaje': _pagina('datos', f)[0]['montaje']}; c.parent.mkdir(exist_ok=True); c.write_text(json.dumps(d), encoding='utf8')
+            self.hecho[f] = d['montaje']
         return self.hecho[f]
