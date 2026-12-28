@@ -1,6 +1,7 @@
 // Lo que comparten las pantallas de Tendencias: cifras, enlaces, elección de IA, avance y competencia.
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
+import { copia, RITMO } from '../lugar';
 
 export type Estado = 'en_curso' | 'lista' | 'error' | 'cancelada';
 export interface Video { id: string; titulo: string; vistas: number; segundos: number; dias: number | null; outlier: number }
@@ -27,7 +28,7 @@ export function useEleccion() {
   return [eleccion, elegir] as const;
 }
 export function SelectorIA({ texto, valor, onChange }: { texto: string; valor: string; onChange: (ia: string) => void }) {
-  const [ias, setIas] = useState<{ id: string; nombre: string; sesion: boolean }[]>([]);
+  const [ias, setIas] = useState<{ id: string; nombre: string; sesion: boolean }[]>(() => copia<{ motores: { id: string; nombre: string; sesion: boolean }[] }>('/api/motores')?.motores ?? []);
   useEffect(() => void api<{ motores: typeof ias }>('/api/motores').then((d) => setIas(d.motores), () => {}), []);
   return <>
     <label htmlFor="ia">{texto}</label>
@@ -58,7 +59,7 @@ export function Marcha({ t, cancelada }: { t: { estado: Estado; paso: string | n
 export function useSeguir(enCurso: boolean, pedir: () => Promise<unknown>, clave: string) {
   useEffect(() => {
     if (!enCurso) return;
-    const t = setInterval(() => void pedir().catch(() => {}), 1500);
+    const t = setInterval(() => void pedir().catch(() => {}), RITMO);
     return () => clearInterval(t);
   }, [enCurso, clave]);
 }

@@ -1,8 +1,10 @@
 {
-  "version": "1.5",
-  "fecha": "2026-12-26",
+  "version": "1.6",
+  "fecha": "2026-12-27",
   "novedades": [
-    "Publisher: ahora puedes subir un vídeo en oculto y ponerle la fecha después, cuando quieras.",
-    "En oculto solo lo ve quien tenga el enlace. Al ponerle fecha queda en privado hasta ese día."
+    "Tendencias, apartado nuevo: busca canales de YouTube que destacan, en varios idiomas, y estudia qué les funciona.",
+    "Desmonta un vídeo parte a parte, cambia lo que quieras y crea tu propia versión con cualquier estilo.",
+    "Proyectos tiene su propio apartado, después de Inicio.",
+    "El celular ahora es igual que el ordenador: crea, revisa y aprueba vídeos, usa Tendencias y escucha las voces. Tu ordenador tiene que estar encendido."
   ]
 }

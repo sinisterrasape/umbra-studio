@@ -120,7 +120,8 @@ instrucciones breves de cada fase. La plataforma lo muestra solo en la galería 
 
 ## Interfaz (web local en `http://localhost:4317`, en español)
 
-1. **Inicio:** galería de estilos con miniatura y descripción, y la lista de proyectos.
+1. **Inicio:** empezar y los totales. La barra lleva a Inicio, **Proyectos**, Estilos, Tendencias, Publisher, Voces, Personas (solo el dueño) y Ajustes;
+   en el celular van los mismos ocho, solo con icono (2026-12-27). **Proyectos:** todos los vídeos, con sus fases, filtros y Borrar.
 2. **Nuevo vídeo:** pegar un link o arrastrar un archivo; título opcional; «Qué quieres que fabrique» (formatos,
    idioma y voz con muestras, idiomas adicionales del ZIP con «Escoger todo»).
 3. **Proyecto:** línea de fases con su estado; panel de la fase actual (progreso de Claude, documentos para aprobar,
@@ -399,10 +400,24 @@ El paso que sigue a la creación: con el vídeo terminado, se elige canal y fech
    Conectar o quitar canales y añadir audios, solo en el PC. Avisa al quedar programado o subido, al publicarse, si falla y si hay que volver a conectar un canal.
 7. Prueba real con un vídeo privado (con permiso) y versión nueva para todos.
 
+## El celular, igual que el PC (2026-12-27)
+
+El celular sirve para seguir creando vídeos: tiene los mismos apartados y las mismas pantallas que el PC, que es quien trabaja.
+
+- **Una sola versión de cada pantalla:** Estilos, Nuevo, Tendencias, Voces y Publisher son las de `apps/web`. Solo cambia `apps/nube/web/src/lugar.ts`,
+  que dice de dónde sale cada cosa. Lo que se mejora en el PC mejora en el celular.
+- **Al instante, sin preguntar al PC:** estilos, voces, idiomas y la lista de proyectos, que el PC deja en la web cuando cambian.
+- **Preguntando al PC** (Tendencias, muestras de voz, documentos): `src/pantallas.ts` deja un pedido `umbra` y el PC lo contesta. El PC escucha en
+  `/api/nodo/espera`, así que tarda 1 o 2 segundos. La respuesta se borra al leerla. Con el PC apagado se ve lo guardado y se avisa.
+- **Lista cerrada:** `atenderPantalla` (`conector.ts`) solo acepta las rutas de `PERMITIDO` y quita las carpetas del PC de las respuestas. Conectar cuentas,
+  claves, instalar programas, actualizar y borrar proyectos no están: se hacen en el PC.
+- **Proyectos empezados en el PC:** al abrir uno en el celular se enlaza (`seguir`, `adoptar`) y se sigue desde ahí. Es privado: el administrador no lo ve.
+- **Solo en el PC:** los estilos que piden imágenes o clips propios y grabar la voz.
+
 ## Tendencias: buscar canales de referencia (diseño aprobado 2026-12-27)
 
 Sección propia para encontrar canales de YouTube que destacan, sobre todo faceless y en otros idiomas, y partir de ellos. Método basado en la
-skill «Juano.IA» del usuario. Solo en el PC. El CTR ajeno no es público: se usa cuánto destaca un vídeo frente a la mediana de su canal.
+skill «Juano.IA» del usuario. El PC hace el trabajo; también se usa desde el celular. El CTR ajeno no es público: se usa cuánto destaca un vídeo frente a la mediana de su canal.
 
 **Recorrido:** buscar → canales → estudiar → ideas → rehacer el vídeo con cambios → Estilos → crear.
 

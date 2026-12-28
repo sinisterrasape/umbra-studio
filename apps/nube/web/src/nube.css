@@ -16,14 +16,8 @@
 .n-info a, .n-nombre { font-size: 17px; font-weight: 600; color: var(--texto); }
 .n-info .suave, .n-marcha .suave { font-size: 14px; }
 .n-acciones { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
-.n-galeria button.tarjeta { justify-content: stretch; white-space: normal; text-align: left; font-weight: 400; background: var(--panel); color: var(--texto); }
-.n-galeria .cuerpo { display: block; }
-.n-galeria .cuerpo b { display: block; font-size: 17px; color: var(--texto); }
-.n-galeria .cuerpo .suave { font-size: 14px; line-height: 1.35; }
 .n-opciones { border: 0; padding: 0; margin: 16px 0; }
 .n-opciones legend { color: var(--texto); font-size: 14px; font-weight: 600; padding: 0; }
-.n-casilla { display: inline-flex; align-items: center; gap: 10px; margin: 10px 24px 0 0; font-size: 16px; font-weight: 400; }
-.n-dos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
 .n-videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; margin: 20px 0; }
 .n-videos figure { margin: 0; padding: 14px; border: 1px solid var(--borde); border-radius: 22px; background: var(--panel); }
 .n-videos .n-zip { grid-column: 1 / -1; border-color: #2a9d47; }
@@ -78,6 +72,5 @@
   .n-lista.n-usuarios li { grid-template-columns: 44px minmax(0, 1fr); }
   .n-usuarios .n-acciones { grid-column: 1 / -1; }
   .n-acciones { justify-content: flex-start; }
-  .n-dos { grid-template-columns: 1fr; }
   .n-videos video { max-height: 70vh; }
 }

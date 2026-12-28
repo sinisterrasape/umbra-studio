@@ -384,6 +384,54 @@ try {
     await fetch(`${URL_}/cdn-cgi/handler/scheduled`); let s = 200; for (let i = 0; i < 20 && s === 200; i++) { s = (await luis('GET', '/publisher/publicaciones')).s; await new Promise((r) => setTimeout(r, 200)); } assert.equal(s, 409);
     assert.deepEqual((await vuelta()).ordenes, []); assert.equal((await vuelta()).falta, true, 'al volver, lo manda otra vez');
   });
+  await prueba('las pantallas del PC: catálogo, proyectos y consultas, cada persona solo lo suyo', async () => {
+    const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString()), pcLuis = como(null, { authorization: `Bearer ${d.clave}` });
+    const vuelta = async (x: object = {}) => { const r = await pcLuis('POST', '/nodo/sync', { huella: 'h2', estados: [], resultados: [], publisher: {}, ...x }); assert.equal(r.s, 200, JSON.stringify(r.d)); return r.d; };
+    // El catálogo del dueño es de una Umbra anterior: las pantallas funcionan igual, sin voces clonadas.
+    await dueno('PUT', '/nodo/catalogo', {}); await pc('PUT', '/nodo/catalogo', { huella: 'v', catalogo: { estilos: [{ id: 'demo', nombre: 'Demo', descripcion: 'x', entrada: 'idea', formatos: ['horizontal'], narrador: true, campos: [] }], grupos: [{ id: 'g', nombre: 'G' }], idiomas: [{ codigo: 'es', nombre: 'Español', voces: [{ id: 'v1', nombre: 'Ana', acento: 'España' }] }] } });
+    const viejo = (await dueno('GET', '/estilos')).d[0]; assert.deepEqual([viejo.entrega.formatos, viejo.errores, viejo.fases], [['horizontal'], [], []]);
+    assert.equal((await dueno('GET', '/idiomas')).d.porDefecto.voz, 'v1'); assert.equal((await dueno('GET', '/voces')).d.voces[0].idiomas[0], 'es');
+    assert.match((await dueno('POST', '/solicitudes', { ...nuevo('https://youtu.be/x'), plan: 'Con análisis' })).d.error, /Actualiza/);
+    await vuelta();
+    const estilos = [{ id: 'demo', nombre: 'Demo de Luis', entrada: 'video', errores: [], fases: [] }, { id: 'fotos', nombre: 'Fotos', entrada: 'medio', soloPC: true, errores: [], fases: [] }];
+    assert.equal((await pcLuis('PUT', '/nodo/catalogo', { huella: 'h2', catalogo: { pc: { estilos, grupos: [], idiomas: { idiomas: [] }, voces: [{ id: 'v2' }], clones: [{ id: 'clon-1', nombre: 'Voz de Luis' }] }, estilos: [{ id: 'demo', nombre: 'Demo', entrada: 'video' }], grupos: [], idiomas: [] } })).s, 200);
+    assert.deepEqual((await luis('GET', '/estilos')).d, estilos); assert.equal((await luis('GET', '/voces')).d.clones[0].nombre, 'Voz de Luis');
+    assert.ok(!JSON.stringify((await dueno('GET', '/voces')).d).includes('Luis'));
+    assert.equal((await luis('POST', '/solicitudes', { ...nuevo('https://youtu.be/x'), estilo: 'fotos' })).s, 400, 'un estilo que pide imágenes no se crea desde aquí');
+    // Pedir un vídeo con el análisis de Tendencias.
+    await vuelta({ resultados: (await vuelta()).ordenes.map((o: any) => ({ orden: o.id, ok: false, mensaje: 'fuera de la cola' })) });
+    const con = await luis('POST', '/solicitudes', { ...nuevo('https://youtu.be/x'), plan: 'PARTES, EN ORDEN' }); assert.equal(con.s, 201, JSON.stringify(con.d));
+    assert.equal((await vuelta()).ordenes.find((o: any) => o.solicitud === con.d.id).datos.plan, 'PARTES, EN ORDEN');
+    // Consultas: viajan al PC, vuelven tal cual y no se quedan guardadas.
+    const escucha = pcLuis('POST', '/nodo/espera', { segundos: 20 }), t0 = Date.now();
+    const pregunta = luis('GET', '/tendencias/busquedas/abc?x=1');
+    assert.equal((await escucha).d.hay, true); assert.ok(Date.now() - t0 < 10_000, 'el PC se entera enseguida');
+    const [o] = (await vuelta()).publisher.ordenes; assert.equal(o.tipo, 'umbra'); assert.deepEqual([o.datos.metodo, o.datos.ruta], ['GET', '/api/tendencias/busquedas/abc?x=1']);
+    await vuelta({ publisher: { respuestas: [{ id: o.id, ok: true, datos: { estado: 404, tipo: 'application/json', texto: '{"error":"No existe la búsqueda"}' } }] } });
+    const r = await pregunta; assert.equal(r.s, 404); assert.equal(r.d.error, 'No existe la búsqueda');
+    const pide = async (q: Promise<{ s: number; d: any; h: Headers }>, datos: object, ok = true) => { for (let i = 0; i < 30; i++) { const [x] = (await vuelta()).publisher.ordenes; if (x) { await vuelta({ publisher: { respuestas: [{ id: x.id, ok, ...(ok ? { datos } : datos) }] } }); return { r: await q, x }; } await new Promise((ok_) => setTimeout(ok_, 100)); } throw new Error('no llegó al PC'); };
+    const audio = await pide(luis('GET', '/voces/v2/muestra?idioma=es'), { estado: 200, tipo: 'audio/mpeg', b64: 'AAAA' }); assert.equal(audio.r.h.get('content-type'), 'audio/mpeg');
+    const pagina = await pide(luis('GET', '/proyectos/p1/archivo?ruta=a.md'), { estado: 200, tipo: 'text/html', texto: '<script>1</script>' }); assert.equal(pagina.r.s, 409, 'nunca se sirve una página');
+    const doc = await pide(luis('GET', '/proyectos/p1/archivo?ruta=a.md'), { estado: 200, tipo: 'text/markdown', texto: '# Hola' }); assert.match(doc.r.h.get('content-type')!, /text\/plain/); assert.equal(doc.r.h.get('x-content-type-options'), 'nosniff');
+    const no = await pide(luis('POST', '/tendencias/busquedas', { tema: 'x' }), { mensaje: 'Eso solo se puede hacer en tu ordenador' }, false); assert.equal(no.r.s, 400); assert.deepEqual(no.x.datos.cuerpo, { tema: 'x' });
+    assert.equal((await como(ANA, { origin: 'https://malo.test' })('POST', '/tendencias/cancelar', {})).s, 403);
+    // Proyectos empezados en el PC: se ven al instante y al abrir uno se sigue desde aquí, en privado.
+    const p = { id: 'volcanes-1', titulo: 'Volcanes', estilo: 'Demo', estado: 'esperando', fase: 'Guion', creado: new Date().toISOString(), fases: ['hecha', 'esperando'], solicitud: null };
+    assert.equal((await vuelta()).faltanProyectos, true); assert.equal((await vuelta({ proyectos: [p] })).faltanProyectos, false);
+    assert.equal((await luis('GET', '/estado')).d.pc.proyectos[0].titulo, 'Volcanes'); assert.ok(!JSON.stringify((await dueno('GET', '/estado')).d).includes('Volcanes'));
+    assert.equal((await dueno('POST', '/seguir/volcanes-1')).s, 404); assert.equal((await luis('POST', '/seguir/otro')).s, 404);
+    const roto = await pide(luis('POST', '/seguir/volcanes-1'), { mensaje: 'Ese proyecto ya no está en el ordenador' }, false); assert.equal(roto.r.s, 400); assert.ok(!(await luis('GET', '/estado')).d.solicitudes.some((s: any) => s.titulo === 'Volcanes'), 'si falla, no queda nada');
+    const { r: s, x } = await pide(luis('POST', '/seguir/volcanes-1'), { estilo: 'demo', estiloNombre: 'Demo', origen: 'Una idea', opciones: {} }); assert.equal(s.s, 200); assert.equal(x.datos.solicitud, s.d.id);
+    await vuelta({ proyectos: [{ ...p, solicitud: s.d.id }], estados: [{ solicitud: s.d.id, titulo: 'Volcanes', estado: 'en_marcha', detalle: { fase: 'guion', estado: 'esperando', fases: [] }, documento: null }] });
+    assert.equal((await luis('GET', `/solicitudes/${s.d.id}`)).d.origen, 'Una idea');
+    assert.equal((await dueno('GET', `/solicitudes/${s.d.id}`)).s, 404, 'el administrador no lo ve'); assert.ok(!JSON.stringify((await dueno('GET', '/estado')).d).includes('Volcanes'));
+    assert.equal((await luis('POST', '/seguir/volcanes-1')).d.id, s.d.id, 'abrirlo otra vez no lo repite');
+    assert.equal((await luis('POST', `/solicitudes/${s.d.id}/orden`, { tipo: 'aprobar', fase: 'guion' })).s, 200);
+    assert.equal((await vuelta()).ordenes.some((y: any) => y.solicitud === s.d.id && y.tipo === 'aprobar'), true);
+    const hechos = (await luis('GET', '/cuenta')).d; await vuelta({ estados: [{ solicitud: s.d.id, titulo: 'Volcanes', estado: 'terminada', detalle: { fase: 'guion', estado: 'hecha', fases: [] }, documento: null }] });
+    const luego = (await luis('GET', '/cuenta')).d; assert.deepEqual([luego.terminados, luego.pedidos], [hechos.terminados, hechos.pedidos], 'no cuenta como pedido a la web');
+    assert.equal((await luis('DELETE', `/solicitudes/${s.d.id}`)).s, 200);
+  });
   await prueba('quitar el acceso corta la web y su PC, y se puede devolver', async () => {
     const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString());
     const pcLuis = como(null, { authorization: `Bearer ${d.clave}` }), vuelta = () => pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [] });
@@ -401,7 +449,7 @@ try {
     const [s] = (await luis('GET', '/estado')).d.solicitudes, mios = (await dueno('GET', '/estado')).d.solicitudes.filter((x: any) => x.correo !== LUIS).length;
     await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [{ solicitud: s.id, titulo: 'L', estado: 'terminada', detalle: {}, documento: null }], resultados: [] });
     await pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [{ solicitud: s.id, titulo: 'L', estado: 'terminada', detalle: {}, documento: null }], resultados: [] });
-    const c = (await luis('GET', '/cuenta')).d; assert.equal(c.terminados, 1, 'cada vídeo cuenta una vez'); assert.equal(c.pedidos, 5); assert.equal(c.estilo, 'Demo');
+    const c = (await luis('GET', '/cuenta')).d; assert.equal(c.terminados, 1, 'cada vídeo cuenta una vez'); assert.equal(c.pedidos, 6); assert.equal(c.estilo, 'Demo');
     const r = await pcLuis('POST', '/nodo/archivos', { solicitud: s.id, ruta: 'l.mp4', tam: 10 }), p = await pcLuis('PUT', `/nodo/archivos/${r.d.id}/1`, new Uint8Array(10));
     await pcLuis('POST', `/nodo/archivos/${r.d.id}/fin`, { partes: [p.d] }); assert.equal((await luis('GET', `/archivos/${r.d.id}`)).s, 200);
     const usado = (await dueno('GET', '/estado')).d.espacio.usado;

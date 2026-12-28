@@ -21,7 +21,7 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
   const quitar = (c: string) => { if (confirm(`¿Desconectar ${c === correo ? 'tu PC' : `el PC de ${c}`}? Sus vídeos siguen guardados allí.`)) void hacer(async () => { await api(`/equipos/${encodeURIComponent(c)}`, 'DELETE'); setCodigo(''); }); };
   return (
     <>
-      <p><a href="#/">← Vídeos</a></p>
+      <p><a href="#/cuenta">← Ajustes</a></p>
       <h1>{admin ? 'Los PC' : 'Mi PC'}</h1>
       {error && <p className="error" role="alert">{error}</p>}
       <p>{e.pc.encendido ? <span className="n-on">● Tu PC está encendido y listo.</span> : e.pc.conectado ? `○ Tu PC está apagado o tiene Umbra cerrada (${visto(e.pc.visto)}).` : 'Los vídeos se hacen en tu PC y con tu cuenta de IA. Conéctalo una vez y después podrás pedirlos y revisarlos desde cualquier sitio.'}</p>
@@ -65,7 +65,7 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
             <div className="n-acciones"><button className="borrar" disabled={ocupado} onClick={() => quitar(x.correo)}>Desconectar</button></div>
           </li>)}
         </ul>
-        <p className="suave">Para quitarle la entrada a alguien, ve a <a href="#/usuarios">Usuarios</a>.</p>
+        <p className="suave">Para quitarle la entrada a alguien, ve a <a href="#/usuarios">Personas</a>.</p>
       </section>}
     </>
   );

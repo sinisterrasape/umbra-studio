@@ -1,22 +1,46 @@
-import { useMemo, useState } from 'react';
-import DOMPurify from 'dompurify';
-import { marked } from 'marked';
+import { useEffect, useMemo, useState } from 'react';
 import { Bloques } from '../../../web/src/componentes/Bloques';
 import { api, quedan, tamano, useSondeo, type Archivo, type Estado, type VideoCompleto } from './api';
 import { Guardar } from './Guardar';
-import { textoEstado } from './Lista';
+import { aHtml, api as delPC } from './lugar';
+import { textoEstado } from './Proyectos';
+import { Chat, LineaFases, PanelOpciones } from '../../../web/src/paginas/Proyecto';
+import type { DetalleProyecto } from '../../../web/src/tipos';
 
 const ORDEN: Record<string, string> = { crear: 'Empezar el vídeo', aprobar: 'Aprobar', cambios: 'Pedir cambios', reintentar: 'Reintentar', cancelar: 'Cancelar', resubir: 'Volver a subir los vídeos', traer: 'Traer el vídeo' };
 
 const nombreDe = (ruta: string) => ruta.split(/[\\/]/).pop()!;
 
+/** Lo que cuenta el PC en directo: opciones, documentos de cada fase y progreso. Con el PC apagado se ve lo último que mandó. */
+function useVivo(proyecto: string | undefined, encendido: boolean, trabajando: boolean, marca: string) {
+  const [d, setD] = useState<DetalleProyecto | null>(null);
+  const pedir = () => (proyecto && encendido ? delPC<DetalleProyecto>(`/api/proyectos/${encodeURIComponent(proyecto)}`).then(setD, () => {}) : Promise.resolve());
+  useEffect(() => {
+    void pedir();
+    if (!trabajando) return;
+    let espera = false;
+    const t = setInterval(() => { if (!document.hidden && !espera) { espera = true; void pedir().finally(() => { espera = false; }); } }, 5000);
+    return () => clearInterval(t);
+  }, [proyecto, encendido, trabajando, marca]);
+  return { vivo: d, pedir };
+}
+
+/** El documento de una fase anterior, que se le pide al PC. */
+function DocumentoDeFase({ proyecto, ruta, titulo }: { proyecto: string; ruta: string; titulo: string }) {
+  const [html, setHtml] = useState<string | null>(null);
+  useEffect(() => { void fetch(`/api/proyectos/${encodeURIComponent(proyecto)}/archivo?ruta=${encodeURIComponent(ruta)}`).then(async (r) => setHtml(r.ok ? aHtml(await r.text()) : ''), () => setHtml('')); }, [proyecto, ruta]);
+  return <section><h2>{titulo}</h2>{html === null ? <p className="suave">Preguntando a tu ordenador…</p> : html ? <div className="documento md" dangerouslySetInnerHTML={{ __html: html }} /> : <p className="suave">Esta fase no tiene documento, o tu ordenador no lo encuentra.</p>}</section>;
+}
+
 export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado; alCambiar: () => Promise<void> }) {
-  const { dato: v, error, pedir } = useSondeo<VideoCompleto>(`/solicitudes/${id}`, 6000);
+  const { dato: v, error, pedir } = useSondeo<VideoCompleto>(`/solicitudes/${id}`, 5000);
   const [texto, setTexto] = useState('');
   const [fallo, setFallo] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  // El documento lo escribe la IA a partir de textos de internet: se limpia antes de mostrarlo.
-  const html = useMemo(() => (v?.documento ? DOMPurify.sanitize(marked.parse(v.documento.texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'] }) : ''), [v?.documento?.texto]);
+  const [vista, setVista] = useState('');
+  const html = useMemo(() => (v?.documento ? aHtml(v.documento.texto) : ''), [v?.documento?.texto]);
+  const proyecto = v?.mia ? estado.pc.proyectos.find((x) => x.solicitud === id)?.id : undefined;
+  const { vivo, pedir: pedirVivo } = useVivo(proyecto, estado.pc.encendido, !!v?.detalle?.trabajando, `${v?.detalle?.fase}-${v?.detalle?.estado}`);
   if (!v) return error ? <p className="error">{error}</p> : <p className="suave">Cargando…</p>;
 
   const hacer = async (f: () => Promise<unknown>) => {
@@ -38,12 +62,15 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
   const archivos = [...v.archivos].sort((a, b) => Number(b.tipo === 'application/zip') - Number(a.tipo === 'application/zip'));
   const borrar = (a: Archivo) => { if (confirm(`¿Borrar «${a.nombre}» de la web? El original sigue en el PC.`)) void hacer(() => api(`/archivos/${a.id}`, 'DELETE')); };
 
+  const deOtra = vista && vista !== v.documento?.fase && vista !== d?.fase ? vivo?.fases.find((f) => f.nombre === vista && f.estado !== 'pendiente') : undefined;
+
   return (
     <article>
-      <p><a href="#/">← Vídeos</a></p>
+      <p><a href="#/proyectos">← Proyectos</a></p>
       <h1>{v.titulo}</h1>
       <p className="suave">{v.mia ? 'Tú' : estado.solicitudes.find((x) => x.id === id)?.persona ?? v.correo} · {v.estilo_nombre}</p>
       <div className="etapa-cab">{d && <Bloques grande estados={d.fases.map((f) => f.estado)} />}<b>{textoEstado(v, pc)}</b></div>
+      {d && <LineaFases fases={d.fases.map((f) => ({ ...f, rondas: vivo?.fases.find((x) => x.nombre === f.nombre)?.rondas }))} vista={vista || d.fase} onVer={setVista} />}
       {v.orden && <p className="aviso">{ORDEN[v.orden]}: {pc ? 'el PC lo recibe en unos segundos.' : 'queda en cola hasta que se encienda el PC.'}</p>}
       {(fallo || error) && <p className="error" role="alert">{fallo || error}</p>}
       {v.aviso && <p className="error">{v.aviso}</p>}
@@ -88,10 +115,16 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
         {roto && <button disabled={bloqueado} onClick={() => orden('reintentar')}>Reintentar</button>}
         {mando && d.trabajando && <button className="peligro" disabled={ocupado || v.orden === 'cancelar'} onClick={() => orden('cancelar')}>Cancelar esta fase</button>}
         {v.mia && v.propia && (v.estado === 'terminada' || espera) && d?.videos && !d.enPc && !v.archivos.length && !v.sin_espacio && <button className="secundario" disabled={bloqueado} onClick={() => orden('resubir')}>Volver a subir los vídeos</button>}
-        {['terminada', 'anulada', 'error'].includes(v.estado) && <button className="borrar" disabled={ocupado} onClick={() => { if (confirm('¿Quitar este vídeo de la web, con sus archivos? Lo que haya en el PC no se toca.')) void hacer(async () => { await api(`/solicitudes/${id}`, 'DELETE'); location.hash = '#/'; }); }}>Quitar de la web</button>}
+        {['terminada', 'anulada', 'error'].includes(v.estado) && <button className="borrar" disabled={ocupado} onClick={() => { if (confirm('¿Quitar este vídeo de la web, con sus archivos? Lo que haya en el PC no se toca.')) void hacer(async () => { await api(`/solicitudes/${id}`, 'DELETE'); location.hash = '#/proyectos'; }); }}>Quitar de la web</button>}
       </div>
 
-      {v.documento && <section><h2>{v.documento.titulo}</h2><div className="documento md" dangerouslySetInnerHTML={{ __html: html }} /></section>}
+      {deOtra && proyecto && estado.pc.encendido ? <DocumentoDeFase key={vista} proyecto={proyecto} ruta={deOtra.documento ?? 'entrada/RESUMEN.md'} titulo={deOtra.titulo} />
+        : v.documento && <section><h2>{v.documento.titulo}</h2><div className="documento md" dangerouslySetInnerHTML={{ __html: html }} /></section>}
+      {vivo && <PanelOpciones d={{ ...vivo, trabajando: vivo.trabajando || bloqueado }} recargar={() => void Promise.all([pedirVivo(), pedir()])} />}
+      {vivo && vivo.eventos.length > 0 && <Chat ia={vivo.motor.nombre} eventos={vivo.eventos} trabajando={vivo.trabajando} />}
+      {vivo?.proyecto.estado === 'terminado' && <p className="acciones">
+        {([['largo', vivo.opciones.horizontal, 'vídeo'], ['short', vivo.opciones.vertical, 'Short']] as const).map(([f, hay, nombre]) => hay && <a key={f} className="boton" href={`#/publisher/publicar/${encodeURIComponent(vivo.proyecto.id)}/${f}`}>▲ Publicar {nombre} en YouTube</a>)}
+      </p>}
       <details className="documento"><summary>Lo que se pidió</summary><p className="n-origen">{v.origen}</p></details>
     </article>
   );

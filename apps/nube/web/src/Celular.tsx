@@ -82,7 +82,7 @@ export function Celular() {
 
   return (
     <>
-      <p><a href="#/cuenta">← Cuenta</a></p>
+      <p><a href="#/cuenta">← Ajustes</a></p>
       <h1>App y avisos</h1>
       <div className="n-app"><img src="/app/icono-192.png" alt="Icono de Umbra Studio" width={96} height={96} /><p>Pide, revisa, descarga y publica tus vídeos desde el celular. Los hace tu ordenador, que tiene que estar encendido y con Umbra abierta.</p></div>
 

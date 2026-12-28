@@ -19,17 +19,21 @@ const extras: Plugin = {
       const m = e.miniatura && path.join(estilos, d, e.miniatura);
       if (m && fs.existsSync(m)) fs.copyFileSync(m, path.join(mini, `${e.id}.jpg`));
     }
+    for (const g of JSON.parse(fs.readFileSync(path.join(estilos, 'grupos.json'), 'utf8')) as { id: string; miniatura?: string }[]) {
+      const m = g.miniatura && path.join(estilos, g.miniatura);
+      if (m && fs.existsSync(m)) fs.copyFileSync(m, path.join(mini, `grupo-${g.id}.jpg`));
+    }
     fs.writeFileSync(path.join(dist, '_headers'), `/*
-  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; media-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
 `);
   },
 };
 
-/** Las pantallas de Publisher son las del PC (apps/web). Aquí hablan con la web: lugar.ts sustituye a su api.ts, sonido.ts y lugar.ts. */
-const publisher: Plugin = {
-  name: 'umbra-publisher',
+/** Las pantallas son las del PC (apps/web). Aquí hablan con la web: lugar.ts sustituye a su api.ts, sonido.ts y lugar.ts. */
+const pantallas: Plugin = {
+  name: 'umbra-pantallas',
   enforce: 'pre',
   resolveId: (id, de) => (/^\.\.?\/(api|lugar|sonido)$/.test(id) && de?.replaceAll('\\', '/').includes('/apps/web/src/') ? path.join(aqui, 'web/src/lugar.ts') : null),
 };
@@ -40,5 +44,5 @@ export default defineConfig({
   build: { outDir: dist, emptyOutDir: true },
   // El aspecto (estilos.css, Bloques) es el de apps/web; React, el de aquí.
   resolve: { dedupe: ['react', 'react-dom'] },
-  plugins: [publisher, react(), extras],
+  plugins: [pantallas, react(), extras],
 });

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, postJson } from '../api';
 import { corto, enlace, hace, Marcha, NIVELES, SelectorIA, useEleccion, veces, type Estado, type Nivel, type Video } from '../componentes/ComunTendencias';
 import type { Fuente } from '../componentes/FuentesTendencias';
+import { copia, EN_PC, RITMO } from '../lugar';
 import { sonar } from '../sonido';
 
 interface Canal {
@@ -83,12 +84,12 @@ function FichaCanal({ c, idioma, guardado, onGuardar, analisis, onAnalizar, cost
 
 export function Tendencias({ pestana }: { pestana?: string }) {
   const enGuardados = pestana === 'guardados', enEstudios = pestana === 'estudios', enBuscar = !enGuardados && !enEstudios;
-  const [datos, setDatos] = useState<Datos | null>(null);
-  const [actual, setActual] = useState<Busqueda | null>(null);
+  const [datos, setDatos] = useState<Datos | null>(() => copia('/api/tendencias'));
+  const [actual, setActual] = useState<Busqueda | null>(() => { const b = copia<Datos>('/api/tendencias')?.busquedas[0]; return b ? copia(`/api/tendencias/busquedas/${b.id}`) : null; });
   const [tema, setTema] = useState('');
   const [idiomas, setIdiomas] = useState<string[]>(['es', 'en', 'pt']);
   const [mirar, setMirar] = useState(true);
-  const [cuotas, setCuotas] = useState<Cuotas | null>(null);
+  const [cuotas, setCuotas] = useState<Cuotas | null>(() => copia('/api/tendencias/cuotas'));
   const [eleccion, elegir] = useEleccion();
   const verCuotas = useCallback(() => void api<Cuotas>('/api/tendencias/cuotas').then(setCuotas, () => {}), []);
   useEffect(verCuotas, []);
@@ -103,7 +104,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
   const enCurso = actual?.estado === 'en_curso';
   useEffect(() => {
     if (!enCurso) return;
-    const t = setInterval(() => void abrir(actual.id).catch(() => {}), 1500);
+    const t = setInterval(() => void abrir(actual.id).catch(() => {}), RITMO);
     return () => { clearInterval(t); void pedir().catch(() => {}); verCuotas(); };
   }, [enCurso, actual?.id]);
 
@@ -159,6 +160,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
       </nav>
       {error && <p className="error" role="alert">{error}</p>}
 
+      {!datos && !error && <p className="suave">{EN_PC ? 'Cargando…' : 'Preguntando a tu ordenador…'}</p>}
       {enEstudios && datos && <>
         <section className="panel"><h2>Canales estudiados</h2>
           {!datos.estudios.length && <p className="suave">Todavía no hay ninguno. Busca canales y pulsa «Estudiar canal» en el que te interese.</p>}
@@ -168,7 +170,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
           <ul className="lista-corta">{datos.desmontados.map((v) => <li key={v.id}><a href={`#/tendencias/video/${v.id}`}>{v.titulo || 'Vídeo'}</a> <span className="suave">{[v.canal, v.estado === 'en_curso' ? 'En marcha' : new Date(v.creado).toLocaleDateString('es')].filter(Boolean).join(' · ')}</span></li>)}</ul></section>
       </>}
 
-      {enBuscar && (
+      {enBuscar && datos && (
         <form className="panel" onSubmit={(e) => { e.preventDefault(); void buscar(); }}>
           <label htmlFor="tema">Un tema, o el enlace de un canal que te guste</label>
           <input id="tema" value={tema} maxLength={200} placeholder="historias de volcanes  ·  https://www.youtube.com/@canal" onChange={(e) => setTema(e.target.value)} />
@@ -196,7 +198,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
               : <><b>NexLev:</b> no quedan consultas hasta el {cuando(nexlev.vuelve)}. {eleccion.modo === 'auto' && 'Tu IA hará una segunda ronda en su lugar.'}</>}</p>}
             {nexlev && usaNexlev && <p className="suave">Umbra cuenta las consultas que hace ella; si usas NexLev en otro sitio, pueden quedar menos.</p>}
             {vidiq && <p><b>vidIQ:</b> {vidiq.quedan === null ? 'créditos sin límite.' : `te quedan ${vidiq.quedan} créditos, para ${Math.floor(vidiq.quedan / (datos?.costeAnalisis ?? 10))} análisis de canal${vidiq.vuelve ? `. Se renuevan el ${new Date(vidiq.vuelve).toLocaleDateString('es', { day: 'numeric', month: 'long' })}` : ''}.`} Buscar no los gasta.</p>}
-            {datos?.fuentes.some((f) => f.estado !== 'conectado') && <p className="suave">Conecta {datos.fuentes.filter((f) => f.estado !== 'conectado').map((f) => f.nombre).join(' y ')} en <a href="#/ajustes">Ajustes</a> para {datos.fuentes.some((f) => f.id === 'nexlev' && f.estado !== 'conectado') ? 'encontrar más canales' : 'saber cuánto gana un canal'}.</p>}
+            {datos?.fuentes.some((f) => f.estado !== 'conectado') && <p className="suave">Conecta {datos.fuentes.filter((f) => f.estado !== 'conectado').map((f) => f.nombre).join(' y ')} en {EN_PC ? <a href="#/ajustes">Ajustes</a> : 'Ajustes, en tu ordenador,'} para {datos.fuentes.some((f) => f.id === 'nexlev' && f.estado !== 'conectado') ? 'encontrar más canales' : 'saber cuánto gana un canal'}.</p>}
           </div>
           <div className="acciones">
             <button disabled={!tema.trim() || !idiomas.length || enCurso}>{enCurso ? 'Buscando…' : 'Buscar canales'}</button>

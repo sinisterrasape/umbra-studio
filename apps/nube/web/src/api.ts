@@ -15,12 +15,14 @@ export interface Video {
   pc?: boolean;
 }
 export interface Archivo { id: string; solicitud: string; ruta: string; nombre: string; tipo: string; tam: number; estado: 'subiendo' | 'listo'; creado: string; caduca: string }
+/** Un proyecto del ordenador de esta persona, según lo último que contó. */
+export interface ProyectoPC { id: string; titulo: string; estilo: string; estado: string; fase: string | null; creado: string; fases: EstadoFase[]; solicitud: string | null }
 export interface Espacio { total: number; usado: number; libre: number; lleno: boolean; dias: number }
 export const LINEA_MAC = 'curl -fsSL https://raw.githubusercontent.com/sinisterrasape/umbra-studio/master/scripts/instalar_mac.sh | bash';
 /** Versión de la Umbra de un PC. «manual»: es anterior al botón de actualizar. */
 export interface Umbra { version: string | null; ultima: string; novedades: string[]; estado: 'al_dia' | 'vieja' | 'pedida' | 'en_marcha' | 'error' | 'manual'; mensaje: string | null; encendido: boolean }
 export interface Estado {
-  usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null; umbra: Umbra | null };
+  usuario: { correo: string; admin: boolean }; pc: { conectado: boolean; encendido: boolean; visto: string | null; umbra: Umbra | null; proyectos: ProyectoPC[] };
   /** Los PC de los demás; solo los ve el dueño. */
   equipos: { correo: string; nombre: string | null; encendido: boolean; visto: string | null; umbra: Umbra | null }[];
   espacio: Espacio; solicitudes: Video[]; archivos: Archivo[]; ordenes: string[];
@@ -36,15 +38,7 @@ export interface Persona {
   correo: string; nombre: string | null; color: string; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
   pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null; pc: string | null; umbra: Umbra | null;
 }
-export interface Opciones { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, never>; estilo?: Record<string, string | number>; recomendaciones?: string }
 export interface VideoCompleto extends Video { origen: string; propia: boolean; orden: string | null; documento: { fase: string; titulo: string; texto: string } | null; archivos: Archivo[] }
-export interface Campo {
-  id: string; titulo: string; tipo: 'seleccion' | 'numero' | 'reparto'; ayuda?: string; por_defecto: string | number;
-  valores?: { valor: string; texto: string }[]; min?: number; max?: number; unidad?: string; partes?: [string, string];
-}
-export interface Estilo { id: string; nombre: string; descripcion: string; grupo?: string; entrada: 'video' | 'idea'; formatos: ('horizontal' | 'vertical')[]; narrador: boolean; campos: Campo[] }
-export interface Catalogo { estilos: Estilo[]; grupos: { id: string; nombre: string }[]; idiomas: { codigo: string; nombre: string; voces: { id: string; nombre: string; acento: string }[] }[] }
-
 /** Con la sesión caducada: la app instalada no tiene botón de recargar. */
 export const CADUCADA = 'Tu sesión ha caducado. Pulsa «Volver a entrar».';
 

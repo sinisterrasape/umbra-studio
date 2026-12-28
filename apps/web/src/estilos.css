@@ -479,7 +479,9 @@ section > .agenda:last-child { border-bottom: 0; }
   h1 { font-size: 28px; }
   .panel { padding: 16px; }
   .flotante { left: 8px; right: 8px; transform: none; }
-  .flotante a { flex: 1 1 0; min-width: 0; padding: 5px 0; font-size: 11px; letter-spacing: -.03em; }
+  .flotante a { flex: 1 1 0; min-width: 0; min-height: 50px; padding: 0; }
+  .flotante a > span { display: none; }
+  .icono-barra { width: 25px; height: 25px; }
   .pestanas { display: flex; }
   .pestanas a { flex: 1; padding-inline: 4px; font-size: 13px; }
   .videos { grid-template-columns: minmax(0, 1fr); }
@@ -501,7 +503,6 @@ section > .agenda:last-child { border-bottom: 0; }
   .proyectos td:nth-child(5) { grid-column: 1; }
   .proyectos td:nth-child(6) { grid-column: 2; grid-row: 3 / span 2; }
 }
-@media (max-width: 480px) { .flotante a { font-size: 10px; } }
 
 /* Movimiento elástico: rebote corto, sin deformar */
 @media (prefers-reduced-motion: no-preference) {

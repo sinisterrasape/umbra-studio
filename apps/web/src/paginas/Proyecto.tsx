@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { marked } from 'marked';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
 import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { VistaArchivo, VistaMedio, esMedio } from '../componentes/Medio';
 import { PanelImagenes } from '../componentes/PanelImagenes';
+import { aHtml } from '../lugar';
 import { sonar } from '../sonido';
-import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
+import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type EstadoFase, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
 
 const archivo = (id: string, ruta: string, descargar = false) =>
   `/api/proyectos/${encodeURIComponent(id)}/archivo?ruta=${encodeURIComponent(ruta)}${descargar ? '&descargar=1' : ''}`;
@@ -63,7 +63,7 @@ export function PaginaProyecto({ id }: { id: string }) {
 
   return (
     <section>
-      <p><a href="#/estilos">← Proyectos</a></p>
+      <p><a href="#/proyectos">← Proyectos</a></p>
       <h1>{d.proyecto.titulo}</h1>
       <p className="suave">
         {d.estiloNombre} · {d.proyecto.tipo_origen === 'link' ? <a href={d.proyecto.origen} target="_blank" rel="noreferrer">{d.proyecto.origen}</a> : d.proyecto.tipo_origen === 'idea' ? <span title={d.proyecto.origen}>idea: «{d.proyecto.origen.length > 120 ? `${d.proyecto.origen.slice(0, 120)}…` : d.proyecto.origen}»</span> : <code>{d.proyecto.origen || 'esperando archivo…'}</code>}
@@ -75,15 +75,7 @@ export function PaginaProyecto({ id }: { id: string }) {
         <Bloques grande estados={d.fases.map((f) => f.estado)} />
         <span>{d.proyecto.estado === 'terminado' ? 'Terminado' : TEXTO_ESTADO[actual.estado]}</span>
       </div>
-      <ol className="linea">
-        {d.fases.map((f) => (
-          <li key={f.nombre} className={`paso e-${f.estado} ${f.nombre === seleccionada.nombre ? 'sel' : ''}`} role="button" tabIndex={0} aria-current={f.nombre === seleccionada.nombre ? 'step' : undefined} onClick={() => setVista(f.nombre)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setVista(f.nombre); } }}>
-            <span className="icono">{ICONO[f.estado]}</span>
-            <span>{f.titulo}</span>
-            <small>{TEXTO_ESTADO[f.estado]}{f.rondas > 1 ? ` · ${f.rondas} rondas` : ''}</small>
-          </li>
-        ))}
-      </ol>
+      <LineaFases fases={d.fases} vista={seleccionada.nombre} onVer={setVista} />
 
       {d.entrada === 'medio' && <PanelMedio d={d} recargar={cargar} />}
       <PanelOpciones d={d} recargar={cargar} />
@@ -107,6 +99,24 @@ export function PaginaProyecto({ id }: { id: string }) {
         <Chat ia={d.motor.nombre} eventos={eventos} trabajando={d.trabajando} />
       </div>
     </section>
+  );
+}
+
+/** Las fases del vídeo; al pulsar una se ve lo suyo. */
+export function LineaFases({ fases, vista, onVer }: { fases: { nombre: string; titulo: string; estado: EstadoFase; rondas?: number }[]; vista: string; onVer: (fase: string) => void }) {
+  const lista = useRef<HTMLOListElement>(null);
+  // En el celular no caben todas: se deja a la vista la elegida, sin mover el resto de la página.
+  useEffect(() => { const l = lista.current, x = l?.querySelector<HTMLElement>('.sel'); if (l && x) l.scrollLeft = x.offsetLeft - (l.clientWidth - x.offsetWidth) / 2; }, [vista]);
+  return (
+    <ol className="linea" ref={lista}>
+      {fases.map((f) => (
+        <li key={f.nombre} className={`paso e-${f.estado} ${f.nombre === vista ? 'sel' : ''}`} role="button" tabIndex={0} aria-current={f.nombre === vista ? 'step' : undefined} onClick={() => onVer(f.nombre)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onVer(f.nombre); } }}>
+          <span className="icono">{ICONO[f.estado]}</span>
+          <span>{f.titulo}</span>
+          <small>{TEXTO_ESTADO[f.estado]}{(f.rondas ?? 0) > 1 ? ` · ${f.rondas} rondas` : ''}</small>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -232,7 +242,7 @@ function PanelMedio({ d, recargar }: { d: DetalleProyecto; recargar: () => void 
 }
 
 /** Idioma, voz, formatos e idiomas adicionales del proyecto: se pueden cambiar hasta aprobar la prueba. */
-function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => void }) {
+export function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => void }) {
   const cat = useCatalogo();
   const [editando, setEditando] = useState<OpcionesEntrega | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -277,7 +287,7 @@ function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: () => vo
 function Documento({ id, ruta, clave }: { id: string; ruta: string; clave?: string }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => {
-    fetch(archivo(id, ruta)).then(async (r) => setHtml(r.ok ? await marked.parse(await r.text()) : null));
+    fetch(archivo(id, ruta)).then(async (r) => setHtml(r.ok ? aHtml(await r.text()) : null));
   }, [id, ruta, clave]);
   if (html === null) return null;
   return (
@@ -288,7 +298,7 @@ function Documento({ id, ruta, clave }: { id: string; ruta: string; clave?: stri
   );
 }
 
-function Chat({ ia, eventos, trabajando }: { ia: string; eventos: Evento[]; trabajando: boolean }) {
+export function Chat({ ia, eventos, trabajando }: { ia: string; eventos: Evento[]; trabajando: boolean }) {
   const caja = useRef<HTMLDivElement>(null);
   const [verHerramientas, setVerHerramientas] = useState(true);
   useEffect(() => {
@@ -315,7 +325,7 @@ function Linea({ ia, e, verHerramientas }: { ia: string; e: Evento; verHerramien
   const x = e.datos;
   switch (e.tipo) {
     case 'claude':
-      if (x.tipo === 'texto') return <div className="msg claude"><div className="md" dangerouslySetInnerHTML={{ __html: marked.parse(x.texto as string) as string }} /></div>;
+      if (x.tipo === 'texto') return <div className="msg claude"><div className="md" dangerouslySetInnerHTML={{ __html: aHtml(x.texto as string) }} /></div>;
       if (x.tipo === 'herramienta') return verHerramientas ? <div className="msg herr">» {x.nombre} <code>{x.detalle}</code></div> : null;
       if (x.tipo === 'inicio') return <div className="msg sis">{hora} · {x.ia ?? ia}{x.modelo ? ` (${x.modelo})` : ''} empieza</div>;
       return <div className="msg sis">{x.texto}</div>;

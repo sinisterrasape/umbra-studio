@@ -1,6 +1,7 @@
 // Motor de IA de este equipo: elegirlo e iniciar sesión (Ajustes), y el aviso «conecta tu cuenta» del resto de páginas.
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 
 export interface FichaMotor {
@@ -18,7 +19,8 @@ export function useSesionIA(motor = 'activo') {
   const comprobar = () => api<FichaMotor>(`/api/motores/${motor}`).then((e) => { if (vivo.current) setEstado(e); return e; });
   useEffect(() => {
     vivo.current = true;
-    comprobar().catch((e: Error) => setError(e.message));
+    // Las IA se conectan en el PC: en el celular no se pregunta.
+    if (EN_PC) comprobar().catch((e: Error) => setError(e.message));
     return () => { vivo.current = false; };
   }, [motor]);
   useEffect(() => {
@@ -81,6 +83,7 @@ function Conectar({ sesion }: { sesion: Sesion }) {
 /** Paso «Conecta tu motor de IA». No muestra nada si ya está conectado (salvo que se pida `siempre`). */
 export function PasoSesion({ sesion, siempre = false }: { sesion: Sesion; siempre?: boolean }) {
   const { estado: m, error } = sesion;
+  if (!EN_PC) return null;
   if (!m) return <div className="panel sesion"><p className={error ? 'error' : 'suave'}>{error || 'Comprobando el motor de IA…'}</p></div>;
   if (m.sesion) return siempre ? <p className="sesion-ok">✔ Lo hará {m.nombre}. <a href="#/ajustes">Cambiar</a></p> : null;
   return (
