@@ -27,11 +27,12 @@ const REPOSO = {
   animador: { x: 3.6, z: 2.15, giro: CAMARA, taza: true }, director: { x: 5.1, z: 2.35, giro: Math.PI * 1.1, taza: true },
 };
 
-export function crearOficina(caja, alPulsar) {
-  const ren = new T.WebGLRenderer({ antialias: true, powerPreference: 'low-power' });
+/** `transparente`: sin fondo, para ponerla sobre otra página. Ahí la rueda solo acerca con Ctrl, y así la página se puede bajar. */
+export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
+  const ren = new T.WebGLRenderer({ antialias: true, alpha: transparente, powerPreference: 'low-power' });
   ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
   caja.prepend(ren.domElement);
-  const sc = new T.Scene(); sc.background = new T.Color(0xf1e6d6);
+  const sc = new T.Scene(); if (!transparente) sc.background = new T.Color(0xf1e6d6);
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -93,7 +94,7 @@ export function crearOficina(caja, alPulsar) {
   }
 
   // --- edificio ---
-  sc.add(new T.HemisphereLight(0xffffff, 0xd8c8b4, 1.45));
+  const cielo = new T.HemisphereLight(0xffffff, 0xd8c8b4, 1.45); sc.add(cielo);
   const sol = new T.DirectionalLight(0xfff1dc, 2.5); sol.position.set(6, 14, 8); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.radius = 4; sol.shadow.bias = -0.0006;
   Object.assign(sol.shadow.camera, { left: -13, right: 13, top: 11, bottom: -11, far: 40 }); sc.add(sol);
   caj(sc, 20.6, 0.3, 9.5, 0, -0.2, 0, mat(C.madera));
@@ -249,12 +250,13 @@ export function crearOficina(caja, alPulsar) {
   });
   c.addEventListener('pointercancel', () => { arr = null; });
   const acercar = (f) => { zoom = Math.max(1, Math.min(3, zoom * f)); if (zoom === 1) px = pz = 0; };
-  c.addEventListener('wheel', (e) => { e.preventDefault(); acercar(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
-  c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); alPulsar('sin-3d'); });
+  c.addEventListener('wheel', (e) => { if (transparente && !e.ctrlKey) return; e.preventDefault(); acercar(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+  c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!cerrada) alPulsar('sin-3d'); });
 
   // --- bucle: 30 fotogramas por segundo como mucho, 12 si nadie se mueve y 4 mientras se renderiza un vídeo ---
-  let tt = 1, antesMs = 0, vivo = true; const cuenta = { n: 0 };
+  let tt = 1, antesMs = 0, vivo = true, cerrada = false; const cuenta = { n: 0 };
   function cuadro(ms) {
+    if (cerrada) return;
     requestAnimationFrame(cuadro);
     if (!vivo || !foto) return;
     const andan = Object.values(gente).some((p) => p.ruta.length || p.pausa > 0);
@@ -274,7 +276,10 @@ export function crearOficina(caja, alPulsar) {
     ren.render(sc, cam); etiquetar(tam); cuenta.n++;
   }
   requestAnimationFrame(cuadro);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && foto) for (const p of Object.values(gente)) { p.ruta = []; p.pausa = 0; decidir(p, true); } });
+  const alVolver = () => { if (!document.hidden && foto) for (const p of Object.values(gente)) { p.ruta = []; p.pausa = 0; decidir(p, true); } };
+  document.addEventListener('visibilitychange', alVolver);
+  const cerrar = () => { cerrada = true; document.removeEventListener('visibilitychange', alVolver); ren.dispose(); ren.forceContextLoss(); c.remove(); };
+  const noche = (si) => { cielo.intensity = si ? 0.62 : 1.45; cielo.color.setHex(si ? 0xc3d0ff : 0xffffff); sol.intensity = si ? 1.25 : 2.5; sol.color.setHex(si ? 0xffd9ae : 0xfff1dc); sombras = true; };
 
-  return { poner, etiquetas, cuenta, zoom: acercar, centrar: () => { zoom = 1; px = pz = 0; }, activar: (x) => { vivo = x; }, donde: () => Object.fromEntries(Object.values(gente).map((p) => [p.id, { lugar: p.lugar?.clave, anda: p.ruta.length > 0, lleva: !!p.llevando }])) };
+  return { cerrar, noche, poner, etiquetas, cuenta, zoom: acercar, centrar: () => { zoom = 1; px = pz = 0; }, activar: (x) => { vivo = x; }, donde: () => Object.fromEntries(Object.values(gente).map((p) => [p.id, { lugar: p.lugar?.clave, anda: p.ruta.length > 0, lleva: !!p.llevando }])) };
 }
