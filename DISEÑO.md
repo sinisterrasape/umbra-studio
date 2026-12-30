@@ -631,7 +631,7 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - Un producto puede tener varios canales de Publisher o ninguno. Todo queda en el PC; el administrador solo verá cantidades.
 - La guía necesita capturas de Umbra: también se podrán subir imágenes propias (supuesto).
 
-**Plantillas ya hechas (pedido del usuario, 2026-12-28; falta que elija)**
+**Plantillas ya hechas (pedido del usuario, 2026-12-28; eligió las doce el 2026-12-30)**
 - Candidata: **Typst** (Apache-2.0), programa gratuito que maqueta PDF en el PC. Su catálogo tiene 48 plantillas de libro, casi todas MIT o MIT-0.
 - Probado con un capítulo de la guía y 21 plantillas de 17 paquetes: todas maquetan, unas 0,1 s por libro de 6 páginas. Programa, 51 MB.
 - Doce de serie: Moderna, Naranja, Pestañas, Ondas, Crema, Ornamento, Bauhaus, Informe, Noche, Abismo, Guía corta y Sobria. Cada una necesita un adaptador pequeño: títulos fijos en otro idioma, avisos, tablas e iconos.
@@ -655,7 +655,14 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - Typst se descarga con un botón, una vez, de su GitHub oficial: versión fija y firma SHA-256 comprobada. Queda en `datos/typst/`.
    - La IA cambia un solo bloque y enseña el antes y el después; el libro no cambia hasta que se acepta.
    - Quitar del índice un capítulo escrito guarda antes una versión. Una imagen usada en el libro no se puede quitar del material.
-5. Diseño y exportación a PDF y EPUB.
+5. Diseño y exportación a PDF y EPUB. **Hecho** (`productos/exportar.ts`, `crearZip` en `zip.ts`; `plantillas/`; `paginas/DisenoLibro.tsx`; `test/productos-exportar.test.ts`). Decidido el 2026-12-30:
+   - Página `#/productos/p/<id>/diseno`: doce plantillas, nueve portadas de Umbra, color, imagen de portada, título, autor y tres tamaños (A5, 15 × 23 y A4), con la página real al lado. El diseño va en las versiones, como el texto.
+   - Moderna y Pestañas usan Bookly tal cual. Las otras diez son archivos `.typ` propios, adaptados de plantillas libres (autores y licencias en `plantillas/LICENCIAS.txt`): las originales traían textos en otros idiomas, páginas en blanco o medidas fijas de A4.
+   - Añadir una plantilla: su `.typ`, su línea en `plantillas.json` y `node scripts/miniaturas-plantillas.mjs` para la muestra.
+   - PDF con la plantilla. EPUB 3 escrito por Umbra: lleva la portada, el color y las imágenes; la letra y las páginas las pone cada lector. «Todo junto»: ZIP con los dos, la portada en grande y las imágenes. No gasta IA.
+   - Un capítulo sin texto no impide descargar: sale con su título y se avisa antes.
+   - El EPUB se comprueba con pruebas propias (XML, enlaces, imágenes), no con epubcheck, que es otro programa.
+   - **Después, en su propio paso:** «Buscar más plantillas» (la IA adapta cada una).
 6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
 7. Imágenes: código, Flow, Openverse, Pexels y propias.
 8. Revisión automática del archivo y prueba real con la guía de Umbra.

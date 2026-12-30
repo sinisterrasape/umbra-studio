@@ -75,7 +75,10 @@ export type Bloque = { id: string } & (
 export interface CapituloLibro extends Capitulo { bloques: Bloque[] }
 export interface PropuestaBloque extends TareaProducto { capitulo: string; pide: string; antes: Bloque; despues: Bloque | null; por: string }
 export interface EstadoTypst { instalado: boolean; instalando: string | null; error: string }
-export interface Libro { id: string; nombre: string; revision: number; aprobado: boolean; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
+/** «color» vacío: el de la plantilla. */
+export interface DisenoLibro { plantilla: string; portada: string; color: string; imagen: string | null; tamano: 'a5' | '15x23' | 'a4'; autor: string }
+export interface CatalogoLibro { plantillas: { id: string; nombre: string; texto: string; grupo: string; color: string }[]; portadas: { id: string; nombre: string; foto?: boolean }[] }
+export interface Libro { id: string; nombre: string; titulo: string; subtitulo: string; revision: number; aprobado: boolean; diseno: DisenoLibro; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
 export interface IdeasProducto extends TareaProducto { ideas: { titulo: string; idea: string; publico: string; porque: string }[]; tema: string; canal: string; por: string }
 
 export const ICONO: Record<EstadoFase, string> = {

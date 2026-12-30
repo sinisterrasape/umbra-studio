@@ -1,0 +1,27 @@
+{
+  "plantillas": [
+    { "id": "moderna", "nombre": "Moderna", "texto": "Color y capítulos a lo grande", "grupo": "guia", "color": "#1d5fa8" },
+    { "id": "naranja", "nombre": "Naranja", "texto": "Una franja a color abre cada capítulo", "grupo": "guia", "color": "#d9730d" },
+    { "id": "pestanas", "nombre": "Pestañas", "texto": "Clara y ordenada", "grupo": "guia", "color": "#0e6b4a" },
+    { "id": "ondas", "nombre": "Ondas", "texto": "Mucho aire junto al texto", "grupo": "guia", "color": "#13708a" },
+    { "id": "guia-corta", "nombre": "Guía corta", "texto": "Capítulos seguidos, menos páginas", "grupo": "guia", "color": "#d9534f" },
+    { "id": "crema", "nombre": "Crema", "texto": "Papel cálido y números grandes", "grupo": "elegante", "color": "#e9664e" },
+    { "id": "ornamento", "nombre": "Ornamento", "texto": "Libro clásico con marcos", "grupo": "elegante", "color": "#7a4a1c" },
+    { "id": "bauhaus", "nombre": "Bauhaus", "texto": "Títulos enormes y línea de tiempo", "grupo": "elegante", "color": "#c62828" },
+    { "id": "informe", "nombre": "Informe", "texto": "De empresa, con tablas claras", "grupo": "informe", "color": "#2f3fb5" },
+    { "id": "sobria", "nombre": "Sobria", "texto": "Solo texto, muy fácil de leer", "grupo": "informe", "color": "#993333" },
+    { "id": "noche", "nombre": "Noche", "texto": "Páginas en azul oscuro", "grupo": "oscura", "color": "#6fa3d8" },
+    { "id": "abismo", "nombre": "Abismo", "texto": "Negra y muy llamativa", "grupo": "oscura", "color": "#c81e1e" }
+  ],
+  "portadas": [
+    { "id": "lisa", "nombre": "Lisa" },
+    { "id": "bloques", "nombre": "Bloques" },
+    { "id": "eclipse", "nombre": "Eclipse" },
+    { "id": "ondas", "nombre": "Ondas" },
+    { "id": "marco", "nombre": "Marco" },
+    { "id": "franja", "nombre": "Franja" },
+    { "id": "raices", "nombre": "Raíces" },
+    { "id": "foto-arriba", "nombre": "Foto arriba", "foto": true },
+    { "id": "foto-entera", "nombre": "Foto entera", "foto": true }
+  ]
+}

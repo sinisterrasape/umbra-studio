@@ -2,7 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { libro, type Bloque } from './almacen.js';
+import { catalogo, libro, type Bloque, type Diseno } from './almacen.js';
 import { carpetaDe, materiales, rutaOriginal } from './material.js';
 import { PLANTILLAS_DIR, ponerPlantillas, typst } from './typst.js';
 
@@ -36,8 +36,8 @@ function paraPlantilla(b: Bloque, imagenes: Map<string, string>): object | null 
 }
 
 export interface Vista { huella: string; paginas: number; /** En qué página empieza cada capítulo y cada bloque. */ marcas: Record<string, number> }
-const PLANTILLA = 'moderna', hechas = new Map<string, Promise<unknown>>();
-const VERSION_PLANTILLA = () => fs.readdirSync(PLANTILLAS_DIR).filter((f) => f.endsWith('.typ')).map((f) => fs.readFileSync(path.join(PLANTILLAS_DIR, f), 'utf8')).join('');
+const hechas = new Map<string, Promise<unknown>>();
+const VERSION_PLANTILLA = () => fs.readdirSync(PLANTILLAS_DIR).filter((f) => /\.(typ|svg)$/.test(f)).map((f) => fs.readFileSync(path.join(PLANTILLAS_DIR, f), 'utf8')).join('');
 /** Hace una cosa una sola vez, aunque se pida a la vez desde dos sitios. */
 function unaVez<T>(clave: string, hacer: () => Promise<T>): Promise<T> {
   const ya = hechas.get(clave) as Promise<T> | undefined;
@@ -47,43 +47,60 @@ function unaVez<T>(clave: string, hacer: () => Promise<T>): Promise<T> {
   return p;
 }
 const dirDe = (id: string) => path.join(carpetaDe(id), 'vista');
-const entradas = (id: string, huella: string) => ['--input', `libro=/vista/${huella}.json`, path.join(dirDe(id), `${PLANTILLA}.typ`)];
+/** Un archivo de una maquetación concreta. */
+export const rutaDe = (id: string, huella: string, resto: string) => path.join(dirDe(id), `${huella}${resto}`);
+const entradas = (id: string, huella: string) => {
+  const { diseno } = JSON.parse(fs.readFileSync(rutaDe(id, huella, '.json'), 'utf8')) as { diseno: Diseno };
+  return ['--input', `libro=/vista/${huella}.json`, path.join(dirDe(id), `${diseno.plantilla}.typ`)];
+};
 
 /** Maqueta el libro como está guardado y dice en qué página cae cada cosa. */
 export async function vista(id: string): Promise<Vista> {
-  const l = libro(id), dir = dirDe(id);
+  const l = libro(id), dir = dirDe(id), d = l.diseno;
   const imagenes = new Map(materiales(id).filter((m) => m.tipo === 'imagen').map((m) => [m.id, `/${path.basename(rutaOriginal(id, m))}`]));
-  const datos = JSON.stringify({ titulo: l.titulo || l.nombre, subtitulo: l.subtitulo, capitulos: l.capitulos.map((c) => ({ id: c.id, titulo: c.titulo, bloques: c.bloques.map((b) => paraPlantilla(b, imagenes)).filter((b) => b !== null).flat() })) });
-  const huella = crypto.createHash('sha1').update(datos).update(VERSION_PLANTILLA()).digest('hex').slice(0, 16), marcas = path.join(dir, `${huella}-marcas.json`);
+  // Si la plantilla ya no existe, sale con la primera.
+  const plantilla = catalogo.plantillas.find((p) => p.id === d.plantilla) ?? catalogo.plantillas[0], portada = catalogo.portadas.find((p) => p.id === d.portada) ?? catalogo.portadas[0];
+  const diseno = { ...d, plantilla: plantilla.id, portada: portada.id, color: d.color || plantilla.color, imagen: (portada.foto && d.imagen && imagenes.get(d.imagen)) || null };
+  const datos = JSON.stringify({ titulo: l.titulo || l.nombre, subtitulo: l.subtitulo, diseno, capitulos: l.capitulos.map((c) => ({ id: c.id, titulo: c.titulo, bloques: c.bloques.map((b) => paraPlantilla(b, imagenes)).filter((b) => b !== null).flat() })) });
+  const huella = crypto.createHash('sha1').update(datos).update(VERSION_PLANTILLA()).digest('hex').slice(0, 16), marcas = rutaDe(id, huella, '-marcas.json');
   return unaVez(`${id}/${huella}`, async () => {
     if (!fs.existsSync(marcas)) {
       fs.mkdirSync(dir, { recursive: true });
       limpiar(dir);
       ponerPlantillas(dir);
-      fs.writeFileSync(path.join(dir, `${huella}.json`), datos);
-      const [, libroJson, plantilla] = entradas(id, huella);
-      const xs = JSON.parse(await typst(['eval', '--in', plantilla, '--input', libroJson, '{import "/vista/comun.typ": marcas; marcas()}'], carpetaDe(id))) as { id: string; pag: number }[];
+      fs.writeFileSync(rutaDe(id, huella, '.json'), datos);
+      const [, libroJson, donde] = entradas(id, huella);
+      const xs = JSON.parse(await typst(['eval', '--in', donde, '--input', libroJson, '{import "/vista/comun.typ": marcas; marcas()}'], carpetaDe(id))) as { id: string; pag: number }[];
       const m = Object.fromEntries(xs.map((x) => [x.id, x.pag]));
       fs.writeFileSync(marcas, JSON.stringify({ huella, paginas: m.fin ?? 1, marcas: m } satisfies Vista));
     }
     return JSON.parse(fs.readFileSync(marcas, 'utf8')) as Vista;
   });
 }
-/** Una página como imagen. Devuelve su ruta. */
-export async function pagina(id: string, huella: string, n: number): Promise<string> {
-  libro(id);
-  const dir = dirDe(id);
-  if (!/^[0-9a-f]{16}$/.test(huella) || !Number.isInteger(n) || n < 1 || n > 9999 || !fs.existsSync(path.join(dir, `${huella}.json`))) throw new Error('Esa página ya no está: recarga el editor');
-  const destino = path.join(dir, `${huella}-${n}.png`);
+/** Hace un archivo de esa maquetación, si no estaba ya: con otro nombre hasta que está entero. */
+export const archivo = (id: string, huella: string, resto: string, hacer: (destino: string) => unknown) => {
+  const destino = rutaDe(id, huella, resto);
   return unaVez(destino, async () => {
     if (!fs.existsSync(destino)) {
-      const haciendo = path.join(dir, `${huella}-${n}.haciendo.png`);
-      await typst(['compile', '--pages', String(n), '--ppi', '150', ...entradas(id, huella), haciendo], carpetaDe(id));
+      const { dir, name, ext } = path.parse(destino), haciendo = path.join(dir, `${name}.haciendo${ext}`);
+      await hacer(haciendo);
       if (!fs.existsSync(haciendo)) throw new Error('El libro no tiene esa página');
       fs.renameSync(haciendo, destino);
     }
     return destino;
   });
+};
+/** Saca de Typst el PDF entero, o una página como imagen. */
+export const compilar = (id: string, huella: string, destino: string, ...args: string[]) => typst(['compile', ...args, ...entradas(id, huella), destino], carpetaDe(id));
+export function hayMaqueta(id: string, huella: string) {
+  libro(id);
+  if (!/^[0-9a-f]{16}$/.test(huella) || !fs.existsSync(rutaDe(id, huella, '.json'))) throw new Error('Esa página ya no está: recarga el editor');
+}
+/** Una página como imagen. Devuelve su ruta. */
+export async function pagina(id: string, huella: string, n: number): Promise<string> {
+  hayMaqueta(id, huella);
+  if (!Number.isInteger(n) || n < 1 || n > 9999) throw new Error('El libro no tiene esa página');
+  return archivo(id, huella, `-${n}.png`, (d) => compilar(id, huella, d, '--pages', String(n), '--ppi', '150'));
 }
 /** Deja solo las últimas maquetaciones: cada cambio hace una. */
 function limpiar(dir: string) {

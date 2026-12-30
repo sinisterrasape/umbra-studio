@@ -54,14 +54,15 @@ export function EditarIndice({ indice: i, fijo, onCambio }: { indice: Indice; fi
 }
 
 /** Aprobar el índice o pedir cambios a la IA. */
-export function Decision({ editor, aprobado, ocupado, onAprobar, onAbrir, onPedir }: { editor: string; aprobado: boolean; ocupado: boolean; onAprobar: () => void; onAbrir: () => void; onPedir: (cambio: string) => Promise<boolean> }) {
+export function Decision({ editor, diseno, aprobado, ocupado, onAprobar, onAbrir, onPedir }: { editor: string; diseno: string; aprobado: boolean; ocupado: boolean; onAprobar: () => void; onAbrir: () => void; onPedir: (cambio: string) => Promise<boolean> }) {
   const [cambio, setCambio] = useState('');
   const pedir = async (e: FormEvent) => { e.preventDefault(); if (await onPedir(cambio)) setCambio(''); };
   if (aprobado) return (
     <div className="panel">
       <h2>Índice aprobado</h2>
-      <p>Ya puedes escribir los capítulos y ver cómo queda la página. Que los escriba tu IA llega en un próximo paso de Umbra.</p>
+      <p>Ya puedes escribir los capítulos, elegir el diseño y descargar el libro. Que los escriba tu IA llega en un próximo paso de Umbra.</p>
       <a className="boton ancho-entero" href={editor}>Abrir el editor</a>
+      <a className="boton secundario ancho-entero" href={diseno}>Diseño y descarga</a>
       <button className="secundario ancho-entero" disabled={ocupado} onClick={onAbrir}>Volver a abrirlo</button>
     </div>
   );

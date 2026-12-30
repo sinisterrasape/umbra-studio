@@ -51,13 +51,13 @@ async function bajar() {
   try {
     fs.mkdirSync(prueba, { recursive: true });
     ponerPlantillas(prueba);
-    fs.writeFileSync(path.join(prueba, 'libro.json'), JSON.stringify({ titulo: 'Prueba', subtitulo: '', capitulos: [{ id: 'c_1', titulo: 'Uno', bloques: [] }] }));
+    fs.writeFileSync(path.join(prueba, 'libro.json'), JSON.stringify({ titulo: 'Prueba', subtitulo: '', diseno: { plantilla: 'moderna', portada: 'lisa', color: '#1d5fa8', imagen: null, tamano: 'a5', autor: '' }, capitulos: [{ id: 'c_1', titulo: 'Uno', bloques: [] }] }));
     await typst(['compile', '--input', 'libro=/libro.json', path.join(prueba, 'moderna.typ'), path.join(prueba, 'prueba.pdf')], prueba);
   } finally { fs.rmSync(prueba, { recursive: true, force: true }); }
   fs.writeFileSync(listo, VERSION);
 }
 
-export function ponerPlantillas(dir: string) { for (const f of fs.readdirSync(PLANTILLAS_DIR)) if (f.endsWith('.typ')) fs.copyFileSync(path.join(PLANTILLAS_DIR, f), path.join(dir, f)); }
+export function ponerPlantillas(dir: string) { for (const f of fs.readdirSync(PLANTILLAS_DIR)) if (/\.(typ|svg)$/.test(f)) fs.copyFileSync(path.join(PLANTILLAS_DIR, f), path.join(dir, f)); }
 
 /** Lanza Typst sin dejarle leer nada fuera de «raiz». Solo usa las letras de Umbra: el libro sale igual en todos los ordenadores. */
 export async function typst([orden, ...args]: string[], raiz: string): Promise<string> {

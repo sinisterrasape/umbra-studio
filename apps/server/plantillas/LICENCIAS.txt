@@ -1,0 +1,35 @@
+Plantillas de los libros de Umbra: de dónde salen y con qué licencia.
+
+Se usa tal cual, como paquete de Typst Universe (se descarga con Typst):
+  Moderna y Pestañas   bookly               Mathieu Aucejo              MIT
+
+Adaptadas por Umbra a partir de plantillas libres de Typst Universe:
+  Naranja              orange-book          Flavio Barisi               MIT-0
+  Ondas                ilkman               ilkermansur                 MIT
+  Crema                craken-book          Pietro Agnoli               MIT-0
+  Ornamento            min-book             Maycon F. Melo              MIT-0  (también adorno.svg)
+  Bauhaus              obelisk              atzlt                       MIT
+  Informe              biz-report           Gareth Webber               Apache-2.0
+  Noche                noteworks            Sihoo Lee y Hojun Lee       MIT
+  Abismo               twilight-book        CrossDark                   MIT
+  Guía corta           guido                Jomaway                     MIT
+  Sobria               ilm                  Muhammad Talal Anwar        MIT-0
+
+Las portadas (portada.typ) son de Umbra.
+
+Letras (carpeta letras/), todas de uso comercial libre y dentro del libro:
+  SIL Open Font License 1.1 (letras/OFL.txt): Lato, Mulish, Fraunces, Inter, IBM Plex Sans, Days One, Cinzel
+  GUST Font License (LPPL): TeX Gyre Pagella
+
+Licencia MIT, para las plantillas adaptadas que la llevan (copyright de los autores de arriba):
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and
+this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED
+"AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Informe está modificada respecto al original (Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0).

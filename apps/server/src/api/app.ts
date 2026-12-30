@@ -33,6 +33,7 @@ import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import * as productos from '../productos/almacen.js';
+import * as exportar from '../productos/exportar.js';
 import * as indice from '../productos/indice.js';
 import * as materiales from '../productos/material.js';
 import * as pagina from '../productos/pagina.js';
@@ -45,7 +46,7 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.jsonl': 'text/plain; charset=utf-8',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.aac': 'audio/aac', '.zip': 'application/zip', '.srt': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.aac': 'audio/aac', '.zip': 'application/zip', '.pdf': 'application/pdf', '.epub': 'application/epub+zip', '.srt': 'text/plain; charset=utf-8',
 };
 
 /** Sirve un archivo con soporte de Range (para que el reproductor de vídeo pueda saltar). */
@@ -244,6 +245,7 @@ export function crearApp() {
   app.post('/api/productos/ideas', async (c) => { try { indice.pedirIdeas(await c.req.json()); return c.json(indice.ideas()); } catch (e) { return c.json(error(e), 400); } });
   app.post('/api/productos/typst', (c) => { typst.instalar(); return c.json(typst.estado()); });
   app.get('/api/productos/typst', (c) => c.json(typst.estado()));
+  app.get('/api/productos/plantillas', (c) => c.json(productos.catalogo));
   app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
   app.get(pr, (c) => { try { return c.json(indice.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
@@ -276,6 +278,16 @@ export function crearApp() {
   app.post(`${pr}/libro/versiones/:numero/recuperar`, conLibro((id, c) => indice.recuperar(id, Number(c.req.param('numero')))));
   app.post(`${pr}/libro/propuesta`, conLibro(async (id, c) => parrafo.pedir(id, await c.req.json())));
   app.delete(`${pr}/libro/propuesta`, conLibro((id) => parrafo.descartar(id)));
+  // Diseño y descarga: el libro se prepara y después se baja con su nombre.
+  app.put(`${pr}/libro/diseno`, conLibro(async (id, c) => productos.guardarDiseno(id, await c.req.json())));
+  app.post(`${pr}/exportar/:que`, async (c) => { try { return c.json(await exportar.exportar(c.req.param('id'), c.req.param('que'))); } catch (e) { return c.json(error(e), 400); } });
+  app.get(`${pr}/descarga/:huella/:que`, (c) => {
+    try {
+      const { ruta, nombre } = exportar.descarga(c.req.param('id'), c.req.param('huella'), c.req.param('que')), r = servirArchivo(ruta, undefined);
+      r.headers.set('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nombre).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}`);
+      return r;
+    } catch (e) { return c.json(error(e), 404); }
+  });
   app.get(`${pr}/vista`, async (c) => { try { return c.json(await pagina.vista(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
   app.get(`${pr}/vista/:huella/:n`, async (c) => { try { return servirArchivo(await pagina.pagina(c.req.param('id'), c.req.param('huella'), Number(c.req.param('n'))), undefined); } catch (e) { return c.json(error(e), 404); } });
   // La copia ligera de una imagen, o el texto que se sacó del resto: así se comprueba qué va a leer la IA.
