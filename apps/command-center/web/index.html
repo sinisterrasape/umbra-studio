@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oficina de Umbra (prueba)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/estilos.css">
+</head>
+<body>
+<header>
+  <h1>Oficina de Umbra</h1><span class="prueba">Prueba: solo mira</span>
+  <p id="estado" aria-live="polite">Buscando tu Umbra…</p>
+  <button id="avisos" hidden>Activar avisos</button>
+  <div class="vistas" role="group" aria-label="Vista"><button id="v3" aria-pressed="true">3D</button><button id="v2" aria-pressed="false">2D</button></div>
+</header>
+<main>
+  <section id="oficina" aria-label="Oficina">
+    <div id="escena"><div id="etiquetas"></div>
+      <div class="camara" role="group" aria-label="Cámara"><button id="mas" aria-label="Acercar">+</button><button id="menos" aria-label="Alejar">−</button><button id="centrar">Centrar</button></div>
+    </div>
+    <div id="plano" hidden></div>
+    <p id="ritmo" hidden>Tu PC está renderizando: la oficina baja el ritmo</p>
+  </section>
+  <aside id="panel" aria-label="Detalles"></aside>
+</main>
+<div id="nota" role="status"></div>
+<script type="module" src="/oficina.js"></script>
+</body>
+</html>
