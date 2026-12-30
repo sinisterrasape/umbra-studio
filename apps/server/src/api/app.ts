@@ -35,6 +35,9 @@ import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import * as productos from '../productos/almacen.js';
 import * as indice from '../productos/indice.js';
 import * as materiales from '../productos/material.js';
+import * as pagina from '../productos/pagina.js';
+import * as parrafo from '../productos/parrafo.js';
+import * as typst from '../productos/typst.js';
 import { abrirCarpeta } from '../util.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
@@ -239,6 +242,8 @@ export function crearApp() {
   app.post('/api/productos', async (c) => { try { return c.json(productos.crear(await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
   app.get('/api/productos/ideas', (c) => c.json(indice.ideas()));
   app.post('/api/productos/ideas', async (c) => { try { indice.pedirIdeas(await c.req.json()); return c.json(indice.ideas()); } catch (e) { return c.json(error(e), 400); } });
+  app.post('/api/productos/typst', (c) => { typst.instalar(); return c.json(typst.estado()); });
+  app.get('/api/productos/typst', (c) => c.json(typst.estado()));
   app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
   app.get(pr, (c) => { try { return c.json(indice.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
@@ -257,6 +262,22 @@ export function crearApp() {
   app.post(`${pr}/material/nota`, conProducto(async (id, c) => materiales.anadirNota(id, await c.req.json())));
   app.post(`${pr}/material/video`, conProducto(async (id, c) => materiales.anadirVideo(id, (await c.req.json<{ enlace?: unknown }>()).enlace)));
   app.delete(`${pr}/material/:cual`, conProducto((id, c) => materiales.quitar(id, c.req.param('cual')!)));
+  // El editor: el texto del libro, la página real y los cambios con IA de un solo bloque.
+  const conLibro = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
+    try {
+      const id = c.req.param('id')!; await hacer(id, c);
+      return c.json({ ...productos.libro(id), imagenes: materiales.materiales(id).filter((m) => m.tipo === 'imagen').map((m) => ({ id: m.id, nombre: m.nombre })), versiones: productos.versiones(id), propuesta: parrafo.propuesta(id), typst: typst.estado() });
+    } catch (e) { return c.json(error(e), 400); }
+  };
+  app.get(`${pr}/libro`, conLibro(() => {}));
+  app.post(`${pr}/libro/capitulos`, conLibro((id) => productos.anadirCapitulo(id)));
+  app.put(`${pr}/libro/capitulos/:cual`, async (c) => { try { return c.json(productos.guardarCapitulo(c.req.param('id'), c.req.param('cual'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
+  app.post(`${pr}/libro/versiones`, conLibro(async (id, c) => productos.guardarVersion(id, (await c.req.json<{ nota?: unknown }>()).nota)));
+  app.post(`${pr}/libro/versiones/:numero/recuperar`, conLibro((id, c) => indice.recuperar(id, Number(c.req.param('numero')))));
+  app.post(`${pr}/libro/propuesta`, conLibro(async (id, c) => parrafo.pedir(id, await c.req.json())));
+  app.delete(`${pr}/libro/propuesta`, conLibro((id) => parrafo.descartar(id)));
+  app.get(`${pr}/vista`, async (c) => { try { return c.json(await pagina.vista(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
+  app.get(`${pr}/vista/:huella/:n`, async (c) => { try { return servirArchivo(await pagina.pagina(c.req.param('id'), c.req.param('huella'), Number(c.req.param('n'))), undefined); } catch (e) { return c.json(error(e), 404); } });
   // La copia ligera de una imagen, o el texto que se sacó del resto: así se comprueba qué va a leer la IA.
   app.get(`${pr}/material/:cual`, (c) => {
     try {

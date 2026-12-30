@@ -626,7 +626,7 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - **Prueba real:** la guía «Cómo usar Umbra», para sus conocidos.
 
 **Cómo se hará**
-- El contenido se guarda por bloques, separado del diseño: corregir un texto o cambiar de estilo no gasta IA. PDF con `playwright-core`, ya instalado.
+- El contenido se guarda por bloques, separado del diseño: corregir un texto o cambiar de estilo no gasta IA. PDF con Typst.
 - Los «agentes» del documento son pasos de un mismo flujo, no 16 IA a la vez. Se usan los motores de Ajustes, con su relevo, y se cuenta lo gastado.
 - Un producto puede tener varios canales de Publisher o ninguno. Todo queda en el PC; el administrador solo verá cantidades.
 - La guía necesita capturas de Umbra: también se podrán subir imágenes propias (supuesto).
@@ -649,7 +649,12 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - La IA se elige en cada petición; si se agota, sigue la siguiente. A la IA van hasta 120 000 letras; el resto, como archivos que puede abrir.
    - El índice se edita a mano, se reordena o se cambia con la IA; antes de cada cambio de la IA se guarda una versión. Aprobado, queda cerrado hasta que se vuelve a abrir.
    - Buscar en la web es un interruptor de cada producto y la IA anota las webs que consulta.
-4. Editor de texto con la página al lado.
+4. Editor de texto con la página al lado. **Hecho** (`productos/typst.ts`, `pagina.ts`, `parrafo.ts`; `apps/web/src/libro/`, `paginas/EditorLibro.tsx`; `plantillas/`; `test/productos-editor.test.ts`). Decidido el 2026-12-30:
+   - Se abre con el índice aprobado (`#/productos/p/<id>/editor`). Un capítulo son bloques: texto, apartado, pasos, lista, tabla, aviso e imagen. Se guarda solo por capítulos, con deshacer, rehacer y versiones, que ahora llevan también el texto.
+   - La página es la real: Typst maqueta el libro entero con la plantilla Moderna (Bookly, MIT, letra Lato incluida) y portada de Umbra. Lo escrito llega como datos, nunca como código. Medido: 0,15 s un libro corto, 0,6 s uno de 77 páginas; de teclear a verlo, unos 0,9 s.
+   - Typst se descarga con un botón, una vez, de su GitHub oficial: versión fija y firma SHA-256 comprobada. Queda en `datos/typst/`.
+   - La IA cambia un solo bloque y enseña el antes y el después; el libro no cambia hasta que se acepta.
+   - Quitar del índice un capítulo escrito guarda antes una versión. Una imagen usada en el libro no se puede quitar del material.
 5. Diseño y exportación a PDF y EPUB.
 6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
 7. Imágenes: código, Flow, Openverse, Pexels y propias.

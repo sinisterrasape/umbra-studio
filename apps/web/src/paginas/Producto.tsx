@@ -1,12 +1,13 @@
 // Un producto: su ficha y su índice, que se guardan solos, su material y sus versiones.
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { Dialogo } from '../componentes/Dialogo';
 import { Marcha, SelectorIA, useSeguir } from '../componentes/ComunTendencias';
 import { CamposFicha, Punto, useIA } from '../componentes/FichaProducto';
 import { Decision, EditarIndice } from '../componentes/IndiceProducto';
 import { Material } from '../componentes/MaterialProducto';
-import type { DetalleProducto, Ficha, Producto, VersionProducto } from '../tipos';
+import { Versiones } from '../componentes/Versiones';
+import type { DetalleProducto, Ficha, Producto } from '../tipos';
 
 const fichaDe = ({ titulo, idea, publico, extension, canal, web, indice }: Ficha): Ficha => ({ titulo, idea, publico, extension, canal, web, indice });
 
@@ -16,9 +17,7 @@ export function PaginaProducto({ id }: { id: string }) {
   const [f, setF] = useState<Ficha | null>(null);
   const [guardado, setGuardado] = useState(true);
   const [error, setError] = useState('');
-  const [nota, setNota] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const [volver, setVolver] = useState<VersionProducto | null>(null);
   const [borrar, setBorrar] = useState(false);
   const [vista, setVista] = useState<'indice' | 'ficha'>();
   const [ia, setIa] = useIA();
@@ -75,7 +74,6 @@ export function PaginaProducto({ id }: { id: string }) {
     guardar().then(async () => { if (aprobado) setD(await postJson<DetalleProducto>(`${ruta}/versiones`, { nota: 'Índice aprobado' })); }, (e: Error) => { cambiar(antes); setError(e.message); })
       .catch((e: Error) => setError(e.message)).finally(() => setOcupado(false));
   };
-  const guardarVersion = (e: FormEvent) => { e.preventDefault(); void hacer(async () => { setD(await postJson<DetalleProducto>(`${ruta}/versiones`, { nota })); setNota(''); }); };
   const eliminar = async () => {
     setOcupado(true);
     try { await fila.current.catch(() => {}); await api(ruta, { method: 'DELETE' }); escrito.current = null; location.hash = '#/productos'; } catch (e) { setError((e as Error).message); setBorrar(false); setOcupado(false); }
@@ -113,7 +111,7 @@ export function PaginaProducto({ id }: { id: string }) {
           </>}
         </div>
         <div>
-        {viendo === 'indice' ? <Decision aprobado={f.indice!.aprobado} ocupado={parado} onAprobar={() => decidir(true)} onAbrir={() => decidir(false)} onPedir={proponer} /> : <div className="panel">
+        {viendo === 'indice' ? <Decision editor={`#/productos/p/${encodeURIComponent(id)}/editor`} aprobado={f.indice!.aprobado} ocupado={parado} onAprobar={() => decidir(true)} onAbrir={() => decidir(false)} onPedir={proponer} /> : <div className="panel">
           <h2>{f.indice ? 'Otro índice' : 'El índice'}</h2>
           <p>{f.indice?.aprobado ? 'El índice está aprobado. Para proponer otro, vuelve a abrirlo primero.' : f.indice ? 'La IA empieza de cero con esta ficha y este material. El índice de ahora se guarda como versión.' : 'Tu IA lee la ficha y el material y propone los capítulos. Puede tardar desde unos segundos hasta varios minutos. Tú lo apruebas antes de escribir nada.'}</p>
           <SelectorIA texto="IA que propone" valor={ia} onChange={setIa} />
@@ -121,31 +119,11 @@ export function PaginaProducto({ id }: { id: string }) {
         </div>}
         <div className="panel">
           <h2>Versiones</h2>
-          <p className="suave">De la ficha y el índice. El material no cambia al volver a una versión.</p>
-          <form onSubmit={guardarVersion}>
-            <label>Nota (opcional)<input value={nota} maxLength={120} onChange={(e) => setNota(e.target.value)} placeholder="Antes de cambiar la idea" /></label>
-            <div className="acciones"><button disabled={ocupado}>Guardar versión</button></div>
-          </form>
-          {!!versiones.length && <ul className="versiones">
-            {versiones.map((v) => (
-              <li key={v.numero}>
-                <span><b>Versión {v.numero}</b>{v.nota && <span>{v.nota}</span>}<small className="suave">{new Date(v.creado).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}</small></span>
-                <button className="secundario" disabled={parado} aria-label={`Volver a la versión ${v.numero}`} onClick={() => setVolver(v)}>Volver</button>
-              </li>
-            ))}
-          </ul>}
+          <Versiones versiones={versiones} ocupado={parado} error={error} onGuardar={(nota) => hacer(async () => setD(await postJson<DetalleProducto>(`${ruta}/versiones`, { nota })))}
+            onVolver={(v) => hacer(async () => recibir(await postJson<DetalleProducto>(`${ruta}/versiones/${v.numero}/recuperar`, {})))} />
         </div>
         </div>
       </div>
-      {volver && (
-        <Dialogo titulo={`¿Volver a la versión ${volver.numero}?`} ocupado={ocupado} onCerrar={() => setVolver(null)}>
-          <p>La ficha y el índice quedarán como estaban el {new Date(volver.creado).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}. Lo que tienes ahora se guarda como otra versión.</p>
-          <div className="acciones">
-            <button className="secundario" disabled={ocupado} onClick={() => setVolver(null)} autoFocus>Cancelar</button>
-            <button disabled={ocupado} onClick={() => hacer(async () => recibir(await postJson<DetalleProducto>(`${ruta}/versiones/${volver.numero}/recuperar`, {}))).then(() => setVolver(null))}>Volver a esta versión</button>
-          </div>
-        </Dialogo>
-      )}
       {borrar && (
         <Dialogo titulo="¿Borrar este producto?" peligro ocupado={ocupado} onCerrar={() => setBorrar(false)}>
           <p><b>{f.titulo}</b></p>

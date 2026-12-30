@@ -1,4 +1,4 @@
-// Productos digitales (ebooks y guías): la ficha y el índice, enteros en la base de este PC, con sus versiones.
+// Productos digitales (ebooks y guías): la ficha, el índice y el texto, enteros en la base de este PC, con sus versiones.
 import crypto from 'node:crypto';
 import { db } from '../db.js';
 import { ahora } from '../util.js';
@@ -10,6 +10,15 @@ export interface Capitulo { id: string; titulo: string; resumen: string }
 export interface Indice { titulo: string; subtitulo: string; resultado: string; capitulos: Capitulo[]; otros: string[]; fuentes: { titulo: string; url: string }[]; por: string; aprobado: boolean }
 /** «canal»: el de Publisher del que parte, si parte de uno. «web»: si la IA puede buscar en internet. */
 export interface Ficha { titulo: string; idea: string; publico: string; extension: Extension; canal: { id: string; nombre: string } | null; web: boolean; indice: Indice | null }
+/** Lo escrito en un capítulo, en bloques. En los textos, **negrita**, *cursiva* y [enlace](https://…). «material»: id de una imagen del producto. */
+export type Bloque = { id: string } & (
+  | { tipo: 'apartado'; texto: string }
+  | { tipo: 'texto'; texto: string }
+  | { tipo: 'lista'; numerada: boolean; items: string[] }
+  | { tipo: 'aviso'; titulo: string; texto: string }
+  | { tipo: 'tabla'; filas: string[][]; pie: string }
+  | { tipo: 'imagen'; material: string; pie: string });
+type Textos = Record<string, Bloque[]>;
 export interface Producto extends Ficha { id: string; revision: number; archivado: string | null; creado: string; actualizado: string }
 export interface Version { numero: number; nota: string; creado: string }
 
@@ -22,7 +31,10 @@ CREATE TABLE IF NOT EXISTS productos_versiones (
 );`);
 
 type Fila = Omit<Producto, keyof Ficha> & { datos: string };
-const montar = ({ datos, ...f }: Fila): Producto => ({ ...f, canal: null, web: false, indice: null, ...JSON.parse(datos) as Omit<Ficha, 'canal' | 'web' | 'indice'> });
+// «textos» va en los mismos datos, para que una versión guarde el libro entero, pero la ficha no lo lleva: puede ser muy largo.
+const montar = ({ datos, ...f }: Fila): Producto => { const { textos: _, ...ficha } = JSON.parse(datos) as Omit<Ficha, 'canal' | 'web' | 'indice'> & { textos?: Textos }; return { ...f, canal: null, web: false, indice: null, ...ficha }; };
+const textosDe = (datos: string) => (JSON.parse(datos) as { textos?: Textos }).textos ?? {};
+const conTextos = (ficha: Ficha, textos: Textos) => JSON.stringify(Object.keys(textos).length ? { ...ficha, textos } : ficha);
 const fila = (id: string) => {
   const f = db.prepare('SELECT * FROM productos WHERE id = ?').get(id) as Fila | undefined;
   if (!f) throw new Error('No existe el producto');
@@ -90,18 +102,77 @@ function insertar(ficha: Ficha) {
 export const crear = (x: unknown) => insertar(limpiar(x));
 
 /** «revision» es la que tenía delante quien guarda: si otra ventana ha guardado después, no se pisa. */
-export function guardar(id: string, x: unknown) {
-  const ficha = limpiar(x), f = fila(id);
-  if ((x as { revision?: unknown }).revision !== f.revision) throw new Error('Este producto se ha cambiado en otra ventana. Recarga la página para ver lo último.');
-  escribir(id, JSON.stringify(ficha));
+const alDia = (f: Fila, revision: unknown) => { if (revision !== f.revision) throw new Error('Este producto se ha cambiado en otra ventana. Recarga la página para ver lo último.'); };
+export const guardar = db.transaction((id: string, x: unknown) => {
+  const ficha = limpiar(x), f = fila(id), textos = textosDe(f.datos);
+  alDia(f, (x as { revision?: unknown }).revision);
+  // Si se quita un capítulo que ya tenía texto, antes se guarda una versión: su texto no se pierde.
+  const quitado = producto(id).indice?.capitulos.find((c) => textos[c.id]?.length && !ficha.indice?.capitulos.some((y) => y.id === c.id));
+  if (quitado) anotarSiFalta(id, f.datos, `Antes de quitar «${quitado.titulo.slice(0, 80)}»`);
+  escribir(id, conTextos(ficha, textos));
   return producto(id);
+});
+
+// ---- El texto del libro
+const MAX_BLOQUES = 400, MAX_LETRAS = 20_000, MAX_CAPITULO = 600_000;
+function limpiarBloques(x: unknown): Bloque[] {
+  if (!Array.isArray(x)) throw new Error('Faltan los bloques del capítulo');
+  if (x.length > MAX_BLOQUES) throw new Error(`Un capítulo admite hasta ${MAX_BLOQUES} bloques`);
+  if (JSON.stringify(x).length > MAX_CAPITULO) throw new Error('El capítulo es demasiado largo: pártelo en dos');
+  const vistos = new Set<string>();
+  const texto = (v: unknown, max = MAX_LETRAS) => {
+    if (v !== undefined && typeof v !== 'string') throw new Error('Bloque no válido');
+    if ((v ?? '').length > max) throw new Error(`Un bloque pasa de ${max.toLocaleString('es')} letras: pártelo en varios`);
+    return v ?? '';
+  };
+  return x.map((b): Bloque => {
+    const o = objeto(b), id = typeof o.id === 'string' && /^b_[\w-]{1,20}$/.test(o.id) && !vistos.has(o.id) ? o.id : `b_${crypto.randomUUID().slice(0, 8)}`;
+    vistos.add(id);
+    switch (o.tipo) {
+      case 'apartado': return { id, tipo: 'apartado', texto: texto(o.texto, 300) };
+      case 'texto': return { id, tipo: 'texto', texto: texto(o.texto) };
+      case 'aviso': return { id, tipo: 'aviso', titulo: texto(o.titulo, 300), texto: texto(o.texto) };
+      case 'lista': return { id, tipo: 'lista', numerada: o.numerada === true, items: lista(o.items, 200).map((i) => texto(i)) };
+      case 'tabla': {
+        const filas = lista(o.filas, 200).map((f) => lista(f, 10).map((c) => texto(c, 2000))), ancho = Math.max(1, ...filas.map((f) => f.length));
+        return { id, tipo: 'tabla', filas: (filas.length ? filas : [[]]).map((f) => [...f, ...Array<string>(ancho - f.length).fill('')]), pie: texto(o.pie, 500) };
+      }
+      case 'imagen': return { id, tipo: 'imagen', material: typeof o.material === 'string' && /^m_[\w-]{1,20}$/.test(o.material) ? o.material : '', pie: texto(o.pie, 500) };
+      default: throw new Error('Bloque no válido');
+    }
+  });
 }
+/** El libro entero, capítulo a capítulo. */
+export function libro(id: string) {
+  const f = fila(id), p = montar(f), textos = textosDe(f.datos);
+  return { id, nombre: p.titulo, revision: p.revision, titulo: p.indice?.titulo ?? '', subtitulo: p.indice?.subtitulo ?? '', publico: p.publico, aprobado: !!p.indice?.aprobado, capitulos: (p.indice?.capitulos ?? []).map((c) => ({ ...c, bloques: textos[c.id] ?? [] })) };
+}
+export type Libro = ReturnType<typeof libro>;
+/** Guarda un capítulo: su título y sus bloques. Devuelve la revisión nueva. */
+export const guardarCapitulo = db.transaction((id: string, cual: string, x: unknown) => {
+  const o = objeto(x), f = fila(id), p = montar(f), bloques = limpiarBloques(o.bloques);
+  alDia(f, o.revision);
+  if (!p.indice?.capitulos.some((c) => c.id === cual)) throw new Error('Ese capítulo ya no está en el índice');
+  const indice = { ...p.indice, capitulos: p.indice.capitulos.map((c) => (c.id === cual ? { ...c, titulo: o.titulo as string } : c)) };
+  escribir(id, conTextos(limpiar({ ...p, indice }), { ...textosDe(f.datos), [cual]: bloques }));
+  return { revision: f.revision + 1 };
+});
+export const anadirCapitulo = db.transaction((id: string) => {
+  const f = fila(id), p = montar(f);
+  if (!p.indice) throw new Error('El libro todavía no tiene índice');
+  escribir(id, conTextos(limpiar({ ...p, indice: { ...p.indice, capitulos: [...p.indice.capitulos, { id: nuevoCapitulo(), titulo: 'Capítulo nuevo', resumen: '' }] } }), textosDe(f.datos)));
+});
+/** El capítulo que usa esa imagen, si hay alguno. */
+export const usaImagen = (id: string, material: string) => libro(id).capitulos.find((c) => c.bloques.some((b) => b.tipo === 'imagen' && b.material === material));
 const escribir = (id: string, datos: string) => db.prepare('UPDATE productos SET datos = ?, revision = revision + 1, actualizado = ? WHERE id = ?').run(datos, ahora(), id);
 
-export function duplicar(id: string) {
-  const p = producto(id);
-  return insertar(limpiar({ ...p, titulo: `${p.titulo.slice(0, 112)} (copia)` }));
-}
+/** «copiarMaterial» copia los archivos y dice, de cada imagen del original, cuál es la de la copia. */
+export const duplicar = db.transaction((id: string, copiarMaterial: (nuevo: string) => Map<string, string>) => {
+  const f = fila(id), p = montar(f), n = insertar(limpiar({ ...p, titulo: `${p.titulo.slice(0, 112)} (copia)` })), ids = copiarMaterial(n.id);
+  const textos = Object.fromEntries(Object.entries(textosDe(f.datos)).map(([c, bs]) => [c, bs.map((b) => (b.tipo === 'imagen' ? { ...b, material: ids.get(b.material) ?? '' } : b))]));
+  db.prepare('UPDATE productos SET datos = ? WHERE id = ?').run(conTextos(limpiar(n), textos), n.id);
+  return producto(n.id);
+});
 
 export function archivar(id: string, si: boolean) {
   fila(id);
@@ -118,6 +189,7 @@ export const borrar = db.transaction((id: string) => {
 
 const anotar = (id: string, datos: string, nota: string) => db.prepare(
   'INSERT INTO productos_versiones (producto_id, numero, nota, datos, creado) SELECT ?, COALESCE(MAX(numero), 0) + 1, ?, ?, ? FROM productos_versiones WHERE producto_id = ?').run(id, nota, datos, ahora(), id);
+const anotarSiFalta = (id: string, datos: string, nota: string) => { if (!db.prepare('SELECT 1 FROM productos_versiones WHERE producto_id = ? AND datos = ?').get(id, datos)) anotar(id, datos, nota); };
 const ultima = (id: string) => db.prepare('SELECT numero, datos FROM productos_versiones WHERE producto_id = ? ORDER BY numero DESC LIMIT 1').get(id) as { numero: number; datos: string } | undefined;
 
 export const guardarVersion = db.transaction((id: string, nota: unknown) => {
@@ -132,13 +204,13 @@ export const recuperar = db.transaction((id: string, numero: number) => {
   const v = db.prepare('SELECT datos FROM productos_versiones WHERE producto_id = ? AND numero = ?').get(id, numero) as { datos: string } | undefined;
   if (!v) throw new Error('No existe esa versión');
   if (v.datos === datos) return;
-  if (!db.prepare('SELECT 1 FROM productos_versiones WHERE producto_id = ? AND datos = ?').get(id, datos)) anotar(id, datos, `Antes de volver a la versión ${numero}`);
+  anotarSiFalta(id, datos, `Antes de volver a la versión ${numero}`);
   escribir(id, v.datos);
 });
 
 /** Cambia el índice y deja la ficha como esté ahora. El índice que hubiera se guarda antes como versión, si no lo estaba ya. */
 export const ponerIndice = db.transaction((id: string, indice: Indice, nota: string) => {
   const { datos } = fila(id), ficha = JSON.parse(datos) as Ficha;
-  if (ficha.indice && !db.prepare('SELECT 1 FROM productos_versiones WHERE producto_id = ? AND datos = ?').get(id, datos)) anotar(id, datos, nota);
-  escribir(id, JSON.stringify(limpiar({ ...ficha, indice })));
+  if (ficha.indice) anotarSiFalta(id, datos, nota);
+  escribir(id, conTextos(limpiar({ ...ficha, indice }), textosDe(datos)));
 });

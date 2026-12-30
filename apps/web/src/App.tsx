@@ -6,6 +6,7 @@ import { actualizando, useVersion } from './componentes/Version';
 import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
 import { PaginaEditor } from './paginas/Editor';
+import { EditorLibro } from './paginas/EditorLibro';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
@@ -79,6 +80,7 @@ export function App() {
   else if (seccion === 'tendencias' && param === 'canal' && resto[0]) pagina = <EstudioCanal key={resto[0]} id={resto[0]} />;
   else if (seccion === 'tendencias' && param === 'video' && resto[0]) pagina = <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
   else if (seccion === 'tendencias') pagina = <Tendencias pestana={param} />;
+  else if (seccion === 'productos' && param === 'p' && resto[0] && resto[1] === 'editor') pagina = <EditorLibro key={`l${resto[0]}`} id={resto[0]} />;
   else if (seccion === 'productos' && param === 'p' && resto[0]) pagina = <PaginaProducto key={resto[0]} id={resto[0]} />;
   else if (seccion === 'productos') pagina = <Productos pestana={param} />;
   else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;

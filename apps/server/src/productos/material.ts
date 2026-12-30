@@ -8,7 +8,7 @@ import { pipeline } from 'node:stream/promises';
 import { DATOS_DIR } from '../config.js';
 import { db } from '../db.js';
 import { ahora, ejecutar } from '../util.js';
-import { producto } from './almacen.js';
+import { producto, usaImagen } from './almacen.js';
 import { EXT_DOCUMENTO, idDeVideo, leerDocumento, leerVideo, palabras, type Leido } from './leer.js';
 
 export interface Material { id: string; tipo: 'documento' | 'nota' | 'imagen' | 'video'; nombre: string; detalle: string; aviso: string | null; /** Letras de texto que aporta. */ letras: number; /** Extensión del original, en las imágenes. */ ext: string; enlace: string | null; creado: string }
@@ -20,7 +20,7 @@ const MAX = 40, MAX_MB = 60, MAX_LETRAS = 1_500_000, MAX_NOTA = 100_000;
 export const carpetaDe = (producto: string) => path.join(DATOS_DIR, 'productos', producto);
 export const rutaTexto = (producto: string, m: Pick<Material, 'id'>) => path.join(carpetaDe(producto), `${m.id}.txt`);
 export const rutaVista = (producto: string, m: Pick<Material, 'id'>) => path.join(carpetaDe(producto), `${m.id}-vista.jpg`);
-const rutaOriginal = (producto: string, m: Pick<Material, 'id' | 'ext'>) => path.join(carpetaDe(producto), `${m.id}${m.ext}`);
+export const rutaOriginal = (producto: string, m: Pick<Material, 'id' | 'ext'>) => path.join(carpetaDe(producto), `${m.id}${m.ext}`);
 
 export const materiales = (producto: string) => (db.prepare('SELECT datos FROM productos_material WHERE producto_id = ? ORDER BY rowid').all(producto) as { datos: string }[]).map((f) => JSON.parse(f.datos) as Material);
 export function material(producto: string, id: string): Material {
@@ -97,7 +97,8 @@ export async function anadirVideo(id: string, enlace: unknown): Promise<Material
 }
 
 export function quitar(id: string, cual: string) {
-  const m = material(id, cual);
+  const m = material(id, cual), capitulo = usaImagen(id, cual);
+  if (capitulo) throw new Error(`Esa imagen está en el capítulo «${capitulo.titulo}»: quítala antes de ahí`);
   db.prepare('DELETE FROM productos_material WHERE id = ? AND producto_id = ?').run(cual, id);
   for (const f of [rutaTexto(id, m), rutaVista(id, m), ...(m.ext ? [rutaOriginal(id, m)] : [])]) fs.rmSync(f, { force: true });
 }
@@ -105,11 +106,14 @@ export function borrarTodo(id: string) {
   db.prepare('DELETE FROM productos_material WHERE producto_id = ?').run(id);
   fs.rmSync(carpetaDe(id), { recursive: true, force: true, maxRetries: 5 });
 }
+/** Devuelve el id de cada copia por el de su original. */
 export function copiar(de: string, a: string) {
+  const ids = new Map<string, string>();
   fs.mkdirSync(carpetaDe(a), { recursive: true });
   for (const m of materiales(de)) {
     const n = { ...m, id: nuevoId() };
     for (const ruta of [rutaTexto, rutaVista, ...(m.ext ? [rutaOriginal] : [])]) if (fs.existsSync(ruta(de, m))) fs.copyFileSync(ruta(de, m), ruta(a, n));
-    anotar(a, n);
+    anotar(a, n); ids.set(m.id, n.id);
   }
+  return ids;
 }

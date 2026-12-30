@@ -65,6 +65,17 @@ export interface VersionProducto { numero: number; nota: string; creado: string 
 export interface MaterialProducto { id: string; tipo: 'documento' | 'nota' | 'imagen' | 'video'; nombre: string; detalle: string; aviso: string | null }
 export interface TareaProducto { estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[] }
 export interface DetalleProducto { producto: Producto; versiones: VersionProducto[]; material: MaterialProducto[]; tarea: TareaProducto | null }
+export type Bloque = { id: string } & (
+  | { tipo: 'apartado'; texto: string }
+  | { tipo: 'texto'; texto: string }
+  | { tipo: 'lista'; numerada: boolean; items: string[] }
+  | { tipo: 'aviso'; titulo: string; texto: string }
+  | { tipo: 'tabla'; filas: string[][]; pie: string }
+  | { tipo: 'imagen'; material: string; pie: string });
+export interface CapituloLibro extends Capitulo { bloques: Bloque[] }
+export interface PropuestaBloque extends TareaProducto { capitulo: string; pide: string; antes: Bloque; despues: Bloque | null; por: string }
+export interface EstadoTypst { instalado: boolean; instalando: string | null; error: string }
+export interface Libro { id: string; nombre: string; revision: number; aprobado: boolean; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
 export interface IdeasProducto extends TareaProducto { ideas: { titulo: string; idea: string; publico: string; porque: string }[]; tema: string; canal: string; por: string }
 
 export const ICONO: Record<EstadoFase, string> = {
