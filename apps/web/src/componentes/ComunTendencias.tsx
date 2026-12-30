@@ -1,4 +1,4 @@
-// Lo que comparten las pantallas de Tendencias: cifras, enlaces, elección de IA, avance y competencia.
+// Lo que comparten las pantallas de Tendencias, y en parte las de Productos: cifras, enlaces, elección de IA, avance y competencia.
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { copia, RITMO } from '../lugar';
@@ -40,13 +40,13 @@ export function SelectorIA({ texto, valor, onChange }: { texto: string; valor: s
 }
 
 /** Cómo va una tarea y cómo terminó. */
-export function Marcha({ t, cancelada }: { t: { estado: Estado; paso: string | null; avance: number; avisos: string[] }; cancelada: string }) {
+export function Marcha({ t, cancelada, cancelar = '/api/tendencias/cancelar' }: { t: { estado: Estado; paso: string | null; avance: number; avisos: string[] }; cancelada: string; cancelar?: string }) {
   return (
     <div aria-live="polite">
       {t.estado === 'en_curso' && <div className="panel">
         <p><b>{t.paso}</b></p>
         <progress max={1} value={t.avance} aria-label="Avance" />
-        <div className="acciones"><button className="secundario" onClick={() => void postJson('/api/tendencias/cancelar', {}).catch(() => {})}>Cancelar</button></div>
+        <div className="acciones"><button className="secundario" onClick={() => void postJson(cancelar, {}).catch(() => {})}>Cancelar</button></div>
       </div>}
       {t.estado === 'error' && <p className="error">{t.paso}</p>}
       {t.estado === 'cancelada' && <p className="aviso">{cancelada}</p>}

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type Handler, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { actualizar, estadoVersion } from '../actualizar.js';
 import { comprobarHerramientas } from '../herramientas.js';
@@ -33,6 +33,8 @@ import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import * as productos from '../productos/almacen.js';
+import * as indice from '../productos/indice.js';
+import * as materiales from '../productos/material.js';
 import { abrirCarpeta } from '../util.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
@@ -227,23 +229,40 @@ export function crearApp() {
     try { desmontaje.borrarDesmontaje(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
 
-  // Productos digitales: fichas y versiones.
+  // Productos digitales: fichas, material, índice y versiones.
   const pr = '/api/productos/:id';
-  const conVersiones = (id: string) => ({ producto: productos.producto(id), versiones: productos.versiones(id) });
+  /** Hace algo con un producto y devuelve cómo queda entero. */
+  const conProducto = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
+    try { const id = c.req.param('id')!; await hacer(id, c); return c.json(indice.detalle(id)); } catch (e) { return c.json(error(e), 400); }
+  };
   app.get('/api/productos', (c) => c.json(productos.productos()));
   app.post('/api/productos', async (c) => { try { return c.json(productos.crear(await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
-  app.get(pr, (c) => { try { return c.json(conVersiones(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
+  app.get('/api/productos/ideas', (c) => c.json(indice.ideas()));
+  app.post('/api/productos/ideas', async (c) => { try { indice.pedirIdeas(await c.req.json()); return c.json(indice.ideas()); } catch (e) { return c.json(error(e), 400); } });
+  app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
+  app.get(pr, (c) => { try { return c.json(indice.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
-  app.delete(pr, (c) => { try { productos.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
-  app.post(`${pr}/duplicar`, (c) => { try { return c.json(productos.duplicar(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
+  app.delete(pr, (c) => { try { indice.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
+  app.post(`${pr}/duplicar`, (c) => { try { return c.json(indice.duplicar(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
   app.put(`${pr}/archivado`, async (c) => {
     try { return c.json(productos.archivar(c.req.param('id'), (await c.req.json<{ archivado?: unknown }>()).archivado === true)); } catch (e) { return c.json(error(e), 400); }
   });
-  app.post(`${pr}/versiones`, async (c) => {
-    try { const id = c.req.param('id'); productos.guardarVersion(id, (await c.req.json<{ nota?: unknown }>()).nota); return c.json(conVersiones(id)); } catch (e) { return c.json(error(e), 400); }
-  });
-  app.post(`${pr}/versiones/:numero/recuperar`, (c) => {
-    try { const id = c.req.param('id'); productos.recuperar(id, Number(c.req.param('numero'))); return c.json(conVersiones(id)); } catch (e) { return c.json(error(e), 400); }
+  app.post(`${pr}/versiones`, conProducto(async (id, c) => productos.guardarVersion(id, (await c.req.json<{ nota?: unknown }>()).nota)));
+  app.post(`${pr}/versiones/:numero/recuperar`, conProducto((id, c) => indice.recuperar(id, Number(c.req.param('numero')))));
+  app.post(`${pr}/indice`, conProducto(async (id, c) => indice.proponer(id, await c.req.json())));
+  app.post(`${pr}/material`, conProducto((id, c) => {
+    if (!c.req.raw.body) throw new Error('Falta el archivo');
+    return materiales.subir(id, decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body);
+  }));
+  app.post(`${pr}/material/nota`, conProducto(async (id, c) => materiales.anadirNota(id, await c.req.json())));
+  app.post(`${pr}/material/video`, conProducto(async (id, c) => materiales.anadirVideo(id, (await c.req.json<{ enlace?: unknown }>()).enlace)));
+  app.delete(`${pr}/material/:cual`, conProducto((id, c) => materiales.quitar(id, c.req.param('cual')!)));
+  // La copia ligera de una imagen, o el texto que se sacó del resto: así se comprueba qué va a leer la IA.
+  app.get(`${pr}/material/:cual`, (c) => {
+    try {
+      const id = c.req.param('id'), m = materiales.material(id, c.req.param('cual'));
+      return servirArchivo((m.tipo === 'imagen' ? materiales.rutaVista : materiales.rutaTexto)(id, m), undefined);
+    } catch (e) { return c.json(error(e), 404); }
   });
 
   // Motores de IA: cuál usa este equipo y su sesión. Umbra solo pregunta a cada programa si hay sesión; nunca lee credenciales.

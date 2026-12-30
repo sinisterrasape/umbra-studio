@@ -57,9 +57,15 @@ export interface DetalleProyecto {
 }
 
 /** Lo que se rellena de un producto digital (Productos). */
-export interface Ficha { titulo: string; idea: string; publico: string; extension: 'corta' | 'media' | 'larga' }
+export interface Capitulo { id: string; titulo: string; resumen: string }
+export interface Indice { titulo: string; subtitulo: string; resultado: string; capitulos: Capitulo[]; otros: string[]; fuentes: { titulo: string; url: string }[]; por: string; aprobado: boolean }
+export interface Ficha { titulo: string; idea: string; publico: string; extension: 'corta' | 'media' | 'larga'; canal: { id: string; nombre: string } | null; web: boolean; indice: Indice | null }
 export interface Producto extends Ficha { id: string; revision: number; archivado: string | null; creado: string; actualizado: string }
 export interface VersionProducto { numero: number; nota: string; creado: string }
+export interface MaterialProducto { id: string; tipo: 'documento' | 'nota' | 'imagen' | 'video'; nombre: string; detalle: string; aviso: string | null }
+export interface TareaProducto { estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[] }
+export interface DetalleProducto { producto: Producto; versiones: VersionProducto[]; material: MaterialProducto[]; tarea: TareaProducto | null }
+export interface IdeasProducto extends TareaProducto { ideas: { titulo: string; idea: string; publico: string; porque: string }[]; tema: string; canal: string; por: string }
 
 export const ICONO: Record<EstadoFase, string> = {
   pendiente: '□', en_curso: '●', esperando: '‖', hecha: '✔', error: '✖', limite: '!', sin_sesion: '?', interrumpida: '!',

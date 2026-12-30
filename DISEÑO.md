@@ -643,7 +643,12 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 **Pasos de la parte 1**
 1. Maquetas de las pantallas y de tres estilos de libro, para elegir. **Hecho.**
 2. Base: productos, versiones y la sección en el menú. **Hecho** (`apps/server/src/productos/almacen.ts`, `paginas/Productos.tsx` y `Producto.tsx`, `test/productos.test.ts`). La ficha se guarda sola en `plataforma.db`; volver a una versión guarda antes lo actual, y si otra ventana guardó después, no se pisa. Solo en el PC. «Biblioteca» aparecerá cuando tenga contenido.
-3. Crear: ficha, material y propuesta de índice (pausa 1).
+3. Crear: ficha, material y propuesta de índice (pausa 1). **Hecho** (`productos/leer.ts`, `material.ts`, `indice.ts`; `test/productos-indice.test.ts`). Decidido el 2026-12-29:
+   - Un libro parte de una idea propia, de un canal de Publisher o de 5 ideas que propone la IA (no comprueba si se venden).
+   - Material: PDF, Word (.docx), texto, imágenes, texto pegado y vídeos de YouTube (solo sus subtítulos). Copias en `datos/productos/<id>/`; 40 por producto, 60 MB cada una. Un PDF escaneado no tiene texto que leer.
+   - La IA se elige en cada petición; si se agota, sigue la siguiente. A la IA van hasta 120 000 letras; el resto, como archivos que puede abrir.
+   - El índice se edita a mano, se reordena o se cambia con la IA; antes de cada cambio de la IA se guarda una versión. Aprobado, queda cerrado hasta que se vuelve a abrir.
+   - Buscar en la web es un interruptor de cada producto y la IA anota las webs que consulta.
 4. Editor de texto con la página al lado.
 5. Diseño y exportación a PDF y EPUB.
 6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.

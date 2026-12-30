@@ -1,7 +1,8 @@
 // Productos digitales de este equipo: ebooks y guías.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, postJson } from '../api';
-import { CamposFicha, EXTENSIONES, FICHA_VACIA } from '../componentes/FichaProducto';
+import { CamposFicha, ElegirCanal, EXTENSIONES, FICHA_VACIA, Punto } from '../componentes/FichaProducto';
+import { Ideas } from '../componentes/IdeasProducto';
 import type { Producto } from '../tipos';
 
 function Lista() {
@@ -30,7 +31,8 @@ function Lista() {
             <span className="portada" aria-hidden="true">{p.titulo}</span>
             <div className="dato">
               <h3>{p.titulo}</h3>
-              <span>{EXTENSIONES.find(([id]) => id === p.extension)![1]} páginas</span>
+              <Punto p={p} />
+              <span>{EXTENSIONES.find(([id]) => id === p.extension)![1]} páginas{p.indice && `, ${p.indice.capitulos.length} ${p.indice.capitulos.length === 1 ? 'capítulo' : 'capítulos'}`}</span>
               {p.publico && <span className="suave publico">Para: {p.publico}</span>}
               <span className="suave cuando">Último cambio: {new Date(p.actualizado).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' })}</span>
             </div>
@@ -43,22 +45,43 @@ function Lista() {
   );
 }
 
+type Origen = 'idea' | 'canal' | 'umbra';
+const ORIGENES: [Origen, string, string][] = [['idea', 'Una idea mía', 'La escribes tú'], ['canal', 'Un canal mío', 'Su tema y su público'], ['umbra', 'Que Umbra proponga', '5 ideas para elegir']];
+
 function Crear() {
+  const [origen, setOrigen] = useState<Origen>('idea');
   const [f, setF] = useState(FICHA_VACIA);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
   const crear = async (e: FormEvent) => {
     e.preventDefault();
+    if (origen === 'canal' && !f.canal) { setError('Elige el canal del que parte'); return; }
     setOcupado(true); setError('');
     try { location.hash = `#/productos/p/${(await postJson<Producto>('/api/productos', f)).id}`; } catch (x) { setError((x as Error).message); setOcupado(false); }
   };
+  const elegir = (o: Origen) => { setOrigen(o); setError(''); if (o === 'idea') setF((x) => ({ ...x, canal: null })); };
   return (
-    <form className="panel" onSubmit={crear}>
-      <h2>Ebook o guía</h2>
-      <CamposFicha f={f} onCambio={setF} />
-      {error && <p className="error" role="alert">{error}</p>}
-      <div className="acciones"><button disabled={ocupado}>{ocupado ? 'Creando…' : 'Crear producto'}</button></div>
-    </form>
+    <>
+      <div className="panel">
+        <h2 id="origen">De dónde parte</h2>
+        <div className="elige" role="group" aria-labelledby="origen">
+          {ORIGENES.map(([id, texto, sub]) => <button key={id} type="button" aria-pressed={origen === id} onClick={() => elegir(id)}>{texto}<small>{sub}</small></button>)}
+        </div>
+      </div>
+      {origen === 'umbra' ? <Ideas onElegir={(x) => { setF({ ...f, ...x }); setOrigen(x.canal ? 'canal' : 'idea'); window.scrollTo(0, 0); }} /> : (
+        <form className="panel" onSubmit={crear}>
+          <h2>Ebook o guía</h2>
+          {origen === 'canal' && <>
+            <ElegirCanal valor={f.canal} onCambio={(canal) => setF({ ...f, canal })} texto="Canal" />
+            <p className="suave">La IA lee los títulos y las vistas de sus últimos vídeos. Lo que quieres crear puede quedar vacío: lo deduce del canal.</p>
+          </>}
+          <CamposFicha f={f} onCambio={setF} conCanal={false} />
+          {error && <p className="error" role="alert">{error}</p>}
+          <p className="suave">Después subes tu material y tu IA propone el índice.</p>
+          <div className="acciones"><button disabled={ocupado}>{ocupado ? 'Creando…' : 'Crear producto'}</button></div>
+        </form>
+      )}
+    </>
   );
 }
 

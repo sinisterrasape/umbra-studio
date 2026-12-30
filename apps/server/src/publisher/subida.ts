@@ -7,7 +7,8 @@ import { db } from '../db.js';
 import { ahora, ejecutar } from '../util.js';
 import { acceso, canales, ErrorGoogle, GOOGLE, olvidarAcceso, pedir, respuesta, revisar } from './canales.js';
 import { cifrar, descifrar } from './cofre.js';
-import { CARPETA, material, miniatura, miniaturas, sacarDeZip, videosDe, type Formato } from './material.js';
+import { CARPETA, material, miniatura, miniaturas, videosDe, type Formato } from './material.js';
+import { sacarDeZip } from '../zip.js';
 import * as motor from '../proyectos/motor.js';
 import { idioma } from '../proyectos/opciones.js';
 
