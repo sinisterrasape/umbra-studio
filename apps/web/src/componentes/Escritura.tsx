@@ -87,7 +87,7 @@ export function DecidirEscritura({ editor, diseno, indice, e, ocupado, onPedir }
   return <div className="panel">
     <h2>{f === 'terminado' ? 'Libro aprobado' : 'Tu libro está escrito'}</h2>
     <p>{f === 'terminado' ? 'Queda guardado como versión. Puedes seguir retocándolo cuando quieras.' : 'Léelo entero antes de aprobarlo. La IA puede equivocarse: comprueba los datos y los pasos.'}</p>
-    {huecos > 0 && <p className="aviso">{huecos === 1 ? 'Queda un dato por rellenar, marcado' : `Quedan ${huecos} datos por rellenar, marcados`} como [FALTA…].</p>}
+    {huecos > 0 && <p className="aviso">{huecos === 1 ? 'Queda un dato por rellenar, marcado' : `Quedan ${huecos} datos por rellenar, marcados`} como [FALTA…]. Hasta entonces no se puede descargar.</p>}
     {f === 'revisar' && <button type="button" className="ancho-entero" disabled={ocupado} onClick={() => void onPedir('terminar', {})}>Aprobar el libro</button>}
     <a className={`boton ancho-entero ${f === 'revisar' ? 'secundario' : ''}`} href={diseno}>Diseño y descarga</a>
     <a className="boton secundario ancho-entero" href={editor}>Abrir el editor</a>

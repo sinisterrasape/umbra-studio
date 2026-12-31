@@ -179,6 +179,8 @@ export const ponerCapitulo = db.transaction((id: string, cual: string, x: Bloque
   const todas = [...p.indice.fuentes, ...fuentes].filter((a, n, xs) => xs.findIndex((b) => b.url === a.url) === n);
   escribir(id, unir(limpiar({ ...p, indice: { ...p.indice, fuentes: todas } }), { ...libreriaDe(f.datos), textos: { ...textos, [cual]: limpiarBloques(x) } }));
 });
+/** Cambia los bloques de un capítulo sin tocar lo demás. */
+export const ponerTextos = db.transaction((id: string, cual: string, bloques: Bloque[]) => { const f = fila(id), l = libreriaDe(f.datos); escribir(id, unir(limpiar(montar(f)), { ...l, textos: { ...l.textos, [cual]: limpiarBloques(bloques) } })); });
 export const ponerEscritura = db.transaction((id: string, x: Partial<Escritura>) => { const f = fila(id), l = libreriaDe(f.datos); escribir(id, unir(limpiar(montar(f)), { ...l, escritura: { ...ESCRITURA, ...l.escritura, ...x } })); });
 export const ponerAspecto = db.transaction((id: string, aspecto: Aspecto) => { const f = fila(id); escribir(id, unir(limpiar(montar(f)), { ...libreriaDe(f.datos), aspecto })); });
 /** Pone una imagen detrás de un bloque, o cambia la que ya hay en «bloque». Devuelve el id de su bloque. */

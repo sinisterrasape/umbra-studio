@@ -7,6 +7,7 @@ import { crearZip } from '../zip.js';
 import { catalogo } from './catalogo.js';
 import { libro, producto, type Bloque, type Libro } from './almacen.js';
 import { archivoDe, carpetaDe, materiales, pngDe, type Material } from './material.js';
+import { exigir, malEpub, malPdf, revisar as revisarCon } from './revisar.js';
 import { legible } from './svg.js';
 import { archivo, compilar, creditosDe, hayMaqueta, rutaDe, trozos, vista, type Trozo } from './pagina.js';
 
@@ -20,9 +21,14 @@ const nombreDe = (id: string) => { const l = libro(id); return paraArchivo(l.tit
 export async function exportar(id: string, que: string): Promise<{ url: string; tam: number }> {
   const q = cual(que), l = libro(id);
   if (!l.aprobado) throw new Error('Aprueba el índice antes de descargar el libro');
+  exigir(id);
   const { huella } = await vista(id), hacer = { pdf, epub, zip }[q];
-  return { url: `/api/productos/${id}/descarga/${huella}/${q}`, tam: fs.statSync(await hacer(id, huella)).size };
+  const ruta = await hacer(id, huella), mal = [...(q === 'epub' ? [] : malPdf(await pdf(id, huella))), ...(q === 'pdf' ? [] : malEpub(await epub(id, huella)))];
+  if (mal.length) throw new Error(`El archivo no ha salido bien y no se descarga: ${mal[0]}`);
+  return { url: `/api/productos/${id}/descarga/${huella}/${q}`, tam: fs.statSync(ruta).size };
 }
+/** Revisa el libro con los mismos archivos que después se descargan. */
+export const revisar = (id: string) => revisarCon(id, async () => { const { huella, paginas } = await vista(id); return { huella, paginas, pdf: await pdf(id, huella), epub: await epub(id, huella) }; });
 export function descarga(id: string, huella: string, que: string) {
   hayMaqueta(id, huella);
   const ruta = rutaDe(id, huella, `.${cual(que)}`);

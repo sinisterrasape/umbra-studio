@@ -56,6 +56,9 @@ if (!fs.existsSync(typstDeAqui)) { console.log('productos-exportar: ok (sin Typs
 assert.match((await pedir('POST', `/${id}/exportar/pdf`)).x.error, /Aprueba el índice/);
 { const f = (await pedir('GET', `/${id}`)).x.producto; await pedir('PUT', `/${id}`, { ...f, indice: { ...f.indice, aprobado: true } }); }
 assert.match((await pedir('POST', `/${id}/exportar/exe`)).x.error, /no existe/);
+// Con un capítulo vacío no se descarga.
+assert.match((await pedir('POST', `/${id}/exportar/pdf`)).x.error, /fallo grave/);
+{ const x = (await pedir('GET', `/${id}/libro`)).x; for (const c of x.capitulos.filter((y: any) => !y.bloques.length)) await pedir('PUT', `/${id}/libro/capitulos/${c.id}`, { titulo: c.titulo, bloques: [{ tipo: 'texto', texto: 'Ya escrito.' }], revision: (await pedir('GET', `/${id}/libro`)).x.revision }); }
 const bajar = async (que: string) => {
   const e = (await pedir('POST', `/${id}/exportar/${que}`)).x; assert.ok(e.url, JSON.stringify(e));
   const d = await pedir('GET', e.url); assert.equal(d.b.length, e.tam); assert.equal(decodeURIComponent(d.r.headers.get('content-disposition')!.split("''")[1]), `Pan & masa «guía» 1.${que}`);

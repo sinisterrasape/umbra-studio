@@ -167,3 +167,16 @@
   .producto-vistas button, .dialogo > .segmentos button { flex: 1 1 auto; min-width: 0; padding-inline: 6px; font-size: 13px; white-space: nowrap; }
 }
 @media (max-width: 350px) { .producto-vistas { flex-wrap: wrap; border-radius: 24px; } }
+/* Revisión */
+.fallos { margin: 0; padding: 0; list-style: none; }
+.fallos > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 14px 0; border-top: 1px solid var(--linea); }
+.fallos > li > div { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.fallos small { display: block; font-size: 13px; }
+.fallos p { margin: 3px 0 0; }
+.fallos .antes-despues { margin-top: 10px; }
+.fallos .antes-despues > div { background: var(--relleno); }
+.fallos .acciones { margin-top: 12px; }
+.fallos .cita { margin-top: 8px; color: var(--suave); }
+.fallos mark { padding: 0 2px; border-radius: 4px; background: color-mix(in srgb, var(--azul) 24%, transparent); color: var(--texto); }
+.fallos.graves b { color: var(--mal); }
+@media (max-width: 480px) { .producto-vistas { flex-wrap: wrap; border-radius: 24px; } }

@@ -70,7 +70,12 @@ export interface Producto extends Ficha { id: string; revision: number; archivad
 export interface VersionProducto { numero: number; nota: string; creado: string }
 export interface MaterialProducto { id: string; tipo: 'documento' | 'nota' | 'imagen' | 'video'; nombre: string; detalle: string; aviso: string | null }
 export interface TareaProducto { estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[] }
-export interface DetalleProducto { producto: Producto; versiones: VersionProducto[]; material: MaterialProducto[]; tarea: TareaProducto | null; escritura: EscrituraLibro; imagenes: ImagenesLibro }
+export interface DetalleProducto { producto: Producto; versiones: VersionProducto[]; material: MaterialProducto[]; tarea: TareaProducto | null; escritura: EscrituraLibro; imagenes: ImagenesLibro; revision: RevisionLibro }
+/** Lo que ha encontrado Umbra. «grave»: cierra la descarga. Sin capítulo: es de todo el libro. */
+export interface FalloLibro { grave: boolean; capitulo: string; bloque: string; que: string; detalle: string }
+/** Lo que propone la IA. «despues» vacío: solo avisa. */
+export interface HallazgoLibro { id: string; capitulo: string; bloque: string; tipo: 'errata' | 'repetido' | 'contradiccion' | 'confuso'; antes: string; despues: string; porque: string }
+export interface RevisionLibro { hecha: { fallos: FalloLibro[]; paginas: number; alDia: boolean; creado: string } | null; tarea: TareaProducto | null; hallazgos: HallazgoLibro[]; hechos: number; por: string; gasto: EscrituraLibro['gasto'] }
 export type AspectoDibujo = 'esquema' | 'plano' | 'mano';
 export type TipoImagen = 'dibujo' | 'foto' | 'flow' | 'propia';
 /** Una imagen que propone la IA. «puesta»: su bloque, si ya está en el libro, con la imagen «material». */

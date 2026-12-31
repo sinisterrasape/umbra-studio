@@ -28,7 +28,7 @@ function marcar(c: Campo, m: string) {
   else escribirEn(c, a, b, `${m}${x || 'texto'}${m}`, [a + l, a + l + (x || 'texto').length]);
 }
 
-export function EditorLibro({ id, capitulo = '' }: { id: string; capitulo?: string }) {
+export function EditorLibro({ id, capitulo = '', bloque = '' }: { id: string; capitulo?: string; bloque?: string }) {
   const u = useLibro(id), { l, caps } = u, volver = `#/productos/p/${encodeURIComponent(id)}`;
   const [cual, setCual] = useState(capitulo), [activo, setActivo] = useState<string | null>(null), [ver, setVer] = useState<'texto' | 'pagina'>('texto');
   const [versiones, setVersiones] = useState(false), [enlace, setEnlace] = useState<{ c: Campo; a: number; b: number } | null>(null), [quitado, setQuitado] = useState(false), [pedida, setPedida] = useState<Bloque | null>(null);
@@ -40,6 +40,10 @@ export function EditorLibro({ id, capitulo = '' }: { id: string; capitulo?: stri
   useSeguir(escribiendo, u.releer, `${id}/escritura`);
   useSeguir(pensando, u.refrescar, `${id}/propuesta`);
   const abrir = useCallback((c: string, b: string | null = null) => { setCual(c); setActivo(b); setQuitado(false); }, []);
+
+  // Si llega desde la revisión, abre el bloque que hay que arreglar.
+  const cargado = !!l;
+  useEffect(() => { if (cargado && bloque) { setActivo(bloque); setTimeout(() => { const x = zona.current?.querySelector<HTMLElement>(`[data-bloque="${CSS.escape(bloque)}"]`); x?.scrollIntoView({ block: 'center' }); x?.querySelector<HTMLElement>('textarea, select')?.focus({ preventScroll: true }); }, 150); } }, [cargado, bloque]);
 
   const atras = useCallback((que: 'deshacer' | 'rehacer') => { const c = u[que](); if (c) setCual(c); setQuitado(false); }, [u.deshacer, u.rehacer]);
   useEffect(() => {

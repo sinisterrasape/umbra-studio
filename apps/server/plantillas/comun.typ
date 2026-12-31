@@ -31,6 +31,24 @@
   if "e" in x { link(x.e, t) } else { t }
 }
 
+/// Solo al revisar: avisa si una palabra es más ancha que su columna. Typst reparte el sitio entre las columnas que no caben.
+#let mide-tabla(id, celdas) = if "revisar" in sys.inputs {
+  layout(s => {
+    let sola(c) = measure(table(columns: 1, inset: 7pt, align: left, c)).width
+    let natural = range(celdas.first().len()).map(k => calc.max(..celdas.map(f => sola(f.at(k).entera))))
+    let (queda, faltan, ancho) = (s.width, range(natural.len()), natural)
+    while faltan.len() > 0 {
+      let parte = queda / faltan.len()
+      let caben = faltan.filter(k => natural.at(k) <= parte)
+      if caben.len() == 0 { for k in faltan { ancho.at(k) = parte }; break }
+      queda -= caben.map(k => natural.at(k)).sum()
+      faltan = faltan.filter(k => k not in caben)
+    }
+    let mal = celdas.any(f => f.enumerate().any(((k, c)) => c.palabras.any(p => sola(p) > ancho.at(k) + .5pt)))
+    if mal [#metadata(id)<no-cabe>]
+  })
+}
+
 #let bloque(b, aviso) = {
   if b.tipo == "apartado" [#heading(level: 2, linea(b.texto))#label(b.id)]
   if b.tipo == "texto" { par[#marca(b.id)#linea(b.texto)] }
@@ -43,6 +61,7 @@
     let columnas = b.filas.first().len()
     let celdas = b.filas.enumerate().map(((n, f)) => f.enumerate().map(((k, c)) => [#if n + k == 0 { marca(b.id) }#linea(c)]))
     let t = table(columns: columnas, align: left, inset: 7pt, table.header(..celdas.first()), ..celdas.slice(1).flatten())
+    mide-tabla(b.id, b.filas.enumerate().map(((n, f)) => f.map(c => (entera: if n == 0 { strong(linea(c)) } else { linea(c) }, palabras: c.map(x => x.t.split(regex("[\\s/-]+"))).flatten().map(p => if n == 0 { strong(p) } else { p })))))
     // Una tabla corta no se parte entre dos páginas; una larga sí, repitiendo su cabecera.
     show figure: set block(breakable: b.filas.len() > 14)
     if b.pie.len() > 0 { figure(t, kind: table, caption: linea(b.pie)) } else { align(center, t) }

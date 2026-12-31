@@ -1,6 +1,7 @@
 // El diseño de un libro: plantilla, portada, color y tamaño, con la página real al lado, y la descarga en PDF, EPUB o todo junto.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { graves } from '../componentes/Revision';
 import { useSeguir } from '../componentes/ComunTendencias';
 import { Dialogo } from '../componentes/Dialogo';
 import '../libro/libro.css';
@@ -9,7 +10,7 @@ import { Buscador, MarchaPlantilla, SuPlantilla } from '../libro/MasPlantillas';
 import { Pagina } from '../libro/Pagina';
 import type { Vista } from '../libro/usarLibro';
 import { Puerta } from './EditorLibro';
-import type { CatalogoLibro, DetalleProducto, DisenoLibro as Diseno, Libro } from '../tipos';
+import type { CatalogoLibro, DetalleProducto, FalloLibro, DisenoLibro as Diseno, Libro } from '../tipos';
 
 type Campos = Diseno & { titulo: string; subtitulo: string };
 const GRUPOS = [['', 'Todas'], ['guia', 'Guías'], ['elegante', 'Elegantes'], ['informe', 'Informes'], ['oscura', 'Oscuras']];
@@ -151,14 +152,15 @@ export function DisenoLibro({ id }: { id: string }) {
         </section>
       </div>
       {buscar && <Buscador onEmpieza={setCat} onCerrar={() => setBuscar(false)} />}
-      {bajar && <Descargar libro={l} ruta={ruta} antes={guardar} editor={`${volver}/editor`} onCerrar={() => setBajar(false)} />}
+      {bajar && <Descargar libro={l} ruta={ruta} antes={guardar} revision={`${volver}/revision`} onCerrar={() => setBajar(false)} />}
     </div>
   );
 }
 
-function Descargar({ libro, ruta, antes, editor, onCerrar }: { libro: Libro; ruta: string; antes: () => Promise<unknown>; editor: string; onCerrar: () => void }) {
-  const [haciendo, setHaciendo] = useState(''), [hecho, setHecho] = useState<Record<string, string>>({}), [error, setError] = useState('');
-  const vacios = libro.capitulos.filter((c) => !conTexto(c)), listo = libro.typst.instalado;
+function Descargar({ libro, ruta, antes, revision, onCerrar }: { libro: Libro; ruta: string; antes: () => Promise<unknown>; revision: string; onCerrar: () => void }) {
+  const [haciendo, setHaciendo] = useState(''), [hecho, setHecho] = useState<Record<string, string>>({}), [error, setError] = useState(''), [mal, setMal] = useState<FalloLibro[] | null>(null), listo = libro.typst.instalado, primera = useRef(antes);
+  // Se revisa siempre antes de descargar. No gasta IA.
+  useEffect(() => { if (listo) primera.current().then(() => postJson<DetalleProducto>(`${ruta}/revision`, {})).then((d) => setMal(graves(d.revision)), (e: Error) => setError(e.message)); }, [ruta, listo]);
   const bajar = async (que: string) => {
     setHaciendo(que); setError('');
     try {
@@ -170,11 +172,13 @@ function Descargar({ libro, ruta, antes, editor, onCerrar }: { libro: Libro; rut
   };
   return (
     <Dialogo titulo="Descargar el libro" ocupado={!!haciendo} onCerrar={onCerrar}>
-      {vacios.length > 0 && <p className="aviso">{vacios.length === libro.capitulos.length ? 'Ningún capítulo tiene texto todavía' : vacios.length === 1 ? `Falta el texto de «${vacios[0].titulo}»` : `Faltan los textos de ${vacios.length} de los ${libro.capitulos.length} capítulos`}: {vacios.length === 1 ? 'saldrá' : 'saldrán'} solo con el título. <a href={editor}>Ir al texto</a></p>}
+      {listo && !mal && !error && <p role="status">Revisando el libro…</p>}
+      {mal?.length === 0 && <p role="status" className="suave">Revisado: nada grave por arreglar.</p>}
+      {!!mal?.length && <div className="aviso" role="status"><p><b>{mal.length === 1 ? 'Queda un fallo grave' : `Quedan ${mal.length} fallos graves`}. La descarga se abre al arreglarlo{mal.length > 1 && 's'}.</b></p><ul>{[...new Set(mal.map((f) => f.que))].map((q) => { const n = mal.filter((f) => f.que === q).length; return <li key={q}>{q}{n > 1 && ` (${n})`}</li>; })}</ul><p><a href={revision}>Ver la revisión</a></p></div>}
       {!listo && <p className="aviso">Falta preparar la página: ciérralo y pulsa «Preparar la página», a la derecha.</p>}
       <ul className="descargas">
         {DESCARGAS.map(([que, nombre, texto]) => <li key={que}><div><b>{nombre}</b><small>{texto}</small>{hecho[que] && <small className="ok" role="status">Descargado: {hecho[que]}</small>}</div>
-          <button type="button" className={que === 'zip' ? '' : 'secundario'} disabled={!listo || !!haciendo} aria-label={`Descargar ${nombre}`} onClick={() => void bajar(que)}>{haciendo === que ? 'Preparando…' : 'Descargar'}</button></li>)}
+          <button type="button" className={que === 'zip' ? '' : 'secundario'} disabled={!listo || !!haciendo || !mal || mal.length > 0} aria-label={`Descargar ${nombre}`} onClick={() => void bajar(que)}>{haciendo === que ? 'Preparando…' : 'Descargar'}</button></li>)}
       </ul>
       {error && <p className="error" role="alert">{error}</p>}
       <div className="acciones"><button type="button" className="secundario" disabled={!!haciendo} onClick={onCerrar}>Cerrar</button></div>

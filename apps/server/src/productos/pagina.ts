@@ -91,6 +91,11 @@ export async function vista(id: string): Promise<Vista> {
     return JSON.parse(fs.readFileSync(marcas, 'utf8')) as Vista;
   });
 }
+/** Los bloques con tablas cuyas palabras no caben en su columna, medidas con las letras de la plantilla. */
+export async function anchos(id: string, huella: string): Promise<string[]> {
+  const [, libroJson, donde] = entradas(id, huella);
+  return JSON.parse(await typst(['eval', '--in', donde, '--input', libroJson, '--input', 'revisar=si', 'query(<no-cabe>).map(m => m.value)'], carpetaDe(id))) as string[];
+}
 /** Hace un archivo de esa maquetación, si no estaba ya: con otro nombre hasta que está entero. */
 export const archivo = (id: string, huella: string, resto: string, hacer: (destino: string) => unknown) => {
   const destino = rutaDe(id, huella, resto);

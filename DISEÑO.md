@@ -695,4 +695,10 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - Los créditos de las fotos que salen van al final del libro, en PDF y EPUB, en todas las plantillas.
    - Google Flow, a mano: Umbra da la petición para copiar y la persona sube el resultado.
    - Los dibujos y las fotos de banco no se le dan a la IA como material de la persona. Al reescribir un capítulo sí se le nombran los suyos, para que los deje en su sitio.
-8. Revisión automática del archivo y prueba real con la guía de Umbra.
+8. Revisión automática del archivo y prueba real con la guía de Umbra. **Hecho** (`productos/revisar.ts`, `componentes/Revision.tsx`, `test/productos-revisar.test.ts`). Decidido el 2026-12-31:
+   - Pestaña «Revisión». Umbra comprueba sola y sin gastar IA al entrar, al cambiar el libro y al abrir «Descargar».
+   - **Por arreglar** (cierra la descarga hasta resolverlo): capítulo vacío, [FALTA: …], imagen que ya no está, y un PDF o EPUB mal hecho. El servidor lo vuelve a mirar en cada descarga.
+   - **Avisos** (no la cierran): imagen sin pie o borrosa en el papel, enlace roto o que solo abre en este ordenador, tabla con palabras más anchas que su columna, símbolos que no están en las letras, formato mal cerrado, párrafos y títulos repetidos, apartados vacíos, capítulos muy cortos y libro sin autor.
+   - Los enlaces solo se dan por rotos con un 404, un 410 o un dominio que no existe. No se visitan direcciones de la red de casa.
+   - Aparte, con un botón, la IA lee el libro entero: erratas, repeticiones, contradicciones y frases confusas. Se ve el antes y el después y se acepta o descarta cada una. Solo vale si el trozo está, entero y una sola vez, en su bloque. Antes del primer arreglo se guarda una versión. Lo que dice la IA nunca cierra la descarga: puede equivocarse.
+   - Las anchuras de las tablas las mide Typst con las letras de cada plantilla (`mide-tabla` en `comun.typ`), solo al revisar.

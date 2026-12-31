@@ -79,6 +79,7 @@ assert.equal((await pedir('DELETE', `${pl}/tarea`)).x.tarea, null);
 const libro = async (nombre: string) => (await pedir('POST', '', { titulo: nombre, indice: { titulo: nombre, subtitulo: '', resultado: '', capitulos: [{ id: 'c_uno', titulo: 'Uno', resumen: '' }], otros: [], fuentes: [], por: '', aprobado: true } })).x.id as string;
 const a = await libro('Pan'), b = await libro('Vino'), diseno = { plantilla: 'mia-prueba', portada: 'lisa', color: '', imagen: null, tamano: 'a5', autor: '', titulo: 'Pan', subtitulo: '' };
 for (const id of [a, b]) { const y = await pedir('PUT', `/${id}/libro/diseno`, diseno); assert.equal(y.estado, 200, y.x?.error); }
+{ const l = (await pedir('GET', `/${a}/libro`)).x; for (const c of l.capitulos) if (!c.bloques.length) await pedir('PUT', `/${a}/libro/capitulos/${c.id}`, { titulo: c.titulo, bloques: [{ tipo: 'texto', texto: 'Hola.' }], revision: (await pedir('GET', `/${a}/libro`)).x.revision }); }
 const v1 = (await pedir('GET', `/${a}/vista`)).x; assert.ok(v1.huella, JSON.stringify(v1));
 for (const que of ['pdf', 'epub']) assert.equal((await pedir('POST', `/${a}/exportar/${que}`, {})).estado, 200);
 

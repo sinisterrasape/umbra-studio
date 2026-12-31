@@ -20,6 +20,8 @@ function indiceZip(fd: number): Entrada[] {
 const inicioDatos = (fd: number, e: Entrada) => { const c = leerDe(fd, e.pos, 30); return e.pos + 30 + c.readUInt16LE(26) + c.readUInt16LE(28); };
 const conZip = <T,>(ruta: string, f: (fd: number) => T): T => { const fd = fs.openSync(ruta, 'r'); try { return f(fd); } finally { fs.closeSync(fd); } };
 
+/** Los nombres de lo que lleva, en su orden. */
+export const nombresZip = (ruta: string) => conZip(ruta, (fd) => indiceZip(fd).map((e) => e.nombre));
 /** Textos (.txt y .srt) de un ZIP, y nombres del resto. */
 export const leerZip = (ruta: string) => conZip(ruta, (fd) => {
   const textos = new Map<string, string>(), otros: string[] = [];

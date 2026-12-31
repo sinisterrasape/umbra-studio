@@ -18,8 +18,8 @@ const TOPE_ESCRITO = 40_000;
 
 // ---- Lo que ve la pantalla
 const letras = (b: Bloque): string => { switch (b.tipo) { case 'lista': return b.items.join('\n'); case 'tabla': return [...b.filas.map((f) => f.join(' ')), b.pie].join('\n'); case 'aviso': return `${b.titulo} ${b.texto}`; case 'imagen': return b.pie; default: return b.texto; } };
-const todo = (bs: Bloque[]) => bs.map(letras).join('\n'), cuenta = (t: string) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
-const conAlgo = (c: { bloques: Bloque[] }) => c.bloques.some((b) => letras(b).trim() || (b.tipo === 'imagen' && b.material));
+export const todo = (bs: Bloque[]) => bs.map(letras).join('\n'), cuenta = (t: string) => t.split(/\s+/).filter((x) => /[\p{L}\p{N}]/u.test(x)).length;
+export const conAlgo = (c: { bloques: Bloque[] }) => c.bloques.some((b) => letras(b).trim() || (b.tipo === 'imagen' && b.material));
 export function estado(id: string) {
   const l = libro(id), t = escritos.leer(id);
   return {

@@ -43,6 +43,7 @@ import * as materiales from '../productos/material.js';
 import * as pagina from '../productos/pagina.js';
 import * as fotos from '../productos/fotos.js';
 import * as imagenes from '../productos/imagenes.js';
+import * as revision from '../productos/revisar.js';
 import * as parrafo from '../productos/parrafo.js';
 import * as typst from '../productos/typst.js';
 import { abrirCarpeta } from '../util.js';
@@ -244,7 +245,7 @@ export function crearApp() {
 
   // Productos digitales: fichas, material, índice y versiones.
   const pr = '/api/productos/:id';
-  const detalle = (id: string) => ({ ...indice.detalle(id), escritura: escribir.estado(id), imagenes: imagenes.estado(id) });
+  const detalle = (id: string) => ({ ...indice.detalle(id), escritura: escribir.estado(id), imagenes: imagenes.estado(id), revision: revision.estado(id) });
   /** Hace algo con un producto y devuelve cómo queda entero. */
   const conProducto = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
     try { const id = c.req.param('id')!; await hacer(id, c); return c.json(detalle(id)); } catch (e) { return c.json(error(e), 400); }
@@ -269,7 +270,7 @@ export function crearApp() {
   app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
   app.get(pr, (c) => { try { return c.json(detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
-  app.delete(pr, (c) => { try { indice.borrar(c.req.param('id')); imagenes.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
+  app.delete(pr, (c) => { try { indice.borrar(c.req.param('id')); imagenes.borrar(c.req.param('id')); revision.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
   app.post(`${pr}/duplicar`, (c) => { try { return c.json(indice.duplicar(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
   app.put(`${pr}/archivado`, async (c) => {
     try { return c.json(productos.archivar(c.req.param('id'), (await c.req.json<{ archivado?: unknown }>()).archivado === true)); } catch (e) { return c.json(error(e), 400); }
@@ -316,6 +317,10 @@ export function crearApp() {
   app.post(`${pr}/libro/versiones/:numero/recuperar`, conLibro((id, c) => indice.recuperar(id, Number(c.req.param('numero')))));
   app.post(`${pr}/libro/propuesta`, conLibro(async (id, c) => parrafo.pedir(id, await c.req.json())));
   app.delete(`${pr}/libro/propuesta`, conLibro((id) => parrafo.descartar(id)));
+  // La revisión: la de Umbra, la lectura de la IA y cada arreglo que propone.
+  app.post(`${pr}/revision`, conProducto((id) => exportar.revisar(id)));
+  app.post(`${pr}/revision/leer`, conProducto(async (id, c) => revision.leer(id, await c.req.json())));
+  app.post(`${pr}/revision/:cual`, conProducto(async (id, c) => revision.decidir(id, c.req.param('cual')!, await c.req.json())));
   // Diseño y descarga: el libro se prepara y después se baja con su nombre.
   app.put(`${pr}/libro/diseno`, conLibro(async (id, c) => productos.guardarDiseno(id, await c.req.json())));
   app.post(`${pr}/exportar/:que`, async (c) => { try { return c.json(await exportar.exportar(c.req.param('id'), c.req.param('que'))); } catch (e) { return c.json(error(e), 400); } });
