@@ -57,7 +57,9 @@ async function esperar(cond: (d: any) => boolean, ms = 580000) {
 }
 let t0 = Date.now();
 const lapso = () => { const s = Math.round((Date.now() - t0) / 1000); t0 = Date.now(); return `${s} s`; };
-let d = await esperar((d) => fase(d, 'guion').estado === 'esperando');
+let d = await esperar((d) => !d.trabajando && fase(d, 'analisis').estado === 'esperando');
+await post(`/api/proyectos/${p.id}/aprobar`);
+d = await esperar((d) => fase(d, 'guion').estado === 'esperando');
 ok(`guion listo (${lapso()})`, d.opciones.recomendaciones === recomendaciones);
 ok('las recomendaciones llegan a Claude y a umbra_opciones.json', fs.readFileSync(path.join(trabajo, 'prompts.log'), 'utf8').includes('> Nada de tecnicismos.') && JSON.parse(fs.readFileSync(path.join(trabajo, 'umbra_opciones.json'), 'utf8')).recomendaciones === recomendaciones);
 await post(`/api/proyectos/${p.id}/aprobar`);

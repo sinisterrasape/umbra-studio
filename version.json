@@ -1,12 +1,10 @@
 {
-  "version": "1.10",
+  "version": "1.11",
   "fecha": "2026-12-31",
   "novedades": [
-    "Oficina (AI Command Center): mira en 3D o 2D qué hace cada agente con tus vídeos y cuál te espera. Está en la barra; si tu PC va lento, apágala en Ajustes.",
-    "Ponles tu nombre: el lápiz junto a cada agente lo cambia en toda la Oficina.",
-    "Dora mantiene limpio Umbra: borra sola los restos temporales de más de 7 días. Lo demás te lo pregunta y lo guarda 7 días en su papelera. Está en Ajustes.",
-    "Todos los estilos siguen los mismos pasos. El primero es Leo, que entiende a fondo tu referencia o tu idea y espera tu visto bueno antes del guion.",
-    "Con tu clave gratis de Gemini, Leo ve el vídeo de referencia entero. Si es un archivo tuyo, envía una copia a Google y la borra al acabar. Si se acaba el uso, sigue otra de tus IA.",
-    "Cada paso gasta menos de tu suscripción: la IA arranca solo con lo que necesita."
+    "Si algo falla, Umbra ya no se queda en el error: te dice qué pasa, qué ha probado y qué más se puede hacer.",
+    "Lo pasajero lo repite sola: un corte de internet, una voz que no contesta o unas librerías a medias. Lo que ya estaba hecho no se repite.",
+    "Si una voz no responde, escucha otras y elige una: el vídeo sigue desde ese paso. También funciona en los vídeos que ya tenías empezados.",
+    "Lo que gasta tu IA va marcado, y solo se hace si lo pides."
   ]
 }

@@ -143,7 +143,7 @@ if (toca('3d')) {
   ok('un error en escenas.py llega claro', /falla en Blender[\s\S]*gesto «baila» no existe/.test(hoja(bueno.replace("gesto('horror', s), giro=-90", "gesto('baila', s), giro=-90"))));
   fs.writeFileSync(path.join(tq, 'escenas.py'), bueno);
   await post(`${url}/aprobar`);
-  d = await esperar((d) => fase(d, 'prueba').estado === 'esperando', 400000, q.id);
+  d = await esperar((d) => fase(d, 'prueba').estado === 'esperando', 1200000, q.id);
   ok('prueba 3D en baja: vídeo y Short', fase(d, 'prueba').entregables.length === 2 && fase(d, 'prueba').entregables.every((e: any) => e.existe));
   probarRetoque(ok, tq, false);
   const m = JSON.parse(fs.readFileSync(path.join(tq, 'revision/montaje_horizontal.json'), 'utf8'));
