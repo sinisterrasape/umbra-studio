@@ -56,7 +56,7 @@ export const duplicar = (id: string) => almacenados.duplicar(id, (nuevo) => mate
 // ---- Material para la IA
 /** Prepara la carpeta de la IA y el trozo de la pregunta con todo el material. */
 export function prepararMaterial(id: string, dir: string, avisos: string[]): string[] {
-  const todos = material.materiales(id), textos = todos.filter((m) => m.tipo !== 'imagen'), fotos = todos.filter((m) => m.tipo === 'imagen');
+  const todos = material.materiales(id), textos = todos.filter((m) => m.tipo !== 'imagen'), fotos = material.propias(id);
   // Lo corto entra entero; lo que sobra se reparte entre lo largo.
   let queda = TOPE, faltan = textos.length;
   const cupo = new Map<string, number>();

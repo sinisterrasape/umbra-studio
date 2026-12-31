@@ -137,3 +137,33 @@
 .otro-cambio { margin-top: 20px; padding-top: 6px; border-top: 1px solid var(--linea); }
 @media (max-width: 700px) { .capitulos.escritos li { grid-template-columns: 34px minmax(0, 1fr) auto; } }
 .ia-escribe { margin-bottom: 28px; }
+/* Imágenes */
+.boceto { display: block; width: 100%; max-height: 52vh; margin: 14px 0; object-fit: contain; border: 1px solid var(--linea); border-radius: 12px; background: #fff; }
+.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px 10px; margin: 14px 0; padding: 0; list-style: none; }
+.fotos li { min-width: 0; }
+.fotos button { display: block; width: 100%; padding: 0; border-radius: 12px; overflow: hidden; background: var(--relleno); box-shadow: none; }
+.fotos button[aria-pressed=true] { outline: 3px solid var(--azul); outline-offset: 2px; }
+.fotos img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.fotos small { display: -webkit-box; margin-top: 5px; overflow: hidden; font-size: 12px; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.fotos img.entera, .propuestas img.entera { object-fit: contain; background: #fff; }
+.elegida { position: sticky; bottom: -22px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--linea); background: var(--solido); }
+.elegida span { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.elegida small { display: block; font-size: 13px; }
+.casilla { display: flex; align-items: center; gap: 10px; min-height: 40px; font-weight: 400; }
+.casilla input { flex: none; width: 20px; height: 20px; margin: 0; }
+.de-capitulo { margin-top: 20px; }
+.propuestas { margin: 0; padding: 0; list-style: none; }
+.propuestas li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 0; border-top: 1px solid var(--linea); }
+.propuestas li > div:not(.ops) { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.propuestas p { margin: 6px 0 2px; }
+.propuestas small { font-size: 13px; }
+.propuestas img { flex: none; width: 92px; height: 69px; border-radius: 10px; object-fit: cover; background: #fff; }
+.propuestas .ops { display: flex; gap: 8px; }
+.aspectos button { grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 14px; }
+.aspectos svg { width: 92px; }
+.solo-lector { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 420px) {
+  .producto-vistas, .dialogo > .segmentos { display: flex; }
+  .producto-vistas button, .dialogo > .segmentos button { flex: 1 1 auto; min-width: 0; padding-inline: 6px; font-size: 13px; white-space: nowrap; }
+}
+@media (max-width: 350px) { .producto-vistas { flex-wrap: wrap; border-radius: 24px; } }

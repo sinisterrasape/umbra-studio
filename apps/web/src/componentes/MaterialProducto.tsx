@@ -6,7 +6,7 @@ import { Dialogo } from './Dialogo';
 
 const ADMITE = '.pdf,.docx,.txt,.md,.markdown,.csv,.jpg,.jpeg,.png,.webp';
 
-export function Material({ ruta, material, bloqueado, onCambio }: { ruta: string; material: MaterialProducto[]; bloqueado: boolean; onCambio: (d: DetalleProducto) => void }) {
+export function Material({ ruta, v, material, bloqueado, onCambio }: { ruta: string; v: string; material: MaterialProducto[]; bloqueado: boolean; onCambio: (d: DetalleProducto) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [encima, setEncima] = useState(false);
   const [leyendo, setLeyendo] = useState('');
@@ -56,9 +56,9 @@ export function Material({ ruta, material, bloqueado, onCambio }: { ruta: string
       {!!material.length && <ul className="material">
         {material.map((m) => (
           <li key={m.id}>
-            {m.tipo === 'imagen' && <img src={`${ruta}/material/${m.id}`} alt="" loading="lazy" />}
+            {m.tipo === 'imagen' && <img src={`${ruta}/material/${m.id}?v=${v}`} alt="" loading="lazy" />}
             <span><b>{m.nombre}</b><small className="suave">{m.detalle}</small>{m.aviso && <small className="aviso">{m.aviso}</small>}</span>
-            <a href={`${ruta}/material/${m.id}`} target="_blank" rel="noreferrer" aria-label={`Ver ${m.nombre}`}>{m.tipo === 'imagen' ? 'Ver' : 'Ver texto'}</a>
+            <a href={`${ruta}/material/${m.id}?v=${v}`} target="_blank" rel="noreferrer" aria-label={`Ver ${m.nombre}`}>{m.tipo === 'imagen' ? 'Ver' : 'Ver texto'}</a>
             <button type="button" className="borrar" disabled={parado} aria-label={`Quitar ${m.nombre}`} onClick={() => setQuitar(m)}>Quitar</button>
           </li>
         ))}

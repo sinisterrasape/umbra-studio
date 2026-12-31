@@ -18,7 +18,7 @@ Adaptadas por Umbra a partir de plantillas libres de Typst Universe:
 Las portadas (portada.typ) son de Umbra.
 
 Letras (carpeta letras/), todas de uso comercial libre y dentro del libro:
-  SIL Open Font License 1.1 (letras/OFL.txt): Lato, Mulish, Fraunces, Inter, IBM Plex Sans, Days One, Cinzel
+  SIL Open Font License 1.1 (letras/OFL.txt): Lato, Mulish, Fraunces, Inter, IBM Plex Sans, Days One, Cinzel, Caveat
   GUST Font License (LPPL): TeX Gyre Pagella
 
 Licencia MIT, para las plantillas adaptadas que la llevan (copyright de los autores de arriba):

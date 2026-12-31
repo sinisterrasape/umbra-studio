@@ -24,7 +24,7 @@ function Campo({ valor, onCambio, etiqueta, max = 20000, filas = 1, clase, pista
 }
 const sinSaltos = (e: KeyboardEvent) => { if (e.key === 'Enter') e.preventDefault(); };
 
-export function Editable({ b, libro, ruta, ocupado, onCambio, onSubir }: { b: Bloque; libro: Libro; ruta: string; ocupado: boolean; onCambio: (b: Bloque, campo?: string) => void; onSubir: (f: File) => Promise<string | null> }) {
+export function Editable({ b, libro, ruta, ocupado, onCambio, onSubir, onConseguir }: { b: Bloque; libro: Libro; ruta: string; ocupado: boolean; onCambio: (b: Bloque, campo?: string) => void; onSubir: (f: File) => Promise<string | null>; onConseguir: () => void }) {
   const caja = useRef<HTMLDivElement>(null), archivo = useRef<HTMLInputElement>(null);
   const [subiendo, setSubiendo] = useState(false);
   /** Pone el cursor en el campo n cuando ya se ha dibujado. */
@@ -74,7 +74,7 @@ export function Editable({ b, libro, ruta, ocupado, onCambio, onSubir }: { b: Bl
   const elegida = libro.imagenes.find((i) => i.id === b.material);
   const subir = async (f?: File) => { if (!f) return; setSubiendo(true); const material = await onSubir(f); setSubiendo(false); if (material) onCambio({ ...b, material }); };
   return <div className="imagen">
-    {elegida && <img src={`${ruta}/material/${elegida.id}`} alt={elegida.nombre} />}
+    {elegida && <img src={`${ruta}/material/${elegida.id}?v=${libro.v}`} alt={elegida.nombre} />}
     {b.material && !elegida && <p className="aviso">Esa imagen ya no está en el material. Elige otra.</p>}
     <div className="en-fila">
       <label>Imagen<select value={elegida?.id ?? ''} disabled={subiendo} onChange={(e) => onCambio({ ...b, material: e.target.value })}>
@@ -84,6 +84,7 @@ export function Editable({ b, libro, ruta, ocupado, onCambio, onSubir }: { b: Bl
       <button type="button" className="secundario" disabled={subiendo || ocupado} onClick={() => archivo.current?.click()}>{subiendo ? 'Subiendo…' : 'Subir otra'}</button>
       <input ref={archivo} type="file" hidden accept=".jpg,.jpeg,.png,.webp" aria-label="Subir imagen" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void subir(f); }} />
     </div>
+    <p className="ordenes"><button type="button" className="secundario" disabled={subiendo || ocupado} onClick={onConseguir}>{elegida?.dibujo ? 'Cambiar el dibujo o buscar otra' : 'Dibujar o buscar una'}</button></p>
     <Campo valor={b.pie} etiqueta="Pie de la imagen" max={500} pista="Pie de la imagen (opcional)" onKeyDown={sinSaltos} onCambio={(pie) => onCambio({ ...b, pie }, 'pie')} />
   </div>;
 }

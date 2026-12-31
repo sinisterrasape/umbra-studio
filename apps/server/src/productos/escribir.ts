@@ -4,7 +4,7 @@ import { preguntar } from '../tendencias/ia.js';
 import { ahora } from '../util.js';
 import { guardarVersionSiFalta, libro, ponerCapitulo, ponerEscritura, producto, type Bloque, type Escritura, type Libro, type Tono } from './almacen.js';
 import { conCarpeta, elegida, escritos, prepararMaterial, SIN_IA, turno, type Escrito } from './indice.js';
-import { materiales } from './material.js';
+import { propias } from './material.js';
 
 const TONOS: Record<Tono, string> = {
   cercano: 'Cercano: trata de tú, con calma y calidez, como quien se lo explica a un amigo. Frases cortas y ejemplos del día a día.',
@@ -71,7 +71,7 @@ function empezar(id: string, cuales: string[], ia: string | null, pide: string, 
   const t: Escrito = { id, estado: 'en_curso', paso: 'Preparando tu material', avance: 0.02, avisos: [], creado: ahora(), capitulo: cuales[0], gasto: escritos.leer(id)?.gasto ?? { respuestas: 0, segundos: 0, usd: 0, ias: [] } };
   escritos.guardar(t);
   turno.empezarTarea(id, (tarea) => conCarpeta(id, async (dir) => {
-    const partes = prepararMaterial(id, dir, t.avisos), fotos = materiales(id).filter((m) => m.tipo === 'imagen').map((m) => m.id);
+    const partes = prepararMaterial(id, dir, t.avisos), suyas = propias(id).map((m) => m.id);
     for (const [n, cual] of cuales.entries()) {
       tarea.seguir();
       const l = libro(id), c = l.capitulos.find((x) => x.id === cual);
@@ -79,8 +79,10 @@ function empezar(id: string, cuales: string[], ia: string | null, pide: string, 
       if (!c || (!pide && cuales.length > 1 && conAlgo(c))) continue;
       Object.assign(t, { capitulo: cual, avance: Math.max(0.05, n / cuales.length), paso: `${pide ? 'Cambiando' : 'Escribiendo'} «${c.titulo}»${cuales.length > 1 ? ` (${n + 1} de ${cuales.length})` : ''}` });
       escritos.guardar(t);
+      // Al cambiar un capítulo, sus dibujos y fotos también se le nombran: así los deja en su sitio.
+      const fotos = [...suyas, ...(pide ? c.bloques.flatMap((b) => (b.tipo === 'imagen' && b.material && !suyas.includes(b.material) ? [b.material] : [])) : [])];
       const p = producto(id), usadas = new Set<string>(), desde = Date.now();
-      const r = await preguntar(pregunta(l, p.web, PALABRAS[p.extension], p.indice?.resultado ?? '', c, pide, partes), {
+      const r = await preguntar(pregunta(l, p.web, PALABRAS[p.extension], p.indice?.resultado ?? '', c, pide, partes, fotos), {
         cwd: dir, alLanzar: tarea.alLanzar, elegida: ia, usadas, herramientas: p.web ? ['Read', 'WebSearch'] : ['Read'], leer: (x) => { const b = deMarkdown(x, fotos); return cuenta(todo(b)) >= 80 ? b : null; },
         alResponder: (x) => { t.gasto.respuestas++; t.gasto.usd += x.costeUsd ?? 0; },
       }, true) as Bloque[] | null;
@@ -96,17 +98,17 @@ function empezar(id: string, cuales: string[], ia: string | null, pide: string, 
 const enlaces = (bs: Bloque[]) => [...todo(bs).matchAll(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g)].map((m) => ({ titulo: m[1], url: m[2] }));
 
 // ---- La pregunta
-function plano(b: Bloque): string {
+function plano(b: Bloque, fotos: string[] = []): string {
   switch (b.tipo) {
     case 'apartado': return `## ${b.texto}`;
     case 'lista': return b.items.map((x, n) => `${b.numerada ? `${n + 1}.` : '-'} ${x}`).join('\n');
     case 'aviso': return `> ${b.titulo ? `**${b.titulo}** ` : ''}${b.texto}`;
     case 'tabla': return [...b.filas.slice(0, 1), b.filas[0].map(() => '---'), ...b.filas.slice(1)].map((f) => `| ${f.join(' | ')} |`).join('\n') + (b.pie ? `\nPie: ${b.pie}` : '');
-    case 'imagen': return b.pie && `(Imagen: ${b.pie})`;
+    case 'imagen': { const n = fotos.indexOf(b.material); return n >= 0 ? `![${b.pie.replace(/[[\]\n]/g, ' ')}](imagen-${n + 1}.jpg)` : b.pie && `(Imagen: ${b.pie})`; }
     default: return b.texto;
   }
 }
-const seguido = (bs: Bloque[]) => bs.map(plano).filter(Boolean).join('\n\n');
+export const seguido = (bs: Bloque[], fotos: string[] = []) => bs.map((b) => plano(b, fotos)).filter(Boolean).join('\n\n');
 /** Los capítulos ya escritos: enteros la muestra y el anterior, y los demás mientras quepan; si no, sus apartados. */
 function escritoAntes(l: Libro, c: Libro['capitulos'][number]): string[] {
   const n = l.capitulos.indexOf(c), otros = l.capitulos.filter((x) => x !== c && conAlgo(x)), primero = (x: typeof c) => (x.id === l.escritura.muestra ? 0 : l.capitulos.indexOf(x) === n - 1 ? 1 : 2);
@@ -114,7 +116,7 @@ function escritoAntes(l: Libro, c: Libro['capitulos'][number]): string[] {
   for (const x of [...otros].sort((a, b) => primero(a) - primero(b))) { const t = seguido(x.bloques); if (t.length <= queda) { entero.set(x.id, t); queda -= t.length; } }
   return otros.map((x) => `<capitulo titulo=${JSON.stringify(x.titulo)}${x.id === l.escritura.muestra && l.escritura.aprobada ? ' nota="Es la muestra que aprobó el autor: sigue su tono, su ritmo y su forma de explicar."' : ''}>\n${entero.get(x.id) ?? `(Resumido) Apartados: ${x.bloques.filter((b) => b.tipo === 'apartado').map(letras).join('; ')}`}\n</capitulo>`);
 }
-function pregunta(l: Libro, web: boolean, total: number, resultado: string, c: Libro['capitulos'][number], pide: string, partes: string[]): string {
+function pregunta(l: Libro, web: boolean, total: number, resultado: string, c: Libro['capitulos'][number], pide: string, partes: string[], fotos: string[]): string {
   const objetivo = Math.min(2600, Math.max(450, Math.round(total / l.capitulos.length / 50) * 50)), antes = escritoAntes(l, c), n = l.capitulos.indexOf(c);
   return [
     pide ? 'Vuelve a escribir un capítulo de un libro digital según lo que pide su autor.' : 'Escribe un capítulo de un libro digital. Lo leerá gente que ha pagado por él: tiene que servirle de verdad.',
@@ -125,7 +127,7 @@ function pregunta(l: Libro, web: boolean, total: number, resultado: string, c: L
     ...partes, ...(antes.length ? ['Capítulos ya escritos:', ...antes] : []),
     '', `Tono. ${TONOS[l.escritura.tono]}`, ...(l.escritura.nota ? [`El autor pide además, para todo el libro: ${JSON.stringify(l.escritura.nota)}.`] : []),
     '', `Capítulo que hay que ${pide ? 'cambiar' : 'escribir'}: el ${n + 1}, ${JSON.stringify(c.titulo)}.${c.resumen ? ` De qué va: ${JSON.stringify(c.resumen)}.` : ''}`,
-    ...(pide ? [`Cómo está ahora:\n<actual>\n${seguido(c.bloques)}\n</actual>`, `Lo que pide el autor: ${JSON.stringify(pide)}. Cambia lo que pide y deja lo demás como está. Devuelve el capítulo entero.`] : [`Extensión: alrededor de ${objetivo} palabras. Menos si no hay más que contar; nunca relleno.`]),
+    ...(pide ? [`Cómo está ahora:\n<actual>\n${seguido(c.bloques, fotos)}\n</actual>`, `Lo que pide el autor: ${JSON.stringify(pide)}. Cambia lo que pide y deja lo demás como está. Devuelve el capítulo entero, con sus imágenes en su sitio salvo que pida quitarlas.`] : [`Extensión: alrededor de ${objetivo} palabras. Menos si no hay más que contar; nunca relleno.`]),
     '', 'Cómo escribirlo:',
     '- En el idioma del índice. Empieza por lo que le importa al lector, sin «en este capítulo veremos», y termina cuando esté explicado, sin resumen ni frase de cierre.',
     '- No repitas lo que ya cuentan otros capítulos ni adelantes lo que toca en los siguientes: remite a ellos por su título.',
@@ -135,7 +137,7 @@ function pregunta(l: Libro, web: boolean, total: number, resultado: string, c: L
     '', 'Formato, y ninguno más:',
     '- Primera línea: «# » y el título del capítulo. Después, párrafos normales, de dos a cinco frases.', '- «## » para los apartados, sin numerarlos: de dos a cinco por capítulo.', '- «1. » para pasos en orden y «- » para listas, sin listas dentro de otras.',
     '- «> **Título corto.** Texto» para un aviso o un consejo importante: dos como mucho.', '- Una tabla de Markdown solo si compara cosas; justo debajo, si ayuda, una línea «Pie: …».',
-    ...(partes.some((x) => x.includes('- imagen-1.jpg')) ? ['- «![pie que explica qué se ve](imagen-1.jpg)» para poner una imagen de la persona donde ayude. Solo si encaja con este capítulo y no está ya en otro; no menciones imágenes que no existan.'] : ['- No hay imágenes: no las menciones.']),
+    ...(fotos.length ? ['- «![pie que explica qué se ve](imagen-1.jpg)» para poner una imagen de la persona donde ayude. Solo si encaja con este capítulo y no está ya en otro capítulo; no menciones imágenes que no existan.'] : ['- No hay imágenes: no las menciones.']),
     '- Dentro del texto, solo **negrita**, *cursiva* y [enlaces](https://…).',
     'No crees archivos. Responde solo con el capítulo, sin nada antes ni después.',
   ].join('\n');

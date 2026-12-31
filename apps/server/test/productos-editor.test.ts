@@ -48,7 +48,7 @@ const capitulo = (c: string) => `/${id}/libro/capitulos/${c}`;
 let r = (await pedir('PUT', capitulo('c_uno'), { titulo: 'La primera masa', bloques, revision: p.revision })).x;
 assert.equal(r.revision, p.revision + 1);
 let l = (await pedir('GET', `/${id}/libro`)).x;
-assert.equal(l.capitulos[0].titulo, 'La primera masa'); assert.equal(l.capitulos[0].bloques.length, 7); assert.deepEqual(l.capitulos[0].bloques[4].filas[1], ['500 g', '', '']); assert.deepEqual(l.imagenes, [{ id: foto, nombre: 'foto.png' }]);
+assert.equal(l.capitulos[0].titulo, 'La primera masa'); assert.equal(l.capitulos[0].bloques.length, 7); assert.deepEqual(l.capitulos[0].bloques[4].filas[1], ['500 g', '', '']); assert.deepEqual(l.imagenes, [{ id: foto, nombre: 'foto.png', dibujo: false }]);
 assert.match((await pedir('PUT', capitulo('c_uno'), { titulo: 'x', bloques, revision: p.revision })).x.error, /otra ventana/);
 assert.match((await pedir('PUT', capitulo('c_uno'), { titulo: '', bloques, revision: r.revision })).x.error, /no tiene título/);
 assert.match((await pedir('PUT', capitulo('c_no'), { titulo: 'x', bloques, revision: r.revision })).x.error, /ya no está/);

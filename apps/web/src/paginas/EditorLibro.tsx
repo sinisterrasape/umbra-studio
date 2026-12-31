@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { api } from '../api';
 import { useSeguir } from '../componentes/ComunTendencias';
+import { ConseguirImagen } from '../componentes/ConseguirImagen';
 import { Dialogo } from '../componentes/Dialogo';
 import { Versiones } from '../componentes/Versiones';
 import { conTexto, Editable, nombreDe, nuevoBloque, NUEVOS, type TipoBloque } from '../libro/Bloques';
@@ -30,7 +31,7 @@ function marcar(c: Campo, m: string) {
 export function EditorLibro({ id, capitulo = '' }: { id: string; capitulo?: string }) {
   const u = useLibro(id), { l, caps } = u, volver = `#/productos/p/${encodeURIComponent(id)}`;
   const [cual, setCual] = useState(capitulo), [activo, setActivo] = useState<string | null>(null), [ver, setVer] = useState<'texto' | 'pagina'>('texto');
-  const [versiones, setVersiones] = useState(false), [enlace, setEnlace] = useState<{ c: Campo; a: number; b: number } | null>(null), [quitado, setQuitado] = useState(false);
+  const [versiones, setVersiones] = useState(false), [enlace, setEnlace] = useState<{ c: Campo; a: number; b: number } | null>(null), [quitado, setQuitado] = useState(false), [pedida, setPedida] = useState<Bloque | null>(null);
   const zona = useRef<HTMLElement>(null), ultimo = useRef<Campo | null>(null);
   useEffect(() => { document.documentElement.classList.add('con-editor'); return () => document.documentElement.classList.remove('con-editor'); }, []);
   const cap = caps.find((c) => c.id === cual) ?? caps[0], p = l?.propuesta ?? null, pensando = p?.estado === 'en_curso';
@@ -123,7 +124,7 @@ export function EditorLibro({ id, capitulo = '' }: { id: string; capitulo?: stri
                   <button type="button" className="secundario" disabled={n === cap.bloques.length - 1} aria-label={`Bajar ${nombreDe(b)}`} onClick={() => mover(n, n + 1)}>↓</button>
                   <button type="button" className="borrar" aria-label={`Quitar ${nombreDe(b)}`} onClick={() => quitar(b)}>Quitar</button>
                 </div>
-                <Editable b={b} libro={l} ruta={u.ruta} ocupado={u.ocupado} onCambio={cambiarBloque} onSubir={subir} />
+                <Editable b={b} libro={l} ruta={u.ruta} ocupado={u.ocupado} onCambio={cambiarBloque} onSubir={subir} onConseguir={() => setPedida(b)} />
                 {suya ? <Propuesta p={suya} ahora={b} onAceptar={aceptar} onDescartar={() => void descartar()} />
                   : activo === b.id && ['texto', 'lista', 'aviso'].includes(b.tipo) && <PedirCambio ocupado={u.ocupado || pensando} onPedir={(pide, ia) => void u.pedir('propuesta', { capitulo: cap.id, bloque: b.id, pide, ia })} />}
               </div>
@@ -142,6 +143,8 @@ export function EditorLibro({ id, capitulo = '' }: { id: string; capitulo?: stri
         {u.error && <p className="error" role="alert">{u.error}</p>}
         <div className="acciones"><button type="button" className="secundario" onClick={() => setVersiones(false)}>Cerrar</button></div>
       </Dialogo>}
+      {pedida?.tipo === 'imagen' && <ConseguirImagen ruta={u.ruta} inicial={{ tipo: 'dibujo', que: pedida.pie, capitulo: cap.id, material: l.imagenes.find((i) => i.id === pedida.material)?.dibujo ? pedida.material : '' }} onCerrar={() => setPedida(null)}
+        onElegida={async (material) => { await u.refrescar(); cambiarBloque({ ...pedida, material }); setPedida(null); }} />}
       {enlace && <PonerEnlace texto={enlace.c.value.slice(enlace.a, enlace.b)} onCerrar={() => setEnlace(null)} onPoner={(t, url) => { const x = `[${t}](${url})`; setEnlace(null); escribirEn(enlace.c, enlace.a, enlace.b, x, [enlace.a + x.length, enlace.a + x.length]); }} />}
     </div>
   );

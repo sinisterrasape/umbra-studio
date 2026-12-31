@@ -688,5 +688,11 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - La IA contesta en Markdown sencillo y Umbra lo pasa a bloques: falla menos que un JSON largo. Si no se entiende o es muy corto, prueba la siguiente IA.
    - Lo que solo sabe la persona queda como [FALTA: …] y se cuenta en la lista. Con la web permitida, cada dato lleva su enlace y pasa a las fuentes del índice.
    - Lo gastado: respuestas, tiempo y, si la IA lo dice, lo que costaría por la API.
-7. Imágenes: código, Flow, Openverse, Pexels y propias.
+7. Imágenes: código, Flow, Openverse, Pexels y propias. **Hecho** (`productos/imagenes.ts`, `svg.ts`, `fotos.ts`, `componentes/Imagenes.tsx`, `ConseguirImagen.tsx`, `test/productos-imagenes.test.ts`). Decidido el 2026-12-31:
+   - La IA lee lo escrito y propone una lista (dónde, qué enseña, dibujo, foto, Flow o propia). La persona decide cada una. Desde el editor se consigue también una suelta, con la misma ventana. Nada entra en el libro sin elegirlo.
+   - Dibujos: la IA los hace con piezas sencillas y nombres de color. Umbra quita todo lo demás, comprueba que el texto cabe, no se pisa y se lee, y la IA mira cómo queda una vez. Se guardan sin colores: el color del libro y el paso entre «Esquema limpio» y «Trazo a mano» no gastan IA. «Ilustración plana» vale para los dibujos nuevos.
+   - Fotos: Openverse sin cuenta (10 búsquedas al día; se guardan una semana) con dominio público, CC0 y CC BY, y un filtro «solo sin condiciones». Sin CC BY-SA: obliga a compartir igual. Pexels, con la clave gratis de cada persona.
+   - Los créditos de las fotos que salen van al final del libro, en PDF y EPUB, en todas las plantillas.
+   - Google Flow, a mano: Umbra da la petición para copiar y la persona sube el resultado.
+   - Los dibujos y las fotos de banco no se le dan a la IA como material de la persona. Al reescribir un capítulo sí se le nombran los suyos, para que los deje en su sitio.
 8. Revisión automática del archivo y prueba real con la guía de Umbra.

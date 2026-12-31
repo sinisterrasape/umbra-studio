@@ -2,9 +2,9 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { libro, type Bloque, type Diseno } from './almacen.js';
+import { libro, type Bloque, type Diseno, type Libro } from './almacen.js';
 import { catalogo, PLANTILLAS_DIR, rutaPropia, type Plantilla } from './catalogo.js';
-import { carpetaDe, materiales, rutaOriginal } from './material.js';
+import { archivoDe, carpetaDe, materiales, type Credito } from './material.js';
 import { ponerPlantillas, typst } from './typst.js';
 
 /** Un trozo de texto: n, negrita; c, cursiva; e, enlace. */
@@ -36,6 +36,18 @@ function paraPlantilla(b: Bloque, imagenes: Map<string, string>): object | null 
   }
 }
 
+/** De quién son las fotos que salen en el libro, en su orden y una vez cada una. */
+export function creditosDe(id: string, l: Libro): Trozo[][] {
+  const enPortada = catalogo().portadas.find((p) => p.id === l.diseno.portada)?.foto ? l.diseno.imagen : null, ms = new Map(materiales(id).map((m) => [m.id, m.credito]));
+  const xs = [enPortada, ...l.capitulos.flatMap((c) => c.bloques.flatMap((b) => (b.tipo === 'imagen' ? [b.material] : [])))].filter((x, n, ys) => x && ys.indexOf(x) === n);
+  return xs.flatMap((x) => { const c = ms.get(x!); return c ? [credito(c)] : []; });
+}
+function credito(c: Credito): Trozo[] {
+  const con = (t: string, e: string): Trozo => (e ? { t, e } : { t }), autor = con(c.autor || 'autor sin nombre', c.autorUrl);
+  if (c.servicio === 'Pexels') return [{ t: 'Foto de ' }, autor, { t: ' en ' }, con('Pexels', c.pagina)];
+  return [con(`«${c.titulo || 'Sin título'}»`, c.pagina), { t: ', de ' }, autor, { t: '. ' }, con(c.licencia, c.licenciaUrl), { t: ', a través de Openverse' }];
+}
+
 export interface Vista { huella: string; paginas: number; /** En qué página empieza cada capítulo y cada bloque. */ marcas: Record<string, number> }
 const hechas = new Map<string, Promise<unknown>>();
 /** Todo lo que puede cambiar la página: las plantillas de Umbra y, si es una añadida, esa. */
@@ -59,11 +71,11 @@ const entradas = (id: string, huella: string) => {
 /** Maqueta el libro como está guardado y dice en qué página cae cada cosa. */
 export async function vista(id: string): Promise<Vista> {
   const l = libro(id), dir = dirDe(id), d = l.diseno;
-  const imagenes = new Map(materiales(id).filter((m) => m.tipo === 'imagen').map((m) => [m.id, `/${path.basename(rutaOriginal(id, m))}`]));
+  const imagenes = new Map(materiales(id).filter((m) => m.tipo === 'imagen').map((m) => [m.id, `/${path.basename(archivoDe(id, m))}`]));
   // Si la plantilla ya no existe, sale con la primera.
   const { plantillas, portadas } = catalogo(), plantilla = plantillas.find((p) => p.id === d.plantilla) ?? plantillas[0], portada = portadas.find((p) => p.id === d.portada) ?? portadas[0];
   const diseno = { ...d, plantilla: plantilla.id, portada: portada.id, color: d.color || plantilla.color, imagen: (portada.foto && d.imagen && imagenes.get(d.imagen)) || null };
-  const datos = JSON.stringify({ titulo: l.titulo || l.nombre, subtitulo: l.subtitulo, diseno, capitulos: l.capitulos.map((c) => ({ id: c.id, titulo: c.titulo, bloques: c.bloques.map((b) => paraPlantilla(b, imagenes)).filter((b) => b !== null).flat() })) });
+  const datos = JSON.stringify({ titulo: l.titulo || l.nombre, subtitulo: l.subtitulo, diseno, capitulos: l.capitulos.map((c) => ({ id: c.id, titulo: c.titulo, bloques: c.bloques.map((b) => paraPlantilla(b, imagenes)).filter((b) => b !== null).flat() })), creditos: creditosDe(id, l) });
   const huella = crypto.createHash('sha1').update(datos).update(VERSION_PLANTILLA(plantilla)).digest('hex').slice(0, 16), marcas = rutaDe(id, huella, '-marcas.json');
   return unaVez(`${id}/${huella}`, async () => {
     if (!fs.existsSync(marcas)) {

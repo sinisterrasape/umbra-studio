@@ -63,6 +63,15 @@
     [#heading(level: 1, c.titulo)#label(c.id)]
     for b in c.bloques { bloque(b, aviso) }
   }
+  // Las fotos con licencia llevan su crédito al final, sin contar como capítulo.
+  let creditos = libro.at("creditos", default: ())
+  if creditos.len() > 0 {
+    pagebreak(weak: true)
+    block(below: 1.2em, text(size: 1.3em, weight: "bold")[Créditos de las imágenes])
+    set par(justify: false)
+    set text(size: .88em)
+    for c in creditos { block(below: .8em, linea(c)) }
+  }
   marca("fin")
 }
 

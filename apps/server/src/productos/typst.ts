@@ -66,6 +66,13 @@ export function ponerPlantillas(dir: string, suya: string | null = null) {
 /** Typst tal cual, con su código de salida y lo que dice. */
 export const lanzarTypst = (args: string[], timeoutMs: number) => ejecutar(programa, args, { timeoutMs });
 
+/** Convierte un SVG de «raiz» en PNG, con las letras de Umbra. */
+export async function svgAPng(raiz: string, svg: string, png: string, ancho: number) {
+  const suyo = crypto.randomUUID().slice(0, 8), donde = path.join(raiz, `${suyo}.typ`), haciendo = path.join(raiz, `${suyo}.png`);
+  fs.writeFileSync(donde, `#set page(width: 400pt, height: auto, margin: 0pt, fill: none)\n#image(${JSON.stringify(`/${svg}`)}, width: 100%)`, 'utf8');
+  try { await typst(['compile', '--ppi', String(Math.round(ancho / 400 * 72)), donde, haciendo], raiz); fs.renameSync(haciendo, path.join(raiz, png)); } finally { fs.rmSync(donde, { force: true }); fs.rmSync(haciendo, { force: true }); }
+}
+
 /** Lanza Typst sin dejarle leer nada fuera de «raiz». Solo usa las letras de Umbra: el libro sale igual en todos los ordenadores. */
 export async function typst([orden, ...args]: string[], raiz: string): Promise<string> {
   const r = await ejecutar(programa, [orden, '--root', raiz, '--font-path', path.join(PLANTILLAS_DIR, 'letras'), '--ignore-system-fonts', '--package-cache-path', PAQUETES_DIR, ...args], { timeoutMs: 120_000 });

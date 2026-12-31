@@ -46,7 +46,7 @@ export function CapitulosEscritos({ ruta, editor, indice, e }: { ruta: string; e
     </div>
   </>;
 }
-function Gasto({ g }: { g: EscrituraLibro['gasto'] }) {
+export function Gasto({ g }: { g: EscrituraLibro['gasto'] }) {
   if (!g?.respuestas) return null;
   const m = Math.round(g.segundos / 60);
   return <p className="suave gasto">Gastado: {plural(g.respuestas, 'respuesta', 'respuestas')}{g.ias.length > 0 && ` de ${g.ias.join(' y ')}`}, {m < 1 ? `${g.segundos} segundos` : plural(m, 'minuto', 'minutos')}.{g.usd > 0 && ` Por la API costaría unos ${g.usd.toLocaleString('es', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} $; con tu suscripción no se cobra aparte, pero cuenta para su límite.`}</p>;
