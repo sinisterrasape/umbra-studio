@@ -4,6 +4,7 @@ import path from 'node:path';
 import { db } from '../db.js';
 import { DATOS_DIR, LIMITES } from '../config.js';
 import { ahora } from '../util.js';
+import { medir } from '../medidas/medidor.js';
 import { soltar } from '../voces/motor.js';
 
 export type Recurso = 'gpu' | 'cpu';
@@ -75,6 +76,8 @@ async function correr({ id, p, resolve }: Pendiente) {
   db.prepare("UPDATE trabajos SET estado = 'corriendo', inicio = ?, log = ? WHERE id = ?").run(ahora(), log, id);
 
   if (p.recurso === 'gpu') soltar();
+  const creado = (db.prepare('SELECT creado FROM trabajos WHERE id = ?').get(id) as { creado: string } | undefined)?.creado;
+  const medido = medir({ proyectoId: p.proyectoId, fase: p.fase, tipo: 'programa', nombre: Array.isArray(p.comando) ? p.comando.map((x) => (path.isAbsolute(x) ? path.basename(x) : x)).join(' ') : texto, espera: creado ? (Date.now() - Date.parse(creado)) / 1000 : undefined });
   let cola = '';
   const codigo = await new Promise<number>((fin) => {
     let hijo: ChildProcess;
@@ -109,6 +112,7 @@ async function correr({ id, p, resolve }: Pendiente) {
   const cancelado = cancelados.delete(id);
   const resumen = resumirLog(cola);
   const ok = codigo === 0 && !cancelado;
+  medido(ok);
   db.prepare('UPDATE trabajos SET estado = ?, codigo = ?, resumen = ?, fin = ? WHERE id = ?')
     .run(cancelado ? 'cancelado' : ok ? 'ok' : 'error', codigo, resumen, ahora(), id);
   resolve({ id, ok, codigo, resumen, log, cancelado });

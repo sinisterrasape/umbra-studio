@@ -49,7 +49,10 @@ export const chatgpt: Motor = {
         else if (x.type === 'file_change') for (const c of x.changes ?? []) l.evento({ tipo: 'herramienta', nombre: 'Escribir', detalle: String(c.path ?? '') });
         else if (x.type === 'mcp_tool_call' && x.server === 'umbra') l.evento({ tipo: 'herramienta', nombre: 'Consola', detalle: String(x.arguments?.orden ?? '') });
         else if (x.type === 'web_search') l.evento({ tipo: 'herramienta', nombre: 'Buscar', detalle: detalleDe(x) });
-      } else if (m.type === 'turn.completed') { l.terminado = true; l.res.ok = true; l.res.duracionMs = Date.now() - t0; }
+      } else if (m.type === 'turn.completed') { l.terminado = true; l.res.ok = true; l.res.duracionMs = Date.now() - t0;
+        const u = m.usage; // «input_tokens» ya incluye lo que vuelve a leer
+        if (u) l.res.uso = { nuevos: Math.max(0, (u.input_tokens ?? 0) - (u.cached_input_tokens ?? 0)), releidos: u.cached_input_tokens ?? 0, salida: u.output_tokens ?? 0, pensado: u.reasoning_output_tokens };
+      }
       else if (m.type === 'error') error = String(m.message ?? '');
       else if (m.type === 'turn.failed') l.fallo(String(m.error?.message ?? error) || 'Codex no pudo terminar');
     };

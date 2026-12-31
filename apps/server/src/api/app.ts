@@ -3,6 +3,7 @@ import path from 'node:path';
 import { Hono, type Context, type Handler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { puerta, SIN_CODIGO } from './puerta.js';
+import * as medidas from '../medidas/informe.js';
 import { actualizar, desarrollo, estadoVersion } from '../actualizar.js';
 import { comprobarHerramientas } from '../herramientas.js';
 import { ESTILOS_DIR, PROYECTOS_DIR, WEB_DIST } from '../config.js';
@@ -518,6 +519,14 @@ export function crearApp() {
       }
     });
   });
+
+  // Medidas: cuánto tarda y qué gasta cada paso, y una estimación para el siguiente vídeo.
+  app.get('/api/medidas', (c) => c.json({ videos: medidas.videos() }));
+  app.get('/api/medidas/estimar', (c) => {
+    const d = Number(c.req.query('duracion')), e = c.req.query('estilo') ?? '';
+    return d > 0 && d <= 36000 && e ? c.json(medidas.estimar(e, d)) : c.json({ error: 'Faltan el estilo o la duración en segundos' }, 400);
+  });
+  app.get('/api/medidas/:id', (c) => c.json({ pasos: medidas.deVideo(c.req.param('id')) }));
 
   // Oficina: quién hace qué. Solo se mira; aprobar sigue estando en la página de cada proyecto.
   // De momento, solo en el PC del dueño.

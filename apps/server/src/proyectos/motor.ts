@@ -8,6 +8,7 @@ import { ahora, rutaDeRed } from '../util.js';
 import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaIA, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
 import { sinEscribir } from './escritos.js';
+import { medir } from '../medidas/medidor.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { porTraducir, sellarTraducciones, sinTraducir } from './traducciones.js';
 import { esClon } from '../voces/clones.js';
@@ -510,6 +511,7 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
   if (o.nota) { prompt += `\n\n--- Textos cambiados en el editor ---\n\n${o.nota}`; if (!o.relevo) emitir(p.id, nombre, 'aviso', { texto: 'Se traducen los textos que cambiaste en el editor.' }); }
   if (o.comentario && !o.relevo) emitir(p.id, nombre, 'usuario', { texto: o.comentario });
   const turno = (prompt: string, resume?: string, reserva?: number) => {
+    const medido = medir({ proyectoId: p.id, fase: nombre, tipo: 'ia', nombre: ia.nombre, modelo: cfg.modelo, esfuerzo: cfg.esfuerzo });
     const { proceso, resultado } = lanzarTurno(ia, {
       cwd: r.trabajo, prompt, resume, reserva, modelo: cfg.modelo!, esfuerzo: cfg.esfuerzo!,
       herramientas: e.herramientas_permitidas, carpetasExtra: [r.entrada, rutaSkill(e)],
@@ -520,7 +522,7 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
       },
     });
     if (proceso) enMarcha.set(p.id, proceso);
-    return resultado.finally(() => enMarcha.delete(p.id));
+    return resultado.then((res) => { medido(res.ok, res); return res; }).finally(() => enMarcha.delete(p.id));
   };
   // Con los planes gratis: espera si es un límite por minuto y, si el modelo está saturado o sin cuota, sigue la misma
   // conversación con los de reserva del motor.

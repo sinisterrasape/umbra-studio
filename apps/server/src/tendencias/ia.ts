@@ -6,6 +6,7 @@ import { lanzarTurno } from '../motores/comun.js';
 import { MOTORES, siguienteMotor } from '../motores/index.js';
 import type { ResultadoIA } from '../motores/tipos.js';
 import { ejecutar } from '../util.js';
+import { medir } from '../medidas/medidor.js';
 import { IDIOMAS_YT } from './idiomas.js';
 
 export type Faceless = 'probable' | 'dudoso' | 'no';
@@ -26,10 +27,12 @@ export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas
   const usados = new Set<string>(), primera = MOTORES.find((m) => m.id === elegida);
   for (let m = primera && (await primera.estado()).sesion ? primera : await siguienteMotor(usados); m; m = await siguienteMotor(usados)) {
     usados.add(m.id);
+    const medido = medir({ fase: cwd.includes('productos') ? 'productos' : 'tendencias', tipo: 'ia', nombre: m.nombre, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: fondo ? 'medium' : 'low' });
     const t = lanzarTurno(m, { cwd, prompt, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: fondo ? 'medium' : 'low', herramientas, logFile: path.join(cwd, 'ia.log') });
     alLanzar(t.proceso);
     const reloj = setTimeout(() => t.proceso?.kill(), fondo ? 600000 : 240000);
     const r = await t.resultado;
+    medido(r.ok, r);
     clearTimeout(reloj); alLanzar(null); alResponder?.(r);
     const j = r.ok ? leer(r.texto) : null;
     if (j) { usadas.add(m.nombre); return j; }

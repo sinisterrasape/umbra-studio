@@ -51,7 +51,9 @@ export const antigravity: Motor = {
         if (s.step_type === 'tool' && s.state === 'ERROR' && /denied permission|permission check failed/i.test(s.tool_info?.error?.message ?? '')) (l.res.negado ??= []).push(detalleDe(s.tool_info.parameters ?? {}));
       } else if (m.event === 'result') {
         const r = m.result ?? {};
-        Object.assign(l.res, { sesionId: r.conversation_id || l.res.sesionId, duracionMs: Math.round((r.duration_seconds ?? 0) * 1000), turnos: r.num_turns });
+        Object.assign(l.res, { sesionId: r.conversation_id || l.res.sesionId, duracionMs: Math.round((r.duration_seconds ?? 0) * 1000), turnos: r.num_turns, negadas: r.denied_actions?.length });
+        const u = r.usage;
+        if (u) l.res.uso = { nuevos: u.input_tokens ?? 0, releidos: u.cache_read_tokens ?? 0, salida: u.output_tokens ?? 0, pensado: u.thinking_tokens, acumulado: true };
         if (r.status === 'SUCCESS') { l.terminado = true; l.res.ok = true; l.res.texto = String(r.response ?? '').trim(); }
         else l.fallo(String(r.error || r.response || `Antigravity terminó con estado ${r.status}`));
       }

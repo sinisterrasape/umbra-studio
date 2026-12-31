@@ -13,29 +13,39 @@ export function argumentosClaude(o: Omit<OpcionesTurno, 'prompt' | 'cwd'>): stri
   return a;
 }
 
+const leido = (u: any) => (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
+const sumar = (us: any[]) => us.reduce((s, u) => ({
+  nuevos: s.nuevos + (u.input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0), releidos: s.releidos + (u.cache_read_input_tokens ?? 0),
+  salida: s.salida + (u.output_tokens ?? 0), pensado: s.pensado + (u.output_tokens_details?.thinking_tokens ?? 0),
+}), { nuevos: 0, releidos: 0, salida: 0, pensado: 0 });
+
 /** Claude Code (`claude -p`) con la suscripción del usuario. La sesión solo se consulta con `claude auth status`. */
 export const claude: Motor = {
   id: 'claude', nombre: 'Claude', cuenta: 'Cuenta de Claude', coste: 'Suscripción de pago (Pro o superior)', mcp: true,
   programa: () => buscarPrograma('claude', 'claude', [path.join(CASA, '.local', 'bin')]),
   argumentos: argumentosClaude,
-  lector: (l) => (m) => {
+  lector: (l) => { const cuenta = new Map<string, any>(); return (m) => {
     if (m.type === 'system' && m.subtype === 'init') {
       l.res.sesionId = m.session_id;
       l.evento({ tipo: 'inicio', sesionId: m.session_id, modelo: m.model });
     } else if (m.type === 'assistant' && Array.isArray(m.message?.content)) {
+      // Suma por llamada, por si el turno se corta antes del resultado. La primera dice cuánto trae ya cargado.
+      if (m.message.usage && leido(m.message.usage) && m.message.id && !m.parent_tool_use_id) { cuenta.set(m.message.id, m.message.usage); l.res.uso = { ...sumar([...cuenta.values()]), arranque: leido([...cuenta.values()][0]), llamadas: cuenta.size, parcial: true }; }
       for (const b of m.message.content) {
         if (b.type === 'text' && b.text?.trim()) l.evento({ tipo: 'texto', texto: b.text });
         else if (b.type === 'tool_use') l.evento({ tipo: 'herramienta', nombre: b.name, detalle: detalleDe(b.input) });
       }
     } else if (m.type === 'result') {
       const texto = typeof m.result === 'string' ? m.result : '';
-      Object.assign(l.res, { sesionId: m.session_id ?? l.res.sesionId, costeUsd: m.total_cost_usd, duracionMs: m.duration_ms, turnos: m.num_turns });
+      Object.assign(l.res, { sesionId: m.session_id ?? l.res.sesionId, costeUsd: m.total_cost_usd, duracionMs: m.duration_ms, turnos: m.num_turns, negadas: m.permission_denials?.length });
+      const u = m.usage && sumar([m.usage]);
+      if (u && (u.nuevos || u.releidos || u.salida)) l.res.uso = { ...l.res.uso, ...u, parcial: undefined };
       if (m.is_error) l.fallo(`${texto} ${m.subtype ?? ''} ${m.terminal_reason ?? ''}`.trim(), m.api_error_status);
       else l.res.ok = true;
       l.res.texto = texto;
       l.terminado = true;
     }
-  },
+  }; },
   limite: /usage limit|limit reached|hit your limit|rate.?limit|out of (extra )?usage|l[ií]mite de uso/i,
   sinSesion: /failed to authenticate|oauth|not logged in|please run \/login|invalid api key|authentication/i,
   sesionPerdida: /no conversation found|session.*not found/i,

@@ -27,6 +27,24 @@ export type EventoIA =
   | { tipo: 'herramienta'; nombre: string; detalle: string }
   | { tipo: 'aviso'; texto: string };
 
+/** Tokens de un turno, contados igual para todas las IA. */
+export interface UsoIA {
+  /** Lo que la IA lee por primera vez. */
+  nuevos: number;
+  /** Lo que vuelve a leer en cada llamada (sale mucho más barato). */
+  releidos: number;
+  /** Lo que escribe, con lo que piensa. */
+  salida: number;
+  pensado?: number;
+  /** Lo que ya llevaba cargado en su primera llamada: instrucciones, herramientas y complementos del programa. */
+  arranque?: number;
+  llamadas?: number;
+  /** El turno se cortó antes de dar la cuenta final: hay al menos esto. */
+  parcial?: boolean;
+  /** Cuenta desde el principio de la conversación, no solo este turno. */
+  acumulado?: boolean;
+}
+
 export interface ResultadoIA {
   ok: boolean;
   sesionId?: string;
@@ -38,6 +56,9 @@ export interface ResultadoIA {
   cancelado: boolean;
   /** Acciones que se le negaron por no estar permitidas en el estilo. */
   negado?: string[];
+  /** Cuántas fueron, si el programa lo dice. */
+  negadas?: number;
+  uso?: UsoIA;
   costeUsd?: number;
   duracionMs?: number;
   turnos?: number;

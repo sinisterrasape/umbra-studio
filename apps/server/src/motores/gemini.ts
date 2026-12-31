@@ -74,6 +74,8 @@ export const gemini: Motor = {
       else if (m.type === 'result') {
         soltar();
         l.res.duracionMs = m.stats?.duration_ms;
+        const u = m.stats; // «input_tokens» ya incluye lo que vuelve a leer; el total trae además lo que piensa
+        if (u?.input_tokens) l.res.uso = { nuevos: Math.max(0, u.input_tokens - (u.cached ?? 0)), releidos: u.cached ?? 0, salida: Math.max(u.output_tokens ?? 0, (u.total_tokens ?? 0) - u.input_tokens) };
         if (m.status === 'success') { l.terminado = true; l.res.ok = true; }
         else l.fallo(String(m.error?.message ?? '') || error || 'Gemini no pudo terminar');
       }
