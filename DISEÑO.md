@@ -347,6 +347,8 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 - Con `.git` (el PC del dueño) no se descarga nada: si hay commits nuevos, el botón solo vuelve a abrir Umbra.
 - Botón en Ajustes de Umbra y en la Cuenta de la web o el celular. El dueño ve la versión de cada uno, sin poder cambiarla.
 - Las Umbra anteriores a la 1.1 no tienen botón: la primera vez se actualizan a mano.
+- **Cierre inesperado** (2026-12-30; `scripts/cierre.mjs`): si Node se cierra por un fallo interno (p. ej. 3221226505), el lanzador lo anota en `datos/cierres.log` (hora, código,
+  memoria libre y fases y trabajos en marcha, sin textos de los vídeos) y reabre Umbra, tres veces como mucho en media hora. No retoma vídeos: esperan a «Reintentar».
 
 ## Publisher: publicar en YouTube (diseño aprobado 2026-12-26)
 

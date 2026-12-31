@@ -30,10 +30,13 @@ if not exist node_modules\playwright-core call npm install
 if not "%~1"=="auto" start "" /b node apps\server\scripts\abrir-navegador.mjs
 set "UMBRA_LANZADOR=1"
 call npm start
+set "CIERRE=%errorlevel%"
 rem Umbra se ha cerrado para actualizarse o volver a abrirse. Cada linea va entera: este archivo tambien puede cambiar.
 if exist "%ACT%\lista.json" (node "%ACT%\nueva\scripts\aplicar.mjs" aplicar & del /q "%ACT%\lista.json" 2>nul & "%~f0" auto & exit /b)
 if exist "%ACT%\probando.json" (node scripts\aplicar.mjs revertir & del /q "%ACT%\probando.json" 2>nul & "%~f0" auto & exit /b)
 if exist "%ACT%\reiniciar" (del /q "%ACT%\reiniciar" & node scripts\gemini_api.mjs & "%~f0" auto & exit /b)
+rem Si se cerro por un fallo interno, lo anota y la vuelve a abrir (pocas veces seguidas).
+node scripts\cierre.mjs %CIERRE% && ("%~f0" auto & exit /b)
 echo.
 echo La plataforma se ha detenido. Pulsa una tecla para cerrar esta ventana.
 pause >nul

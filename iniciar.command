@@ -16,9 +16,12 @@ principal() {
   [ "${1:-}" = auto ] || node apps/server/scripts/abrir-navegador.mjs &
   # caffeinate: el Mac no se duerme solo mientras Umbra está abierta.
   UMBRA_LANZADOR=1 caffeinate -i npm start
+  local cierre=$?
   # Umbra se ha cerrado para actualizarse o volver a abrirse.
   if [ -f "$act/lista.json" ]; then node "$act/nueva/scripts/aplicar.mjs" aplicar; rm -f "$act/lista.json"; exec bash "$yo" auto; fi
   if [ -f "$act/probando.json" ]; then node scripts/aplicar.mjs revertir; rm -f "$act/probando.json"; exec bash "$yo" auto; fi
   if [ -f "$act/reiniciar" ]; then rm -f "$act/reiniciar"; node scripts/gemini_api.mjs; exec bash "$yo" auto; fi
+  # Si se cerró por un fallo interno, lo anota y la vuelve a abrir (pocas veces seguidas).
+  if node scripts/cierre.mjs "$cierre"; then exec bash "$yo" auto; fi
 }
 principal "$@"; exit

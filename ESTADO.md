@@ -32,7 +32,7 @@
 ## Pruebas (`apps/server/test`, con `npx tsx`)
 - `motores.test.ts` (los cuatro motores simulados), `lanzador.test.ts` (Claude simulado; `--real` usa el CLI), `cola.test.ts` (ffmpeg real), `entrada.test.ts [link]`, `estilos.test.ts`, `motor.test.ts`, `borrado.test.ts`, `reintento.test.ts` (flujo completo por API), `opciones.test.ts`, `biblioteca.test.ts [estilo]` (vídeo real), `clones.test.ts`, `medio.test.ts`, `sonidos.test.ts` (Freesound falso; `--real`), `positive-music.test.ts` (scripts con ffmpeg), `stickman.test.ts basico|imagenes|3d` (vídeo real con Claude simulado; necesita la skill, internet y Blender). `servidor-demo.ts`: demo en :4318 (con «demo-bucle»). Verificado: YouTube, Instagram, Facebook y archivo local.
 ## Pendiente / avisos
-- Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta.
+- Arrancar SIEMPRE con iniciar.cmd (si es hijo de una sesión de Claude, muere al cerrarla). La web avisa y se reconecta. Cierre 3221226505 (2026-12-30): fallo interno de Node, causa sin confirmar; Node pasado a 26.15.1 y `scripts/cierre.mjs` reabre y anota en `datos/cierres.log`: si se repite, mirar ahí (en Mac, sin probar).
 - Inicio de sesión integrado (cada motor con su orden oficial en una ventana, sondeo cada 3 s; una fase parada «sin sesión» sigue sola al conectar).
 - TikTok: `curl_cffi` instalado; descarga OK (algunos posts, bloqueados por región). Whisper solo de respaldo.
 - Probado: `nuevo_video.py` + `npm ci` y bundle de Remotion (`test/crear-estilo.test.ts`). Sin probar: `npm run preparar` y renders (llegan en la prueba E2E).
