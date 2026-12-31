@@ -26,7 +26,7 @@ Object.assign(process.env, {
 const { crearApp } = await import('../src/api/app.js');
 const { ejecutar } = await import('../src/util.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://x${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
+const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://localhost${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
 const post = (ruta: string, b?: unknown) => pedir(ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) });
 let fallos = 0;
 const ok = (n: string, c: boolean) => { console.log(c ? '✔' : '✘', n); if (!c) fallos++; };
@@ -50,7 +50,7 @@ const p = (await post('/api/proyectos', { estilo: 'prueba', origen: video })).js
 ok(`proyecto creado ${p.id}`, !!p.id);
 let d = await esperar(p.id, (d) => faseDe(d, 'analisis').estado === 'esperando');
 ok('entrada hecha → análisis en pausa esperando aprobación', faseDe(d, 'entrada').estado === 'hecha');
-ok('documento analisis.md servido', (await app.fetch(new Request(`http://x/api/proyectos/${p.id}/archivo?ruta=analisis.md`))).status === 200);
+ok('documento analisis.md servido', (await app.fetch(new Request(`http://localhost/api/proyectos/${p.id}/archivo?ruta=analisis.md`))).status === 200);
 const sesion1 = faseDe(d, 'analisis').sesion_id;
 
 ok('cambios con texto vacío → 400', (await post(`/api/proyectos/${p.id}/cambios`, { texto: ' ' })).status === 400);
@@ -68,7 +68,7 @@ delete process.env.FAKE_MODO;
 await post(`/api/proyectos/${p.id}/reintentar`);
 d = await esperar(p.id, (d) => d.proyecto.estado === 'terminado');
 ok('reintentar → comandos locales, verificar y entregable → proyecto terminado', faseDe(d, 'render').entregables[0].existe);
-const r = await app.fetch(new Request(`http://x/api/proyectos/${p.id}/archivo?ruta=out.mp4`, { headers: { range: 'bytes=0-99' } }));
+const r = await app.fetch(new Request(`http://localhost/api/proyectos/${p.id}/archivo?ruta=out.mp4`, { headers: { range: 'bytes=0-99' } }));
 ok(`vídeo con Range → ${r.status}`, r.status === 206);
 ok('ruta fuera del proyecto → 404', (await pedir(`/api/proyectos/${p.id}/archivo?ruta=../../datos/plataforma.db`)).status === 404);
 console.log('tipos de eventos:', [...new Set(d.eventos.map((e: any) => e.tipo))].join(', '));

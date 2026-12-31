@@ -46,7 +46,7 @@ const { politicaGemini } = await import('../src/motores/gemini.js');
 const { db } = await import('../src/db.js');
 const app = crearApp();
 const pedir = async (ruta: string, method = 'GET', b?: unknown, origin?: string) => {
-  const r = await app.fetch(new Request(`http://x${ruta}`, { method, headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) }, body: b ? JSON.stringify(b) : undefined }));
+  const r = await app.fetch(new Request(`http://localhost${ruta}`, { method, headers: { 'content-type': 'application/json', ...(origin ? { origin } : {}) }, body: b ? JSON.stringify(b) : undefined }));
   return { status: r.status, json: await r.json() as any };
 };
 const esperar = async (id: string) => { for (let i = 0; i < 150; i++) { const d = (await pedir(`/api/proyectos/${id}`)).json; if (!d.trabajando && d.fases[1].estado !== 'pendiente') return d; await new Promise((r) => setTimeout(r, 100)); } throw new Error('tiempo'); };

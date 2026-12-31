@@ -4,7 +4,7 @@ import type { ChildProcess } from 'node:child_process';
 import { db } from '../db.js';
 import { PROYECTOS_DIR } from '../config.js';
 import { emitir } from '../eventos.js';
-import { ahora } from '../util.js';
+import { ahora, rutaDeRed } from '../util.js';
 import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaIA, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
 import { sinEscribir } from './escritos.js';
@@ -97,7 +97,7 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   const escrito = (datos.origen ?? '').trim();
   const ruta = escrito.replace(/^"|"$/g, '');
   // Entrada «idea»: lo escrito es el tema o el guion, salvo que sea justo un link o la ruta de un archivo que existe.
-  const idea = e.entrada === 'idea' && !datos.subida && !/^https?:\/\/\S+$/i.test(ruta) && !(path.isAbsolute(ruta) && !/\n/.test(ruta) && fs.existsSync(ruta));
+  const idea = e.entrada === 'idea' && !datos.subida && !/^https?:\/\/\S+$/i.test(ruta) && !(path.isAbsolute(ruta) && !/\n/.test(ruta) && !rutaDeRed(ruta) && fs.existsSync(ruta));
   const origen = idea ? escrito : ruta;
   if (idea && !origen) throw new Error('Escribe la idea o pega el guion');
   if (idea && origen.length > MAX_IDEA) throw new Error(`El texto es demasiado largo (máximo ${MAX_IDEA} caracteres)`);
@@ -107,6 +107,8 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
       if (!EXT_IMAGEN.test(path.extname(origen)) && !EXT_CLIP.test(path.extname(origen))) throw new Error('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM');
     }
     if (!origen) throw new Error('Pega un link o la ruta de un vídeo');
+    // Solo con mirarla, Windows mandaría a ese otro equipo una prueba de la contraseña de la persona.
+    if (rutaDeRed(origen)) throw new Error('No se admiten carpetas de red: copia el archivo a este ordenador');
     if (!esLink(origen) && !fs.existsSync(origen)) throw new Error(`No existe el archivo: ${origen}`);
   }
   const plan = esLink(origen) && !idea ? (datos.plan ?? '').trim() : '';

@@ -1,8 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { Hono, type Context, type Handler, type MiddlewareHandler } from 'hono';
+import { Hono, type Context, type Handler } from 'hono';
 import { streamSSE } from 'hono/streaming';
-import { actualizar, estadoVersion } from '../actualizar.js';
+import { puerta, SIN_CODIGO } from './puerta.js';
+import { actualizar, desarrollo, estadoVersion } from '../actualizar.js';
 import { comprobarHerramientas } from '../herramientas.js';
 import { ESTILOS_DIR, PROYECTOS_DIR, WEB_DIST } from '../config.js';
 import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
@@ -61,6 +62,7 @@ const MIME: Record<string, string> = {
 function servirArchivo(ruta: string, rango: string | undefined, descargar = false): Response {
   const tam = fs.statSync(ruta).size;
   const cabeceras: Record<string, string> = { 'content-type': MIME[path.extname(ruta).toLowerCase()] ?? 'application/octet-stream', 'accept-ranges': 'bytes' };
+  if (/\.(html?|svg|xml|xhtml)$/i.test(ruta)) cabeceras['content-security-policy'] = SIN_CODIGO;
   if (descargar) cabeceras['content-disposition'] = `attachment; filename="${encodeURIComponent(path.basename(ruta))}"`;
   const m = rango?.match(/bytes=(\d*)-(\d*)/);
   if (m) {
@@ -99,18 +101,15 @@ function detalleProyecto(id: string) {
 export function crearApp() {
   const app = new Hono();
 
-  // Otra web abierta en el navegador no puede usar las voces clonadas ni conectar este PC a otro sitio.
-  const soloUmbra: MiddlewareHandler = async (c, sigue) => {
-    const o = c.req.header('origin');
-    return o && !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o) ? c.json({ error: 'Solo desde Umbra' }, 403) : sigue();
-  };
+  // Antes que cualquier ruta: otra web abierta en el navegador no puede usar nada de Umbra.
+  app.use('*', puerta);
   app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
 
   app.get('/api/salud', (c) => c.json({ ok: true }));
 
   // Versión de Umbra y su botón de actualizar.
   app.get('/api/version', async (c) => c.json(await estadoVersion()));
-  app.post('/api/version/actualizar', soloUmbra, async (c) => { actualizar(); return c.json(await estadoVersion()); });
+  app.post('/api/version/actualizar', async (c) => { actualizar(); return c.json(await estadoVersion()); });
 
   // Idiomas y voces para elegir (con la frase de su muestra) y opciones por defecto.
   app.get('/api/idiomas', (c) => c.json({ idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO }));
@@ -118,14 +117,6 @@ export function crearApp() {
     try { return servirArchivo(await muestraDeVoz(c.req.param('id'), c.req.query('idioma'), c.req.query('frase')), c.req.header('range')); } catch (e) { return c.json(error(e), 502); }
   });
   app.get('/api/voces', (c) => c.json({ voces: CATALOGO, clones: clones.clones(), clonacion: { instalada: instalado(), comando: INSTALAR } }));
-
-  app.use('/api/clones/*', soloUmbra);
-  app.use('/api/nube/*', soloUmbra);
-  app.use('/api/motores/*', soloUmbra);
-  app.use('/api/publisher/*', soloUmbra);
-  app.use('/api/tendencias/*', soloUmbra);
-  app.use('/api/productos/*', soloUmbra);
-  app.use('/api/oficina/*', soloUmbra);
 
   // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
   app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales().map((x) => ({ ...x, programados: subida.programados(x.id) })) }); });
@@ -301,8 +292,8 @@ export function crearApp() {
   app.post(`${pr}/imagenes/:cual/poner`, conProducto(async (id, c) => imagenes.poner(id, c.req.param('cual')!, await c.req.json())));
   app.delete(`${pr}/imagenes/:cual`, conProducto((id, c) => imagenes.quitar(id, c.req.param('cual')!)));
   app.post('/api/productos/fotos/buscar', async (c) => { try { return c.json(await fotos.buscar(await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
-  app.put('/api/productos/fotos/pexels', soloUmbra, async (c) => { try { await fotos.guardarClave((await c.req.json<{ clave?: unknown }>()).clave); return c.json({ hayPexels: true }); } catch (e) { return c.json(error(e), 400); } });
-  app.delete('/api/productos/fotos/pexels', soloUmbra, (c) => { fotos.quitarClave(); return c.json({ hayPexels: false }); });
+  app.put('/api/productos/fotos/pexels', async (c) => { try { await fotos.guardarClave((await c.req.json<{ clave?: unknown }>()).clave); return c.json({ hayPexels: true }); } catch (e) { return c.json(error(e), 400); } });
+  app.delete('/api/productos/fotos/pexels', (c) => { fotos.quitarClave(); return c.json({ hayPexels: false }); });
   // El editor: el texto del libro, la página real y los cambios con IA de un solo bloque.
   const conLibro = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
     try {
@@ -368,7 +359,6 @@ export function crearApp() {
   app.delete('/api/nube', (c) => { nube.desconectar(); return c.json(nube.estadoNube()); });
 
   // Personas de la web, solo en el PC de su dueño. Son datos de otros: tampoco se dan a una dirección que apunte a este equipo.
-  app.use('/api/nube/personas/*', async (c, sigue) => (['localhost', '127.0.0.1'].includes(new URL(c.req.url).hostname) ? sigue() : c.json({ error: 'Solo desde Umbra' }, 403)));
   app.get('/api/nube/personas', async (c) => {
     try { return c.json(await nube.comoDueno().personas()); } catch (e) { return c.json(error(e), 502); }
   });
@@ -491,8 +481,6 @@ export function crearApp() {
   });
   // Editor del vídeo de prueba.
   const ed = '/api/proyectos/:id/edicion';
-  app.use(ed, soloUmbra);
-  app.use(`${ed}/*`, soloUmbra);
   app.get(ed, (c) => { try { return c.json(edicion.leer(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(ed, async (c) => { try { return c.json(edicion.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
   for (const [ruta, accion] of [
@@ -532,6 +520,9 @@ export function crearApp() {
   });
 
   // Oficina: quién hace qué. Solo se mira; aprobar sigue estando en la página de cada proyecto.
+  // De momento, solo en el PC del dueño.
+  app.get('/api/oficina', (c) => c.json({ hay: desarrollo }));
+  app.use('/api/oficina/*', async (c, sigue) => (desarrollo ? sigue() : c.json({ error: 'No existe' }, 404)));
   app.get('/api/oficina/esperan', (c) => c.json(oficina.esperan()));
   app.get('/api/oficina/directo', (c) => streamSSE(c, async (s) => {
     let nueva: string | null = null, despertar: (() => void) | null = null;

@@ -20,7 +20,7 @@ const instalada = fs.existsSync(path.join(skills, 'stickman/venv'));
 if (instalada) fs.symlinkSync(skills, path.join(tmp, 'datos/skills'), 'junction');
 const { crearApp } = await import('../src/api/app.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://x${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
+const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://localhost${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
 const post = (ruta: string, b?: unknown) => pedir(ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) });
 let fallos = 0;
 const ok = (n: string, c: boolean) => { console.log(c ? '✔' : '✘', n); if (!c) fallos++; };
@@ -32,7 +32,7 @@ const de = ((await pedir('/api/estilos')).json as any[]).filter((e) => categoria
 ok('stickman no es una categoría de la biblioteca', !grupos.find((g) => g.id === 'stickman').categoria);
 for (const g of categorias) ok(`la categoría «${g.nombre}» tiene cuatro estilos o más`, de.filter((e) => e.grupo === g.id).length >= 4);
 if (instalada) ok('fichas sin errores', de.every((e) => { if (e.errores.length) console.log(e.id, e.errores); return !e.errores.length; }));
-for (const g of categorias) ok(`miniatura de ${g.nombre}`, (await app.fetch(new Request(`http://x/api/grupos/${g.id}/miniatura`))).status === 200);
+for (const g of categorias) ok(`miniatura de ${g.nombre}`, (await app.fetch(new Request(`http://localhost/api/grupos/${g.id}/miniatura`))).status === 200);
 for (const e of de) {
   const c = path.join(raiz, 'estilos', e.id);
   ok(`${e.id}: guía, ejemplo, miniatura y los dos formatos`, ['ESTILO.md', 'ejemplo_escenas.js', 'estilo.js', 'miniatura.jpg'].every((f) => fs.existsSync(path.join(c, f))) && e.entrada === 'idea' && ['horizontal', 'vertical'].every((f) => (e.entrega?.formatos ?? ['horizontal', 'vertical']).includes(f)));

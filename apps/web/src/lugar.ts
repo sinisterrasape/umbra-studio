@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { api, postJson } from './api';
 
@@ -13,8 +14,8 @@ export const RITMO = 1500;
 /** Lo último que se supo de una consulta, para pintar al instante. En el PC no hace falta: responde enseguida. */
 export const copia = <T,>(_ruta: string): T | null => null;
 export const urlMini = (tipo: 'estilos' | 'grupos', id: string) => `/api/${tipo}/${encodeURIComponent(id)}/miniatura`;
-/** Texto de la IA, listo para pintarlo. */
-export const aHtml = (texto: string) => marked.parse(texto, { async: false });
+/** Lo escribe la IA a partir de textos de internet: se limpia antes de mostrarlo. */
+export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'], FORBID_ATTR: ['style'] });
 /** Crea el vídeo y devuelve la página donde se sigue. */
 export const crearVideo = async (datos: object) => `#/p/${(await postJson<{ id: string }>('/api/proyectos', datos)).id}`;
 

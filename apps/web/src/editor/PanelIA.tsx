@@ -16,7 +16,7 @@ export function PanelIA({ u, f, rango, setRango, util, setUtil, marcas, setMarca
   const d = u.d!, b = f.base, de = (e: Nota['estado']) => d.notas.filter((n) => n.estado === e), pendientes = de('pendiente'), hechas = de('hecha'), enviadas = de('enviada'), fuera = d.formatos.filter((x) => x.fuera.length);
   const problema = !!d.fase && ['error', 'interrumpida', 'limite', 'sin_sesion'].includes(d.fase.estado), trabaja = d.trabajando || !!d.tarea;
   const con = async (g: () => Promise<unknown>) => { setOcupado(true); await g(); setOcupado(false); };
-  const borrar = (n: Nota) => con(async () => { try { await api(`${u.ruta}/notas/${n.id}`, { method: 'DELETE' }); } catch (e) { u.setError((e as Error).message); } await u.cargar(); });
+  const borrar = (n: Nota) => con(async () => { try { await api(`${u.ruta}/notas/${encodeURIComponent(n.id)}`, { method: 'DELETE' }); } catch (e) { u.setError((e as Error).message); } await u.cargar(); });
   const anotar = () => con(async () => { const r = marcas.length ? retratar() : null; if (await u.pedir('notas', { formato: b.formato, desde: rango[0], hasta: rango[1], texto, ...(r ?? {}) })) { setTexto(''); setMarcas([]); } });
   const tiempo = (n: Nota) => <button className="enlace" onClick={() => ver(n)}>{d.formatos.length > 1 ? (n.formato === 'horizontal' ? 'Vídeo · ' : 'Short · ') : ''}{reloj(n.desde)}–{reloj(n.hasta)}</button>;
 
@@ -42,8 +42,8 @@ export function PanelIA({ u, f, rango, setRango, util, setUtil, marcas, setMarca
         {f.hayAntes && <div className="segmentos ed-antes"><button aria-pressed={verAntes} onClick={() => setVerAntes(true)}>Antes</button><button aria-pressed={!verAntes} onClick={() => setVerAntes(false)}>Después</button></div>}
         {hechas.map((n) => (
           <div key={n.id} className="ed-tarjeta">{tiempo(n)}<br />{n.texto}
-            <div><button disabled={ocupado} onClick={() => con(() => u.pedir(`notas/${n.id}/aceptar`))}>Me quedo con este</button>
-              <button className="secundario" disabled={ocupado} title={hechas.length > 1 ? 'Se hizo junto con otros cambios: la IA lo deshará en la próxima tanda' : ''} onClick={() => con(async () => { setVerAntes(false); const r = await u.pedir<{ pendiente: boolean }>(`notas/${n.id}/volver`); if (r?.pendiente) u.setError(''); })}>Volver al anterior</button></div>
+            <div><button disabled={ocupado} onClick={() => con(() => u.pedir(`notas/${encodeURIComponent(n.id)}/aceptar`))}>Me quedo con este</button>
+              <button className="secundario" disabled={ocupado} title={hechas.length > 1 ? 'Se hizo junto con otros cambios: la IA lo deshará en la próxima tanda' : ''} onClick={() => con(async () => { setVerAntes(false); const r = await u.pedir<{ pendiente: boolean }>(`notas/${encodeURIComponent(n.id)}/volver`); if (r?.pendiente) u.setError(''); })}>Volver al anterior</button></div>
           </div>
         ))}
         {hechas.length > 1 && <button className="secundario" disabled={ocupado} onClick={() => con(async () => { setVerAntes(false); await u.pedir('antes'); })}>Deshacer toda la tanda</button>}

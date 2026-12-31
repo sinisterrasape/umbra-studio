@@ -37,7 +37,8 @@ export function mayor(a: string, b: string) {
 
 const actual = leer(ROOT) ?? { version: '1.0', fecha: '', novedades: [] };
 /** La copia donde se programa Umbra (con Git) no se descarga encima de sí misma: solo se vuelve a abrir con lo último. */
-const desarrollo = fs.existsSync(path.join(ROOT, '.git'));
+/** El PC del dueño: el único con el repositorio. Las demás Umbra llegan en un paquete. */
+export const desarrollo = fs.existsSync(path.join(ROOT, '.git'));
 const cambios = () => { try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: ROOT, windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const alAbrir = desarrollo ? cambios() : '';
 

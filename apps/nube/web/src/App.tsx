@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { esCanal, esVideo } from '../../../web/src/ids';
 import { CADUCADA, useSondeo, type Cuenta as Datos, type Estado } from './api';
 import { copiasDe } from './lugar';
 import { AbrirProyecto, Proyectos, soloEnPC } from './Proyectos';
@@ -46,14 +47,14 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
   const pagina = (e: Estado) => {
     if (!seccion) return <><Invitacion /><Bienvenida conocidos={[...e.solicitudes.filter((v) => v.mia).map((v) => ({ estado: v.estado === 'terminada' ? 'terminado' : v.estado })), ...soloEnPC(e)]} /></>;
     if (seccion === 'proyectos') return <><Almacen espacio={e.espacio} /><Proyectos estado={e} alCambiar={pedir} /></>;
-    if (seccion === 'v' && param) return <Detalle key={param} id={param} estado={e} alCambiar={pedir} />;
+    if (seccion === 'v' && /^[\w-]+$/.test(param)) return <Detalle key={param} id={param} estado={e} alCambiar={pedir} />;
     if (seccion === 'p' && param && resto[0] === 'editor') return e.pc.encendido ? <PaginaEditor key={`e${param}`} id={dato} /> : <p className="aviso">Para editar, tu ordenador tiene que estar encendido con Umbra abierta. <a href={`#/p/${param}`}>Volver al vídeo</a></p>;
     if (seccion === 'p' && param) return <AbrirProyecto key={param} id={dato} estado={e} alCambiar={pedir} />;
     if (seccion === 'estilos' || (seccion === 'nuevo' && !param)) return <Inicio />;
     if (seccion === 'grupo') return <Inicio key={param} grupoId={dato} />;
     if (seccion === 'nuevo') return <Nuevo key={param} estiloId={dato} />;
-    if (seccion === 'tendencias' && param === 'canal' && resto[0]) return <EstudioCanal key={resto[0]} id={resto[0]} />;
-    if (seccion === 'tendencias' && param === 'video' && resto[0]) return <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
+    if (seccion === 'tendencias' && param === 'canal' && esCanal(resto[0])) return <EstudioCanal key={resto[0]} id={resto[0]} />;
+    if (seccion === 'tendencias' && param === 'video' && esVideo(resto[0]) && (!resto[1] || esCanal(resto[1]))) return <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
     if (seccion === 'tendencias') return <Tendencias pestana={param} />;
     if (seccion === 'publisher') return <RutaPublisher partes={[param, ...resto]} />;
     if (seccion === 'voces') return <Voces key={param} mias={param === 'mias'} />;

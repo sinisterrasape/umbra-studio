@@ -12,7 +12,7 @@ export const SIN_SERVIDOR = 'No hay conexión con la web';
 export const sonar = (_: string) => {};
 export const urlMini = (tipo: 'estilos' | 'grupos', id: string) => `/mini/${tipo === 'grupos' ? 'grupo-' : ''}${id}.jpg`;
 /** Lo escribe la IA a partir de textos de internet: se limpia antes de mostrarlo. */
-export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'] });
+export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'], FORBID_ATTR: ['style'] });
 export const crearVideo = async (datos: object) => `#/v/${(await postJson<{ id: string }>('/api/solicitudes', datos)).id}`;
 
 // Lo último que se vio de cada pantalla, mientras la app sigue abierta: se pinta al instante y se pone al día por detrás.

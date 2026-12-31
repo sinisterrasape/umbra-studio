@@ -17,7 +17,14 @@ function useOpcion(k: string) {
   }, [k]);
   return v;
 }
-export const useOficina = () => useOpcion(CLAVE);
+/** De momento, solo existe en el PC del dueño: lo dice el servidor. */
+let hay: Promise<boolean> | undefined;
+function useHay() {
+  const [v, setV] = useState(false);
+  useEffect(() => { let vale = true; (hay ??= api<{ hay: boolean }>('/api/oficina').then((x) => x.hay, () => { hay = undefined; return false; })).then((x) => { if (vale) setV(x); }); return () => { vale = false; }; }, []);
+  return v;
+}
+export const useOficina = () => { const encendida = useOpcion(CLAVE); return useHay() && encendida; };
 
 /** Cuántos pasos esperan a la persona. Con la Oficina apagada no pregunta nada. */
 export function usePendientes(encendida: boolean) {
@@ -44,7 +51,7 @@ export function usePendientes(encendida: boolean) {
 
 /** Las dos filas de Ajustes. */
 export function AjustesOficina() {
-  const encendida = useOficina(), avisos = useOpcion(AVISOS), [nota, setNota] = useState('');
+  const hayOficina = useHay(), encendida = useOficina(), avisos = useOpcion(AVISOS), [nota, setNota] = useState('');
   const cambiarAvisos = async () => {
     setNota('');
     if (avisos) return guardar(AVISOS, false);
@@ -53,6 +60,7 @@ export function AjustesOficina() {
     if (!permitidos()) return setNota('El navegador tiene bloqueados los avisos de Umbra. Puedes permitirlos en el candado de la barra de direcciones.');
     guardar(AVISOS, true);
   };
+  if (!hayOficina) return null;
   return <>
     <label className="fila-ajuste">Oficina (en pruebas)<input type="checkbox" checked={encendida} onChange={() => guardar(CLAVE, !encendida)} /></label>
     {encendida && <label className="fila-ajuste">Avisar cuando un vídeo te espere<input type="checkbox" checked={avisos && permitidos()} onChange={() => void cambiarAvisos()} /></label>}
@@ -68,6 +76,8 @@ class Freno extends Component<{ children: ReactNode }, { roto: boolean }> {
   render() { return this.state.roto ? <section><h1>Oficina</h1><p>No se ha podido abrir la oficina. Tus vídeos siguen su curso.</p><button onClick={() => location.reload()}>Volver a cargar</button></section> : this.props.children; }
 }
 export function PaginaOficina() {
-  if (!useOficina()) return <section><h1>Oficina</h1><p>La Oficina está apagada. Puedes encenderla en <a href="#/ajustes">Ajustes</a>.</p></section>;
+  const hayOficina = useHay(), encendida = useOficina();
+  if (!hayOficina) return null;
+  if (!encendida) return <section><h1>Oficina</h1><p>La Oficina está apagada. Puedes encenderla en <a href="#/ajustes">Ajustes</a>.</p></section>;
   return <Freno><Suspense fallback={<section><h1>Oficina</h1><p className="suave">Preparando la oficina…</p></section>}><Pantalla /></Suspense></Freno>;
 }

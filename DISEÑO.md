@@ -702,3 +702,11 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - Los enlaces solo se dan por rotos con un 404, un 410 o un dominio que no existe. No se visitan direcciones de la red de casa.
    - Aparte, con un botón, la IA lee el libro entero: erratas, repeticiones, contradicciones y frases confusas. Se ve el antes y el después y se acepta o descarta cada una. Solo vale si el trozo está, entero y una sola vez, en su bloque. Antes del primer arreglo se guarda una versión. Lo que dice la IA nunca cierra la descarga: puede equivocarse.
    - Las anchuras de las tablas las mide Typst con las letras de cada plantilla (`mide-tabla` en `comun.typ`), solo al revisar.
+
+## Seguridad
+
+- **La puerta** (`apps/server/src/api/puerta.ts`): se aplica a todas las rutas, también a las nuevas. Solo se atiende a `localhost` y `127.0.0.1`, sin peticiones de otras webs. Excepción: las dos páginas de vuelta al dar permiso (Google, NexLev y vidIQ).
+- **La interfaz no ejecuta código escrito dentro de la página** (CSP). Una pantalla que cargue algo de otra web nueva (imágenes, por ejemplo) tiene que añadirla ahí.
+- **Textos de la IA o de internet:** siempre con `aHtml` (`lugar.ts`), que los limpia. Nunca `marked` directo.
+- **Archivos de un proyecto:** los puede haber escrito la IA. HTML y SVG se sirven sin poder ejecutar nada; la vista previa del editor usa el código de `estilos/_comun/biblioteca/web`, no el del proyecto; los identificadores que vengan de un archivo se comprueban.
+- **Carpetas de red** (`\\equipo\carpeta`): no se admiten como origen de un vídeo.
