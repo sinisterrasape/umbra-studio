@@ -1,9 +1,11 @@
 // El diseño de un libro: plantilla, portada, color y tamaño, con la página real al lado, y la descarga en PDF, EPUB o todo junto.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { useSeguir } from '../componentes/ComunTendencias';
 import { Dialogo } from '../componentes/Dialogo';
 import '../libro/libro.css';
 import { conTexto } from '../libro/Bloques';
+import { Buscador, MarchaPlantilla, SuPlantilla } from '../libro/MasPlantillas';
 import { Pagina } from '../libro/Pagina';
 import type { Vista } from '../libro/usarLibro';
 import { Puerta } from './EditorLibro';
@@ -20,13 +22,13 @@ export function DisenoLibro({ id }: { id: string }) {
   const [l, setL] = useState<Libro | null>(null), [cat, setCat] = useState<CatalogoLibro | null>(null), [d, setD] = useState<Campos | null>(null);
   const [guardado, setGuardado] = useState(true), [error, setError] = useState(''), [subiendo, setSubiendo] = useState(false);
   const [vista, setVista] = useState<Vista | null>(null), [fallo, setFallo] = useState(''), [ver, setVer] = useState<'diseno' | 'pagina'>('diseno');
-  const [grupo, setGrupo] = useState(''), [mira, setMira] = useState({ donde: 'portada', vez: 0 }), [bajar, setBajar] = useState(false);
+  const [grupo, setGrupo] = useState(''), [mira, setMira] = useState({ donde: 'portada', vez: 0 }), [bajar, setBajar] = useState(false), [buscar, setBuscar] = useState(false);
   const escrito = useRef<Campos | null>(null), servidor = useRef<Campos | null>(null), fila = useRef<Promise<unknown>>(Promise.resolve()), archivo = useRef<HTMLInputElement>(null);
   useEffect(() => { document.documentElement.classList.add('con-editor'); return () => document.documentElement.classList.remove('con-editor'); }, []);
 
   useEffect(() => {
     Promise.all([api<Libro>(`${ruta}/libro`), api<CatalogoLibro>('/api/productos/plantillas')]).then(([x, c]) => {
-      const suyo = { ...x.diseno, titulo: x.titulo || x.nombre, subtitulo: x.subtitulo };
+      const suyo = { ...x.diseno, plantilla: (c.plantillas.find((p) => p.id === x.diseno.plantilla) ?? c.plantillas[0]).id, titulo: x.titulo || x.nombre, subtitulo: x.subtitulo };
       servidor.current = escrito.current = suyo; setL(x); setCat(c); setD(suyo);
     }, (e: Error) => setError(e.message));
   }, [ruta]);
@@ -49,6 +51,9 @@ export function DisenoLibro({ id }: { id: string }) {
   }, [guardarSolo]);
   const refrescar = useCallback(() => api<Libro>(`${ruta}/libro`).then(setL), [ruta]);
 
+  const enCurso = cat?.tarea?.estado === 'en_curso', vez = cat?.plantillas.find((p) => p.id === d?.plantilla)?.vez;
+  useSeguir(enCurso, () => api<CatalogoLibro>('/api/productos/plantillas').then(setCat), 'plantillas');
+
   // La página se maqueta cuando lo elegido ya está guardado; solo vale la última.
   const instalado = !!l?.typst.instalado;
   useEffect(() => {
@@ -56,7 +61,7 @@ export function DisenoLibro({ id }: { id: string }) {
     let vale = true;
     api<Vista>(`${ruta}/vista`).then((v) => { if (vale) { setVista({ ...v, marcas: { ...v.marcas, portada: 1 } }); setFallo(''); } }, (e: Error) => { if (vale) setFallo(e.message); });
     return () => { vale = false; };
-  }, [ruta, instalado, guardado, d]);
+  }, [ruta, instalado, guardado, d, vez]);
 
   if (!l || !d || !cat) return <Puerta volver={volver}>{error ? <p className="error" role="alert">{error}</p> : <p>Cargando…</p>}</Puerta>;
   if (!l.aprobado) return <Puerta volver={volver}><h1>{l.nombre}</h1><p>El diseño se abre cuando apruebas el índice. Ve al libro, revísalo y pulsa «Aprobar el índice».</p></Puerta>;
@@ -99,12 +104,17 @@ export function DisenoLibro({ id }: { id: string }) {
         <section className="escribir disenar" aria-label="Diseño">
           {error && <p className="error" role="alert">{error}</p>}
           <h2>Plantilla</h2>
-          <div><div className="segmentos" role="group" aria-label="Tipo de plantilla">{GRUPOS.map(([g, nombre]) => <button key={g} type="button" aria-pressed={grupo === g} onClick={() => setGrupo(g)}>{nombre}</button>)}</div></div>
+          <div><div className="segmentos" role="group" aria-label="Tipo de plantilla">{[...GRUPOS, ...(cat.plantillas.some((p) => p.de) ? [['mia', 'Tuyas']] : [])].map(([g, nombre]) => <button key={g} type="button" aria-pressed={grupo === g} onClick={() => setGrupo(g)}>{nombre}</button>)}</div></div>
           <div className="muestras" role="group" aria-label="Plantillas">
             {cat.plantillas.filter((p) => !grupo || p.grupo === grupo).map((p) => <button key={p.id} type="button" aria-pressed={p.id === plantilla.id} onClick={() => poner({ plantilla: p.id }, muestra)}>
-              <img src={`/plantillas/${p.id}.webp`} alt="" width="320" height="454" loading="lazy" /><b>{p.nombre}</b><small>{p.texto}</small>
+              <img src={p.de ? `/api/productos/plantillas/${p.id}/muestra?v=${p.vez}` : `/plantillas/${p.id}.webp`} alt="" width="320" height="454" loading="lazy" /><b>{p.nombre}</b><small>{p.texto}</small>
             </button>)}
           </div>
+
+          <MarchaPlantilla c={cat} enUso={plantilla.id} onCambio={setCat} onUsar={(x) => poner({ plantilla: x }, muestra)} />
+          {plantilla.de && <SuPlantilla key={plantilla.id} p={plantilla} libro={id} ocupado={enCurso} onCambio={setCat} onQuitada={(c) => { setCat(c); setGrupo(''); poner({ plantilla: c.plantillas[0].id }, muestra); }} />}
+          <div className="acciones"><button type="button" className="secundario buscar-mas" disabled={enCurso || !instalado} onClick={() => setBuscar(true)}>Buscar más plantillas</button></div>
+          {!instalado && <p className="suave">Para buscar más, antes pulsa «Preparar la página», junto al libro.</p>}
 
           <h2>Color</h2>
           <div className="colores" role="group" aria-label="Color">
@@ -140,6 +150,7 @@ export function DisenoLibro({ id }: { id: string }) {
           <Pagina ruta={ruta} vista={vista} fallo={fallo} typst={l.typst} bloque={null} capitulo={mira.donde} vez={mira.vez} alDia={guardado} onTypst={refrescar} />
         </section>
       </div>
+      {buscar && <Buscador onEmpieza={setCat} onCerrar={() => setBuscar(false)} />}
       {bajar && <Descargar libro={l} ruta={ruta} antes={guardar} editor={`${volver}/editor`} onCerrar={() => setBajar(false)} />}
     </div>
   );

@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../db.js';
 import { ahora } from '../util.js';
+import { catalogo } from './catalogo.js';
 
 const EXTENSIONES = ['corta', 'media', 'larga'] as const;
 export type Extension = (typeof EXTENSIONES)[number];
@@ -26,8 +27,6 @@ export const TAMANOS = ['a5', '15x23', 'a4'] as const;
 export interface Diseno { plantilla: string; portada: string; color: string; imagen: string | null; tamano: (typeof TAMANOS)[number]; autor: string }
 /** Lo que va en los mismos datos que la ficha, para que una versión guarde el libro entero, pero no sale con ella. */
 interface Libreria { textos?: Textos; diseno?: Diseno }
-/** Las plantillas y portadas que hay. Añadir una es poner su archivo .typ y su línea en plantillas.json. */
-export const catalogo = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../../plantillas/plantillas.json'), 'utf8')) as { plantillas: { id: string; nombre: string; texto: string; grupo: string; color: string }[]; portadas: { id: string; nombre: string; foto?: boolean }[] };
 const DISENO: Diseno = { plantilla: 'moderna', portada: 'lisa', color: '', imagen: null, tamano: 'a5', autor: '' };
 export interface Producto extends Ficha { id: string; revision: number; archivado: string | null; creado: string; actualizado: string }
 export interface Version { numero: number; nota: string; creado: string }
@@ -178,14 +177,16 @@ export const guardarDiseno = db.transaction((id: string, x: unknown) => {
   if (!p.indice) throw new Error('El libro todavía no tiene índice');
   const titulo = texto('titulo', 'Título', 200);
   if (!titulo) throw new Error('Ponle un título al libro');
-  if (!catalogo.plantillas.some((t) => t.id === o.plantilla)) throw new Error('Esa plantilla no existe');
-  if (!catalogo.portadas.some((t) => t.id === o.portada)) throw new Error('Esa portada no existe');
+  if (!catalogo().plantillas.some((t) => t.id === o.plantilla)) throw new Error('Esa plantilla no existe');
+  if (!catalogo().portadas.some((t) => t.id === o.portada)) throw new Error('Esa portada no existe');
   const tamano = TAMANOS.find((t) => t === o.tamano), color = texto('color', 'Color', 7).toLowerCase();
   if (!tamano) throw new Error('Tamaño no válido');
   if (color && !/^#[0-9a-f]{6}$/.test(color)) throw new Error('Color no válido');
   const diseno: Diseno = { plantilla: o.plantilla as string, portada: o.portada as string, color, imagen: typeof o.imagen === 'string' && /^m_[\w-]{1,20}$/.test(o.imagen) ? o.imagen : null, tamano, autor: texto('autor', 'Autor', 80) };
   escribir(id, unir(limpiar({ ...p, indice: { ...p.indice, titulo, subtitulo: texto('subtitulo', 'Subtítulo', 300) } }), { ...libreriaDe(f.datos), diseno }));
 });
+/** El nombre de otro libro que usa esa plantilla, si hay alguno. */
+export const usaPlantilla = (plantilla: string, menos: string | null) => { const f = (db.prepare('SELECT * FROM productos').all() as Fila[]).find((x) => x.id !== menos && libreriaDe(x.datos).diseno?.plantilla === plantilla); return f ? montar(f).titulo : null; };
 /** Dónde se usa esa imagen, si se usa. */
 export const usaImagen = (id: string, material: string) => {
   const l = libro(id), c = l.capitulos.find((x) => x.bloques.some((b) => b.tipo === 'imagen' && b.material === material));

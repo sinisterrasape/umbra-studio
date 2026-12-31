@@ -643,7 +643,7 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - Candidata: **Typst** (Apache-2.0), programa gratuito que maqueta PDF en el PC. Su catálogo tiene 48 plantillas de libro, casi todas MIT o MIT-0.
 - Probado con un capítulo de la guía y 21 plantillas de 17 paquetes: todas maquetan, unas 0,1 s por libro de 6 páginas. Programa, 51 MB.
 - Doce de serie: Moderna, Naranja, Pestañas, Ondas, Crema, Ornamento, Bauhaus, Informe, Noche, Abismo, Guía corta y Sobria. Cada una necesita un adaptador pequeño: títulos fijos en otro idioma, avisos, tablas e iconos.
-- «Buscar más plantillas»: busca en el catálogo público de Typst solo licencias que permiten vender. Al probar una, se baja al PC, la IA escribe su adaptador una vez y se comprueba con el texto del usuario; si sale mal, no se añade. Falta probar que la IA escriba bien el adaptador.
+- «Buscar más plantillas»: busca en el catálogo público de Typst solo licencias que permiten vender. Al probar una, se baja al PC, la IA escribe su adaptador una vez y se comprueba con el texto del usuario; si sale mal, no se añade. **Hecho** (más abajo, tras el paso 5).
 - No hace EPUB (su web lo da como pendiente): lo montaría Umbra con el mismo contenido por bloques.
 - Las portadas de Bookly cortan los subtítulos largos y su página de créditos prohíbe la venta: las portadas y los créditos los pone Umbra.
 - Maquetas de las siete pantallas, tres estilos propios y las doce plantillas: https://claude.ai/artifact/1vL3Xbv8VK8kDkfKcQNJnV (privado).
@@ -670,7 +670,11 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - PDF con la plantilla. EPUB 3 escrito por Umbra: lleva la portada, el color y las imágenes; la letra y las páginas las pone cada lector. «Todo junto»: ZIP con los dos, la portada en grande y las imágenes. No gasta IA.
    - Un capítulo sin texto no impide descargar: sale con su título y se avisa antes.
    - El EPUB se comprueba con pruebas propias (XML, enlaces, imágenes), no con epubcheck, que es otro programa.
-   - **Después, en su propio paso:** «Buscar más plantillas» (la IA adapta cada una).
+   - **«Buscar más plantillas», hecho** (`productos/buscador.ts`, `adaptar.ts`, `catalogo.ts`; `libro/MasPlantillas.tsx`; `test/productos-plantillas.test.ts`). Decidido el 2026-12-30: solo libros y guías, se añade sola al terminar y se le pueden pedir cambios.
+     - Catálogo: el índice público de Typst, guardado un día. De 953 plantillas quedan 45: licencia que permite vender, última versión, y fuera las de universidades, tesis, otros alfabetos y juegos.
+     - La IA recibe el código y las primeras páginas del ejemplo, y escribe un solo `.typ`. Antes de usarlo, Umbra rechaza lo que lea archivos o use paquetes, y maqueta un libro difícil en los tres tamaños. Los errores vuelven a la IA (cuatro intentos) y luego mira el resultado y lo retoca (dos veces como mucho). Si no sale, no se añade.
+     - Se guardan en `datos/plantillas/`, con su autor y su licencia. Un cambio guarda la versión anterior y se ve en todos los libros que la usan. No se puede quitar si la usa otro libro.
+     - El número de página sale de la página real (`folio()` en `comun.typ`): con el contador, una plantilla que lo pinta en el fondo repetía el 2.
 6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
 7. Imágenes: código, Flow, Openverse, Pexels y propias.
 8. Revisión automática del archivo y prueba real con la guía de Umbra.

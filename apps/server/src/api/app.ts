@@ -34,6 +34,8 @@ import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import * as productos from '../productos/almacen.js';
+import * as adaptar from '../productos/adaptar.js';
+import { catalogo } from '../productos/catalogo.js';
 import * as exportar from '../productos/exportar.js';
 import * as indice from '../productos/indice.js';
 import * as materiales from '../productos/material.js';
@@ -247,7 +249,17 @@ export function crearApp() {
   app.post('/api/productos/ideas', async (c) => { try { indice.pedirIdeas(await c.req.json()); return c.json(indice.ideas()); } catch (e) { return c.json(error(e), 400); } });
   app.post('/api/productos/typst', (c) => { typst.instalar(); return c.json(typst.estado()); });
   app.get('/api/productos/typst', (c) => c.json(typst.estado()));
-  app.get('/api/productos/plantillas', (c) => c.json(productos.catalogo));
+  // Las plantillas: las de Umbra, las que añade la persona desde el catálogo de Typst y lo que esté haciendo la IA con ellas.
+  const pl = '/api/productos/plantillas', plantillas = () => ({ ...catalogo(), tarea: adaptar.tarea() });
+  const conPlantillas = (hacer: (c: Context) => unknown): Handler => async (c) => { try { await hacer(c); return c.json(plantillas()); } catch (e) { return c.json(error(e), 400); } };
+  app.get(pl, (c) => c.json(plantillas()));
+  app.post(pl, conPlantillas(async (c) => adaptar.adaptar(await c.req.json())));
+  app.get(`${pl}/catalogo`, async (c) => { try { return c.json(await adaptar.mas()); } catch (e) { return c.json(error(e), 400); } });
+  app.delete(`${pl}/tarea`, conPlantillas(() => adaptar.olvidar()));
+  app.post(`${pl}/:cual/cambio`, conPlantillas(async (c) => adaptar.cambiar(c.req.param('cual')!, await c.req.json())));
+  app.post(`${pl}/:cual/volver`, conPlantillas((c) => adaptar.volver(c.req.param('cual')!)));
+  app.delete(`${pl}/:cual`, conPlantillas((c) => adaptar.quitar(c.req.param('cual')!, c.req.query('libro') ?? null)));
+  app.get(`${pl}/:cual/muestra`, (c) => { try { return servirArchivo(adaptar.muestra(c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
   app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
   app.get(pr, (c) => { try { return c.json(indice.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });

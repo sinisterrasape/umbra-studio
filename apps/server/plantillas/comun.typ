@@ -78,7 +78,7 @@
   recorta(libro.capitulos.find(c => c.id == str(h.label)).titulo, max)
 }
 #let numero() = counter(heading).get().first()
-#let folio() = counter(page).display("1")
+#let folio() = str(here().page() - 1)
 
 /// Lo que tienen todas: papel, letra, español, figuras numeradas por capítulo. Lo propio de cada una va encima.
 #let base(fuente: "Lato", fondo: white, texto: rgb("#1d1f24"), margen: (x: 14%, top: 13%, bottom: 13%), it) = {

@@ -83,7 +83,10 @@ export interface PropuestaBloque extends TareaProducto { capitulo: string; pide:
 export interface EstadoTypst { instalado: boolean; instalando: string | null; error: string }
 /** «color» vacío: el de la plantilla. */
 export interface DisenoLibro { plantilla: string; portada: string; color: string; imagen: string | null; tamano: 'a5' | '15x23' | 'a4'; autor: string }
-export interface CatalogoLibro { plantillas: { id: string; nombre: string; texto: string; grupo: string; color: string }[]; portadas: { id: string; nombre: string; foto?: boolean }[] }
+/** «de»: solo las que ha añadido la persona. «vez» cambia cada vez que cambia la plantilla. */
+export interface PlantillaLibro { id: string; nombre: string; texto: string; grupo: string; color: string; de?: { paquete: string; autores: string; licencia: string }; por?: string; antes?: boolean; deshecho?: boolean; vez?: number }
+export interface PlantillaLibre { paquete: string; nombre: string; texto: string; autores: string; licencia: string; tipo: 'libro' | 'guia'; mini: string; puesta: boolean }
+export interface CatalogoLibro { plantillas: PlantillaLibro[]; portadas: { id: string; nombre: string; foto?: boolean }[]; tarea: (TareaProducto & { plantilla: string; nombre: string; pide: string }) | null }
 export interface Libro { id: string; nombre: string; titulo: string; subtitulo: string; revision: number; aprobado: boolean; diseno: DisenoLibro; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
 export interface IdeasProducto extends TareaProducto { ideas: { titulo: string; idea: string; publico: string; porque: string }[]; tema: string; canal: string; por: string }
 

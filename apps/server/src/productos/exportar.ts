@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ejecutar } from '../util.js';
 import { crearZip } from '../zip.js';
-import { catalogo, libro, producto, type Bloque, type Libro } from './almacen.js';
+import { catalogo } from './catalogo.js';
+import { libro, producto, type Bloque, type Libro } from './almacen.js';
 import { carpetaDe, materiales, rutaOriginal, type Material } from './material.js';
 import { archivo, compilar, hayMaqueta, rutaDe, trozos, vista } from './pagina.js';
 
@@ -124,7 +125,7 @@ const epub = (id: string, huella: string) => archivo(id, huella, '.epub', async 
     }
     const caps = l.capitulos.map((c, n) => ({ ...c, n: n + 1, archivo: `capitulo-${n + 1}.xhtml`, apartados: c.bloques.flatMap((b) => (b.tipo === 'apartado' && lleno(b.texto) ? [{ id: b.id, titulo: liso(b.texto) }] : [])) }));
     const h = crypto.createHash('sha1').update(id).digest('hex'), uid = `urn:uuid:${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
-    const color = legible(l.diseno.color || (catalogo.plantillas.find((t) => t.id === l.diseno.plantilla) ?? catalogo.plantillas[0]).color);
+    const color = legible(l.diseno.color || (catalogo().plantillas.find((t) => t.id === l.diseno.plantilla) ?? catalogo().plantillas[0]).color);
     let orden = 0;
     // El de fuera se numera antes que los de dentro.
     const punto = (texto: string, a: string, dentro: { id: string; titulo: string }[] = []): string => { const n = ++orden; return `<navPoint id="n${n}" playOrder="${n}"><navLabel><text>${texto}</text></navLabel><content src="${a}"/>${dentro.map((z) => punto(z.titulo, `${a}#${z.id}`)).join('')}</navPoint>`; };

@@ -69,6 +69,17 @@
 .disenar h2 { margin-block: 30px 12px; font-size: 19px; }
 .disenar > h2:first-child { margin-top: 0; }
 .muestras { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; margin-top: 14px; }
+/* Las del catálogo libre: cada una con su botón */
+.muestras.libres { margin: 8px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.libres li { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px; border: 1px solid var(--borde); border-radius: 16px; background: var(--panel); overflow-wrap: anywhere; }
+.muestras.libres img { height: 210px; object-fit: contain; background: var(--relleno); }
+.muestras.libres button { flex-direction: row; justify-content: center; align-items: center; min-height: 40px; margin-top: auto; padding: 8px 14px; border-radius: 99px; text-align: center; }
+.busca-plantillas { display: grid; gap: 10px; }
+.busca-plantillas .segmentos { overflow-x: auto; justify-self: start; max-width: 100%; }
+.busca-plantillas .segmentos button { flex: none; }
+.cuantas { margin: 16px 0 0; }
+.dialogo .al-pie { position: sticky; bottom: -22px; margin: 14px -24px -22px; padding: 12px 24px; border-top: 1px solid var(--linea); background: var(--fondo); }
+.marcha-plantilla { margin-top: 14px; }
 .muestras + label, .imagen-portada + label { margin-top: 20px; }
 .muestras button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 8px 8px 10px; border: 1px solid var(--borde); border-radius: 16px; background: var(--panel); box-shadow: none; color: var(--texto); text-align: left; }
 .muestras button:hover, .tamanos button:hover { background: var(--relleno); }
@@ -113,5 +124,6 @@
   .formato button { flex: none; }
   .cabeza button { opacity: 1; }
 }
+@media (max-width: 640px) { .dialogo .al-pie { bottom: -20px; margin: 14px -20px -20px; padding-inline: 20px; } }
 @media (max-width: 520px) { .muestras { grid-template-columns: repeat(2, minmax(0, 1fr)); } .descargas li { flex-direction: column; align-items: stretch; } .libro > header .ordenes-libro > * { padding-inline: 6px; font-size: 13px; } .disenar .segmentos button { padding-inline: 10px; font-size: 13px; } }
 @media (hover: none) { .cabeza button { opacity: 1; } }

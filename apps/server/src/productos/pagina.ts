@@ -2,9 +2,10 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { catalogo, libro, type Bloque, type Diseno } from './almacen.js';
+import { libro, type Bloque, type Diseno } from './almacen.js';
+import { catalogo, PLANTILLAS_DIR, rutaPropia, type Plantilla } from './catalogo.js';
 import { carpetaDe, materiales, rutaOriginal } from './material.js';
-import { PLANTILLAS_DIR, ponerPlantillas, typst } from './typst.js';
+import { ponerPlantillas, typst } from './typst.js';
 
 /** Un trozo de texto: n, negrita; c, cursiva; e, enlace. */
 export interface Trozo { t: string; n?: true; c?: true; e?: string }
@@ -37,7 +38,8 @@ function paraPlantilla(b: Bloque, imagenes: Map<string, string>): object | null 
 
 export interface Vista { huella: string; paginas: number; /** En qué página empieza cada capítulo y cada bloque. */ marcas: Record<string, number> }
 const hechas = new Map<string, Promise<unknown>>();
-const VERSION_PLANTILLA = () => fs.readdirSync(PLANTILLAS_DIR).filter((f) => /\.(typ|svg)$/.test(f)).map((f) => fs.readFileSync(path.join(PLANTILLAS_DIR, f), 'utf8')).join('');
+/** Todo lo que puede cambiar la página: las plantillas de Umbra y, si es una añadida, esa. */
+const VERSION_PLANTILLA = (p: Plantilla) => fs.readdirSync(PLANTILLAS_DIR).filter((f) => /\.(typ|svg)$/.test(f)).map((f) => fs.readFileSync(path.join(PLANTILLAS_DIR, f), 'utf8')).join('') + (p.de ? fs.readFileSync(rutaPropia(p.id, '.typ'), 'utf8') : '');
 /** Hace una cosa una sola vez, aunque se pida a la vez desde dos sitios. */
 function unaVez<T>(clave: string, hacer: () => Promise<T>): Promise<T> {
   const ya = hechas.get(clave) as Promise<T> | undefined;
@@ -59,15 +61,15 @@ export async function vista(id: string): Promise<Vista> {
   const l = libro(id), dir = dirDe(id), d = l.diseno;
   const imagenes = new Map(materiales(id).filter((m) => m.tipo === 'imagen').map((m) => [m.id, `/${path.basename(rutaOriginal(id, m))}`]));
   // Si la plantilla ya no existe, sale con la primera.
-  const plantilla = catalogo.plantillas.find((p) => p.id === d.plantilla) ?? catalogo.plantillas[0], portada = catalogo.portadas.find((p) => p.id === d.portada) ?? catalogo.portadas[0];
+  const { plantillas, portadas } = catalogo(), plantilla = plantillas.find((p) => p.id === d.plantilla) ?? plantillas[0], portada = portadas.find((p) => p.id === d.portada) ?? portadas[0];
   const diseno = { ...d, plantilla: plantilla.id, portada: portada.id, color: d.color || plantilla.color, imagen: (portada.foto && d.imagen && imagenes.get(d.imagen)) || null };
   const datos = JSON.stringify({ titulo: l.titulo || l.nombre, subtitulo: l.subtitulo, diseno, capitulos: l.capitulos.map((c) => ({ id: c.id, titulo: c.titulo, bloques: c.bloques.map((b) => paraPlantilla(b, imagenes)).filter((b) => b !== null).flat() })) });
-  const huella = crypto.createHash('sha1').update(datos).update(VERSION_PLANTILLA()).digest('hex').slice(0, 16), marcas = rutaDe(id, huella, '-marcas.json');
+  const huella = crypto.createHash('sha1').update(datos).update(VERSION_PLANTILLA(plantilla)).digest('hex').slice(0, 16), marcas = rutaDe(id, huella, '-marcas.json');
   return unaVez(`${id}/${huella}`, async () => {
     if (!fs.existsSync(marcas)) {
       fs.mkdirSync(dir, { recursive: true });
       limpiar(dir);
-      ponerPlantillas(dir);
+      ponerPlantillas(dir, plantilla.id);
       fs.writeFileSync(rutaDe(id, huella, '.json'), datos);
       const [, libroJson, donde] = entradas(id, huella);
       const xs = JSON.parse(await typst(['eval', '--in', donde, '--input', libroJson, '{import "/vista/comun.typ": marcas; marcas()}'], carpetaDe(id))) as { id: string; pag: number }[];
