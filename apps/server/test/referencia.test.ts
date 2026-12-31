@@ -54,7 +54,7 @@ const lineas = (f: string) => fs.readFileSync(en(f), 'utf8').trim().split('\n');
 // Sin clave de Gemini: lo dice y deja subir el archivo. Solo una consulta a YouTube.
 const id = await crear({ plan: 'Mi plan' });
 let d = await hasta(id, parada);
-assert.match(entrada(d).mensaje, /no eres un robot[\s\S]*falta tu clave de Gemini[\s\S]*subir aquí/); assert.doesNotMatch(entrada(d).mensaje, /cookies/);
+assert.match(entrada(d).mensaje, /no eres un robot[\s\S]*falta tu clave de Gemini[\s\S]*pegar aquí su transcripción o subir/); assert.doesNotMatch(entrada(d).mensaje, /cookies/);
 assert.deepEqual([d.puedeSubir, d.faltaGemini], [true, 'clave']); assert.equal(lineas('yt.log').length, 1);
 
 // Con clave: Gemini lo ve por el enlace, sin saber cuánto dura, y el proyecto sigue.
@@ -87,6 +87,22 @@ assert.deepEqual([entrada(c).estado, lineas('gemini.log').length], ['interrumpid
 poner('modo', 'privado');
 const priv = await hasta(await crear(), parada);
 assert.match(entrada(priv).mensaje, /parece privado/); assert.deepEqual([priv.puedeSubir, priv.faltaGemini], [true, null]); assert.equal(lineas('gemini.log').length, antes + 1);
+
+// Pegar la transcripción, tal como se copia de YouTube: sigue sin volver a preguntar a YouTube ni a Gemini.
+poner('modo', 'robot'); poner('gemini-modo', 'agotado');
+const { ordenarPegado } = await import('../src/ingest/referencia.js');
+assert.deepEqual(ordenarPegado('Intro\r\n0:00\n0 segundos\nHola a todos\nqué tal\n1:05 1 minuto y 5 segundos\n1:07 Dos  cosas\n[1:02:03] fin'), { texto: 'Intro\n[0:00] Hola a todos\nqué tal\n[1:07] Dos cosas\n[1:02:03] fin', duracion: 3723 });
+const peg = await hasta(await crear({ plan: 'Mi plan' }), parada), pid = peg.proyecto.id;
+assert.match(entrada(peg).mensaje, /uso gratis/);
+assert.equal((await pedir(`/${pid}/transcripcion`, 'POST', { texto: '0:00\ncorto' })).estado, 400);
+assert.equal((await pedir(`/${pid}/transcripcion`, 'POST', {})).estado, 400);
+const consultas = [lineas('yt.log').length, lineas('gemini.log').length];
+assert.equal((await pedir(`/${pid}/transcripcion`, 'POST', { texto: `0:00\n${'palabra '.repeat(30)}\n2:10\nadiós` })).estado, 200);
+const pegado = await hasta(pid, (x) => entrada(x).estado === 'hecha');
+assert.deepEqual([pegado.proyecto.titulo, pegado.sinFotogramas, pegado.puedeSubir], ['Título real', true, false]);
+assert.match(entrada(pegado).mensaje, /31 palabras/); assert.match(leer(pegado, 'transcripcion.txt'), /\[2:10\] adiós/); assert.match(leer(pegado, 'RESUMEN.md'), /Solo hay texto[\s\S]*Plan del usuario/);
+assert.deepEqual([lineas('yt.log').length, lineas('gemini.log').length], consultas);
+assert.equal((await pedir(`/${pid}/transcripcion`, 'POST', { texto: 'palabra '.repeat(30) })).estado, 400, 'ya no la espera');
 
 // Subir el archivo en el mismo proyecto: sigue, con fotogramas, y conserva el plan.
 await ejecutar('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25', '-t', '2', '-pix_fmt', 'yuv420p', en('v.mp4')]);

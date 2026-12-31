@@ -182,6 +182,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
           {f.estado === 'esperando' && <button disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{!f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
           {problema && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar</button>}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && <SubirVideo id={id} desactivado={ocupado} recargar={recargar} />}
+          {EN_PC && f.nombre === 'entrada' && d.puedeSubir && d.entrada !== 'medio' && <PegarTranscripcion d={d} desactivado={ocupado} recargar={recargar} />}
           {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}
           {puedeCambios && (
             <div className="cambios">
@@ -218,6 +219,32 @@ function PrepararGemini({ falta, recargar }: { falta: 'programa' | 'clave' | nul
         {instalando && <p className="aviso">Esperando a que termine la instalación… Se detecta sola.</p>}
       </> : <FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void recargar()} />}
       {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** Otra salida si no se puede leer el vídeo del enlace: pegar lo que dice, copiado de su página. */
+function PegarTranscripcion({ d, desactivado, recargar }: { d: DetalleProyecto; desactivado: boolean; recargar: () => Promise<unknown> | void }) {
+  const [texto, setTexto] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState('');
+  async function seguir() {
+    setEnviando(true);
+    setError('');
+    try {
+      await postJson(`/api/proyectos/${d.proyecto.id}/transcripcion`, { texto });
+      sonar('ok');
+      await recargar();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); sonar('error'); }
+    setEnviando(false);
+  }
+  return (
+    <div className="cambios">
+      <label htmlFor="transcripcion"><b>O pega la transcripción</b></label>
+      <p className="suave">{/youtu\.?be/i.test(d.proyecto.origen) && <><a href={d.proyecto.origen} target="_blank" rel="noreferrer">Abre el vídeo</a>, despliega la descripción, pulsa «Mostrar transcripción», copia el texto y pégalo aquí. </>}La IA sabrá lo que dice el vídeo, pero no cómo se ve.</p>
+      <textarea id="transcripcion" rows={6} value={texto} placeholder={'0:00\nTexto del vídeo…'} onChange={(e) => setTexto(e.target.value)} />
+      <button className="secundario" disabled={desactivado || enviando || !texto.trim()} onClick={() => void seguir()}>{enviando ? 'Guardando…' : '✔ Seguir con este texto'}</button>
+      {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
 }

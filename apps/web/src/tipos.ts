@@ -51,11 +51,11 @@ export interface DetalleProyecto {
   narrador: boolean; campos: CampoOpcion[]; entrada: 'video' | 'medio' | 'idea';
   /** Imagen o clip que usa el proyecto (entrada/medio.<ext>), solo con entrada «medio» */
   medio: string | null;
-  /** No se pudo leer el vídeo del enlace: se puede subir el archivo. Falta en versiones anteriores de Umbra. */
+  /** No se pudo leer el vídeo del enlace: se puede subir el archivo o pegar su transcripción. Falta en versiones anteriores de Umbra. */
   puedeSubir?: boolean;
   /** Lo que falta para que Gemini vea ese vídeo por su enlace. */
   faltaGemini?: 'programa' | 'clave' | null;
-  /** Gemini vio el vídeo por su enlace: hay escenas descritas (entrada/escenas.md) en vez de fotogramas. */
+  /** Gemini vio el vídeo por su enlace: hay escenas descritas (entrada/escenas.md) en vez de fotogramas. O se pegó la transcripción y solo hay texto. */
   sinFotogramas?: boolean;
   /** ¿Se puede editar la prueba? (editor/modelo.ts) */
   editor: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no'; editorPorAplicar: boolean;

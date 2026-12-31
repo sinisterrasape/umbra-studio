@@ -467,7 +467,7 @@ skill «Juano.IA» del usuario. El PC hace el trabajo; también se usa desde el 
   Con más de una hora avisa y la persona decide; si no sabía la duración, para antes de gastar. Google puede usar lo enviado en la versión gratis: se dice.
 - **Si YouTube no deja bajar la referencia de un vídeo** (2026-12-30; `ingest/referencia.ts`): pide comprobar que no eres un robot, y eso no se salta ni se
   usan cookies. Gemini ve el vídeo por su enlace y deja `escenas.md`, `transcripcion.txt` y `RESUMEN.md`, sin fotogramas. Si no puede, la página del vídeo
-  ofrece instalar `gemini-api` o poner la clave, y subir el archivo en el mismo proyecto (solo en el PC).
+  ofrece instalar `gemini-api` o poner la clave, y, en el mismo proyecto y solo en el PC, pegar la transcripción copiada de YouTube (solo texto) o subir el archivo.
 - `tarea.ts`: buscar, estudiar y desmontar comparten turno, una cosa a la vez.
 
 **Cómo busca la parte 1** (`apps/server/src/tendencias/`)
