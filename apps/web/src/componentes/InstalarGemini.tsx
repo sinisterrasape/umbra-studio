@@ -2,6 +2,7 @@
 // abre Umbra: la orden que lo bajaba y ejecutaba de golpe la bloquea el antivirus. En Mac lo hace el instalador de Google.
 import { useEffect, useState } from 'react';
 import { postJson } from '../api';
+import { Fallo } from './Fallo';
 
 interface Pasos { pagina: string; archivo: string; carpeta: string }
 
@@ -35,7 +36,7 @@ export function InstalarGemini({ onMirar }: { onMirar: () => Promise<unknown> | 
       </ol>}
       {pasos && <p className="suave">Si el antivirus avisa de ese archivo, no lo abras ni desactives la protección.</p>}
       {abierto && <p className="aviso">Esperando a que esté instalado… Se detecta solo.</p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }

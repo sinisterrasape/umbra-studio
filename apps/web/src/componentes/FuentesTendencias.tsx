@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { sonar } from '../sonido';
+import { Fallo } from './Fallo';
 
 export interface Fuente { id: string; nombre: string; web: string; coste: string; estado: 'conectado' | 'caducado' | null }
 
@@ -44,7 +45,7 @@ export function FuentesTendencias() {
     <div className="panel" id="fuentes">
       <h2>NexLev y vidIQ</h2>
       <p className="suave">Ayudan en <a href="#/tendencias">Tendencias</a>. Son opcionales y cada persona usa su propia cuenta: créala en su web y conéctala aquí. El permiso se guarda cifrado en este equipo.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       <div className="motores">
         {fuentes.map((f) => (

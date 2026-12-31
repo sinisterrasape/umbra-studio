@@ -239,11 +239,11 @@ async def tts(text: str, voice: str, rate: int, dst: Path):
             try:
                 await edge_tts.Communicate(text, voice, rate=f"{rate:+d}%").save(str(dst))
                 return
-            except Exception:
+            except Exception as e:
                 if dst.exists():
                     dst.unlink()
                 if attempt == 9:
-                    raise
+                    raise SystemExit(f"ERROR: VOZ_NO_RESPONDE {voice}: 10 intentos con una frase del doblaje. Último aviso del servicio: {e}")
                 await asyncio.sleep(1.5 + attempt)
 
 

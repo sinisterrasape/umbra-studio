@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../api';
 import type { Clon, Idioma, RespuestaVoces, VozCatalogo } from '../tipos';
 import { useReproductor } from './reproductor';
+import { Fallo } from './Fallo';
 
 let pedido: Promise<RespuestaVoces> | null = null;
 export const cargarVoces = (otraVez = false) => {
@@ -84,7 +85,7 @@ export function CatalogoVoces({ datos, idiomas, idiomaFijo, elegida, onElegir }:
         <span aria-live="polite">{visibles.length} de {enIdioma.length} voces{f.idioma ? ` en ${nombre(f.idioma).toLowerCase()}` : ''}</span>
         <button type="button" className="secundario" onClick={() => { r.parar(); setF({ ...VACIO, idioma: idiomaFijo ?? '' }); }}>Quitar filtros</button>
       </div>
-      {r.error && <p className="error" role="alert">{r.error}</p>}
+      {r.error && <Fallo texto={r.error} />}
       <div className="catalogo-voces">
         {visibles.map((v) => (
           <article key={v.id} className={`voz ficha ${elegida === v.id ? 'sel' : ''} ${r.sonando === v.id ? 'sonando' : ''}`}>

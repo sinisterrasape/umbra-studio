@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
+import { Fallo } from './Fallo';
 
 export interface FichaMotor {
   id: string; nombre: string; cuenta: string; coste: string; aviso: string | null; clave: { url: string } | null;
@@ -53,7 +54,7 @@ export function FormularioClave({ url, onGuardada }: { url: string; onGuardada: 
         <input type="password" autoComplete="off" aria-label="Clave de Gemini" className="clave" value={clave} onChange={(e) => setClave(e.target.value)} />{' '}
         <button disabled={!clave.trim() || ocupado}>{ocupado ? 'Comprobando…' : 'Guardar clave'}</button>
       </p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </form>
   );
 }
@@ -75,7 +76,7 @@ function Conectar({ sesion }: { sesion: Sesion }) {
           </div>
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </>
   );
 }
@@ -146,7 +147,7 @@ export function ElegirMotor({ onCambio }: { onCambio: () => void }) {
       {!d && !error && <p>Comprobando…</p>}
       <div className="motores">{d?.motores.map((m, i) => <TarjetaMotor key={m.id} m={m} puesto={i + 1} activo={m.id === activo} fija={d.primera === m.id} onPrimera={() => void primera(m.id)} onCambio={cambio} />)}</div>
       {d?.primera && <p><button className="secundario" onClick={() => void primera(null)}>Volver al orden automático</button></p>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }

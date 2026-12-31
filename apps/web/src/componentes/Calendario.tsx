@@ -9,6 +9,7 @@ import { sonar } from '../sonido';
 import { Dialogo } from './Dialogo';
 import { Repartir } from './Repartir';
 import { cambiable, cambiarFecha, colorDe, DialogoSubida, FORMATO, MiniaturaListo, NombreCanal, PcApagado, textoFecha, usarSubidas, type Listo, type Subida } from './Subidas';
+import { Fallo } from './Fallo';
 
 const DIAS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 const clave = (l: Listo) => `${l.proyecto}/${l.formato}`;
@@ -34,7 +35,7 @@ export function Calendario() {
   const [repartir, setRepartir] = useState(false);
   const [sobre, setSobre] = useState('');
   const [aviso, setAviso] = useState('');
-  if (!d) return error ? <p className="error" role="alert">{error}</p> : <p className="suave">Cargando…</p>;
+  if (!d) return error ? <Fallo texto={error} /> : <p className="suave">Cargando…</p>;
 
   const hoy = dia(new Date());
   const pendientes = d.listos.filter((l) => !l.canales.length && (!formato || l.formato === formato));
@@ -135,7 +136,7 @@ export function Calendario() {
   );
   return (
     <>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       <PcApagado d={d} />
       {!d.canales.length && <div className="panel"><p>Para publicar, primero <a href="#/publisher/canales">conecta un canal de YouTube</a>.</p></div>}
       <div className="ops" style={{ margin: '14px 0' }}>

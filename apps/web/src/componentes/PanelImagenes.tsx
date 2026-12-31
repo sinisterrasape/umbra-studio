@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { sonar } from '../sonido';
 import type { DetalleProyecto, Fase, ImagenPedida } from '../tipos';
+import { Fallo } from './Fallo';
 
 const FLOW = 'https://labs.google/fx/tools/flow';
 const TIPO: Record<string, string> = { fondo: 'Fondo', personaje: 'Personaje', objeto: 'Objeto' };
@@ -133,7 +134,7 @@ function Tarjeta({ n, x, editable, ocupada, error, archivo, enviar, fallo }: {
         </div>
       </div>
       {x.avisos.map((a) => <p key={a} className="suave">ⓘ {a}</p>)}
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
     </article>
   );
 }

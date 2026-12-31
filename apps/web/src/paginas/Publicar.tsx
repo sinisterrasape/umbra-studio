@@ -9,6 +9,7 @@ import { bonita, propuesta, recordarHora } from '../fechas';
 import { siguiente } from '../huecos';
 import { sonar } from '../sonido';
 import type { Canal } from './Publisher';
+import { Fallo } from '../componentes/Fallo';
 
 interface Textos { titulo: string; descripcion: string; etiquetas: string[] }
 export interface Material { segundos: number; vertical: boolean; miniaturas: string[]; idiomas: { codigo: string; nombre: string; textos: Textos | null; srt: boolean; audio: boolean; video: boolean }[] }
@@ -70,7 +71,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
     }, () => {});
   }, [base, pedido]);
 
-  if (!m) return <><p><a href="#/publisher">← Publisher</a></p><h1>Publicar en YouTube</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">{EN_PC ? 'Preparando el vídeo…' : 'Preguntando a tu ordenador… Puede tardar unos segundos.'}</p>}</>;
+  if (!m) return <><p><a href="#/publisher">← Publisher</a></p><h1>Publicar en YouTube</h1>{error ? <Fallo texto={error} /> : <p className="suave">{EN_PC ? 'Preparando el vídeo…' : 'Preguntando a tu ordenador… Puede tardar unos segundos.'}</p>}</>;
   const mio = canales.find((c) => c.id === canal), hueco = puestos && siguiente(mio, formato, puestos);
   // Si el canal tiene horario y no se ha elegido otra cosa, va al siguiente hueco.
   const fecha: Fecha = elegida.hueco || !elegida.modo ? { modo: hueco ? 'fecha' : null, cuando: hueco, hueco: !!hueco } : elegida;
@@ -202,7 +203,7 @@ export function Publicar({ proyecto, formato, dia, canal: pedido }: { proyecto: 
           <SiNo texto="¿Es contenido para niños?" ayuda="Lo exige YouTube. «Sí» desactiva comentarios y otras funciones." valor={ninos} onValor={setNinos} />
           <SiNo texto="¿Parece real sin serlo (hecho o cambiado con IA)?" ayuda="Por ejemplo, una persona o un hecho realista que no existió. Un dibujo o una animación claramente irreal no cuenta." valor={sintetico} onValor={setSintetico} />
           <label className="permiso"><input type="checkbox" checked={derechos} onChange={(e) => setDerechos(e.target.checked)} />Tengo los derechos para publicar este vídeo en este canal</label>
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <Fallo texto={error} />}
           <div className="acciones"><button disabled={!!falta || ocupado} onClick={() => void publicar()}>{ocupado ? EN_PC ? 'Preparando…' : 'Enviando a tu ordenador…' : fecha.modo === 'fecha' ? `Programar${suben.length ? ` ${suben.length + 1} vídeos` : ''}` : fecha.modo === 'pronto' ? 'Publicar' : 'Subir a YouTube'}</button>{falta && <span className="suave">{falta}</span>}</div>
         </div>
       </div>

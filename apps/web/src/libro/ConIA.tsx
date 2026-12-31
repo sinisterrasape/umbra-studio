@@ -1,6 +1,7 @@
 // Pedir a la IA un cambio en un solo bloque, y decidir si se queda.
 import { useState, type FormEvent } from 'react';
 import { postJson } from '../api';
+import { Fallo } from '../componentes/Fallo';
 import { SelectorIA } from '../componentes/ComunTendencias';
 import { useIA } from '../componentes/FichaProducto';
 import type { Bloque, PropuestaBloque } from '../tipos';
@@ -28,7 +29,7 @@ export function Propuesta({ p, ahora, onAceptar, onDescartar }: { p: PropuestaBl
   return (
     <div className="con-ia" aria-live="polite">
       {p.estado === 'en_curso' && <><p><b>Tu IA está cambiando este bloque…</b></p><progress aria-label="Cambiando" /><div className="acciones"><button type="button" className="secundario" onClick={() => void postJson('/api/productos/cancelar', {}).catch(() => {})}>Cancelar</button></div></>}
-      {(p.estado === 'error' || p.estado === 'cancelada') && <><p className={p.estado === 'error' ? 'error' : 'aviso'}>{p.estado === 'error' ? p.paso : 'Cambio cancelado. Tu texto sigue igual.'}</p><div className="acciones"><button type="button" className="secundario" onClick={onDescartar}>Entendido</button></div></>}
+      {(p.estado === 'error' || p.estado === 'cancelada') && <>{p.estado === 'error' ? <Fallo texto={p.paso ?? 'El cambio se ha parado'} tarea ia /> : <p className="aviso">Cambio cancelado. Tu texto sigue igual.</p>}<div className="acciones"><button type="button" className="secundario" onClick={onDescartar}>Entendido</button></div></>}
       {p.estado === 'lista' && p.despues && <>
         <div className="antes-despues"><div><small>Antes</small><Leer b={p.antes} /></div><div><small>Después, por {p.por}</small><Leer b={p.despues} /></div></div>
         {JSON.stringify(ahora) !== JSON.stringify(p.antes) && <p className="aviso">Has cambiado este bloque después de pedirlo. Si aceptas, se sustituye por la propuesta.</p>}

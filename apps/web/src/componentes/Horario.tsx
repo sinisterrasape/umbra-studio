@@ -6,6 +6,7 @@ import type { Canal } from '../paginas/Publisher';
 import { sonar } from '../sonido';
 import { Dialogo } from './Dialogo';
 import { NombreCanal } from './Subidas';
+import { Fallo } from './Fallo';
 
 const DIAS = [['L', 'lunes'], ['M', 'martes'], ['X', 'miércoles'], ['J', 'jueves'], ['V', 'viernes'], ['S', 'sábado'], ['D', 'domingo']];
 
@@ -38,7 +39,7 @@ export function Horario({ canal, onCerrar }: { canal: Canal; onCerrar: (guardado
       ))}
       <p><button type="button" className="secundario" disabled={filas.length >= 20} onClick={() => setFilas([...filas, { hora: '18:00', dias: [], formato: '' }])}>＋ Añadir hora</button></p>
       <p className="suave">{filas.length ? `${n === 1 ? '1 hueco' : `${n} huecos`} por semana. ` : 'Sin horario fijo. '}Lo que ya está programado no cambia de fecha.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       <div className="acciones">
         <button disabled={!!falta || ocupado} onClick={() => void guardar()}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
         <button className="secundario" disabled={ocupado} onClick={() => onCerrar(false)}>Cancelar</button>

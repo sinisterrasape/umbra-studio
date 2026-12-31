@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { CamposFicha, ElegirCanal, EXTENSIONES, FICHA_VACIA, Punto } from '../componentes/FichaProducto';
 import { Ideas } from '../componentes/IdeasProducto';
 import type { Producto } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 function Lista() {
   const [productos, setProductos] = useState<Producto[] | null>(null);
@@ -15,7 +16,7 @@ function Lista() {
     window.addEventListener('plataforma-reconectada', pedir);
     return () => window.removeEventListener('plataforma-reconectada', pedir);
   }, []);
-  if (error) return <p className="error" role="alert">{error}</p>;
+  if (error) return <Fallo texto={error} />;
   if (!productos) return <p>Cargando…</p>;
   const hayArchivados = productos.some((p) => p.archivado), visibles = productos.filter((p) => !!p.archivado === archivados);
   return (
@@ -76,7 +77,7 @@ function Crear() {
             <p className="suave">La IA lee los títulos y las vistas de sus últimos vídeos. Lo que quieres crear puede quedar vacío: lo deduce del canal.</p>
           </>}
           <CamposFicha f={f} onCambio={setF} conCanal={false} />
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <Fallo texto={error} />}
           <p className="suave">Después subes tu material y tu IA propone el índice.</p>
           <div className="acciones"><button disabled={ocupado}>{ocupado ? 'Creando…' : 'Crear producto'}</button></div>
         </form>

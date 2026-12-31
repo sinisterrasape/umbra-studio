@@ -8,6 +8,7 @@ import { COLORES, type Canal } from '../paginas/Publisher';
 import { sonar } from '../sonido';
 import { Cuando, faltaFecha, type Fecha } from './Cuando';
 import { Dialogo } from './Dialogo';
+import { Fallo } from './Fallo';
 
 export interface Subida {
   id: string; proyecto: string; canal: string; formato: 'largo' | 'short'; estado: 'cola' | 'subiendo' | 'procesando' | 'lista' | 'error'; mensaje: string | null; avisos: string[];
@@ -58,7 +59,7 @@ export function Estado({ s }: { s: Subida }) {
       {s.estado === 'subiendo' && <><p>Subiendo: {s.progreso} %</p><progress max={100} value={s.progreso} aria-label="Progreso de la subida" /></>}
       {s.estado === 'procesando' && !s.mensaje && <p className="suave">YouTube lo está procesando. Deja {EN_PC ? 'este equipo' : 'tu ordenador'} encendido: faltan la miniatura y los subtítulos.</p>}
       {s.estado === 'lista' && s.subtitulos.total > 0 && <p className="suave">Subtítulos: {s.subtitulos.hechos} de {s.subtitulos.total}</p>}
-      {s.mensaje && <p className={s.estado === 'error' ? 'error' : 'aviso'} role={s.estado === 'error' ? 'alert' : undefined}>{s.mensaje}</p>}
+      {s.mensaje && (s.estado === 'error' ? <Fallo texto={s.mensaje} tarea /> : <p className="aviso">{s.mensaje}</p>)}
       {s.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
     </>
   );
@@ -99,7 +100,7 @@ export function DialogoSubida({ s, canales, publicaciones, onCerrar }: { s: Subi
       {puede && !s.video && canales.length > 1 && (
         <><label>Canal</label><div className="ops">{canales.filter((c) => c.estado === 'conectado').map((c) => <button key={c.id} type="button" className="op" aria-pressed={canal === c.id} onClick={() => setCanal(c.id)}><NombreCanal c={c} /></button>)}</div></>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       <div className="acciones">
         {puede && <button disabled={ocupado || igual || !!faltaFecha(f)} onClick={() => void hacer(() => cambiarFecha(s.id, { ...f, canal }))}>{ocupado ? 'Guardando…' : 'Guardar'}</button>}
         <button className="secundario" disabled={ocupado} onClick={onCerrar}>Cerrar</button>

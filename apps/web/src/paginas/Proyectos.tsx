@@ -4,6 +4,7 @@ import { api } from '../api';
 import { DialogoBorrar } from '../componentes/BorrarProyecto';
 import { Bloques } from '../componentes/Bloques';
 import { TEXTO_ESTADO, type EstadoFase, type EstiloResumen, type Proyecto } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 type ProyectoLista = Proyecto & { fases: { nombre: string; estado: EstadoFase }[] };
 const FILTROS = [['', 'Todos'], ['marcha', 'En marcha'], ['terminado', 'Terminados']] as const;
@@ -31,7 +32,7 @@ export function Proyectos() {
           {FILTROS.map(([id, texto]) => <button type="button" key={id} aria-pressed={filtro === id} onClick={() => setFiltro(id)}>{texto}</button>)}
         </div>}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       {!proyectos ? !error && <p>Cargando…</p>
         : !proyectos.length ? <p className="suave">Todavía no hay proyectos. Elige un estilo para empezar.</p>
         : !visibles.length ? <p className="suave">No hay ninguno así.</p> : (

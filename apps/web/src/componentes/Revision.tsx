@@ -6,6 +6,7 @@ import type { DetalleProducto, FalloLibro, HallazgoLibro, Indice, RevisionLibro 
 import { SelectorIA } from './ComunTendencias';
 import { Gasto } from './Escritura';
 import { useIA } from './FichaProducto';
+import { Fallo } from './Fallo';
 
 const TIPOS: Record<HallazgoLibro['tipo'], string> = { errata: 'Errata', repetido: 'Repetido', contradiccion: 'Contradicción', confuso: 'Confuso' };
 interface Comun { ruta: string; r: RevisionLibro; ocupado: boolean; onCambio: (d: DetalleProducto) => void; hacer: (a: () => Promise<unknown>) => Promise<void> }
@@ -29,7 +30,7 @@ export function ListaRevision({ ruta, editor, diseno, indice, r, ocupado, u, onC
   return <div className="panel">
     <h2>Revisión del libro</h2>
     <p role="status" className="suave">{u.fallo ? '' : u.revisando ? 'Revisando el texto, los enlaces, el PDF y el EPUB…' : r.hecha && `${mal.length ? `${mal.length} por arreglar` : 'Nada grave por arreglar'} · ${avisos.length === 1 ? '1 aviso' : `${avisos.length} avisos`} · ${r.hecha.paginas} páginas`}</p>
-    {u.fallo && <p className="error" role="alert">{u.fallo} <button type="button" className="enlace" onClick={() => void u.revisar()}>Volver a revisar</button></p>}
+    {u.fallo && <Fallo texto={u.fallo} repetir={() => void u.revisar()} />}
     {!!mal.length && <section className="de-capitulo"><h3>Por arreglar</h3><p className="suave">Mientras quede algo aquí, el libro no se puede descargar.</p><ul className="fallos graves">{mal.map(fila)}</ul></section>}
     {!!r.hallazgos.length && <section className="de-capitulo"><h3>Propuestas de {r.por || 'tu IA'}</h3><p className="suave">Puede equivocarse: léelas antes de aceptarlas.</p>
       <ul className="fallos">{r.hallazgos.map((h) => <li key={h.id}><div>

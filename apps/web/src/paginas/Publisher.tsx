@@ -8,6 +8,7 @@ import { Calendario } from '../componentes/Calendario';
 import { Dialogo } from '../componentes/Dialogo';
 import { Horario } from '../componentes/Horario';
 import { PorPublicar } from '../componentes/PorPublicar';
+import { Fallo } from '../componentes/Fallo';
 
 export interface Canal { programados: number; id: string; nombre: string; usuario: string | null; color: number; estado: 'conectado' | 'caducado';
   /** Falta si el ordenador tiene una Umbra anterior. */
@@ -51,7 +52,7 @@ function Canales() {
   return (
     <>
       <p className="suave">Los canales de YouTube donde Umbra puede subir tus vídeos.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       {aviso && <p className="aviso" role="status">{aviso}</p>}
       {!datos && !error && <p className="suave">Cargando…</p>}
       {datos && !datos.listo && <div className="panel">{EN_PC ? <p>Falta conectar este equipo a la web de Umbra: hazlo en <a href="#/ajustes">Ajustes</a> y Publisher se prepara solo en unos segundos. Si ya está conectado, espera un momento.</p> : <p>Abre Umbra en tu ordenador, con la última versión: Publisher se prepara solo.</p>}</div>}
@@ -105,7 +106,7 @@ function DialogoQuitar({ canal, onCerrar, onListo }: { canal: Canal; onCerrar: (
       <p><b>{canal.nombre}</b></p>
       <p>Umbra retira el permiso en Google y borra lo que guarda de este canal, también sus subidas pendientes. El canal y sus vídeos en YouTube no cambian: los que ya tengan fecha se publicarán ese día.</p>
       <p className="suave">Si tienes más canales de la misma cuenta de Google, puede que haya que volver a conectarlos.</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       <div className="acciones">
         <button className="secundario" disabled={ocupado} onClick={onCerrar} autoFocus>Cancelar</button>
         <button className="peligro" disabled={ocupado} onClick={() => void quitar()}>{ocupado ? 'Desconectando…' : 'Desconectar'}</button>

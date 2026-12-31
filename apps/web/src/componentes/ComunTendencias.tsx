@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { copia, RITMO } from '../lugar';
+import { Fallo } from './Fallo';
 
 export type Estado = 'en_curso' | 'lista' | 'error' | 'cancelada';
 export interface Video { id: string; titulo: string; vistas: number; segundos: number; dias: number | null; outlier: number }
@@ -40,7 +41,7 @@ export function SelectorIA({ texto, valor, onChange }: { texto: string; valor: s
 }
 
 /** Cómo va una tarea y cómo terminó. */
-export function Marcha({ t, cancelada, cancelar = '/api/tendencias/cancelar' }: { t: { estado: Estado; paso: string | null; avance: number; avisos: string[] }; cancelada: string; cancelar?: string }) {
+export function Marcha({ t, cancelada, cancelar = '/api/tendencias/cancelar', repetir }: { t: { estado: Estado; paso: string | null; avance: number; avisos: string[] }; cancelada: string; cancelar?: string; repetir?: () => void }) {
   return (
     <div aria-live="polite">
       {t.estado === 'en_curso' && <div className="panel">
@@ -48,7 +49,7 @@ export function Marcha({ t, cancelada, cancelar = '/api/tendencias/cancelar' }: 
         <progress max={1} value={t.avance} aria-label="Avance" />
         <div className="acciones"><button className="secundario" onClick={() => void postJson(cancelar, {}).catch(() => {})}>Cancelar</button></div>
       </div>}
-      {t.estado === 'error' && <p className="error">{t.paso}</p>}
+      {t.estado === 'error' && <Fallo texto={t.paso ?? 'La tarea se ha parado'} repetir={repetir} tarea ia />}
       {t.estado === 'cancelada' && <p className="aviso">{cancelada}</p>}
       {t.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
     </div>

@@ -8,6 +8,7 @@ import { ConexionWeb } from '../componentes/ConexionWeb';
 import { ElegirModo } from '../componentes/ElegirModo';
 import { AjustesOficina } from '../oficina/encendida';
 import { useSonidoActivo } from '../sonido';
+import { Fallo } from '../componentes/Fallo';
 
 interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
 
@@ -36,7 +37,7 @@ export function Ajustes() {
       <div className="panel">
       <h2>Herramientas</h2>
       <p className="suave">Herramientas que usa la plataforma en este equipo.</p>
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
       {!datos ? <p>Comprobando…</p> : (
         <>
           <table className="tabla">

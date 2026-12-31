@@ -10,9 +10,11 @@ import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './
 import { instruccionesDe } from '../estilos/proceso.js';
 import { sinEscribir } from './escritos.js';
 import { medir } from '../medidas/medidor.js';
-import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
+import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, vozDe, type OpcionesEntrega } from './opciones.js';
 import { porTraducir, sellarTraducciones, sinTraducir } from './traducciones.js';
 import { esClon } from '../voces/clones.js';
+import { diagnosticar, huellaDe, type Que } from '../errores.js';
+import { anotar, falloDe, leerIntentos, ponerVoz, vozFallida, type Fallo, type Hecho } from './soluciones.js';
 import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
 import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
 import type { ResultadoIA } from '../motores/tipos.js';
@@ -35,6 +37,8 @@ export interface Proyecto {
 export interface Fase {
   proyecto_id: string; nombre: string; orden: number; estado: EstadoFase; sesion_id: string | null;
   mensaje: string | null; rondas: number; etapa: string | null; actualizado: string | null;
+  /** Lo que ya se ha probado con el fallo de ahora (Intentos en JSON). */
+  intentos: string | null;
 }
 
 const enMarcha = new Map<string, ChildProcess>();
@@ -81,13 +85,28 @@ function fase(id: string, nombre: string): Fase {
   return db.prepare('SELECT * FROM fases WHERE proyecto_id = ? AND nombre = ?').get(id, nombre) as Fase;
 }
 
-function ponerFase(id: string, nombre: string, cambios: Partial<Pick<Fase, 'estado' | 'mensaje' | 'sesion_id' | 'etapa' | 'rondas'>>) {
+/** «solas»: lo que Umbra ya probó por su cuenta antes de dar el error. */
+function ponerFase(id: string, nombre: string, cambios: Partial<Pick<Fase, 'estado' | 'mensaje' | 'sesion_id' | 'etapa' | 'rondas'>>, solas: [texto: string, veces: number][] = []) {
   const f = { ...fase(id, nombre), ...cambios };
   db.prepare('UPDATE fases SET estado = ?, mensaje = ?, sesion_id = ?, etapa = ?, rondas = ?, actualizado = ? WHERE proyecto_id = ? AND nombre = ?')
     .run(f.estado, f.mensaje, f.sesion_id, f.etapa, f.rondas, ahora(), id, nombre);
+  if (cambios.estado === 'error' && f.mensaje) {
+    const huella = huellaDe(f.mensaje, f.etapa), antes = leerIntentos(f.intentos);
+    let i = antes?.huella === huella ? antes : { huella, hechos: [], voces: [] };
+    for (const [texto, n] of solas) i = anotar(i, 'sola', texto, n);
+    ponerIntentos(id, nombre, i);
+  } else if (cambios.estado === 'hecha' || cambios.estado === 'esperando') ponerIntentos(id, nombre, null);
   const estadoProyecto = f.estado === 'hecha' ? 'en_curso' : f.estado;
   db.prepare('UPDATE proyectos SET fase_actual = ?, estado = ? WHERE id = ?').run(nombre, estadoProyecto, id);
   emitir(id, nombre, 'fase', { estado: f.estado, mensaje: f.mensaje, etapa: f.etapa });
+}
+
+const ponerIntentos = (id: string, nombre: string, i: object | null) => void db.prepare('UPDATE fases SET intentos = ? WHERE proyecto_id = ? AND nombre = ?').run(i && JSON.stringify(i), id, nombre);
+/** Apunta algo que se prueba con el fallo de ahora, para no volver a proponerlo como nuevo si no sirve. */
+function probar(f: Fase, que: Hecho['que'], texto: string, voz?: string) {
+  if (f.estado !== 'error' || !f.mensaje) return;
+  const i = anotar(leerIntentos(f.intentos) ?? { huella: huellaDe(f.mensaje, f.etapa), hechos: [], voces: [] }, que, texto);
+  ponerIntentos(f.proyecto_id, f.nombre, { ...i, voces: voz ? [...i.voces, voz] : i.voces });
 }
 
 function slug(s: string) {
@@ -336,11 +355,33 @@ async function asegurarDependencias(p: Proyecto, fase: string): Promise<{ ok: bo
   return r.ok ? { ok: true } : { ok: false, mensaje: r.cancelado ? 'Cancelado.' : `Falló «${comando}» al reinstalar las librerías del proyecto (código ${r.codigo}).\n\n${r.resumen}\n\nPulsa «Reintentar».` };
 }
 
+/** Lo que espera Umbra antes de repetir sola un paso que falló por algo pasajero. */
+const ESPERAS = (process.env.PLATAFORMA_ESPERAS ?? '20000,60000').split(',').map(Number);
+/** Avisa y espera antes de repetir. False si la persona cancela mientras tanto. */
+function esperarYRepetir(id: string, nombre: string, titulo: string, n: number): Promise<boolean> {
+  const texto = `${titulo}. Umbra lo vuelve a intentar sola en ${Math.round(ESPERAS[n] / 1000)} segundos (${n + 1} de ${ESPERAS.length})…`;
+  emitir(id, nombre, 'aviso', { texto });
+  ponerFase(id, nombre, { estado: 'en_curso', mensaje: texto });
+  return pausa(id, ESPERAS[n]);
+}
+/** La instalación que va a la vez que se baja el vídeo: hay que dejarla acabar antes de repetir la entrada. */
+const preparando = new Map<string, Promise<unknown>>();
+async function entradaConCalma(p: Proyecto, e: Estilo) {
+  for (let n = 0; ; n++) {
+    try { return await faseEntrada(p, e); } catch (x) {
+      const mensaje = x instanceof Error ? x.message : String(x), d = diagnosticar(mensaje);
+      if (d.sola !== 'repetir' || n >= ESPERAS.length) return ponerFase(p.id, 'entrada', { estado: 'error', mensaje }, n ? [['Umbra lo ha repetido por su cuenta', n]] : []);
+      await preparando.get(p.id);
+      if (!(await esperarYRepetir(p.id, 'entrada', d.titulo, n))) return ponerFase(p.id, 'entrada', { estado: 'interrumpida', mensaje: 'Cancelado.' });
+    }
+  }
+}
+
 async function ejecutarFase(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean; nota?: string }) {
   const p = proyecto(id)!;
   const e = cargarEstilo(p.estilo);
   if (!e) throw new Error(`El estilo «${p.estilo}» ya no existe`);
-  if (nombre === 'entrada') return faseEntrada(p, e);
+  if (nombre === 'entrada') return entradaConCalma(p, e);
   const cfg = e.fases[nombre];
   const elegidas = leerOpciones(p.opciones);
   escribirOpciones(rutas(p).trabajo, elegidas);
@@ -411,21 +452,39 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
       const comando = comandos[i];
       ponerFase(id, nombre, { estado: 'en_curso', etapa: `local:${i}`, mensaje: `Ejecutando comandos locales (${i + 1}/${comandos.length}): ${comando}` });
       const esVerificar = comando === cfg.verificar && comando !== undefined;
-      emitir(id, nombre, 'trabajo', { nombre: comando, estado: 'cola' });
       let ultimo = 0;
-      const t = await encolar({
-        // «{estilo}» en un comando = carpeta del estilo (para scripts propios del estilo).
-        nombre: comando, comando: comando.replaceAll('{estilo}', `"${e.dir}"`), cwd: rutas(p).trabajo, recurso: esVerificar ? 'cpu' : cfg.recurso ?? 'cpu', proyectoId: id, fase: nombre,
-        carpetaLogs: rutas(p).logs,
-        onLinea: (l) => { const ya = Date.now(); if (ya - ultimo > 1500) { ultimo = ya; emitir(id, nombre, 'progreso', { comando, texto: l.slice(0, 300) }); } },
-      });
-      emitir(id, nombre, 'trabajo', { nombre: comando, estado: t.ok ? 'ok' : t.cancelado ? 'cancelado' : 'error', resumen: t.resumen, log: t.log });
+      const correr = async () => {
+        emitir(id, nombre, 'trabajo', { nombre: comando, estado: 'cola' });
+        const t = await encolar({
+          // «{estilo}» en un comando = carpeta del estilo (para scripts propios del estilo).
+          nombre: comando, comando: comando.replaceAll('{estilo}', `"${e.dir}"`), cwd: rutas(p).trabajo, recurso: esVerificar ? 'cpu' : cfg.recurso ?? 'cpu', proyectoId: id, fase: nombre,
+          carpetaLogs: rutas(p).logs,
+          onLinea: (l) => { const ya = Date.now(); if (ya - ultimo > 1500) { ultimo = ya; emitir(id, nombre, 'progreso', { comando, texto: l.slice(0, 300) }); } },
+        });
+        emitir(id, nombre, 'trabajo', { nombre: comando, estado: t.ok ? 'ok' : t.cancelado ? 'cancelado' : 'error', resumen: t.resumen, log: t.log });
+        return t;
+      };
+      // Lo pasajero (la voz, internet, un archivo ocupado) se repite solo, y las librerías rotas se reinstalan. Nada de esto gasta la IA.
+      let t = await correr(), pasadas = 0, reinstalada = false;
+      while (!t.ok && !t.cancelado) {
+        const d = diagnosticar(t.resumen), marca = path.join(rutas(p).trabajo, 'node_modules', '.package-lock.json');
+        if (d.sola === 'repetir' && pasadas < ESPERAS.length && !t.resumen.includes('VOZ_NO_RESPONDE')) {
+          if (!(await esperarYRepetir(id, nombre, d.titulo, pasadas++))) { t = { ...t, cancelado: true }; break; }
+        } else if (d.sola === 'librerias' && !reinstalada && fs.existsSync(marca)) {
+          reinstalada = true; fs.rmSync(marca, { force: true });
+          if (!(await asegurarDependencias(p, nombre)).ok) break;
+        } else break;
+        ponerFase(id, nombre, { estado: 'en_curso', etapa: `local:${i}`, mensaje: `Repitiendo: ${comando}` });
+        t = await correr();
+      }
       if (!t.ok) {
+        const insistido = /VOZ_NO_RESPONDE [^:]+: (\d+) intentos/.exec(t.resumen)?.[1];
+        const solas = ([['Umbra ha repetido el paso por su cuenta', pasadas], ['Umbra ha reinstalado las librerías', Number(reinstalada)], ['Umbra ha insistido con esa voz', Number(insistido ?? 0)]] as [string, number][]).filter(([, n]) => n > 0);
         if (suyas) { fs.rmSync(aparte, { force: true }); ponerFase(id, nombre, { etapa: 'local:0' }); } // «Reintentar» hace entonces la prueba entera
         return ponerFase(id, nombre, {
           estado: t.cancelado ? 'interrumpida' : 'error',
           mensaje: t.cancelado ? 'Cancelado.' : `Falló «${comando}» (código ${t.codigo}).\n\n${t.resumen}\n\nPulsa «Pedir cambios» para que la IA lo corrija (recibe este error) o «Reintentar» para seguir desde este comando.`,
-        });
+        }, solas);
       }
     }
   }
@@ -683,6 +742,7 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
       if (!t.ok) throw new Error(`Falló «${comando}» al preparar el proyecto:\n${t.resumen}`);
     }
   })();
+  preparando.set(p.id, preparar.catch(() => { /* lo dice la fase */ }).finally(() => preparando.delete(p.id)));
   const base = { origen: p.origen, carpeta: r.entrada, proyectoId: p.id, carpetaLogs: r.logs, aviso };
   let mensaje: string;
   const conPlan = () => { if (fs.existsSync(path.join(r.entrada, 'plan.md'))) fs.appendFileSync(path.join(r.entrada, 'RESUMEN.md'), '\n## Plan del usuario\nLee `plan.md` entero: dice qué se mantiene de la referencia y qué cambia. Si no coincide con el vídeo, manda el plan.\n'); };
@@ -800,6 +860,7 @@ export function repetirLocal(id: string) {
   const e = cargarEstilo(proyecto(id)!.estilo)!;
   if (!['esperando', 'error', 'interrumpida'].includes(f.estado) || !f.etapa || f.etapa === 'claude' || !e.fases[f.nombre]?.local?.length) throw new Error('No hay nada que repetir ahora');
   if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
+  probar(f, 'repetir', 'Repetir esta parte desde el principio');
   ponerFase(id, f.nombre, { etapa: 'local:0' });
   lanzar(id, f.nombre, { continuar: true });
 }
@@ -811,7 +872,7 @@ export function pedirCambios(id: string, texto: string) {
   if (faltaMirada(id)) throw new Error('Decide primero si reintentas con Gemini o sigues con otra IA');
   if (!['esperando', 'error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('Espera a que termine la fase');
   const e = cargarEstilo(proyecto(id)!.estilo)!;
-  if (usaIA(e.fases[f.nombre])) return lanzar(id, f.nombre, { comentario: texto.trim() });
+  if (usaIA(e.fases[f.nombre])) { lanzar(id, f.nombre, { comentario: texto.trim() }); return probar(f, 'ia', 'Que la IA lo corrigiera'); }
   // Fase solo local: el cambio lo hace la última fase anterior con Claude; desde ahí se repite todo.
   const orden = ordenDe(id, e);
   const destino = orden.slice(1, orden.indexOf(f.nombre)).reverse().find((n) => usaIA(e.fases[n]));
@@ -823,12 +884,60 @@ export function pedirCambios(id: string, texto: string) {
   emitir(id, f.nombre, 'aviso', { texto: `«${e.fases[f.nombre].titulo ?? f.nombre}» no usa la IA: el cambio lo hace «${e.fases[destino].titulo ?? destino}» y se repite desde ahí.` });
   const error = f.estado === 'error' && f.mensaje ? `\n\nÚltimo error de «${e.fases[f.nombre].titulo ?? f.nombre}»:\n${f.mensaje}` : '';
   lanzar(id, destino, { comentario: texto.trim() + error });
+  probar(f, 'ia', 'Que la IA lo corrigiera');
 }
 
 export function reintentar(id: string) {
   const f = faseActual(id);
   if (!['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado) && !faltaMirada(id)) throw new Error('No hay nada que reintentar');
   lanzar(id, f.nombre, { continuar: f.nombre !== 'entrada' });
+  probar(f, 'reintentar', 'Volver a intentarlo');
+}
+
+// ---------- soluciones a un error (soluciones.ts) ----------
+/** Lo que se le enseña a la persona cuando la fase de ahora ha fallado. */
+export function falloActual(id: string): Fallo | null {
+  const p = proyecto(id), f = p && faseActual(id), e = p && cargarEstilo(p.estilo);
+  if (!p || !f || !e || !['error', 'limite'].includes(f.estado) || !f.mensaje) return null;
+  const orden = ordenDe(id, e), cfg = e.fases[f.nombre];
+  return falloDe(f.mensaje, f, {
+    opciones: leerOpciones(p.opciones), trabajo: rutas(p).trabajo, editable: opcionesEditables(id).editable, hayPasos: !!cfg?.local?.length,
+    conIA: f.nombre !== 'entrada' && orden.slice(1, orden.indexOf(f.nombre) + 1).some((n) => usaIA(e.fases[n])), gasta: usaIA(cfg) && !f.etapa?.startsWith('local'),
+  });
+}
+/** Hace una de las soluciones que se le ofrecieron. */
+export function solucionar(id: string, { que, voz, texto }: { que: Que; voz?: string; texto?: string }) {
+  const fallo = falloActual(id);
+  if (!fallo) throw new Error('Ese error ya no está: mira cómo va el vídeo');
+  if (!fallo.soluciones.some((s) => s.que === que)) throw new Error('Esa solución ya no se puede usar aquí');
+  if (que === 'reintentar') return reintentar(id);
+  if (que === 'repetir') return repetirLocal(id);
+  if (que === 'voz') return cambiarVoz(id, voz ?? '');
+  if (que !== 'ia') throw new Error('Esa solución se abre en otra pantalla');
+  const probado = fallo.hechos.map((h) => `- ${h.texto}${h.veces > 1 ? ` (${h.veces} veces)` : ''}`).join('\n'), extra = String(texto ?? '').trim().slice(0, 2000);
+  pedirCambios(id, `Ha fallado un paso al fabricar el vídeo.${probado ? ` Ya se ha probado esto y sigue fallando:\n${probado}\n` : ''}\nBusca la causa en el error, corrígela y no cambies nada más del vídeo.${extra ? `\n\nEl usuario añade: ${extra}` : ''}`);
+}
+/** Sigue con otra voz desde el paso que falló, sin pasar por la IA: el texto no cambia, solo quién lo dice. */
+function cambiarVoz(id: string, voz: string) {
+  const p = proyecto(id)!, f = faseActual(id), o = leerOpciones(p.opciones), t = rutas(p).trabajo;
+  if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
+  const antes = vozFallida(f.mensaje ?? '', o, t);
+  if (!antes) throw new Error('No se sabe qué voz ha fallado: cámbiala en «Idioma y formatos»');
+  if (voz === antes.id) throw new Error('Esa es la voz que no responde: elige otra');
+  sinClonesViejos(p, voz);
+  const n = normalizarOpciones(ponerVoz(o, antes, voz, t), infoOpciones(cargarEstilo(p.estilo)!));
+  db.prepare('UPDATE proyectos SET opciones = ? WHERE id = ?').run(JSON.stringify(n), id);
+  escribirOpciones(t, n);
+  const nombre = vozDe(voz, antes.codigo)?.nombre ?? voz;
+  const texto = `Cambiar la voz «${antes.nombre}» por «${nombre}»${antes.doblaje ? ` en el doblaje (${antes.idioma.toLowerCase()})` : ''}`;
+  emitir(id, f.nombre, 'usuario', { texto });
+  probar(f, 'voz', texto, antes.id);
+  lanzar(id, f.nombre, { continuar: true });
+}
+function sinClonesViejos(p: Proyecto, voz: string) {
+  if (!esClon(voz)) return;
+  const viejo = ['scripts/gen_voice.py', 'scripts/gen_voz.py', 'motor/nucleo.py'].map((x) => path.join(rutas(p).trabajo, x)).find((x) => fs.existsSync(x) && !fs.readFileSync(x, 'utf8').includes('umbra_clon'));
+  if (viejo) throw new Error('Este proyecto es anterior a las voces clonadas: crea uno nuevo para usar la tuya');
 }
 
 /** ¿Se pueden cambiar aún las opciones? Hasta que se aprueba la prueba (o la fase de estilo.json → entrega.bloquear_tras). */
@@ -857,10 +966,7 @@ export function cambiarOpciones(id: string, nuevas: Partial<OpcionesEntrega>): {
   const e = cargarEstilo(p.estilo)!;
   const antes = leerOpciones(p.opciones);
   const o = normalizarOpciones(nuevas, infoOpciones(e));
-  if (esClon(o.voz)) {
-    const viejo = ['scripts/gen_voice.py', 'scripts/gen_voz.py', 'motor/nucleo.py'].map((x) => path.join(rutas(p).trabajo, x)).find((x) => fs.existsSync(x) && !fs.readFileSync(x, 'utf8').includes('umbra_clon'));
-    if (viejo) throw new Error('Este proyecto es anterior a las voces clonadas: crea uno nuevo para usar la tuya');
-  }
+  sinClonesViejos(p, o.voz);
   if (JSON.stringify(o) === JSON.stringify(antes)) return { opciones: o, rehecha: null };
   const f = faseActual(id);
   if (f.estado === 'en_curso' || ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine la fase o cancélala para cambiar las opciones');

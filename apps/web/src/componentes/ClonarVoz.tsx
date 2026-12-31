@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { sonar } from '../sonido';
 import type { Clon, Idioma, RespuestaVoces } from '../tipos';
+import { Fallo } from './Fallo';
 
 const LECTURA = [
   'Hola, esta es mi voz, tal y como suena cuando cuento una historia.',
@@ -102,7 +103,7 @@ function Grabadora({ onAudio, ocupado }: { onAudio: (b: Blob) => void; ocupado: 
         <span>00:{String(Math.floor(seg ?? 0)).padStart(2, '0')}</span>
         <div className="nivel" aria-hidden="true"><i className={nivel > 0.97 ? 'alto' : ''} style={{ width: `${Math.min(100, Math.max(0, (20 * Math.log10(nivel + 1e-6) + 50) * 2))}%` }} /></div>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </>
   );
 }
@@ -159,7 +160,7 @@ function Nueva({ onGuardada }: { onGuardada: (c: Clon) => void }) {
           <button type="button" onClick={guardar}>Guardar voz</button>
         </>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }
@@ -196,7 +197,7 @@ function MiVoz({ c, idiomas, onBorrada }: { c: Clon; idiomas: Idioma[]; onBorrad
       <p><button type="button" disabled={hablando || !texto.trim()} onClick={decir}>{hablando ? 'Generando…' : 'Generar audio'}</button></p>
       {hablando && <p role="status">{s} s · la primera vez tarda alrededor de un minuto; después, unos segundos por frase.</p>}
       {audio && <><audio controls autoPlay src={audio} aria-label={`${c.nombre} dice el texto`} /><p><a className="boton" href={`${audio}?descargar=1`} download={`${c.nombre}.wav`}>Descargar WAV</a></p></>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </article>
   );
 }

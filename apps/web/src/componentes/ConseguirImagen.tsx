@@ -6,6 +6,7 @@ import type { BusquedaFotos, FotoLibre, ImagenesLibro, TipoImagen } from '../tip
 import { Marcha, SelectorIA, useSeguir } from './ComunTendencias';
 import { Dialogo } from './Dialogo';
 import { useIA } from './FichaProducto';
+import { Fallo } from './Fallo';
 
 export const NOMBRES: Record<TipoImagen, string> = { dibujo: 'Dibujo', foto: 'Foto', flow: 'Flow', propia: 'La mía' };
 export const ASPECTOS = { esquema: 'Esquema limpio', plano: 'Ilustración plana', mano: 'Trazo a mano' } as const;
@@ -29,7 +30,7 @@ export function ConseguirImagen({ ruta, inicial, onElegida, onCerrar }: { ruta: 
         : tipo === 'foto' ? <Fotos x={x} busca={inicial.busca ?? ''} ocupado={!!ocupado} mirar={mirar} onUsar={(f) => void elegir('Bajando la foto', () => postJson(`${ruta}/imagenes/foto`, { servicio: f.servicio, foto: f.id }))} />
         : tipo === 'flow' ? <Flow prompt={inicial.prompt || inicial.que} ocupado={!!ocupado} onSubir={(f) => void subir(f, 'flow')} />
         : <Mias ruta={ruta} x={x} que={inicial.tipo === 'propia' ? inicial.que : ''} ocupado={!!ocupado} onSubir={(f) => void subir(f)} onUsar={(material) => void elegir('Poniendo la imagen', async () => ({ material }))} />}
-      <div aria-live="polite">{ocupado && <p><b>{ocupado}…</b></p>}{error && <p className="error">{error}</p>}</div>
+      <div aria-live="polite">{ocupado && <p><b>{ocupado}…</b></p>}{error && <Fallo texto={error} />}</div>
       <div className="acciones"><button type="button" className="secundario" disabled={!!ocupado} onClick={onCerrar}>Cerrar</button></div>
     </Dialogo>
   );
@@ -83,7 +84,7 @@ function Fotos({ x, busca, ocupado, mirar, onUsar }: { x: ImagenesLibro; busca: 
       <p className="suave">En inglés salen más. {servicio === 'openverse' ? <>Sin cuenta, 10 búsquedas al día{r && r.quedan !== null && <>: {r.quedan === 1 ? 'queda 1' : `quedan ${r.quedan}`}</>}; repetir una no gasta.</> : 'Se pueden usar en libros que vendas.'} Umbra pone el crédito al final del libro.</p>
       {servicio === 'openverse' && <label className="casilla"><input type="checkbox" checked={libres} onChange={(e) => { setLibres(e.target.checked); setElegida(null); }} /> Solo sin condiciones (dominio público y CC0)</label>}
     </>}
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && <Fallo texto={error} />}
     {r && <p role="status" className={fotos.length ? 'solo-lector' : ''}>{fotos.length ? `${fotos.length} fotos` : libres && r.fotos.length ? 'Ninguna de estas es de uso sin condiciones.' : 'No hay fotos con ese nombre. Prueba otras palabras.'}</p>}
     {!!fotos.length && <ul className="fotos">{fotos.map((f) => <li key={f.id}>
       <button type="button" aria-pressed={elegida?.id === f.id} disabled={ocupado} onClick={() => setElegida(f)}><img src={f.mini} alt={f.credito.titulo || 'Foto sin título'} loading="lazy" referrerPolicy="no-referrer" /></button>
@@ -99,7 +100,7 @@ function ClavePexels({ onLista }: { onLista: () => Promise<unknown> }) {
   return <form onSubmit={guardar}>
     <p>Pexels pide una clave gratis. Créala en <a href="https://www.pexels.com/api/" target="_blank" rel="noreferrer">pexels.com/api</a> con tu cuenta y pégala aquí. Se guarda solo en este ordenador y solo se envía a Pexels.</p>
     <label>Tu clave de Pexels<input type="password" autoComplete="off" value={clave} onChange={(e) => setClave(e.target.value)} /></label>
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && <Fallo texto={error} />}
     <button className="ancho-entero" disabled={ocupado || !clave.trim()}>{ocupado ? 'Comprobando…' : 'Guardar clave'}</button>
   </form>;
 }

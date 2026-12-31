@@ -11,6 +11,7 @@ import { Decision, EditarIndice } from '../componentes/IndiceProducto';
 import { Material } from '../componentes/MaterialProducto';
 import { Versiones } from '../componentes/Versiones';
 import type { DetalleProducto, Ficha, Producto } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 const fichaDe = ({ titulo, idea, publico, extension, canal, web, indice }: Ficha): Ficha => ({ titulo, idea, publico, extension, canal, web, indice });
 
@@ -86,7 +87,7 @@ export function PaginaProducto({ id, abrir }: { id: string; abrir?: string }) {
     try { await fila.current.catch(() => {}); await api(ruta, { method: 'DELETE' }); escrito.current = null; location.hash = '#/productos'; } catch (e) { setError((e as Error).message); setBorrar(false); setOcupado(false); }
   };
 
-  if (!d || !f) return error ? <p className="error" role="alert">{error} <a href="#/productos">Volver a Productos</a></p> : <p>Cargando…</p>;
+  if (!d || !f) return error ? <><Fallo texto={error} /><p><a href="#/productos">Volver a Productos</a></p></> : <p>Cargando…</p>;
   const editor = `#/productos/p/${encodeURIComponent(id)}/editor`;
   const { producto: p, versiones, material, tarea, escritura, imagenes, revision: r } = d, aprobado = !!f.indice?.aprobado, pedida = (vista === 'escritura' || vista === 'imagenes' || vista === 'revision') && !aprobado ? undefined : vista, viendo = f.indice ? pedida ?? (aprobado ? 'escritura' : 'indice') : 'ficha', parado = ocupado || enCurso;
   return (
@@ -102,7 +103,7 @@ export function PaginaProducto({ id, abrir }: { id: string; abrir?: string }) {
           <button className="borrar" disabled={parado} onClick={() => setBorrar(true)}>Borrar</button>
         </div>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       {viendo === 'revision' ? r.tarea && <Marcha t={r.tarea} cancelada="Lectura cancelada. Tu libro no ha cambiado." cancelar="/api/productos/cancelar" /> : viendo === 'imagenes' ? imagenes.tarea && <Marcha t={imagenes.tarea} cancelada="Cancelado. Tu lista no ha cambiado." cancelar="/api/productos/cancelar" /> : viendo === 'escritura' ? escritura.tarea && <Marcha t={escritura.tarea} cancelada="Escritura parada. Lo que ya estaba escrito se queda." cancelar="/api/productos/cancelar" /> : tarea && <Marcha t={tarea} cancelada="Propuesta cancelada. Tu índice no ha cambiado." cancelar="/api/productos/cancelar" />}
       {f.indice && <div className="mandos"><div className="segmentos producto-vistas" role="group" aria-label="Ver">
         <button type="button" aria-pressed={viendo === 'indice'} onClick={() => setVista('indice')}>Índice</button>

@@ -3,12 +3,14 @@ import { useState } from 'react';
 import { sonar } from '../sonido';
 import { EN_PC } from '../lugar';
 import { cambiable, DialogoSubida, Estado, FORMATO, MiniaturaListo, NombreCanal, PcApagado, quitarSubida, reintentarSubida, usarSubidas } from './Subidas';
+import { Fallo } from './Fallo';
 
 export function PorPublicar() {
   const { d, error, pedir } = usarSubidas();
   const [abierta, setAbierta] = useState('');
-  const hacer = async (f: () => Promise<unknown>) => { try { await f(); await pedir(); } catch (e) { alert((e as Error).message); sonar('error'); } };
-  if (!d) return error ? <p className="error" role="alert">{error}</p> : <p className="suave">Cargando…</p>;
+  const [mal, setMal] = useState('');
+  const hacer = async (f: () => Promise<unknown>) => { setMal(''); try { await f(); await pedir(); } catch (e) { setMal((e as Error).message); sonar('error'); } };
+  if (!d) return error ? <Fallo texto={error} /> : <p className="suave">Cargando…</p>;
   const canal = (id: string) => d.canales.find((c) => c.id === id);
   const listos = d.listos.filter((l) => !d.canales.length || d.canales.some((c) => !l.canales.includes(c.id))).sort((a, b) => Math.min(a.canales.length, 1) - Math.min(b.canales.length, 1));
   const elegida = d.publicaciones.find((s) => s.id === abierta);
@@ -32,7 +34,8 @@ export function PorPublicar() {
   );
   return (
     <>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
+      {mal && <Fallo texto={mal} />}
       <PcApagado d={d} />
       {!d.canales.length && <div className="panel"><p>Para publicar, primero <a href="#/publisher/canales">conecta un canal de YouTube</a>.</p></div>}
       {antes && terminados}

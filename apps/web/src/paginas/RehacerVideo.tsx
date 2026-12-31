@@ -7,6 +7,7 @@ import { usarReferencia } from '../componentes/Referencia';
 import { EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 import type { Estudio } from './EstudioCanal';
+import { Fallo } from '../componentes/Fallo';
 
 interface Parte { inicio: string; nombre: string; cuenta: string; seve: string; suena?: string; engancha: string }
 interface Desmontaje { id: string; titulo: string; canal: string | null; segundos: number; conTexto: boolean; por?: string; estado: Estado; paso: string | null; avance: number; avisos: string[]; creado: string; resumen: string; promesa: string; porque: string; narracion: string; visual: string; sonido: string; partes: Parte[] }
@@ -72,7 +73,7 @@ export function RehacerVideo({ id, canal, idea }: { id: string; canal?: string; 
         <img src={`https://i.ytimg.com/vi/${id}/mqdefault.jpg`} alt="" referrerPolicy="no-referrer" />
         <p><b>Vídeo de referencia:</b> <a href={enlace(id)} target="_blank" rel="noreferrer">{d?.titulo || 'Ver en YouTube'}</a>{d?.canal && <><br /><span className="suave">{d.canal}{d.segundos > 0 && ` · ${minutos(d.segundos)}`}</span></>}</p>
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       {!aparte && !error && <p className="suave">{EN_PC ? 'Cargando…' : 'Preguntando a tu ordenador…'}</p>}
       {d && <Marcha t={d} cancelada="Análisis cancelado." />}
 

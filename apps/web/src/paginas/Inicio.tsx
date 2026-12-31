@@ -4,6 +4,7 @@ import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { AvisoReferencia } from '../componentes/Referencia';
 import { copia, urlMini } from '../lugar';
 import type { EstiloResumen, Grupo } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 function TarjetaEstilo({ e }: { e: EstiloResumen }) {
   const cerrada = e.errores.length > 0 || e.soloPC;
@@ -58,7 +59,7 @@ export function Inicio({ grupoId }: { grupoId?: string }) {
         {grupoId && <p><a href="#/estilos">← Estilos</a></p>}
         <h1>{grupoId ? grupo?.nombre ?? grupoId : 'Elige tu estilo'}</h1>
         {grupo && <p className="suave">{grupo.descripcion}</p>}
-        {error && <p className="error">{error}</p>}
+        {error && <Fallo texto={error} />}
         {!estilos ? <p>Cargando…</p> : (
           <>
           {categorias.length > 0 && <h2>Originales de Umbra</h2>}

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { sonar } from '../sonido';
+import { Fallo } from './Fallo';
 
 export interface EstadoVersion {
   version: string; nueva: { version: string; fecha: string; novedades: string[] } | null; desarrollo: boolean;
@@ -42,13 +43,13 @@ export function PanelVersion() {
             <p><b>Hay una versión nueva: la {n.version}.</b> Tienes la {v.version}.</p>
             <ul>{n.novedades.map((x) => <li key={x}>{x}</li>)}</ul>
           </>}
-          {v.estado === 'error' && v.mensaje && <p className="error" role="alert">{v.mensaje}</p>}
+          {v.estado === 'error' && v.mensaje && <Fallo texto={v.mensaje} tarea />}
           {n && (v.motivo ? v.estado !== 'error' && <p className="aviso">{v.motivo}</p> : <>
             <button onClick={() => void pedir()}>{v.desarrollo ? 'Volver a abrir Umbra' : v.estado === 'error' ? 'Volver a intentarlo' : 'Actualizar mi Umbra'}</button>
             <p className="suave">Tus vídeos se conservan. Si hay uno haciéndose, espera a que termine.</p>
           </>)}
         </>}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }

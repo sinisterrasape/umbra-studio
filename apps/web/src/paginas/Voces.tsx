@@ -4,6 +4,7 @@ import { MisVoces } from '../componentes/ClonarVoz';
 import { useCatalogo } from '../componentes/OpcionesEntrega';
 import { copia, EN_PC } from '../lugar';
 import type { RespuestaVoces } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 export function Voces({ mias }: { mias: boolean }) {
   const cat = useCatalogo();
@@ -18,7 +19,7 @@ export function Voces({ mias }: { mias: boolean }) {
         <a href="#/voces" aria-current={mias ? undefined : 'page'}>Catálogo</a>
         <a href="#/voces/mias" aria-current={mias ? 'page' : undefined}>{EN_PC ? 'Clonar mi voz' : 'Mis voces'}</a>
       </nav>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       {!cat || !datos ? !error && <p>Cargando…</p>
         : mias && !EN_PC ? <>
           <p className="suave">{datos.clones.length ? 'Tus voces clonadas. Para crear otra, abre Voces en tu ordenador.' : 'Todavía no tienes voces clonadas. Se crean en tu ordenador, en Voces, y después puedes usarlas desde aquí.'}</p>

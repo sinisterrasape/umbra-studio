@@ -12,13 +12,14 @@ import { useEdicion, type Uso } from '../editor/usarEdicion';
 import { Visor, type Reloj } from '../editor/Visor';
 import { useImagenes, useMedio } from '../lugar';
 import { sonar } from '../sonido';
+import { Fallo } from '../componentes/Fallo';
 
 /** Editor del vídeo de prueba: visor, pistas y panel de lo elegido. */
 export function PaginaEditor({ id }: { id: string }) {
   const u = useEdicion(id), volver = `#/p/${encodeURIComponent(id)}`;
   useEffect(() => { document.documentElement.classList.add('con-editor'); return () => document.documentElement.classList.remove('con-editor'); }, []);
   const d = u.d;
-  if (!d) return <Puerta volver={volver}>{u.error ? <p className="error">{u.error}</p> : <p>Cargando…</p>}</Puerta>;
+  if (!d) return <Puerta volver={volver}>{u.error ? <Fallo texto={u.error} /> : <p>Cargando…</p>}</Puerta>;
   if (d.situacion === 'listo' && u.montaje && d.formatos.some((f) => f.formato === u.formato)) return <Mesa key={u.formato} id={id} u={u} volver={volver} />;
   const problema = !!d.fase && ['error', 'interrumpida', 'limite', 'sin_sesion'].includes(d.fase.estado);
   return (
@@ -29,12 +30,12 @@ export function PaginaEditor({ id }: { id: string }) {
         : d.situacion === 'sin_prueba' ? <p>Todavía no hay vídeo de prueba. Cuando esté hecho, podrás editarlo aquí.</p>
         : d.tarea ? <p className="ed-girando">Preparando el vídeo para editarlo…</p>
         : <>
-          {d.fallo && <p className="error">{d.fallo}</p>}
+          {d.fallo && <Fallo texto={d.fallo} tarea />}
           <p>{d.situacion === 'cerrado' ? 'Este vídeo ya está aprobado. Puedes volver a abrirlo para editarlo; al aprobarlo otra vez se fabrica de nuevo la entrega.' : 'Este vídeo se hizo antes de que existiera el editor. Hay que prepararlo una vez, sin gastar IA: tarda unos minutos.'}</p>
-          {problema && <p className="error">{d.fase!.mensaje}</p>}
+          {problema && <><Fallo texto={d.fase!.mensaje ?? ''} /><p><a href={volver}>Ver las soluciones en la página del vídeo</a></p></>}
           <button onClick={async () => { if (d.situacion === 'cerrado') await u.pedir('reabrir'); await u.pedir('actualizar'); }}>{d.situacion === 'cerrado' ? 'Volver a editar' : 'Preparar para editar'}</button>
         </>}
-      {u.error && <p className="error">{u.error}</p>}
+      {u.error && <Fallo texto={u.error} />}
     </Puerta>
   );
 }
@@ -151,7 +152,7 @@ function Mesa({ id, u, volver }: { id: string; u: Uso; volver: string }) {
         <button className="secundario" aria-label="Deshacer" title="Deshacer (Ctrl+Z)" disabled={!u.hayPasado} onClick={u.deshacer}>↶<span> Deshacer</span></button>
         <button className="secundario" aria-label="Rehacer" title="Rehacer (Ctrl+Y)" disabled={!u.hayFuturo} onClick={u.rehacer}>↷<span> Rehacer</span></button>
       </header>
-      {(u.error || d.fallo || d.avisos.length > 0) && <div className="ed-avisos">{[u.error, d.fallo].filter(Boolean).map((x) => <p key={x} className="error">{x}</p>)}{d.avisos.map((x) => <p key={x} className="aviso">{x}</p>)}</div>}
+      {(u.error || d.fallo || d.avisos.length > 0) && <div className="ed-avisos">{[u.error, d.fallo].filter(Boolean).map((x) => <Fallo key={x} texto={x!} />)}{d.avisos.map((x) => <p key={x} className="aviso">{x}</p>)}</div>}
       <div className="ed-medio">
         <Visor id={id} formato={b.formato} video={visto} clips={clips} montaje={m} subs={b.con_subtitulos && b.separables ? subs : null} reloj={reloj} sonando={sonando} eleccion={eleccion} elegir={elegir} imagenDe={imagenDe} moverSub={moverSub} cambiarEncima={(i, x) => u.cambiar((q) => cambiarEncima(q, i, x), `enc-${i}`)} alVideo={(v) => { video.current = v; }}
           hijos={conIA && !sonando && !u.ocupado ? (e) => <Marcador W={W} H={H} escala={e} util={util} marcas={marcas} poner={marcar} /> : undefined} />

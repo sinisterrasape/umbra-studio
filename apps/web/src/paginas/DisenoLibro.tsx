@@ -11,6 +11,7 @@ import { Pagina } from '../libro/Pagina';
 import type { Vista } from '../libro/usarLibro';
 import { Puerta } from './EditorLibro';
 import type { CatalogoLibro, DetalleProducto, FalloLibro, DisenoLibro as Diseno, Libro } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 type Campos = Diseno & { titulo: string; subtitulo: string };
 const GRUPOS = [['', 'Todas'], ['guia', 'Guías'], ['elegante', 'Elegantes'], ['informe', 'Informes'], ['oscura', 'Oscuras']];
@@ -64,7 +65,7 @@ export function DisenoLibro({ id }: { id: string }) {
     return () => { vale = false; };
   }, [ruta, instalado, guardado, d, vez]);
 
-  if (!l || !d || !cat) return <Puerta volver={volver}>{error ? <p className="error" role="alert">{error}</p> : <p>Cargando…</p>}</Puerta>;
+  if (!l || !d || !cat) return <Puerta volver={volver}>{error ? <Fallo texto={error} /> : <p>Cargando…</p>}</Puerta>;
   if (!l.aprobado) return <Puerta volver={volver}><h1>{l.nombre}</h1><p>El diseño se abre cuando apruebas el índice. Ve al libro, revísalo y pulsa «Aprobar el índice».</p></Puerta>;
 
   const poner = (x: Partial<Campos>, donde?: string) => {
@@ -103,7 +104,7 @@ export function DisenoLibro({ id }: { id: string }) {
       </div>
       <div className="mesa de-diseno">
         <section className="escribir disenar" aria-label="Diseño">
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <Fallo texto={error} />}
           <h2>Plantilla</h2>
           <div><div className="segmentos" role="group" aria-label="Tipo de plantilla">{[...GRUPOS, ...(cat.plantillas.some((p) => p.de) ? [['mia', 'Tuyas']] : [])].map(([g, nombre]) => <button key={g} type="button" aria-pressed={grupo === g} onClick={() => setGrupo(g)}>{nombre}</button>)}</div></div>
           <div className="muestras" role="group" aria-label="Plantillas">
@@ -180,7 +181,7 @@ function Descargar({ libro, ruta, antes, revision, onCerrar }: { libro: Libro; r
         {DESCARGAS.map(([que, nombre, texto]) => <li key={que}><div><b>{nombre}</b><small>{texto}</small>{hecho[que] && <small className="ok" role="status">Descargado: {hecho[que]}</small>}</div>
           <button type="button" className={que === 'zip' ? '' : 'secundario'} disabled={!listo || !!haciendo || !mal || mal.length > 0} aria-label={`Descargar ${nombre}`} onClick={() => void bajar(que)}>{haciendo === que ? 'Preparando…' : 'Descargar'}</button></li>)}
       </ul>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
       <div className="acciones"><button type="button" className="secundario" disabled={!!haciendo} onClick={onCerrar}>Cerrar</button></div>
     </Dialogo>
   );

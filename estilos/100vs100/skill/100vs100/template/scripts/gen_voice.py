@@ -97,8 +97,10 @@ async def main() -> None:
                     await synth(line["text"], raw)
                     break
                 except Exception as e:  # noqa: BLE001
-                    if attempt == 7 or VOICE.startswith("clon-"):
+                    if VOICE.startswith("clon-"):
                         raise
+                    if attempt == 7:
+                        raise SystemExit(f"ERROR: VOZ_NO_RESPONDE {VOICE}: 8 intentos con la frase {line['id']}. Último aviso del servicio: {e}")
                     print(f"  reintento {attempt + 1} ({name}): {type(e).__name__}")
                     await asyncio.sleep(2 + attempt * 2)
             trim(raw, path)

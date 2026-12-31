@@ -6,6 +6,7 @@ import { api } from '../api';
 import type { CampoOpcion, Catalogo, EstiloResumen, Extra, Idioma, OpcionesEntrega, RespuestaVoces } from '../tipos';
 import { CatalogoVoces, cargarVoces, urlMuestra } from './CatalogoVoces';
 import { useReproductor } from './reproductor';
+import { Fallo } from './Fallo';
 
 let catalogo: Promise<Catalogo> | null = null;
 export const cargarCatalogo = () => (catalogo ??= api<Catalogo>('/api/idiomas'));
@@ -267,7 +268,7 @@ function Voces({ idioma, idiomas, voz, onVoz }: { idioma: Idioma; idiomas: Idiom
           </div>
         ))}
       </div>
-      {r.error && <p className="error">{r.error}</p>}
+      {r.error && <Fallo texto={r.error} />}
       {voz.startsWith('clon-') && <p className="suave">Tu voz clonada se genera en este PC: calcula unos 3 minutos por cada minuto de narración. Los doblajes a otros idiomas usan las voces de Microsoft.</p>}
       {datos && <p><button type="button" className="secundario" aria-expanded={todas} onClick={() => { r.parar(); setTodas(!todas); }}>{todas ? 'Cerrar el catálogo' : `Ver las ${enIdioma} voces`}</button></p>}
       {datos && todas && <CatalogoVoces key={idioma.codigo} datos={datos} idiomas={idiomas} idiomaFijo={idioma.codigo} elegida={voz} onElegir={onVoz} />}

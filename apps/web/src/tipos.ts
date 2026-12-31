@@ -31,6 +31,14 @@ export interface Fase {
   rondas: number; etapa: string | null; actualizado: string | null; documento: string | null; pausa: boolean; modelo: string | null;
   entregables: { ruta: string; existe: boolean }[];
   imagenes: ImagenPedida[] | null; imagenesEditables: boolean;
+  /** Falta si el ordenador lleva una versión anterior de Umbra. */
+  fallo?: FalloFase | null;
+}
+/** Lo que se puede hacer con el error de una fase (servidor: proyectos/soluciones.ts). */
+export interface FalloFase {
+  clase: string; titulo: string; explica: string; detalle: string; hechos: { que: string; texto: string; veces: number }[];
+  soluciones: { que: string; titulo: string; texto: string; gasta?: boolean; hecha: number }[];
+  voz: { codigo: string; idioma: string; id: string; nombre: string; doblaje: boolean; otras: Voz[] } | null;
 }
 export interface Proyecto {
   id: string; titulo: string; estilo: string; origen: string; tipo_origen: string; carpeta: string;
@@ -39,7 +47,7 @@ export interface Proyecto {
 export interface Voz { id: string; nombre: string; acento: string; genero: string }
 export interface Idioma { codigo: string; nombre: string; carpeta: string; velocidad: string; voces: Voz[] }
 export interface Extra { horizontal: boolean; vertical: boolean; subtitulos: boolean; metadatos: boolean }
-export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; estilo?: Record<string, string | number>; recomendaciones?: string }
+export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; voces?: Record<string, string>; estilo?: Record<string, string | number>; recomendaciones?: string }
 export interface VozCatalogo extends Voz { idiomas: string[]; tono: string; ritmo: string; entonacion: string; rasgos: string[]; hz: number }
 export interface Clon { id: string; nombre: string; genero: string; idioma: string; texto: string; duracion: number; usado: number; limpieza: number; avisos: string[] }
 export interface RespuestaVoces { voces: VozCatalogo[]; clones: Clon[]; clonacion: { instalada: boolean; comando: string } }

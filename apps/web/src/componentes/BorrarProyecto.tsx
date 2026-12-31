@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Dialogo } from './Dialogo';
+import { Fallo } from './Fallo';
 
 export const legible = (b: number) => (b >= 1e9 ? `${(b / 1e9).toFixed(2)} GB` : b >= 1e6 ? `${(b / 1e6).toFixed(1)} MB` : `${Math.round(b / 1e3)} KB`);
 
@@ -34,7 +35,7 @@ export function DialogoBorrar({ proyecto, onCerrar, onBorrado }: {
         pruebas, la entrega final, los temporales y el historial de la IA en este proyecto (el de Google Antigravity se borra desde su programa). <b>No se puede deshacer.</b></p>
       <p className="suave">{info ? `${info.archivos.toLocaleString('es')} archivos · ${legible(info.bytes)}` : 'Calculando tamaño…'}</p>
       {info?.trabajando && <p className="aviso">! El proyecto está trabajando ahora mismo: se detendrá antes de borrarlo.</p>}
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
       <div className="acciones">
         <button className="secundario" disabled={borrandoAhora} onClick={onCerrar} autoFocus>Cancelar</button>
         <button className="peligro" disabled={borrandoAhora} onClick={borrar}>{borrandoAhora ? 'Borrando…' : 'Borrar definitivamente'}</button>

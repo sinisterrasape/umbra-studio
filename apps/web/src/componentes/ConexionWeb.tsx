@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { EstadoNube } from '../paginas/Personas';
 import { sonar } from '../sonido';
+import { Fallo } from './Fallo';
 
 export function ConexionWeb() {
   const [e, setE] = useState<EstadoNube | null>(null);
@@ -35,7 +36,7 @@ export function ConexionWeb() {
           </p>
         </form>
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }

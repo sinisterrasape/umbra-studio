@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bloques } from '../../../web/src/componentes/Bloques';
+import { Fallo } from '../../../web/src/componentes/Fallo';
 import { api, quedan, tamano, useSondeo, type Archivo, type Estado, type VideoCompleto } from './api';
 import { Guardar } from './Guardar';
 import { aHtml, api as delPC } from './lugar';
@@ -74,7 +75,7 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
       {v.orden && <p className="aviso">{ORDEN[v.orden]}: {pc ? 'el PC lo recibe en unos segundos.' : 'queda en cola hasta que se encienda el PC.'}</p>}
       {(fallo || error) && <p className="error" role="alert">{fallo || error}</p>}
       {v.aviso && <p className="error">{v.aviso}</p>}
-      {roto && d.mensaje && <pre className="error n-mensaje">{d.mensaje}</pre>}
+      {roto && d.mensaje && <Fallo texto={d.mensaje} tarea />}
 
       {v.sin_espacio && <p className="aviso">Hay un vídeo que no cabe en la web. Se subirá solo cuando descargues y borres otros.</p>}
       {vivo && !vivo.trabajando && !bloqueado && ['listo', 'viejo', 'cerrado'].includes(vivo.editor) && <p><a className={`boton ${vivo.editor === 'cerrado' ? 'secundario' : ''}`} href={`#/p/${encodeURIComponent(vivo.proyecto.id)}/editor`}>✂ Editar el vídeo</a></p>}

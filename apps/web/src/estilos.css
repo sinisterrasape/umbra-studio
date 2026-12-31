@@ -66,6 +66,26 @@ main { max-width: 1200px; margin: 0 auto; padding: 22px 24px; }
 .parrafos { white-space: pre-line; }
 .error { color: var(--mal); white-space: pre-wrap; overflow-wrap: anywhere; }
 .aviso { color: var(--aviso); }
+
+/* Error con soluciones */
+.fallo { margin: 12px 0; padding: 16px 18px; border: 1px solid var(--mal); border-radius: 18px; background: var(--relleno); text-align: left; }
+.fallo h3 { margin: 0 0 6px; color: var(--mal); }
+.fallo h4 { margin: 16px 0 4px; font-size: 14px; }
+.fallo p { margin: 4px 0; overflow-wrap: anywhere; }
+.fallo-hechos { margin: 0; padding-left: 20px; color: var(--suave); font-size: 14px; }
+.fallo-lista { list-style: none; margin: 0; padding: 0; }
+.fallo-lista > li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-top: 1px solid var(--linea); }
+.fallo-lista > li:first-child { border-top: 0; }
+.fallo-lista > li > div:first-child { flex: 1 1 260px; min-width: 0; }
+.fallo-lista small { display: block; font-size: 14px; }
+.fallo-lista .chapa { margin-left: 8px; }
+.fallo-lista textarea { flex-basis: 100%; }
+.fallo-voces { flex-basis: 100%; display: grid; gap: 8px; justify-items: start; }
+.fallo-voz { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fallo-voz > span { flex: 1 1 150px; }
+.fallo details { margin-top: 8px; }
+.fallo summary { cursor: pointer; padding: 8px 0; color: var(--suave); }
+.fallo pre { max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .estrecho { max-width: 780px; margin-inline: auto; }
 
 /* Botones de cristal: el principal azul, el que borra rojo y el resto neutro */

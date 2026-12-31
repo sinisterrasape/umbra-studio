@@ -6,6 +6,7 @@ import { AvisoReferencia, quitarReferencia, referencia } from '../componentes/Re
 import { VistaArchivo, esMedio } from '../componentes/Medio';
 import { copia, crearVideo, EN_PC } from '../lugar';
 import type { EstiloResumen, OpcionesEntrega, Proyecto } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 const PLATAFORMAS = [/youtube\.com|youtu\.be/, /instagram\.com/, /facebook\.com|fb\.watch/, /tiktok\.com/];
 
@@ -104,7 +105,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <p className="suave">Solo se hace lo que marques. Puedes cambiarlo hasta que apruebes la prueba.</p>
       {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
       <p>
         <button disabled={!!enviando || !!estilo?.soloPC || (!archivo && !origen.trim()) || (medio && (esLink || !medioOk)) || !estilo || !conectado || !opcionesOk} title={conectado ? '' : 'Primero conecta tu motor de IA'} onClick={crear}>{enviando || 'Crear proyecto y empezar'}</button>
       </p>

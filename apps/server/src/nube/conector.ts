@@ -229,7 +229,7 @@ const ID = '[\\w-]{1,120}';
 const PERMITIDO: [string, RegExp][] = [
   ['GET', new RegExp(`^/api/(tendencias|tendencias/cuotas|tendencias/(busquedas|estudios|videos)/${ID}|motores|voces/${ID}/muestra|proyectos/${ID}|proyectos/${ID}/archivo|proyectos/${ID}/edicion(/sonidos?|/capa/(horizontal|vertical))?)$`)],
   ['POST', new RegExp(`^/api/tendencias/(busquedas|cancelar|(analisis|estudios|videos)/${ID})$`)],
-  ['POST', new RegExp(`^/api/proyectos/${ID}/(cancelar|reintentar|edicion/(actualizar|reabrir|montar|notas|aplicar|antes|fuera|decir|medio|trozo|notas/${ID}/(aceptar|volver)))$`)],
+  ['POST', new RegExp(`^/api/proyectos/${ID}/(cancelar|reintentar|solucion|edicion/(actualizar|reabrir|montar|notas|aplicar|antes|fuera|decir|medio|trozo|notas/${ID}/(aceptar|volver)))$`)],
   ['PUT', new RegExp(`^/api/(tendencias/guardados/${ID}|proyectos/${ID}/(opciones|edicion))$`)],
   ['DELETE', new RegExp(`^/api/tendencias/(busquedas|guardados|estudios|videos)/${ID}$`)],
   ['DELETE', new RegExp(`^/api/proyectos/${ID}/edicion/notas/${ID}$`)],

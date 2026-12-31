@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { legible } from '../componentes/BorrarProyecto';
+import { Fallo } from '../componentes/Fallo';
 
 interface Estado {
   nombre: string;
@@ -29,7 +30,7 @@ export function Dora() {
     setOcupado(true); setError(''); setDicho('');
     try { setE(await postJson<Estado>(`/api/dora/${que}`, { id })); setDicho(bien); } catch (x) { setError((x as Error).message); } finally { setOcupado(false); }
   };
-  if (!e) return <section><h1>Limpieza</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">Cargando…</p>}</section>;
+  if (!e) return <section><h1>Limpieza</h1>{error ? <Fallo texto={error} /> : <p className="suave">Cargando…</p>}</section>;
   const quedan = (f: string) => { const d = Math.max(0, Math.ceil(e.dias - (Date.now() - Date.parse(f)) / 86_400_000)); return d ? `Se borra en ${d} ${d === 1 ? 'día' : 'días'}` : 'Se borra en la próxima limpieza'; };
   return (
     <section>
@@ -41,7 +42,7 @@ export function Dora() {
         <p className="suave">Una vez al día borra por su cuenta los restos temporales de Umbra que nadie toca desde hace {e.dias} días. Lo demás te lo pregunta. Nunca trabaja mientras se hace un vídeo ni gasta tu suscripción.</p>
         <button type="button" disabled={trabaja} onClick={() => void hacer('ronda', undefined, 'Limpieza terminada.')}>Limpiar y medir ahora</button>
         <div role="status">{dicho && <p>{dicho}</p>}</div>
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <Fallo texto={error} />}
       </div>
 
       {e.avisos.length > 0 && <div className="panel"><h2>Conviene mirar</h2><ul className="dora-lista">{e.avisos.map((a) => <li key={a.texto}><span>{a.texto}</span>{a.enlace && <a className="boton secundario" href={a.enlace}>Abrir</a>}</li>)}</ul></div>}

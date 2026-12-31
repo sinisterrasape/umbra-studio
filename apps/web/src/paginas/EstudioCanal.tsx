@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { corto, enlace, hace, Marcha, NIVELES, SelectorIA, useEleccion, useSeguir, veces, type Estado, type Nivel, type Video } from '../componentes/ComunTendencias';
 import { copia, EN_PC } from '../lugar';
 import { sonar } from '../sonido';
+import { Fallo } from '../componentes/Fallo';
 
 interface Grupo { nombre: string; explica: string; videos: number; mediana: number; mejor: Video }
 interface Rival { id: string; nombre: string; suscriptores: number | null; videos: number; masVideos: boolean; ritmo: number; mediana: number; mejor: { id: string; titulo: string; vistas: number } }
@@ -69,7 +70,7 @@ export function EstudioCanal({ id }: { id: string }) {
       <p className="suave"><a href={`https://www.youtube.com/channel/${id}/videos`} target="_blank" rel="noreferrer">Ver en YouTube</a>
         {d?.canal && ` · ${nombre(d.canal.idioma)}`}{d?.canal?.suscriptores != null && ` · ${corto.format(d.canal.suscriptores)} suscriptores`}
         {!!e?.leidos && ` · ${e.leidos} vídeos leídos · lo normal: ${corto.format(e.mediana)} vistas`}</p>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
 
       {!d && !error && <p className="suave">{EN_PC ? 'Cargando…' : 'Preguntando a tu ordenador…'}</p>}
       {formulario && (
@@ -93,7 +94,7 @@ export function EstudioCanal({ id }: { id: string }) {
           </div>
         </form>
       )}
-      {e && <Marcha t={e} cancelada="Estudio cancelado. Se conserva lo que ya estaba hecho." />}
+      {e && <Marcha t={e} cancelada="Estudio cancelado. Se conserva lo que ya estaba hecho." repetir={() => void estudiar()} />}
 
       {e && e.temas.length > 0 && <>
         <section className="panel"><h2>De qué va</h2><p>{e.nicho}</p></section>

@@ -20,6 +20,7 @@ import { guardarClaveGemini } from '../motores/gemini.js';
 import { ponerClave } from '../claves.js';
 import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
 import { imagenesDe } from '../proyectos/imagenes.js';
+import type { Que } from '../errores.js';
 import { muestraDeVoz } from '../proyectos/muestras.js';
 import * as clones from '../voces/clones.js';
 import { INSTALAR, instalado } from '../voces/motor.js';
@@ -87,7 +88,7 @@ function detalleProyecto(id: string) {
   const fases = motor.fases(id).map((f) => {
     const cfg = e?.fases[f.nombre];
     const entregables = motor.entregablesDe(cfg, leerOpciones(p.opciones)).map((r) => ({ ruta: r, existe: !!motor.rutaSegura(p, r) }));
-    return { ...f, titulo: f.nombre === 'entrada' ? 'Entrada' : cfg?.titulo ?? f.nombre, documento: cfg?.documento ?? null, pausa: f.nombre !== 'entrada' && cfg?.pausa !== false, modelo: cfg?.modelo ?? null, entregables,
+    return { ...f, intentos: undefined, fallo: f.nombre === p.fase_actual ? motor.falloActual(id) : null, titulo: f.nombre === 'entrada' ? 'Entrada' : cfg?.titulo ?? f.nombre, documento: cfg?.documento ?? null, pausa: f.nombre !== 'entrada' && cfg?.pausa !== false, modelo: cfg?.modelo ?? null, entregables,
       imagenes: f.estado === 'pendiente' ? null : imagenesDe(cfg?.imagenes, motor.rutas(p).trabajo), imagenesEditables: !!cfg?.imagenes && motor.imagenesEditables(id, f.nombre) };
   });
   const trabajos = db.prepare('SELECT id, fase, nombre, recurso, estado, codigo, creado, inicio, fin FROM trabajos WHERE proyecto_id = ? ORDER BY id DESC LIMIT 50').all(id);
@@ -471,6 +472,11 @@ export function crearApp() {
   }
   app.post('/api/proyectos/:id/cambios', async (c) => {
     try { motor.pedirCambios(c.req.param('id'), (await c.req.json<{ texto: string }>()).texto ?? ''); return c.json({ ok: true }); }
+    catch (e) { return c.json(error(e), 400); }
+  });
+  // Una de las soluciones que se ofrecen con el error de la fase.
+  app.post('/api/proyectos/:id/solucion', async (c) => {
+    try { motor.solucionar(c.req.param('id'), await c.req.json<{ que: Que; voz?: string; texto?: string }>()); return c.json({ ok: true }); }
     catch (e) { return c.json(error(e), 400); }
   });
   app.put('/api/proyectos/:id/opciones', async (c) => {

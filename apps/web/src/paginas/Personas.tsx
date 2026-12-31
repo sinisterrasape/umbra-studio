@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { sonar } from '../sonido';
+import { Fallo } from '../componentes/Fallo';
 
 interface Persona {
   correo: string; nombre: string | null; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
@@ -60,7 +61,7 @@ export function Personas() {
     <>
       <h1>Personas</h1>
       <p className="suave">Quién usa tu web de Umbra y qué ordenadores están conectados.</p>
-      {(fallo || error) && <p className="error" role="alert">{fallo || error}</p>}
+      {(fallo || error) && <Fallo texto={fallo || error} />}
       {!lista && !error && <p className="suave">Cargando…</p>}
       {lista && (
         <>

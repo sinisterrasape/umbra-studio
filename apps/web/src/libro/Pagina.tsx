@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { postJson } from '../api';
 import type { EstadoTypst } from '../tipos';
 import type { Vista } from './usarLibro';
+import { Fallo } from '../componentes/Fallo';
 
 /** «vez»: al cambiar, la página vuelve a donde se le dice aunque se hubiera pasado a mano. «donde»: el bloque o el capítulo que se está escribiendo; la página lo sigue hasta que se pasa de página a mano. */
 export function Pagina({ ruta, vista, fallo, typst, bloque, capitulo, vez = 0, alDia, onTypst }: { ruta: string; vista: Vista | null; fallo: string; typst: EstadoTypst; bloque: string | null; capitulo: string; vez?: number; alDia: boolean; onTypst: () => Promise<unknown> }) {
@@ -37,8 +38,8 @@ export function Pagina({ ruta, vista, fallo, typst, bloque, capitulo, vez = 0, a
       <h2>La página real</h2>
       <p>Aquí verás cada página tal como saldrá en el PDF. Umbra usa Typst, un programa gratuito: lo descarga una sola vez de su GitHub oficial (unos 25 MB) y lo guarda en este ordenador.</p>
       {typst.instalando ? <div role="status"><p><b>{typst.instalando}…</b></p><progress aria-label="Descargando" /></div>
-        : <>{typst.error && <p className="error">{typst.error}</p>}<button type="button" className="ancho-entero" onClick={() => void postJson('/api/productos/typst', {}).then(onTypst).catch((e: Error) => setMal(e.message))}>Preparar la página</button></>}
-      {mal && <p className="error">{mal}</p>}
+        : <>{typst.error && <Fallo texto={typst.error} tarea />}<button type="button" className="ancho-entero" onClick={() => void postJson('/api/productos/typst', {}).then(onTypst).catch((e: Error) => setMal(e.message))}>Preparar la página</button></>}
+      {mal && <Fallo texto={mal} />}
       <p className="suave">Mientras tanto puedes escribir.</p>
     </div>
   );
@@ -47,7 +48,7 @@ export function Pagina({ ruta, vista, fallo, typst, bloque, capitulo, vez = 0, a
       <div className="hoja-real" aria-busy={!alDia || visto?.src !== src}>
         {visto ? <img src={visto.src} alt={`Página ${visto.n} del libro`} /> : !fallo && <p className="suave">Maquetando…</p>}
       </div>
-      {(fallo || mal) && <p className="error" role="alert">{fallo || mal}</p>}
+      {(fallo || mal) && <Fallo texto={fallo || mal} />}
       {vista && <div className="paginador">
         <button type="button" className="secundario" disabled={n <= 1} onClick={() => pasar(n - 1)} aria-label="Página anterior">Anterior</button>
         <span role="status">Hoja {n} de {vista.paginas}</span>

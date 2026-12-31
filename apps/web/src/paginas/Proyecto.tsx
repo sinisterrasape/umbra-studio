@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fallo, FalloFase } from '../componentes/Fallo';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
 import { InstalarGemini } from '../componentes/InstalarGemini';
@@ -56,7 +57,7 @@ export function PaginaProyecto({ id }: { id: string }) {
     };
   }, [id, recargarPronto]);
 
-  if (error && !d) return <p className="error">{error}</p>;
+  if (error && !d) return <Fallo texto={error} />;
   if (!d) return <p>Cargando…</p>;
   const actual = d.fases.find((f) => f.nombre === d.proyecto.fase_actual) ?? d.fases[0];
   const seleccionada = d.fases.find((f) => f.nombre === vista) ?? actual;
@@ -122,7 +123,7 @@ export function LineaFases({ fases, vista, onVer }: { fases: { nombre: string; t
 }
 
 function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; esActual: boolean; recargar: () => Promise<unknown> | void }) {
-  const id = d.proyecto.id;
+  const id = d.proyecto.id, cat = useCatalogo(), fallo = esActual ? f.fallo : null;
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState('');
@@ -149,10 +150,10 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
   return (
     <div className="panel">
       <h2>{ICONO[f.estado]} {f.titulo} <small className="suave">{TEXTO_ESTADO[f.estado]}{f.modelo ? ` · ${d.motor.id === 'claude' ? f.modelo : d.motor.nombre}` : ''}</small></h2>
-      {f.mensaje && <p className={problema ? 'error' : sinVer ? 'aviso parrafos' : 'suave'}>{f.mensaje}</p>}
+      {fallo ? <FalloFase d={d} f={{ ...f, fallo }} idiomas={cat?.idiomas ?? []} recargar={recargar} /> : f.mensaje && <p className={problema ? 'error' : sinVer ? 'aviso parrafos' : 'suave'}>{f.mensaje}</p>}
       {f.estado === 'sin_sesion' && esActual && <ReconectarYSeguir motor={d.motor.id} onConectado={() => accion('reintentar')} />}
       {EN_PC && esActual && (sinVer || (f.nombre === 'entrada' && d.puedeSubir)) && <PrepararGemini falta={d.faltaGemini ?? null} recargar={recargar} />}
-      {f.estado === 'limite' && <p className="aviso">Nada se pierde: cuando se libere el límite de tu cuenta, pulsa «Reintentar» y {d.motor.nombre} continuará en la misma conversación.</p>}
+      {f.estado === 'limite' && !fallo && <p className="aviso">Nada se pierde: cuando se libere el límite de tu cuenta, pulsa «Reintentar» y {d.motor.nombre} continuará en la misma conversación.</p>}
 
       {f.nombre === 'entrada' && f.estado === 'hecha' && (
         <>
@@ -184,17 +185,17 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
       {esActual && (
         <div className="acciones">
           {f.estado === 'esperando' && <button className={sinVer ? 'secundario' : ''} disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{sinVer ? (d.entrada === 'medio' ? 'Seguir sin referencia' : 'Seguir con otra IA') : !f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
-          {(problema || sinVer) && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar{sinVer ? ' con Gemini' : ''}</button>}
+          {((problema && !fallo) || sinVer) && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar{sinVer ? ' con Gemini' : ''}</button>}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && <SubirVideo id={id} desactivado={ocupado} recargar={recargar} />}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && d.entrada !== 'medio' && <PegarTranscripcion d={d} desactivado={ocupado} recargar={recargar} />}
           {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}
-          {puedeCambios && (
+          {puedeCambios && !fallo && (
             <div className="cambios">
               <textarea rows={4} value={texto} placeholder={f.imagenes && f.estado === 'esperando' ? 'Pide otra imagen o que cambie un prompt (las ya subidas se conservan)…' : f.estado === 'esperando' ? 'Responde a las preguntas o describe los cambios que quieres…' : 'Indica a la IA cómo corregirlo (recibe también el error)…'} onChange={(e) => setTexto(e.target.value)} />
               <button className="secundario" disabled={ocupado || !texto.trim()} onClick={() => accion('cambios', { texto })}>✎ Pedir cambios</button>
             </div>
           )}
-          {error && <p className="error">{error}</p>}
+          {error && <Fallo texto={error} />}
         </div>
       )}
     </div>
@@ -231,7 +232,7 @@ function PegarTranscripcion({ d, desactivado, recargar }: { d: DetalleProyecto; 
       <p className="suave">{/youtu\.?be/i.test(d.proyecto.origen) && <><a href={d.proyecto.origen} target="_blank" rel="noreferrer">Abre el vídeo</a>, despliega la descripción, pulsa «Mostrar transcripción», copia el texto y pégalo aquí. </>}La IA sabrá lo que dice el vídeo, pero no cómo se ve.</p>
       <textarea id="transcripcion" rows={6} value={texto} placeholder={'0:00\nTexto del vídeo…'} onChange={(e) => setTexto(e.target.value)} />
       <button className="secundario" disabled={desactivado || enviando || !texto.trim()} onClick={() => void seguir()}>{enviando ? 'Guardando…' : '✔ Seguir con este texto'}</button>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }
@@ -255,7 +256,7 @@ function SubirVideo({ id, desactivado, recargar }: { id: string; desactivado: bo
     <>
       <input ref={input} type="file" accept="video/*,.mkv" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void subir(f); }} />
       <button className="secundario" disabled={desactivado || subiendo} onClick={() => input.current?.click()}>{subiendo ? 'Subiendo…' : '⬆ Subir el vídeo'}</button>
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
     </>
   );
 }
@@ -305,7 +306,7 @@ function PanelMedio({ d, recargar }: { d: DetalleProyecto; recargar: () => void 
       ) : d.opcionesEditables
         ? <p><button className="secundario" disabled={d.trabajando} title={d.trabajando ? 'Espera a que termine la fase' : ''} onClick={() => input.current?.click()}>✎ Cambiar imagen o clip</button></p>
         : <p className="suave">{d.opcionesMotivo}</p>}
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }
@@ -348,7 +349,7 @@ export function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: (
           </p>
         </>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }

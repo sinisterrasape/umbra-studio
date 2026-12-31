@@ -91,6 +91,8 @@ export interface OpcionesEntrega {
   horizontal: boolean;
   vertical: boolean;
   extras: Record<string, Extra>;
+  /** Voz del doblaje de un idioma adicional, si no es la de siempre (se elige cuando esa no responde). */
+  voces?: Record<string, string>;
   /** Opciones propias del estilo (estilo.json → «opciones»), por id. */
   estilo?: Record<string, string | number>;
   /** Lo que el usuario escribe con sus palabras (tono, colores, qué evitar…). Vale para todos los estilos y fases. */
@@ -180,6 +182,8 @@ export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, esti
     if (e.horizontal || e.vertical || e.subtitulos || e.metadatos) extras[codigo] = e;
   }
   const r: OpcionesEntrega = { idioma: i.codigo, voz: base.voz, horizontal, vertical, extras: estilo?.narrador === false ? {} : extras };
+  const voces = Object.entries(base.voces ?? {}).filter(([c, id]) => r.extras[c] && !esClon(id) && vozDe(id, c));
+  if (voces.length) r.voces = Object.fromEntries(voces);
   // Sin la lista de campos (p. ej. al leer de la base de datos) se conservan los valores ya validados al guardar.
   const propios = estilo?.campos?.length ? valoresEstilo(base.estilo, estilo.campos) : base.estilo && Object.keys(base.estilo).length ? { ...base.estilo } : undefined;
   if (propios) r.estilo = propios;
@@ -224,7 +228,7 @@ export function archivoOpciones(o: OpcionesEntrega) {
     if (codigo === o.idioma) {
       idiomas[codigo] = { principal: true, nombre: i.nombre, carpeta: i.carpeta, voz: o.voz, velocidad: velocidadDe(o.voz, i), horizontal: o.horizontal, vertical: o.vertical, subtitulos: true, metadatos: true };
     } else if (o.extras[codigo]) {
-      idiomas[codigo] = { principal: false, nombre: i.nombre, carpeta: i.carpeta, voz: i.voces[0].id, velocidad: i.velocidad, ...o.extras[codigo] };
+      idiomas[codigo] = { principal: false, nombre: i.nombre, carpeta: i.carpeta, voz: o.voces?.[codigo] ?? i.voces[0].id, velocidad: i.velocidad, ...o.extras[codigo] };
     }
   }
   return {

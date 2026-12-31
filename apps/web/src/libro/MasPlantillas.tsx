@@ -5,6 +5,7 @@ import { Marcha, SelectorIA } from '../componentes/ComunTendencias';
 import { Dialogo } from '../componentes/Dialogo';
 import { useIA } from '../componentes/FichaProducto';
 import type { CatalogoLibro, PlantillaLibro, PlantillaLibre } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 const RUTA = '/api/productos/plantillas';
 const TIPOS = [['', 'Todas'], ['libro', 'Libros'], ['guia', 'Guías e informes']];
@@ -29,7 +30,7 @@ export function Buscador({ onEmpieza, onCerrar }: { onEmpieza: (c: CatalogoLibro
         <div className="segmentos" role="group" aria-label="Tipo">{TIPOS.map(([t, nombre]) => <button key={t} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)}>{nombre}</button>)}</div>
       </div>
       <SelectorIA texto="IA que la adapta" valor={ia} onChange={setIa} />
-      {error && <div role="alert"><p className="error">{error}</p>{!todas && <button type="button" className="secundario" onClick={traer}>Reintentar</button>}</div>}
+      {error && <Fallo texto={error} repetir={todas ? undefined : traer} />}
       {!todas && !error && <p>Buscando en el catálogo…</p>}
       {lista && <p className="suave cuantas" role="status">{lista.length === 0 ? 'Ninguna coincide. Prueba con otra palabra.' : lista.length === 1 ? '1 plantilla' : `${lista.length} plantillas`}</p>}
       {lista && <ul className="muestras libres">
@@ -73,14 +74,14 @@ export function SuPlantilla({ p, libro, ocupado, onCambio, onQuitada }: { p: Pla
       </div>
       <SelectorIA texto="IA que la cambia" valor={ia} onChange={setIa} />
       <p className="suave">El cambio se verá en todos los libros que usen esta plantilla.</p>
-      {error && !quitar && <p className="error" role="alert">{error}</p>}
+      {error && !quitar && <Fallo texto={error} />}
       <div className="acciones">
         {p.antes && <button type="button" className="secundario" disabled={quieto} onClick={() => void hacer(() => postJson<CatalogoLibro>(`${RUTA}/${p.id}/volver`, {}), onCambio)}>{p.deshecho ? 'Rehacer el cambio' : 'Deshacer el cambio'}</button>}
         <button type="button" className="secundario" disabled={quieto} onClick={() => { setError(''); setQuitar(true); }}>Quitar</button>
       </div>
       {quitar && <Dialogo titulo={`¿Quitar «${p.nombre}»?`} peligro ocupado={yendo} onCerrar={() => setQuitar(false)}>
         <p>Este libro pasará a la primera plantilla de Umbra. Para recuperar «{p.nombre}», tu IA tendrá que adaptarla otra vez, sin los cambios que le hayas pedido.</p>
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <Fallo texto={error} />}
         <div className="acciones"><button type="button" className="secundario" disabled={yendo} onClick={() => setQuitar(false)}>Cancelar</button><button type="button" className="peligro" disabled={yendo} onClick={() => void hacer(() => api<CatalogoLibro>(`${RUTA}/${p.id}?libro=${encodeURIComponent(libro)}`, { method: 'DELETE' }), onQuitada)}>Quitar</button></div>
       </Dialogo>}
     </form>

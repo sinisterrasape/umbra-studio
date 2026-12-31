@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { postJson } from '../api';
 import { useFoto, type Agente, type EstadoAgente, type Foto, type Paso } from './datos';
 import { ASPECTO, SALAS, crearOficina, type Escena } from './escena.js';
+import { Fallo } from '../componentes/Fallo';
 import './oficina.css';
 
 const ESTADOS: Record<EstadoAgente, string> = { trabaja: 'Trabajando', maquina: 'Espera a las máquinas', vigila: 'Vigilando', espera: 'Te espera', problema: 'Necesita ayuda', libre: 'Libre' };
@@ -47,7 +48,7 @@ function Nombre({ a }: { a: Agente }) {
   if (texto === null) return <h2>{a.nombre} <button type="button" ref={lapiz} className="secundario of-lapiz" title="Cambiar el nombre" aria-label={`Cambiar el nombre de ${a.nombre}`} onClick={() => setTexto(a.nombre)}>✎</button></h2>;
   return <form className="of-nombre" onSubmit={(e) => { e.preventDefault(); void guardar(texto); }} onKeyDown={(e) => { if (e.key === 'Escape') cerrar(); }}>
     <label>Nombre<input autoFocus value={texto} maxLength={20} disabled={ocupado} onFocus={(e) => e.target.select()} onChange={(e) => setTexto(e.target.value)} /></label>
-    {error && <p className="error" role="alert">{error}</p>}
+    {error && <Fallo texto={error} />}
     <div><button disabled={ocupado || !texto.trim()}>Guardar</button><button type="button" className="secundario" disabled={ocupado} onClick={cerrar}>Cancelar</button>
       {a.nombre !== a.original && <button type="button" className="secundario" disabled={ocupado} onClick={() => void guardar('')}>Volver a {a.original}</button>}</div>
   </form>;

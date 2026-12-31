@@ -7,6 +7,7 @@ import type { Vista } from '../libro/usarLibro';
 import type { EscrituraLibro, EstadoTypst, Indice, Tono } from '../tipos';
 import { SelectorIA } from './ComunTendencias';
 import { useIA } from './FichaProducto';
+import { Fallo } from './Fallo';
 
 const TONOS: [Tono, string, string][] = [
   ['cercano', 'Cercano', 'Umbra no trae una IA dentro: usa la tuya. Suena raro, pero es una ventaja, porque nadie más ve tu cuenta.'],
@@ -59,7 +60,7 @@ function Muestra({ ruta, capitulo, titulo }: { ruta: string; capitulo: string; t
   useEffect(() => { if (typst?.instalado) api<Vista>(`${ruta}/vista`).then(setVista, (e: Error) => setFallo(e.message)); }, [ruta, typst?.instalado]);
   return <section className="panel" aria-label="Capítulo de muestra">
     <h2>Muestra: {titulo}</h2>
-    {typst ? <Pagina ruta={ruta} vista={vista} fallo={fallo} typst={typst} bloque={null} capitulo={capitulo} alDia onTypst={mirar} /> : fallo ? <p className="error">{fallo}</p> : <p>Cargando…</p>}
+    {typst ? <Pagina ruta={ruta} vista={vista} fallo={fallo} typst={typst} bloque={null} capitulo={capitulo} alDia onTypst={mirar} /> : fallo ? <Fallo texto={fallo} /> : <p>Cargando…</p>}
   </section>;
 }
 

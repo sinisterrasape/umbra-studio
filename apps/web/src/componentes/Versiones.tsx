@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import type { VersionProducto } from '../tipos';
 import { Dialogo } from './Dialogo';
+import { Fallo } from './Fallo';
 
 const cuando = (v: VersionProducto) => new Date(v.creado).toLocaleString('es', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -27,7 +28,7 @@ export function Versiones({ versiones, ocupado, error, onGuardar, onVolver }: { 
       {volver && (
         <Dialogo titulo={`¿Volver a la versión ${volver.numero}?`} ocupado={ocupado} onCerrar={() => setVolver(null)}>
           <p>La ficha, el índice y el texto quedarán como estaban el {cuando(volver)}. Lo que tienes ahora se guarda como otra versión.</p>
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && <Fallo texto={error} />}
           <div className="acciones">
             <button className="secundario" disabled={ocupado} onClick={() => setVolver(null)} autoFocus>Cancelar</button>
             <button disabled={ocupado} onClick={() => void onVolver(volver).then(() => setVolver(null))}>Volver a esta versión</button>

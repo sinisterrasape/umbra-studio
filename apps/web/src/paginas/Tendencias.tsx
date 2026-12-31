@@ -5,6 +5,7 @@ import { corto, enlace, hace, Marcha, NIVELES, SelectorIA, useEleccion, veces, t
 import type { Fuente } from '../componentes/FuentesTendencias';
 import { copia, EN_PC, RITMO } from '../lugar';
 import { sonar } from '../sonido';
+import { Fallo } from '../componentes/Fallo';
 
 interface Canal {
   id: string; nombre: string; usuario: string | null; idioma: string; suscriptores: number | null; leidos: number; mediana: number; outlier: number; exitos: number;
@@ -109,10 +110,10 @@ export function Tendencias({ pestana }: { pestana?: string }) {
   }, [enCurso, actual?.id]);
 
   const nombre = (c: string) => datos?.idiomas.find((i) => i.codigo === c)?.nombre ?? c;
-  const buscar = async () => {
+  const buscar = async (que = { tema, idiomas }) => {
     setError('');
     try {
-      const { id } = await postJson<{ id: string }>('/api/tendencias/busquedas', { tema, idiomas, faceless: mirar, ...eleccion });
+      const { id } = await postJson<{ id: string }>('/api/tendencias/busquedas', { ...que, faceless: mirar, ...eleccion });
       setFiltro({ idioma: '', faceless: false, tope: 0, orden: '' });
       await abrir(id); await pedir();
     } catch (e) { fallo(e); }
@@ -158,7 +159,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
         <a href="#/tendencias/guardados" aria-current={enGuardados ? 'page' : undefined}>Guardados{datos?.guardados.length ? ` (${datos.guardados.length})` : ''}</a>
         <a href="#/tendencias/estudios" aria-current={enEstudios ? 'page' : undefined}>Estudios{datos?.estudios.length ? ` (${datos.estudios.length})` : ''}</a>
       </nav>
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Fallo texto={error} />}
 
       {!datos && !error && <p className="suave">{EN_PC ? 'Cargando…' : 'Preguntando a tu ordenador…'}</p>}
       {enEstudios && datos && <>
@@ -217,7 +218,7 @@ export function Tendencias({ pestana }: { pestana?: string }) {
       )}
       {enBuscar && actual && (
         <div aria-live="polite">
-          <Marcha t={actual} cancelada="Búsqueda cancelada. Se conserva lo encontrado hasta ese momento." />
+          <Marcha t={actual} cancelada="Búsqueda cancelada. Se conserva lo encontrado hasta ese momento." repetir={() => void buscar({ tema: actual.tema, idiomas: actual.idiomas })} />
           {actual.estado === 'lista' && !actual.canales.length && <p className="suave">No se ha encontrado ningún canal. Prueba con un tema más general o con otros idiomas.</p>}
         </div>
       )}

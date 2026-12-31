@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { EN_PC } from '../lugar';
 import { usarSubidas } from '../componentes/Subidas';
 import { sonar } from '../sonido';
+import { Fallo } from '../componentes/Fallo';
 
 export function Audios({ id }: { id: string }) {
   const { d, error, pedir } = usarSubidas();
@@ -25,7 +26,7 @@ export function Audios({ id }: { id: string }) {
             <a className="boton" href={`https://studio.youtube.com/video/${encodeURIComponent(s.video)}/translations`} target="_blank" rel="noreferrer">Abrir este vídeo en YouTube</a>
             <button className="secundario" disabled={ocupado} onClick={() => void hacer(() => postJson(`/api/publisher/publicaciones/${id}/audios/carpeta`, {}))}>{ocupado ? 'Preparando…' : 'Abrir la carpeta de audios'}</button>
           </div>}
-          {aviso && <p className="error" role="alert">{aviso}</p>}
+          {aviso && <Fallo texto={aviso} />}
           <div className="tabla-scroll">
             <table className="tabla">
               <thead><tr><th>Idioma</th><th>Archivo</th><th></th></tr></thead>

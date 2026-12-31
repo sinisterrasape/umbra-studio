@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import type { Ficha, IdeasProducto } from '../tipos';
 import { Marcha, SelectorIA, useSeguir } from './ComunTendencias';
 import { ElegirCanal, useIA } from './FichaProducto';
+import { Fallo } from './Fallo';
 
 export function Ideas({ onElegir }: { onElegir: (x: Pick<Ficha, 'titulo' | 'idea' | 'publico' | 'canal'>) => void }) {
   const [d, setD] = useState<IdeasProducto | null>(null);
@@ -23,7 +24,7 @@ export function Ideas({ onElegir }: { onElegir: (x: Pick<Ficha, 'titulo' | 'idea
         <label>Tema<input value={tema} maxLength={500} disabled={enCurso} onChange={(e) => setTema(e.target.value)} placeholder="Cocina rápida para quien vive solo" /></label>
         <ElegirCanal valor={canal} onCambio={setCanal} texto="Canal (opcional)" />
         <SelectorIA texto="IA que propone" valor={ia} onChange={setIa} />
-        {error && <p className="error" role="alert">{error}</p>}
+        {error && <Fallo texto={error} />}
         <div className="acciones"><button disabled={enCurso || (!tema.trim() && !canal)}>{enCurso ? 'Pensando…' : d?.ideas.length ? 'Proponer otras 5' : 'Proponer 5 ideas'}</button></div>
       </form>
       {d && <Marcha t={d} cancelada="Propuesta cancelada." cancelar="/api/productos/cancelar" />}

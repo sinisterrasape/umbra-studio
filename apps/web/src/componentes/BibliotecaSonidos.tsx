@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { sonar } from '../sonido';
+import { Fallo } from './Fallo';
 
 interface Resumen {
   hayClave: boolean; carpeta: string; total: number; bytes: number;
@@ -90,7 +91,7 @@ export function BibliotecaSonidos() {
           <p className="suave">Solo CC0, estéreo, de 60 s a 10 min y bien valorados (4 estrellas o más y al menos 10 votos), en MP3 de alta calidad. Unos 300 MB la primera vez; ampliar no repite sonidos.</p>
         </>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <Fallo texto={error} />}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Fallo } from '../componentes/Fallo';
 import { api } from '../api';
 import { cuadro, reloj, type DatosFormato, type Nota } from './modelo';
 import type { Marca, Util } from './Marcador';
@@ -23,7 +24,7 @@ export function PanelIA({ u, f, rango, setRango, util, setUtil, marcas, setMarca
   if (enviadas.length || (trabaja && d.tarea?.que !== 'sonido')) return (
     <>
       <h3>{d.tarea?.que === 'voz' ? 'Voz nueva' : 'Aplicando tus cambios'}</h3>
-      {trabaja ? <p className="ed-girando">{d.tarea ? d.tarea.texto || 'Rehaciendo esos segundos…' : /motor\.py/.test(d.fase?.mensaje ?? '') ? 'Rehaciendo solo esos segundos…' : d.fase?.mensaje}</p> : <p className="error">{d.fase?.mensaje}</p>}
+      {trabaja ? <p className="ed-girando">{d.tarea ? d.tarea.texto || 'Rehaciendo esos segundos…' : /motor\.py/.test(d.fase?.mensaje ?? '') ? 'Rehaciendo solo esos segundos…' : d.fase?.mensaje}</p> : <><Fallo texto={d.fase?.mensaje ?? 'El cambio se ha parado'} tarea ia /><p><a href={`#/p/${encodeURIComponent(d.id)}`}>Ver todas las soluciones en la página del vídeo</a></p></>}
       {enviadas.map((n) => <p key={n.id} className="ed-tarjeta">{tiempo(n)}<br />{n.texto}</p>)}
       {trabaja ? <>
         <p className="suave ed-nota">Puedes salir y volver: sigue solo.</p>

@@ -11,6 +11,7 @@ import '../libro/libro.css';
 import { Pagina } from '../libro/Pagina';
 import { useLibro } from '../libro/usarLibro';
 import type { Bloque, CapituloLibro, DetalleProducto, Libro } from '../tipos';
+import { Fallo } from '../componentes/Fallo';
 
 type Campo = HTMLTextAreaElement;
 /** Cambia lo escrito en un campo como si se hubiera tecleado. */
@@ -58,7 +59,7 @@ export function EditorLibro({ id, capitulo = '', bloque = '' }: { id: string; ca
     return () => window.removeEventListener('keydown', tecla);
   }, [atras, escribiendo]);
 
-  if (!l) return <Puerta volver={volver}>{u.error ? <p className="error" role="alert">{u.error}</p> : <p>Cargando…</p>}</Puerta>;
+  if (!l) return <Puerta volver={volver}>{u.error ? <Fallo texto={u.error} /> : <p>Cargando…</p>}</Puerta>;
   if (!l.aprobado || !cap) return <Puerta volver={volver}><h1>{l.nombre}</h1><p>El editor se abre cuando apruebas el índice. Ve al libro, revísalo y pulsa «Aprobar el índice».</p></Puerta>;
 
   const cambiarCap = (c: CapituloLibro, clave?: string) => u.cambiar(u.escrito.current.map((x) => (x.id === c.id ? c : x)), clave);
@@ -115,7 +116,7 @@ export function EditorLibro({ id, capitulo = '', bloque = '' }: { id: string; ca
             <button type="button" data-formato disabled={!activo} title="Ctrl+I" onClick={() => dar('*')}><em>Cursiva</em></button>
             <button type="button" data-formato disabled={!activo} onClick={() => { const c = ultimo.current; if (c?.isConnected) setEnlace({ c, a: c.selectionStart, b: c.selectionEnd }); }}>Enlace</button>
           </div>
-          {u.error && <p className="error" role="alert">{u.error}</p>}
+          {u.error && <Fallo texto={u.error} />}
           {deOtro && <p className="aviso">{pensando ? 'Tu IA está cambiando un bloque' : 'Hay un cambio de tu IA esperando'} en «{deOtro.titulo}». <button type="button" className="enlace" onClick={() => { abrir(deOtro.id, p!.antes.id); enfocar(p!.antes.id); }}>Ver</button></p>}
           <input data-titulo className="titulo-capitulo" aria-label="Título del capítulo" value={cap.titulo} maxLength={200} onFocus={() => setActivo(null)} onChange={(e) => cambiarCap({ ...cap, titulo: e.target.value }, `${cap.id}/titulo`)} />
           {cap.resumen && <p className="suave">De qué va: {cap.resumen}</p>}
@@ -144,7 +145,7 @@ export function EditorLibro({ id, capitulo = '', bloque = '' }: { id: string; ca
       </div>
       {versiones && <Dialogo titulo="Versiones" ocupado={u.ocupado} onCerrar={() => setVersiones(false)}>
         <Versiones versiones={l.versiones} ocupado={u.ocupado || pensando || escribiendo} error={u.error} onGuardar={async (nota) => { await u.pedir('versiones', { nota }); }} onVolver={async (v) => { if (await u.pedir(`versiones/${v.numero}/recuperar`, {}, true)) { setActivo(null); setVersiones(false); } }} />
-        {u.error && <p className="error" role="alert">{u.error}</p>}
+        {u.error && <Fallo texto={u.error} />}
         <div className="acciones"><button type="button" className="secundario" onClick={() => setVersiones(false)}>Cerrar</button></div>
       </Dialogo>}
       {pedida?.tipo === 'imagen' && <ConseguirImagen ruta={u.ruta} inicial={{ tipo: 'dibujo', que: pedida.pie, capitulo: cap.id, material: l.imagenes.find((i) => i.id === pedida.material)?.dibujo ? pedida.material : '' }} onCerrar={() => setPedida(null)}

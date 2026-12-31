@@ -16,6 +16,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import wave
 from pathlib import Path
 
@@ -76,7 +77,7 @@ def sintetizar_edge(l: dict, rate: str) -> Path:
         import umbra_clon
         umbra_clon.decir(l["texto"], VOZ, rate, crudo)
         return crudo
-    for intento in range(4):  # edge-tts a veces responde «No audio received»
+    for intento in range(8):  # edge-tts a veces responde «No audio received»
         r = subprocess.run(
             [sys.executable, "-m", "edge_tts", "--voice", VOZ, f"--rate={rate}", "--text", l["texto"], "--write-media", str(crudo)],
             capture_output=True, text=True,
@@ -84,7 +85,8 @@ def sintetizar_edge(l: dict, rate: str) -> Path:
         if r.returncode == 0 and crudo.exists() and crudo.stat().st_size > 1000:
             return crudo
         print(f"  reintento {intento + 1} de {l['id']}: {r.stderr.strip()[-200:]}")
-    raise SystemExit(f"edge-tts falló en {l['id']}")
+        time.sleep(2 + intento * 2)
+    raise SystemExit(f"ERROR: VOZ_NO_RESPONDE {VOZ}: 8 intentos con la frase {l['id']}. Último aviso del servicio: {r.stderr.strip()[-200:]}")
 
 
 def recortar(crudo: Path, destino: Path) -> float:
@@ -233,6 +235,8 @@ def main() -> None:
     nuevo = {}
     ultimo_rate = "+0%"  # punto de partida de la búsqueda de ritmo (la siguiente frase parte del rate de la anterior)
     for l in lineas:
+        # lo que ya está dicho se apunta frase a frase: si una falla, al reintentar no se repiten las demás
+        indice_ruta.write_text(json.dumps({**indice, **nuevo}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         clave = hashlib.sha1(f"{l['texto']}|{VOZ}|{VELOCIDAD if MOTOR != 'edge' else RATE}|{RITMO}|{fijos.get(l['id'])}|{RECORTE}".encode("utf-8")).hexdigest()[:12]
         destino = VOZ_DIR / f"{l['id']}.wav"
         previo = indice.get(l["id"])

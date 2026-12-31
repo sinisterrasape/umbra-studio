@@ -103,31 +103,48 @@ async def _tts(texto, voz, ritmo, mp3, tono=None):
         try: return await asyncio.to_thread(umbra_clon.decir, texto, voz, ritmo + r, mp3, v)
         except RuntimeError as x: fallo(f'voz clonada: {x}')
     import edge_tts
-    for n in range(3):
-        try:
-            palabras = []; audio = bytearray()
-            async for m in edge_tts.Communicate(texto, voz, rate=f'{ritmo + r:+d}%', pitch=f'{p:+d}Hz', volume=f'{v:+d}%', boundary='WordBoundary').stream():
-                if m['type'] == 'audio': audio += m['data']
-                elif m['type'] == 'WordBoundary': palabras.append([m['offset'] / 1e7, (m['offset'] + m['duration']) / 1e7, m['text']])
-            if not audio: raise RuntimeError('sin audio')
-            mp3.write_bytes(audio); return palabras
-        except Exception as x:
-            if n == 2: raise RuntimeError(f'No se pudo generar la voz {voz}: {x}')
-            await asyncio.sleep(2 * (n + 1))
+    palabras = []; audio = bytearray()
+    async for m in edge_tts.Communicate(texto, voz, rate=f'{ritmo + r:+d}%', pitch=f'{p:+d}Hz', volume=f'{v:+d}%', boundary='WordBoundary').stream():
+        if m['type'] == 'audio': audio += m['data']
+        elif m['type'] == 'WordBoundary': palabras.append([m['offset'] / 1e7, (m['offset'] + m['duration']) / 1e7, m['text']])
+    if not audio: raise RuntimeError('sin audio')
+    mp3.write_bytes(audio); return palabras
+
+
+# El servicio de voces falla a ratos: se pasa varias veces por las frases que faltan, cada vez con más espera.
+ESPERAS_VOZ = [int(x) for x in os.environ.get('UMBRA_ESPERAS_VOZ', '5,15,30').split(',')]
+
+
+async def _insistir(voz, faltan, decir):
+    """Dice todas las frases. Una que falla no para a las demás; solo se rinde si varias pasadas seguidas no sacan ninguna."""
+    secas = 0; veces = 0; ultimo = None
+    while faltan:
+        bien = []; seguidos = 0; turno = asyncio.Semaphore(4)
+        async def una(x):
+            nonlocal seguidos, veces, ultimo
+            async with turno:
+                if seguidos >= 8: return      # esta pasada no va a ningún lado: mejor esperar
+                veces += 1
+                try: await decir(*x)
+                except Exception as e: seguidos += 1; ultimo = e
+                else: seguidos = 0; bien.append(x)
+        await asyncio.gather(*[una(x) for x in faltan])
+        faltan = [x for x in faltan if x not in bien]; secas = 0 if bien else secas + 1
+        if not faltan: return
+        if secas > len(ESPERAS_VOZ): fallo(f'VOZ_NO_RESPONDE {voz}: {veces} intentos. Frases por decir: {len(faltan)}. Último aviso del servicio: {ultimo}')
+        print(f'La voz {voz} no responde bien, se insiste. Frases por decir: {len(faltan)}', flush=True)
+        await asyncio.sleep(ESPERAS_VOZ[max(0, secas - 1)])
 
 
 def hablar(frases, voz, ritmo, tonos=None):
     """[(wav, duración, palabras)] de cada frase, sin silencios en los extremos. Se guarda en caché por texto, voz y ritmo."""
     cache = TRABAJO / 'voz/cache'; cache.mkdir(parents=True, exist_ok=True)
     tonos = list(tonos or [None] * len(frases)); claves = [hashlib.sha1((f'2|{voz}|{ritmo}|{t}' + (f'|{q}{TONOS[q]}' if q else '')).encode()).hexdigest()[:16] for t, q in zip(frases, tonos)]
-    async def todo():
-        turno = asyncio.Semaphore(4)
-        async def una(t, k, q):
-            async with turno:
-                w = await _tts(t, voz, ritmo, cache / f'{k}.mp3', q)
-                (cache / f'{k}.json').write_text(json.dumps(w, ensure_ascii=False), encoding='utf8')
-        await asyncio.gather(*[una(t, k, q) for k, (t, q) in dict(zip(claves, zip(frases, tonos))).items() if not (cache / f'{k}.json').exists()])
-    asyncio.run(todo()); r = []
+    async def decir(k, t, q):
+        w = await _tts(t, voz, ritmo, cache / f'{k}.mp3', q)
+        (cache / f'{k}.json').write_text(json.dumps(w, ensure_ascii=False), encoding='utf8')
+    faltan = [(k, t, q) for k, (t, q) in dict(zip(claves, zip(frases, tonos))).items() if not (cache / f'{k}.json').exists()]
+    asyncio.run(_insistir(voz, faltan, decir)); r = []
     for t, k in zip(frases, claves):
         w = json.loads((cache / f'{k}.json').read_text(encoding='utf8')); wav = cache / f'{k}.wav'
         total = medir(cache / f'{k}.mp3')
