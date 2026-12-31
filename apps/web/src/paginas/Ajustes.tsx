@@ -28,6 +28,7 @@ export function Ajustes() {
         <div className="fila-ajuste"><span>Modo</span><ElegirModo /></div>
         <label className="fila-ajuste">Sonidos<input type="checkbox" checked={sonido} onChange={alternarSonido} /></label>
         <AjustesOficina />
+        <div className="fila-ajuste"><span>Limpieza de Umbra (Dora)</span><a className="boton secundario" href="#/dora">Abrir</a></div>
       </div>
       <PanelVersion />
       <ElegirMotor onCambio={cargar} />
