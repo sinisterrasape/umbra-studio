@@ -21,7 +21,8 @@ import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEnt
 import { imagenesDe } from '../proyectos/imagenes.js';
 import { muestraDeVoz } from '../proyectos/muestras.js';
 import * as clones from '../voces/clones.js';
-import { INSTALAR, instalado } from '../voces/motor.js';
+import * as clonacion from '../voces/instalar.js';
+import { instalado } from '../voces/motor.js';
 import * as nube from '../nube/conector.js';
 import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
@@ -116,7 +117,11 @@ export function crearApp() {
   app.get('/api/voces/:id/muestra', async (c) => {
     try { return servirArchivo(await muestraDeVoz(c.req.param('id'), c.req.query('idioma'), c.req.query('frase')), c.req.header('range')); } catch (e) { return c.json(error(e), 502); }
   });
-  app.get('/api/voces', (c) => c.json({ voces: CATALOGO, clones: clones.clones(), clonacion: { instalada: instalado(), comando: INSTALAR } }));
+  app.get('/api/voces', (c) => c.json({ voces: CATALOGO, clones: clones.clones(), clonacion: { instalada: instalado() } }));
+  // El motor de voz clonada: si este ordenador puede, cuánto ocupa y su instalación con un botón.
+  app.get('/api/clonacion', async (c) => c.json(await clonacion.estado()));
+  app.post('/api/clonacion/instalar', async (c) => { try { await clonacion.instalar(); return c.json(await clonacion.estado()); } catch (e) { return c.json(error(e), 400); } });
+  app.post('/api/clonacion/cancelar', async (c) => { clonacion.cancelar(); return c.json(await clonacion.estado()); });
 
   // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
   app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales().map((x) => ({ ...x, programados: subida.programados(x.id) })) }); });

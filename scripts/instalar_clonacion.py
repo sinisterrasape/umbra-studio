@@ -1,37 +1,87 @@
-"""Instala el motor de voces clonadas (VoxCPM2, licencia Apache 2.0) en datos/voces. No va a git: unos 10 GB.
+"""Instala el motor de voces clonadas (VoxCPM2, licencia Apache 2.0) en datos/voces, fuera de git.
 
-  python scripts/instalar_clonacion.py
+Normalmente lo lanza Umbra con el botón de Voces → Clonar mi voz. A mano: python scripts/instalar_clonacion.py
 
-Necesita una tarjeta NVIDIA de 8 GB. Crea un entorno de Python propio, sin tocar el del PC, y descarga el modelo de
-Hugging Face y PyTorch de pytorch.org. Se puede repetir: solo hace lo que falte.
+Mira en qué ordenador está y descarga solo lo suyo:
+  Windows o Linux  tarjeta NVIDIA de 8 GB: PyTorch con CUDA y el modelo original (unos 10 GB)
+  Mac              chip de Apple y macOS 14: MLX y el modelo adaptado a Apple (unos 4 GB; con menos de 12 GB de memoria, la versión ligera)
+Crea un entorno de Python propio, sin tocar el del ordenador. Se puede repetir: solo hace lo que falte y sigue las descargas a medias.
 """
-import os, subprocess, sys
+import json, os, platform, shutil, subprocess, sys, threading
 from pathlib import Path
 
-MODELO = 'openbmb/VoxCPM2'; VERSION = '7936080b41163874f38610f46f438e2c0757f9fd'
-TORCH = ['torch==2.8.0+cu128', 'torchaudio==2.8.0+cu128']
-LIBRERIAS = ['voxcpm==2.0.3', 'transformers==5.27.1', 'faster-whisper==1.2.1', 'soundfile==0.14.0']
-BASE = Path(os.environ.get('PLATAFORMA_DATOS') or Path(__file__).resolve().parents[1] / 'datos') / 'voces'
+BASE = Path(os.environ.get('UMBRA_CLONACION') or Path(os.environ.get('PLATAFORMA_DATOS') or Path(__file__).resolve().parents[1] / 'datos') / 'voces')
+MAC = sys.platform == 'darwin'
+COMUNES = ['transformers==5.27.1', 'faster-whisper==1.2.1', 'soundfile==0.14.0']
+# Repositorio, versión y bytes de cada modelo.
+ORIGINAL = ('openbmb/VoxCPM2', '7936080b41163874f38610f46f438e2c0757f9fd', 4_970_000_000)
+APPLE = ('mlx-community/VoxCPM2-8bit', 'd52725898a0675703f7f9ddc5a4d1a3cdbb99032', 3_230_000_000)
+APPLE_LIGERO = ('mlx-community/VoxCPM2-4bit', 'dc9e5c187858da5f4a13dc4c247e297339216381', 2_300_000_000)
+PASOS = 4
 
 
-def correr(*a):
-    print('>', *map(str, a), flush=True); subprocess.run([str(x) for x in a], check=True)
+def avance(n, texto, fraccion=None):
+    """Una línea para la persona y, si lo lanza Umbra, otra para la barra."""
+    if fraccion is None: print(f'[{n}/{PASOS}] {texto}', flush=True)
+    if os.environ.get('UMBRA_AVANCE'): print('@@' + json.dumps({'paso': n, 'pasos': PASOS, 'texto': texto, 'fraccion': fraccion}), flush=True)
+
+
+def correr(*a): subprocess.run([str(x) for x in a], check=True, stdin=subprocess.DEVNULL)
+def pesa(d):
+    t = 0
+    for r, _, fs in os.walk(d):
+        for f in fs:
+            try: t += os.stat(os.path.join(r, f)).st_size
+            except OSError: pass        # un temporal que acaba de desaparecer
+    return t
+
+
+def bajar_modelo(py, repo, version, bytes_, destino):
+    texto = 'Descargando la voz'; avance(4, texto); fin = threading.Event()
+    def mirar():
+        while not fin.wait(1): avance(4, texto, round(min(.99, pesa(destino) / bytes_), 3))
+    threading.Thread(target=mirar, daemon=True).start()
+    # config.json llega el último: una descarga a medias nunca parece instalada.
+    codigo = 'from huggingface_hub import snapshot_download as d; import sys; k = dict(repo_id=sys.argv[1], revision=sys.argv[2], local_dir=sys.argv[3]); d(ignore_patterns=["config.json", "*.wav"], **k); d(allow_patterns=["config.json"], **k)'
+    try: correr(py, '-X', 'utf8', '-c', codigo, repo, version, destino)
+    finally: fin.set()
 
 
 def main():
-    if sys.version_info[:2] not in ((3, 10), (3, 11), (3, 12)): sys.exit('ERROR: hace falta Python 3.10, 3.11 o 3.12')
-    if subprocess.run('nvidia-smi', capture_output=True, shell=True).returncode: sys.exit('ERROR: no encuentro una tarjeta NVIDIA')
-    BASE.mkdir(parents=True, exist_ok=True); entorno = BASE / 'entorno'
-    py = entorno / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
-    if not py.exists(): correr(sys.executable, '-m', 'venv', entorno)
-    listo = subprocess.run([str(py), '-c', 'import torch, voxcpm, faster_whisper; assert torch.cuda.is_available()'], capture_output=True).returncode == 0
+    if not (3, 10 + MAC) <= sys.version_info[:2] <= (3, 12): sys.exit(f'ERROR: hace falta Python {"3.11" if MAC else "3.10, 3.11"} o 3.12')
+    if MAC:
+        if platform.machine() != 'arm64': sys.exit('ERROR: hace falta un Mac con chip de Apple (M1 o posterior)')
+        memoria = int(subprocess.run(['sysctl', '-n', 'hw.memsize'], capture_output=True, text=True).stdout)
+        modelo, carpeta = (APPLE_LIGERO if memoria < 12 * 2**30 else APPLE), 'voxcpm2-mac'
+        # mlx 0.32.5 es la última que admite macOS 14.
+        paquetes = [['mlx-audio==0.6.13', 'mlx==0.32.5', *COMUNES]]
+        prueba = 'import mlx.core as mx, mlx_audio, faster_whisper, soundfile; assert mx.metal.is_available()'
+    else:
+        if subprocess.run('nvidia-smi', capture_output=True, shell=True).returncode: sys.exit('ERROR: no encuentro una tarjeta NVIDIA')
+        modelo, carpeta = ORIGINAL, 'voxcpm2'
+        torch = ['torch==2.8.0+cu128', 'torchaudio==2.8.0+cu128']; indice = 'https://download.pytorch.org/whl/cu128'
+        paquetes = [[*torch, '--index-url', indice], [*torch, 'voxcpm==2.0.3', *COMUNES, '--extra-index-url', indice]]
+        prueba = 'import torch, voxcpm, faster_whisper, soundfile; assert torch.cuda.is_available()'
+    BASE.mkdir(parents=True, exist_ok=True); entorno = BASE / 'entorno'; destino = BASE / carpeta
+    completo = (destino / 'config.json').exists(); py = entorno / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    sirve = lambda: py.exists() and subprocess.run([str(py), '-c', prueba], capture_output=True).returncode == 0
+    listo = sirve()
+
+    falta = (0 if completo else max(0, modelo[2] - pesa(destino))) + (0 if listo else 2e9 if MAC else 8e9); libre = shutil.disk_usage(BASE).free
+    if falta and libre < falta + 1e9: sys.exit(f'ERROR: hacen falta {(falta + 1e9) / 1e9:.0f} GB libres en el disco y quedan {libre / 1e9:.0f}')
+
+    avance(1, 'Preparando el espacio')
+    # Si el entorno se quedó a medias, se crea otra vez.
+    if not listo and (not py.exists() or subprocess.run([str(py), '-m', 'pip', '--version'], capture_output=True).returncode): correr(sys.executable, '-m', 'venv', '--clear', entorno)
+    avance(2, 'Instalando los programas')
     if not listo:
-        correr(py, '-m', 'pip', 'install', '--disable-pip-version-check', *TORCH, '--index-url', 'https://download.pytorch.org/whl/cu128')
-        correr(py, '-m', 'pip', 'install', '--disable-pip-version-check', *TORCH, *LIBRERIAS, '--extra-index-url', 'https://download.pytorch.org/whl/cu128')
-    # config.json llega el último: una descarga a medias nunca parece instalada.
-    codigo = f"from huggingface_hub import snapshot_download as d; import sys; k = dict(repo_id='{MODELO}', revision='{VERSION}', local_dir=sys.argv[1]); d(ignore_patterns=['config.json'], **k); d(**k)"
-    correr(py, '-X', 'utf8', '-c', codigo, BASE / 'voxcpm2')
-    correr(py, '-c', 'import torch, voxcpm; assert torch.cuda.is_available(); print("Motor listo en", torch.cuda.get_device_name(0))')
+        for p in paquetes: correr(py, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', *p)
+        if not sirve(): sys.exit('ERROR: los programas se han instalado, pero no funcionan en este ordenador')
+    avance(3, 'Descargando el oído que comprueba cada frase')
+    correr(py, '-X', 'utf8', '-c', 'from faster_whisper import download_model as d; d("small")')
+    if not completo: bajar_modelo(py, *modelo, destino)
+    print('Motor de voces clonadas listo.', flush=True)
 
 
-main()
+try: main()
+except subprocess.CalledProcessError: sys.exit('ERROR: se ha cortado una descarga. Comprueba la conexión y repite: sigue por donde iba')

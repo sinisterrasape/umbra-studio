@@ -9,6 +9,7 @@ import { db } from './db.js';
 import { estadoCola } from './jobs/cola.js';
 import { algunoTrabajando } from './proyectos/motor.js';
 import { ejecutar } from './util.js';
+import { instalando } from './voces/instalar.js';
 import { hablando } from './voces/motor.js';
 
 export interface Version { version: string; fecha: string; novedades: string[] }
@@ -85,7 +86,7 @@ async function descargar() {
   return v;
 }
 
-const libre = () => { const c = estadoCola(); return !algunoTrabajando() && !hablando() && !c.enCola.length && !c.ocupados.gpu && !c.ocupados.cpu; };
+const libre = () => { const c = estadoCola(); return !algunoTrabajando() && !hablando() && !instalando() && !c.enCola.length && !c.ocupados.gpu && !c.ocupados.cpu; };
 function esperar(a: string) {
   clearTimeout(espera);
   if (!libre()) {

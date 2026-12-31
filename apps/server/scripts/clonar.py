@@ -1,15 +1,15 @@
-"""Motor de voces clonadas (VoxCPM2 + Whisper). Lo arranca apps/server/src/voces/motor.ts con el Python de datos/voces/entorno.
+"""Motor de voces clonadas (VoxCPM2 + Whisper): PyTorch con NVIDIA y MLX en Mac. Lo arranca apps/server/src/voces/motor.ts con el Python de datos/voces/entorno.
 
 Lee una petición JSON por línea y contesta con otra, precedida de «@@»:
   {"op": "referencia", "entrada": archivo, "carpeta": destino}                prepara ref.wav y mide su calidad
   {"op": "decir", "ref": wav, "ref_texto": t, "texto": t, "idioma": "es", "salida": wav}   devuelve los tiempos de cada palabra
-Los modelos se cargan la primera vez que hacen falta; al cerrar el proceso se libera la tarjeta gráfica.
+Los modelos se cargan la primera vez que hacen falta; al cerrar el proceso se libera la memoria.
 """
 import difflib, json, os, re, subprocess, sys, unicodedata
 from pathlib import Path
 import numpy as np
 
-MODELO = Path(os.environ['UMBRA_VOXCPM']); HZ = 24000; SIN_ESPACIOS = ('ja',)
+MODELO = Path(os.environ['UMBRA_VOXCPM']); HZ = 24000; SIN_ESPACIOS = ('ja',); MAC = sys.platform == 'darwin'
 _vox = _whisper = None; _ritmos = {}
 
 
@@ -105,18 +105,36 @@ def frenar(x, sr, p):
     return np.frombuffer(r.stdout, np.float32) if r.returncode == 0 else x
 
 
+def cargar():
+    """Deja listo el modelo de este ordenador y devuelve cómo pedirle una frase: (petición, semilla) → (sonido, Hz)."""
+    if MAC:
+        import mlx.core as mx
+        from mlx_audio.tts.utils import load_model
+        mx.set_cache_limit(512 << 20); m = load_model(MODELO)
+        def hablar(p, semilla):
+            mx.random.seed(semilla)
+            # Seis trozos por segundo: de sobra para el texto, y si no sabe parar no se queda minutos hablando.
+            r = list(m.generate(text=p['texto'], ref_audio=p['ref'], prompt_audio=p['ref'], prompt_text=p['ref_texto'], cfg_value=2.0, inference_timesteps=10, max_tokens=60 + 3 * len(p['texto'])))
+            return np.array(r[0].audio, np.float32).reshape(-1), r[0].sample_rate
+        return hablar
+    import torch
+    if not torch.cuda.is_available(): raise Aviso('La voz clonada necesita una tarjeta NVIDIA y no la encuentro.')
+    from voxcpm import VoxCPM
+    m = VoxCPM.from_pretrained(str(MODELO), load_denoiser=False, optimize=False)
+    def hablar(p, semilla):
+        torch.manual_seed(semilla)
+        return np.asarray(m.generate(text=p['texto'], reference_wav_path=p['ref'], prompt_wav_path=p['ref'], prompt_text=p['ref_texto'], cfg_value=2.0, inference_timesteps=10), np.float32).reshape(-1), m.tts_model.sample_rate
+    return hablar
+
+
 def decir(p):
     global _vox
-    import soundfile as sf, torch
-    if _vox is None:
-        if not torch.cuda.is_available(): raise Aviso('La voz clonada necesita una tarjeta NVIDIA y no la encuentro.')
-        from voxcpm import VoxCPM
-        _vox = VoxCPM.from_pretrained(str(MODELO), load_denoiser=False, optimize=False)
-    sr = _vox.tts_model.sample_rate; salida = Path(p['salida']); tmp = salida.with_suffix('.tmp.wav'); mejor = None
+    import soundfile as sf
+    if _vox is None: _vox = cargar()
+    salida = Path(p['salida']); tmp = salida.with_suffix('.tmp.wav'); mejor = None
     try:
         for semilla in (7, 21, 42):         # si no se entiende lo que dice, otro intento; se queda el más fiel
-            torch.manual_seed(semilla)
-            x = np.asarray(_vox.generate(text=p['texto'], reference_wav_path=p['ref'], prompt_wav_path=p['ref'], prompt_text=p['ref_texto'], cfg_value=2.0, inference_timesteps=10), np.float32).reshape(-1); x = frenar(x, sr, p)
+            x, sr = _vox(p, semilla); x = frenar(x, sr, p)
             a, b = bordes(x, sr); voz = x[int(a * sr):int(b * sr)]
             x = x * min(.89 / (abs(x).max() + 1e-9), .1 / (float(np.sqrt((voz ** 2).mean())) + 1e-9))   # mismo volumen en todas las frases
             sf.write(tmp, x, sr, subtype='PCM_16'); oidas, _ = oir(tmp, p['idioma'])
@@ -136,8 +154,8 @@ def main():
         try: r = {'ok': True, **{'referencia': referencia, 'decir': decir}[p['op']](p)}
         except Aviso as e: r = {'ok': False, 'error': str(e)}
         except Exception as e:
-            memoria = 'out of memory' in str(e).lower()
-            r = {'ok': False, 'error': 'La tarjeta gráfica no tiene memoria libre: cierra juegos u otros programas y repite.' if memoria else f'{type(e).__name__}: {e}'[:300]}
+            memoria = re.search('out of memory|insufficient memory', str(e), re.I)
+            r = {'ok': False, 'error': ('El Mac' if MAC else 'La tarjeta gráfica') + ' no tiene memoria libre: cierra juegos u otros programas y repite.' if memoria else f'{type(e).__name__}: {e}'[:300]}
         salida.write('@@' + json.dumps({'id': p.get('id'), **r}, ensure_ascii=False) + '\n'); salida.flush()
 
 

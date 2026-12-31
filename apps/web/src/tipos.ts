@@ -42,7 +42,12 @@ export interface Extra { horizontal: boolean; vertical: boolean; subtitulos: boo
 export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; estilo?: Record<string, string | number>; recomendaciones?: string }
 export interface VozCatalogo extends Voz { idiomas: string[]; tono: string; ritmo: string; entonacion: string; rasgos: string[]; hz: number }
 export interface Clon { id: string; nombre: string; genero: string; idioma: string; texto: string; duracion: number; usado: number; limpieza: number; avisos: string[] }
-export interface RespuestaVoces { voces: VozCatalogo[]; clones: Clon[]; clonacion: { instalada: boolean; comando: string } }
+export interface RespuestaVoces { voces: VozCatalogo[]; clones: Clon[]; clonacion: { instalada: boolean } }
+export interface EstadoClonacion {
+  instalada: boolean; error: string;
+  equipo: { apto: boolean; motivo: string; nombre: string; gb: number };
+  avance: { paso: number; pasos: number; texto: string; fraccion: number | null } | null;
+}
 export interface Catalogo { idiomas: Idioma[]; porDefecto: OpcionesEntrega }
 export interface Evento { id: number; fase: string | null; tipo: string; datos: Record<string, any>; ts: string }
 export interface DetalleProyecto {

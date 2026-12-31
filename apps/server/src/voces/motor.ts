@@ -1,17 +1,17 @@
-// Motor de voces clonadas: un proceso de Python (scripts/clonar.py, VoxCPM2) que atiende de una en una. Tarda ~45 s en
+// Motor de voces clonadas: un proceso de Python (scripts/clonar.py, VoxCPM2 en Windows y en Mac) que atiende de una en una. Tarda ~45 s en
 // cargar, así que se queda abierto entre frases; se cierra solo al rato, o antes si un render necesita la tarjeta.
 import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATOS_DIR, ROOT } from '../config.js';
 
-const BASE = process.env.UMBRA_CLONACION ?? path.join(DATOS_DIR, 'voces');
+export const BASE = process.env.UMBRA_CLONACION ?? path.join(DATOS_DIR, 'voces');
 const PYTHON = path.join(BASE, 'entorno', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-const MODELO = path.join(BASE, 'voxcpm2');
+// Cada sistema tiene su versión del modelo (scripts/instalar_clonacion.py descarga solo la suya).
+const MODELO = path.join(BASE, process.platform === 'darwin' ? 'voxcpm2-mac' : 'voxcpm2');
 const REPOSO_MS = 90_000;
 const LIMITE_MS = 15 * 60_000;
 
-export const INSTALAR = 'python scripts/instalar_clonacion.py';
 /** Pruebas: UMBRA_CLONADOR_FALSO=ruta.mjs sustituye el motor por un simulador de Node. */
 const FALSO = process.env.UMBRA_CLONADOR_FALSO;
 export const instalado = () => !!FALSO || (fs.existsSync(PYTHON) && fs.existsSync(path.join(MODELO, 'config.json')));
@@ -38,7 +38,7 @@ function abrir(): ChildProcess {
   const fin = () => {
     if (hijo !== h) return;
     hijo = null;
-    enCurso?.({ ok: false, error: `El motor de voz se ha cerrado. ${errores.trim().split(/\r?\n/).at(-1)?.slice(-200) ?? ''}`.trim() });
+    enCurso?.({ ok: false, error: /insufficient memory|out of memory/i.test(errores) ? 'No queda memoria libre: cierra otros programas y repite.' : `El motor de voz se ha cerrado. ${errores.trim().split(/\r?\n/).at(-1)?.slice(-200) ?? ''}`.trim() });
   };
   h.on('error', fin);
   h.on('close', fin);
@@ -57,7 +57,7 @@ process.on('exit', () => hijo?.kill());
 export const hablando = () => pendientes > 0;
 
 export function pedir<T>(peticion: Record<string, unknown>): Promise<T> {
-  if (!instalado()) return Promise.reject(new Error(`Falta el motor de clonación de voz (unos 10 GB). Instálalo con: ${INSTALAR}`));
+  if (!instalado()) return Promise.reject(new Error('Falta instalar la clonación de voz: abre Voces → Clonar mi voz.'));
   pendientes++;
   clearTimeout(reposo);
   const mia = turno.then(() => new Promise<T>((ok, mal) => {

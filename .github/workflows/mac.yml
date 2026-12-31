@@ -34,7 +34,7 @@ jobs:
           (env -i HOME="$HOME" USER="$USER" PATH=/usr/bin:/bin bash "$HOME/Desktop/Umbra Studio.command" > umbra.txt 2>&1 &)
           for i in $(seq 60); do curl -s -o /dev/null http://localhost:4317/api/salud && break; sleep 1; done
           cat umbra.txt
-          curl -s http://localhost:4317/api/herramientas | python3 -c 'import sys,json; h=json.load(sys.stdin)["herramientas"]; [print("ok " if x["ok"] else "NO ", x["nombre"], "|", x["detalle"]) for x in h]; sys.exit(any(x["obligatoria"] and not x["ok"] and x["id"]!="claude" for x in h))'
+          curl -s http://localhost:4317/api/herramientas | python3 -c 'import sys,json; h=json.load(sys.stdin)["herramientas"]; [print("ok " if x["ok"] else "NO ", x["nombre"], "|", x["detalle"]) for x in h]; sys.exit(any(x["obligatoria"] and not x["ok"] and x["id"]!="ia" for x in h))'
           curl -s http://localhost:4317/api/estilos | python3 -c 'import sys,json; e=json.load(sys.stdin); m=[x for x in e if x["errores"]]; print(len(e),"estilos,",len(m),"con error",m[:1]); sys.exit(bool(m))'
           curl -s http://localhost:4317/api/motores | head -c 600; echo
           curl -s -X POST http://localhost:4317/api/motores/claude/login; echo; for f in ~/Umbra/datos/*.command; do bash -n "$f"; done

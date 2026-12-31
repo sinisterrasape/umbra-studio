@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { sonar } from '../sonido';
-import type { Clon, Idioma, RespuestaVoces } from '../tipos';
+import type { Clon, EstadoClonacion, Idioma, RespuestaVoces } from '../tipos';
 
 const LECTURA = [
   'Hola, esta es mi voz, tal y como suena cuando cuento una historia.',
@@ -194,26 +194,49 @@ function MiVoz({ c, idiomas, onBorrada }: { c: Clon; idiomas: Idioma[]; onBorrad
       <label>Qué debe decir<textarea rows={3} maxLength={1000} value={texto} onChange={(e) => setTexto(e.target.value)} /></label>
       <label>Idioma del texto<select value={idioma} onChange={(e) => setIdioma(e.target.value)}>{idiomas.map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select></label>
       <p><button type="button" disabled={hablando || !texto.trim()} onClick={decir}>{hablando ? 'Generando…' : 'Generar audio'}</button></p>
-      {hablando && <p role="status">{s} s · la primera vez tarda alrededor de un minuto; después, unos segundos por frase.</p>}
+      {hablando && <p role="status">{s} s · la primera vez tarda más, porque carga el motor.</p>}
       {audio && <><audio controls autoPlay src={audio} aria-label={`${c.nombre} dice el texto`} /><p><a className="boton" href={`${audio}?descargar=1`} download={`${c.nombre}.wav`}>Descargar WAV</a></p></>}
       {error && <p className="error" role="alert">{error}</p>}
     </article>
   );
 }
 
+/** Lo que sale mientras falta el motor: si este ordenador puede, un botón que instala solo lo suyo y cómo va. */
+function InstalarClonacion({ onLista }: { onLista: () => void }) {
+  const [e, setE] = useState<EstadoClonacion | null>(null);
+  const [mal, setMal] = useState('');
+  const mirar = (p: Promise<EstadoClonacion>) => p.then((x) => { setE(x); setMal(''); if (x.instalada && !x.avance) onLista(); }, (x) => setMal(mensaje(x)));
+  const activo = !!e?.avance;
+  useEffect(() => { void mirar(api('/api/clonacion')); }, []);
+  useEffect(() => {
+    if (!activo) return;
+    const t = setInterval(() => void mirar(api('/api/clonacion')), 1500);
+    return () => clearInterval(t);
+  }, [activo]);
+  if (!e) return mal ? <p className="error" role="alert">{mal}</p> : <p>Cargando…</p>;
+  const a = e.avance;
+  return (
+    <div className="panel">
+      <h2>{e.equipo.apto ? 'Instala la clonación de voz' : 'Este ordenador no puede clonar voces'}</h2>
+      {!e.equipo.apto ? <p>{e.equipo.motivo} El catálogo de voces funciona igual.</p> : <>
+        <p>Es gratis y tu voz no sale de este ordenador. Umbra descarga solo la versión para el tuyo ({e.equipo.nombre}): ocupa unos {e.equipo.gb} GB y se instala una vez.</p>
+        {a ? <>
+          <p role="status">Paso {a.paso} de {a.pasos}: {a.texto}{a.fraccion !== null ? ` · ${Math.round(a.fraccion * 100)} %` : '…'}</p>
+          <progress value={a.fraccion ?? undefined} aria-label={a.texto} />
+          <p className="suave">Puedes seguir usando Umbra, pero no la cierres.</p>
+          <p><button type="button" className="secundario" onClick={() => void mirar(postJson('/api/clonacion/cancelar', {}))}>Cancelar</button></p>
+        </> : <p><button type="button" onClick={() => void mirar(postJson('/api/clonacion/instalar', {}))}>{e.error ? 'Volver a intentarlo' : 'Instalar clonación'}</button></p>}
+      </>}
+      {(mal || e.error) && <p className="error" role="alert">{mal || e.error}</p>}
+    </div>
+  );
+}
+
 export function MisVoces({ datos, idiomas, recargar }: { datos: RespuestaVoces; idiomas: Idioma[]; recargar: () => void }) {
-  if (!datos.clonacion.instalada) {
-    return (
-      <div className="panel">
-        <h2>Falta el motor de clonación</h2>
-        <p>Es gratuito y trabaja en este PC, pero ocupa unos 10 GB y necesita una tarjeta NVIDIA de 8 GB. Abre una terminal en la carpeta de Umbra, ejecuta este comando y recarga la página:</p>
-        <pre><code>{datos.clonacion.comando}</code></pre>
-      </div>
-    );
-  }
+  if (!datos.clonacion.instalada) return <InstalarClonacion onLista={recargar} />;
   return (
     <>
-      <p className="suave">Tu voz se queda en este PC. Las que guardes aquí también aparecen al elegir el narrador de un vídeo.</p>
+      <p className="suave">Tu voz se queda en este ordenador. Las que guardes aquí también aparecen al elegir el narrador de un vídeo.</p>
       {datos.clones.map((c) => <MiVoz key={c.id} c={c} idiomas={idiomas} onBorrada={recargar} />)}
       <Nueva onGuardada={recargar} />
     </>

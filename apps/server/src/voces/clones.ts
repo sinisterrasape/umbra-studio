@@ -92,8 +92,8 @@ export async function decir(id: string, texto: string, idioma: string): Promise<
   const ruta = path.join(carpeta(id), archivo);
   const ficha = ruta.replace(/wav$/, 'json');
   if (!fs.existsSync(ficha)) {
-    const r = await pedir<{ duracion: number; palabras: Dicho['palabras'] }>({ op: 'decir', ref: path.join(carpeta(id), 'ref.wav'), ref_texto: c.texto, texto: t, idioma, salida: ruta });
-    fs.writeFileSync(ficha, JSON.stringify({ duracion: r.duracion, palabras: r.palabras }), 'utf8');
+    const r = await pedir<{ duracion: number; fiel: number; palabras: Dicho['palabras'] }>({ op: 'decir', ref: path.join(carpeta(id), 'ref.wav'), ref_texto: c.texto, texto: t, idioma, salida: ruta });
+    fs.writeFileSync(ficha, JSON.stringify({ duracion: r.duracion, fiel: r.fiel, palabras: r.palabras }), 'utf8');
   }
   return { ruta, archivo, ...JSON.parse(fs.readFileSync(ficha, 'utf8')) };
 }

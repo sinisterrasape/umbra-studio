@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ejecutar } from './util.js';
-import { INSTALAR, instalado } from './voces/motor.js';
+import { equipo } from './voces/instalar.js';
+import { instalado } from './voces/motor.js';
 import { PROYECTOS_DIR } from './config.js';
 import { motorActivo } from './motores/index.js';
 
@@ -38,6 +39,11 @@ function vozRusa(): Herramienta {
   return { id: 'piper-ru', nombre: 'Voz rusa de Piper', ok, obligatoria: false, detalle: ok ? `ru_RU-dmitri-medium en ${dir}` : `Falta en ${dir} (respaldo del doblaje ruso, ver guia-localizacion.md)` };
 }
 
+async function clonacion(): Promise<Herramienta> {
+  const e = instalado() ? null : await equipo();
+  return { id: 'clonacion', nombre: 'Voces clonadas (VoxCPM2)', ok: !e, obligatoria: false, detalle: !e ? 'instalado' : e.apto ? `Opcional, unos ${e.gb} GB: se instala en Voces → Clonar mi voz` : e.motivo };
+}
+
 async function tiktok(): Promise<Herramienta> {
   const r = await ejecutar('python', ['-c', 'import curl_cffi'], { timeoutMs: 30000 });
   return {
@@ -64,12 +70,12 @@ export async function comprobarHerramientas(): Promise<Herramienta[]> {
     version('ffprobe', 'FFprobe', 'ffprobe', ['-version']),
     version('ytdlp', 'yt-dlp', 'yt-dlp', ['--version']),
     version('python', 'Python', 'python', ['--version']),
-    gpu(),
+    ...(process.platform === 'darwin' ? [] : [gpu()]),   // un Mac no lleva NVIDIA
+    clonacion(),
     modulo('edge-tts', 'edge-tts (voz del narrador y doblajes)', 'edge_tts', 'No instalado: python -m pip install edge-tts'),
     modulo('numpy', 'numpy (localización)', 'numpy', 'No instalado: python -m pip install numpy'),
     modulo('piper-tts', 'Piper (respaldo de voz)', 'piper', 'No instalado: solo hace falta si edge-tts falla en algún idioma (pip install piper-tts)', false),
     Promise.resolve(vozRusa()),
-    Promise.resolve({ id: 'clonacion', nombre: 'Voces clonadas (VoxCPM2)', ok: instalado(), obligatoria: false, detalle: instalado() ? 'instalado' : `No instalado (unos 10 GB, tarjeta NVIDIA de 8 GB): ${INSTALAR}` }),
     tiktok(),
     Promise.resolve(espacio()),
   ]);

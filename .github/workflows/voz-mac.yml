@@ -1,0 +1,30 @@
+# Instala la clonación de voz en un Mac con el botón de Umbra, clona una voz de verdad y guarda los audios para escucharlos.
+name: Voz en Mac
+on:
+  push:
+    branches: [claude/voces-mac]
+    paths: [scripts/instalar_clonacion.py, apps/server/scripts/clonar.py, apps/server/src/voces/**, apps/server/test/clonar-real.test.ts, .github/workflows/voz-mac.yml]
+permissions:
+  contents: read
+jobs:
+  clonar:
+    strategy:
+      fail-fast: false
+      matrix: { mac: [macos-14, macos-15] }
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Los mismos programas que pone instalar_mac.sh
+        run: |
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.memsize
+          curl -fsSL -o /tmp/mm https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-osx-arm64; chmod +x /tmp/mm
+          MAMBA_ROOT_PREFIX=/tmp/mamba /tmp/mm create -y -q --no-rc --override-channels -c conda-forge -p "$PWD/.herramientas/entorno" 'nodejs=24' 'python=3.12' pip ffmpeg git
+          . scripts/entorno_mac.sh; npm ci --no-audit --no-fund --loglevel=error; python -m pip install -q edge-tts
+      - name: Botones y clones, simulados
+        run: . scripts/entorno_mac.sh; cd apps/server; npx tsx test/instalar-clonacion.test.ts && npx tsx test/clones.test.ts
+      - name: Instalar y clonar de verdad
+        run: . scripts/entorno_mac.sh; cd apps/server; npx tsx test/clonar-real.test.ts /tmp/motor /tmp/audios
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'voz-${{ matrix.mac }}', path: /tmp/audios, if-no-files-found: ignore }
