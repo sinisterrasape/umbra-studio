@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
-import { PasoSesion, useSesionIA } from '../componentes/MotorIA';
+import { FormularioClave, PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { VistaArchivo, VistaMedio, esMedio } from '../componentes/Medio';
 import { PanelImagenes } from '../componentes/PanelImagenes';
-import { aHtml } from '../lugar';
+import { aHtml, EN_PC } from '../lugar';
 import { sonar } from '../sonido';
 import { ICONO, TEXTO_ESTADO, type DetalleProyecto, type EstadoFase, type Evento, type Fase, type OpcionesEntrega } from '../tipos';
 
@@ -148,6 +148,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
       <h2>{ICONO[f.estado]} {f.titulo} <small className="suave">{TEXTO_ESTADO[f.estado]}{f.modelo ? ` · ${d.motor.id === 'claude' ? f.modelo : d.motor.nombre}` : ''}</small></h2>
       {f.mensaje && <p className={problema ? 'error' : 'suave'}>{f.mensaje}</p>}
       {f.estado === 'sin_sesion' && esActual && <ReconectarYSeguir motor={d.motor.id} onConectado={() => accion('reintentar')} />}
+      {EN_PC && f.nombre === 'entrada' && esActual && d.puedeSubir && <PrepararGemini falta={d.faltaGemini ?? null} recargar={recargar} />}
       {f.estado === 'limite' && <p className="aviso">Nada se pierde: cuando se libere el límite de tu cuenta, pulsa «Reintentar» y {d.motor.nombre} continuará en la misma conversación.</p>}
 
       {f.nombre === 'entrada' && f.estado === 'hecha' && (
@@ -155,6 +156,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
           {d.entrada === 'medio'
             ? <img className="hoja" src={`${archivo(id, 'entrada/vista.jpg')}&v=${encodeURIComponent(d.proyecto.origen + (d.fases[1]?.actualizado ?? ''))}`} alt="Imagen o primer fotograma del clip" />
             : d.proyecto.tipo_origen === 'idea' ? <Documento id={id} ruta="entrada/idea.md" />
+            : d.sinFotogramas ? <Documento id={id} ruta="entrada/escenas.md" />
             : <img className="hoja" src={archivo(id, 'entrada/hoja_fotogramas.jpg')} alt="Fotogramas del vídeo de referencia" />}
           <Documento id={id} ruta="entrada/RESUMEN.md" />
         </>
@@ -179,6 +181,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
         <div className="acciones">
           {f.estado === 'esperando' && <button disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{!f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
           {problema && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar</button>}
+          {EN_PC && f.nombre === 'entrada' && d.puedeSubir && <SubirVideo id={id} desactivado={ocupado} recargar={recargar} />}
           {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}
           {puedeCambios && (
             <div className="cambios">
@@ -190,6 +193,56 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
         </div>
       )}
     </div>
+  );
+}
+
+/** Lo que falta para que Gemini vea por su enlace un vídeo que YouTube no deja bajar. */
+function PrepararGemini({ falta, recargar }: { falta: 'programa' | 'clave' | null; recargar: () => Promise<unknown> | void }) {
+  const [instalando, setInstalando] = useState(false);
+  const [preparado, setPreparado] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { if (falta) setPreparado(true); }, [falta]);
+  // Mientras se instala en su ventana, se mira si ya está.
+  useEffect(() => {
+    if (!instalando || falta !== 'programa') return;
+    const t = setInterval(() => void recargar(), 3000);
+    return () => clearInterval(t);
+  }, [instalando, falta]);
+  const instalar = async () => { setError(''); try { await postJson('/api/tendencias/gemini/instalar', {}); setInstalando(true); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } };
+  if (!falta) return preparado ? <p className="aviso">Gemini ya está listo. Pulsa «Reintentar» para que vea el vídeo.</p> : null;
+  return (
+    <div className="preparar">
+      {falta === 'programa' ? <>
+        <p>Para que Gemini vea el vídeo falta <b>gemini-api</b>, el programa oficial de Google. Se abrirá una ventana que lo descarga (7 MB) y lo instala.</p>
+        <button type="button" className="secundario" onClick={() => void instalar()}>{instalando ? 'Abrir otra vez la ventana' : 'Instalar gemini-api'}</button>
+        {instalando && <p className="aviso">Esperando a que termine la instalación… Se detecta sola.</p>}
+      </> : <FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void recargar()} />}
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}
+
+/** Cuando no se puede leer el vídeo del enlace: se sube el archivo y el proyecto sigue, sin crear otro. */
+function SubirVideo({ id, desactivado, recargar }: { id: string; desactivado: boolean; recargar: () => Promise<unknown> | void }) {
+  const [subiendo, setSubiendo] = useState(false);
+  const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  async function subir(f: File) {
+    setSubiendo(true);
+    setError('');
+    try {
+      await api(`/api/proyectos/${id}/archivo`, { method: 'PUT', body: f, headers: { 'x-nombre': encodeURIComponent(f.name) } });
+      sonar('ok');
+      await recargar();
+    } catch (e) { setError(e instanceof Error ? e.message : String(e)); sonar('error'); }
+    setSubiendo(false);
+  }
+  return (
+    <>
+      <input ref={input} type="file" accept="video/*,.mkv" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void subir(f); }} />
+      <button className="secundario" disabled={desactivado || subiendo} onClick={() => input.current?.click()}>{subiendo ? 'Subiendo…' : '⬆ Subir el vídeo'}</button>
+      {error && <p className="error">{error}</p>}
+    </>
   );
 }
 

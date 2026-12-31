@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DATOS_DIR } from '../config.js';
 import { db } from '../db.js';
-import { prepararEntrada } from '../ingest/entrada.js';
+import { prepararEntrada, Verificacion } from '../ingest/entrada.js';
 import { cancelarTrabajos } from '../jobs/cola.js';
 import { MOTORES } from '../motores/index.js';
 import { ahora } from '../util.js';
@@ -89,7 +89,7 @@ async function trabajar(d: Desmontaje, dir: string, elegida: string | null, t: T
   }
   let avance = 0.05;
   const e = await prepararEntrada({ origen: `https://www.youtube.com/watch?v=${d.id}`, carpeta: dir, proyectoId: trabajos, carpetaLogs: path.join(dir, 'logs'), aviso: (a) => { if (!t.cancelada) paso(a.replace(/…$/, ''), avance = Math.min(0.55, avance + 0.1)); } })
-    .catch((x) => { t.seguir(); throw /not a bot|HTTP Error 429|too many requests/i.test(String(x)) ? new Frenado() : x; });
+    .catch((x) => { t.seguir(); throw x instanceof Verificacion ? new Frenado() : x; });
   t.seguir();
   try { const i = JSON.parse(fs.readFileSync(path.join(dir, 'original.info.json'), 'utf8')); d.canal = i.channel ?? i.uploader ?? d.canal; } catch { /* sin ficha */ }
   d.segundos = Math.round(e.duracion); d.conTexto = e.transcripcion !== 'ninguna';

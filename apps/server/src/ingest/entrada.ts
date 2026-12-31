@@ -29,6 +29,12 @@ export interface DatosEntrada {
 const falso = process.env.PLATAFORMA_YTDLP_FAKE;
 export const YTDLP = [...(falso ? [process.execPath, falso] : ['yt-dlp']), '--no-playlist', '--no-progress', '--js-runtimes', `node:${process.execPath}`];
 
+/** YouTube pide comprobar que no eres un robot, o una pausa. No se salta ni se insiste: se usa otro camino. */
+export class Verificacion extends Error {
+  constructor() { super('YouTube no deja bajar este vídeo ahora: pide comprobar que no eres un robot. No significa que el vídeo sea privado ni que Umbra esté mal.'); }
+}
+export const pideVerificacion = (log: string) => /not a bot|HTTP Error 429|too many requests/i.test(log);
+
 export const esLink = (s: string) => /^https?:\/\//i.test(s.trim());
 
 export function plataformaDe(link: string): string {
@@ -53,8 +59,10 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
   let autor = '';
 
   if (esLink(o.origen)) {
+    const esYouTube = plataformaDe(o.origen) === 'YouTube';
     aviso(`Leyendo la ficha del vídeo en ${plataformaDe(o.origen)}…`);
     const ficha = await paso(o, 'ficha', [...YTDLP, '--skip-download', '--write-info-json', '-o', 'original.%(ext)s', o.origen]);
+    if (!ficha.ok && esYouTube && pideVerificacion(ficha.resumen)) throw new Verificacion();
     if (!ficha.ok) throw new Error(`No se pudo leer el vídeo:\n${ficha.resumen}${pistaDescarga(o.origen, ficha.resumen)}`);
     let info: any = {};
     try {
@@ -71,7 +79,7 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
     aviso('Descargando el texto y una copia ligera del vídeo…');
     const [r] = await Promise.all([
       // A veces la dirección de la ficha caduca o la página la rechaza (HTTP 403): segundo intento desde el link.
-      bajar('descarga', conFicha).then((x) => (x.ok ? x : bajar('descarga-2', [o.origen]))),
+      bajar('descarga', conFicha).then((x) => (x.ok || (esYouTube && pideVerificacion(x.resumen)) ? x : bajar('descarga-2', [o.origen]))),
       // Subtítulos: UN solo idioma por petición, el original (`<idioma>-orig`); pedir varios da HTTP 429.
       // Si fallan, la descarga sigue siendo válida.
       (async () => {
@@ -82,6 +90,7 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
         }
       })(),
     ]);
+    if (!r.ok && esYouTube && pideVerificacion(r.resumen)) throw new Verificacion();
     if (!r.ok) throw new Error(`No se pudo descargar el vídeo:\n${r.resumen}${pistaDescarga(o.origen, r.resumen)}`);
     video = buscar(o.carpeta, /^original\.(mp4|mkv|webm|mov)$/) ?? '';
     if (!video) throw new Error('yt-dlp terminó pero no aparece el vídeo descargado');

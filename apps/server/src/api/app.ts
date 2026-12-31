@@ -84,6 +84,7 @@ function detalleProyecto(id: string) {
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
     editor: edicion.situacion(id), editorPorAplicar: edicion.porAplicar(id),
     narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
+    puedeSubir: p.tipo_origen === 'link' && motor.esperaArchivo(p), faltaGemini: motor.faltaGemini(p), sinFotogramas: fs.existsSync(path.join(p.carpeta, 'entrada', 'escenas.md')),
   };
 }
 

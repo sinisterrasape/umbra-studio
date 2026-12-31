@@ -13,8 +13,11 @@ import { esClon } from '../voces/clones.js';
 import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
 import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
 import type { ResultadoIA } from '../motores/tipos.js';
+import { verReferencia } from '../ingest/referencia.js';
+import { idDeVideo } from '../productos/leer.js';
+import { estadoGemini, SinGemini } from '../tendencias/gemini.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
-import { prepararEntrada, prepararIdea, prepararMedio, esLink, MAX_IDEA, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
+import { prepararEntrada, prepararIdea, prepararMedio, Verificacion, esLink, MAX_IDEA, EXT_CLIP, EXT_IMAGEN, type DatosMedio } from '../ingest/entrada.js';
 
 export type EstadoFase = 'pendiente' | 'en_curso' | 'esperando' | 'hecha' | 'error' | 'limite' | 'sin_sesion' | 'interrumpida';
 
@@ -135,21 +138,44 @@ export function crearProyecto(datos: { estilo: string; titulo?: string; origen?:
   return p;
 }
 
+/** ¿Se le puede subir un vídeo? Al crearlo para eso, o cuando no se pudo leer el de su enlace. */
+export function esperaArchivo(p: Proyecto): boolean {
+  if (p.tipo_origen === 'subida') return !p.origen;
+  return p.tipo_origen === 'link' && ['error', 'interrumpida'].includes(fase(p.id, 'entrada').estado);
+}
+
+/** Qué falta para que Gemini vea por su enlace el vídeo que YouTube no dejó bajar. Null si nada, o si no es el caso. */
+export function faltaGemini(p: Proyecto): 'programa' | 'clave' | null {
+  if (p.tipo_origen !== 'link' || !esperaArchivo(p) || !fase(p.id, 'entrada').mensaje?.startsWith(new Verificacion().message)) return null;
+  const g = estadoGemini();
+  return !g.instalado ? 'programa' : !g.clave ? 'clave' : null;
+}
+
 /** Guarda el vídeo subido desde el navegador y empieza la fase de entrada. */
 export async function recibirSubida(id: string, nombre: string, cuerpo: ReadableStream<Uint8Array>) {
   const p = proyecto(id);
   if (!p) throw new Error('No existe el proyecto');
-  if (p.tipo_origen !== 'subida' || p.origen) throw new Error('Este proyecto no espera un archivo');
+  if (!esperaArchivo(p)) throw new Error('Este proyecto no espera un archivo');
+  if (borrando.has(id)) throw new Error('El proyecto se está borrando');
+  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera a que termine la fase o cancélala');
   const medio = cargarEstilo(p.estilo)?.entrada === 'medio';
   const original = path.extname(nombre).toLowerCase();
   if (medio && !EXT_IMAGEN.test(original) && !EXT_CLIP.test(original)) throw new Error('Usa una imagen JPG, PNG o WebP, o un clip MP4, MOV o WebM');
   const ext = medio ? original : (original.match(/^\.(mp4|mov|mkv|webm|avi|m4v)$/) ?? ['.mp4'])[0];
-  const destino = path.join(rutas(p).entrada, `subida${ext}`);
+  const { entrada, raiz } = rutas(p);
+  const destino = path.join(entrada, `subida${ext}`), parcial = path.join(raiz, `subida_nueva${ext}`);
   const { Readable } = await import('node:stream');
   const { pipeline } = await import('node:stream/promises');
-  await pipeline(Readable.fromWeb(cuerpo as any), fs.createWriteStream(destino));
-  db.prepare('UPDATE proyectos SET origen = ?, titulo = CASE WHEN titulo = ? THEN ? ELSE titulo END WHERE id = ?')
-    .run(destino, 'Vídeo subido', path.basename(nombre, path.extname(nombre)), id);
+  ocupados.add(id);
+  try {
+    // Aparte hasta que llegue entero: si se corta, el proyecto se queda como estaba.
+    await pipeline(Readable.fromWeb(cuerpo as any), fs.createWriteStream(parcial));
+    // Fuera lo que dejó el intento con el enlace; el plan de la persona se queda.
+    for (const f of fs.readdirSync(entrada)) if (f !== 'plan.md') fs.rmSync(path.join(entrada, f), { recursive: true, force: true });
+    fs.renameSync(parcial, destino);
+    db.prepare("UPDATE proyectos SET origen = ?, tipo_origen = 'subida', titulo = CASE WHEN titulo IN ('Vídeo subido', 'Vídeo nuevo') THEN ? ELSE titulo END WHERE id = ?")
+      .run(destino, path.basename(nombre, path.extname(nombre)), id);
+  } finally { fs.rmSync(parcial, { force: true }); ocupados.delete(id); }
   lanzar(id, 'entrada');
 }
 
@@ -502,6 +528,33 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
   return res;
 }
 
+/** YouTube no deja bajar el vídeo: Gemini lo mira por su enlace. Null si se cancela. Si no puede, el error dice cómo seguir. */
+async function sinCopia(p: Proyecto, aviso: (t: string) => void, preparar: Promise<void>) {
+  const id = idDeVideo(p.origen);
+  let cortado = false, parado = false;
+  pausas.set(p.id, () => { cortado = true; });
+  try {
+    if (!id) throw new SinGemini('no se reconoce el vídeo en el enlace');
+    aviso('YouTube no deja bajar este vídeo: Gemini lo está viendo por su enlace. Puede tardar unos minutos…');
+    ponerFase(p.id, 'entrada', { mensaje: 'YouTube no deja bajar este vídeo: Gemini lo está viendo por su enlace…' });
+    const [datos] = await Promise.all([verReferencia({
+      id, origen: p.origen, carpeta: rutas(p).entrada,
+      alLanzar: (h) => { if (h) enMarcha.set(p.id, h); else enMarcha.delete(p.id); },
+      seguir: () => { if (cortado || parado) throw new Error('Cancelado.'); },
+    }), preparar]);
+    return datos;
+  } catch (x) {
+    parado = true;
+    const h = enMarcha.get(p.id);
+    if (h) matarArbol(h);
+    // Que nada siga trabajando en la carpeta cuando la persona pueda reintentar o subir el archivo.
+    await preparar.catch(() => {});
+    if (cortado) return null;
+    if (!(x instanceof SinGemini)) throw x;
+    throw new Error(`${new Verificacion().message}\n\nGemini tampoco ha podido verlo por su enlace: ${x.message}.\n\nPuedes subir aquí el archivo del vídeo (desde tu ordenador), reintentar más tarde o crear el proyecto con otro vídeo.`);
+  } finally { pausas.delete(p.id); }
+}
+
 async function faseEntrada(p: Proyecto, e: Estilo) {
   const r = rutas(p);
   ponerFase(p.id, 'entrada', { estado: 'en_curso', etapa: 'local', mensaje: 'Preparando el material de entrada…' });
@@ -536,10 +589,14 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
     await preparar;
     mensaje = `Idea guardada: ${palabras} palabras.`;
   } else {
-    const [datos] = await Promise.all([prepararEntrada(base), preparar]);
+    const listo = await Promise.all([prepararEntrada(base), preparar]).catch((x) => { if (x instanceof Verificacion) return null; throw x; });
+    const datos = listo ? listo[0] : await sinCopia(p, aviso, preparar);
+    if (!datos) return ponerFase(p.id, 'entrada', { estado: 'interrumpida', mensaje: 'Cancelado.' });
     if (fs.existsSync(path.join(r.entrada, 'plan.md'))) fs.appendFileSync(path.join(r.entrada, 'RESUMEN.md'), '\n## Plan del usuario\nLee `plan.md` entero: dice qué se mantiene de la referencia y qué cambia. Si no coincide con el vídeo, manda el plan.\n');
     if (datos.titulo && (p.titulo === 'Vídeo nuevo')) db.prepare('UPDATE proyectos SET titulo = ? WHERE id = ?').run(datos.titulo, p.id);
-    mensaje = `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.`;
+    mensaje = 'escenas' in datos
+      ? `YouTube no dejó bajar el vídeo, así que Gemini lo ha visto por su enlace: ${Math.round(datos.duracion)} s, ${datos.escenas} escenas descritas, sin fotogramas.`
+      : `Vídeo de ${Math.round(datos.duracion)} s, ${datos.ancho}×${datos.alto}, transcripción: ${datos.transcripcion}.`;
   }
   escribirOpciones(r.trabajo, leerOpciones(p.opciones));
   emitir(p.id, 'entrada', 'documento', { ruta: 'entrada/RESUMEN.md' });
