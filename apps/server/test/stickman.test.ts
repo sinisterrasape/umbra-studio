@@ -60,6 +60,8 @@ async function esperar(cond: (d: any) => boolean, ms: number, id: string) {
   }
   throw new Error('tiempo agotado');
 }
+/** El primer paso de todos los estilos: lo que entiende Leo, que también se aprueba. */
+const pasarAnalisis = async (id: string) => { await esperar((d) => !d.trabajando && fase(d, 'analisis').estado === 'esperando', 60000, id); await post(`/api/proyectos/${id}/aprobar`); };
 if (toca('basico')) {
 ok('idea vacía → 400', (await post('/api/proyectos', { estilo: 'stickman-b7', origen: '  \n ' })).status === 400);
 ok('idea demasiado larga → 400', (await post('/api/proyectos', { estilo: 'stickman-b7', origen: 'a '.repeat(10001) })).status === 400);
@@ -71,6 +73,7 @@ const carpeta = path.join(tmp, 'proyectos', p.id), trabajo = path.join(carpeta, 
 
 // --- Guion → prueba → entrega ---
 const enP = (cond: (d: any) => boolean) => esperar(cond, 120000, p.id);
+await pasarAnalisis(p.id);
 d = await enP((d) => fase(d, 'guion').estado === 'esperando');
 ok('idea.md guarda el texto exacto', fs.readFileSync(path.join(carpeta, 'entrada/idea.md'), 'utf8').trim() === idea && d.entrada === 'idea');
 ok('Claude recibe la ruta de la skill compartida', fs.readFileSync(path.join(trabajo, 'prompts.log'), 'utf8').includes(path.join(tmp, 'datos', 'skills', 'stickman')));
@@ -132,6 +135,7 @@ ok('entrega con imágenes verificada', fase(d, 'entrega').entregables.every((e: 
 if (toca('3d')) {
   const q = (await post('/api/proyectos', { estilo: 'stickman-b8', origen: 'Zeus y la copa', opciones: { idioma: 'es', voz: 'es-MX-JorgeNeural', horizontal: true, vertical: true, extras: { en: { horizontal: true, vertical: false, subtitulos: true, metadatos: true } }, estilo: { duracion: 10, duracion_short: 10 } } })).json;
   const url = `/api/proyectos/${q.id}`, tq = path.join(tmp, 'proyectos', q.id, 'trabajo');
+  await pasarAnalisis(q.id);
   d = await esperar((d) => fase(d, 'guion').estado === 'esperando', 60000, q.id);
   ok('B8 no pide imágenes al usuario', !fase(d, 'imagenes'));
   const hoja = (extra: string) => { fs.writeFileSync(path.join(tq, 'escenas.py'), extra); try { return execFileSync('python', ['motor/motor.py', 'hoja', '--formato', 'horizontal', '--t', '1'], { cwd: tq, stdio: 'pipe' }).toString(); } catch (e: any) { return `${e.stdout}${e.stderr}`; } };

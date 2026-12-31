@@ -12,9 +12,11 @@ fs.mkdirSync(path.join(tmp, 'datos')); fs.mkdirSync(estilos);
 fs.symlinkSync(path.join(datosReales, 'skills'), path.join(tmp, 'datos/skills'), 'junction');
 fs.symlinkSync(path.join(raiz, 'estilos/_comun'), path.join(estilos, '_comun'), 'junction');
 const pon = (f: string, x: string) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x); };
+Object.assign(process.env, { PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_ESTILOS: estilos, PLATAFORMA_CLAUDE_FAKE: path.join(tmp, 'ia.mjs'), UMBRA_SCRIPTS: path.join(raiz, 'apps/server/scripts') });
+const { conProceso } = await import('../src/estilos/proceso.js');
 
 // ---------- un estilo como 100 vs 100: su «Remotion» pinta con ffmpeg el color que diga src/index.ts ----------
-const E = path.join(estilos, 'mini'), real = JSON.parse(fs.readFileSync(path.join(raiz, 'estilos/100vs100/estilo.json'), 'utf8')), fase = real.fases;
+const E = path.join(estilos, 'mini'), real = conProceso(JSON.parse(fs.readFileSync(path.join(raiz, 'estilos/100vs100/estilo.json'), 'utf8'))), fase = real.fases;
 pon(path.join(E, 'fases/prueba.md'), 'Cambia lo que pida la persona.');
 fs.mkdirSync(path.join(E, 'skill')); fs.cpSync(path.join(raiz, 'estilos/100vs100/scripts'), path.join(E, 'scripts'), { recursive: true });
 pon(path.join(E, 'estilo.json'), JSON.stringify({ id: 'mini', nombre: 'Mini', descripcion: 'x', skill: 'skill', plantilla: 'plantilla', entrada: 'idea', entrega: { formatos: ['horizontal', 'vertical'], bloquear_tras: 'prueba' }, editor: real.editor, herramientas_permitidas: ['Read', 'Edit'],
@@ -48,7 +50,6 @@ pon(path.join(tmp, 'ia.json'), JSON.stringify({}));
 pon(path.join(tmp, 'ia.mjs'), `import fs from 'node:fs'; process.stdin.on('data', () => {}).on('end', () => { const f = ${JSON.stringify(path.join(tmp, 'ia.json'))}, x = JSON.parse(fs.readFileSync(f)); if (x.src) fs.writeFileSync('src/index.ts', x.src); fs.writeFileSync(f, '{}');
 console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 's' })); console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'Hecho', session_id: 's' })); });`);
 
-Object.assign(process.env, { PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_ESTILOS: estilos, PLATAFORMA_CLAUDE_FAKE: path.join(tmp, 'ia.mjs'), UMBRA_SCRIPTS: path.join(raiz, 'apps/server/scripts') });
 process.env.PATH = `${bin}${path.delimiter}${process.env.PATH ?? process.env.Path}`;
 const { crearApp } = await import('../src/api/app.js'), motor = await import('../src/proyectos/motor.js'), ed = await import('../src/proyectos/edicion.js'), app = crearApp();
 let mal = 0, id = '';
@@ -104,9 +105,9 @@ for (const F of (['horizontal', 'vertical'] as const).filter(parte)) {
 
 if (parte('bucle')) {
   // Positive Music con el bucle ya hecho: sus mismos comandos, sin la fase que genera la música.
-  const A = path.join(estilos, 'agua'), e0 = JSON.parse(fs.readFileSync(path.join(raiz, 'estilos/positive-music/estilo.json'), 'utf8')), pl = path.join(A, 'plantilla');
+  const A = path.join(estilos, 'agua'), e0 = conProceso(JSON.parse(fs.readFileSync(path.join(raiz, 'estilos/positive-music/estilo.json'), 'utf8'))), pl = path.join(A, 'plantilla');
   fs.mkdirSync(path.join(A, 'skill'), { recursive: true }); fs.cpSync(path.join(raiz, 'estilos/positive-music/scripts'), path.join(A, 'scripts'), { recursive: true }); fs.mkdirSync(pl);
-  pon(path.join(A, 'estilo.json'), JSON.stringify({ ...e0, id: 'agua', skill: 'skill', miniatura: undefined, preparar: undefined, entrada: 'idea', fases: { prueba: e0.fases.prueba, entrega: e0.fases.entrega } }));
+  pon(path.join(A, 'estilo.json'), JSON.stringify({ ...e0, proceso: undefined, sin: undefined, antes: undefined, id: 'agua', skill: 'skill', miniatura: undefined, preparar: undefined, entrada: 'idea', fases: { prueba: e0.fases.prueba, entrega: e0.fases.entrega } }));
   const ff = (...a: string[]) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { cwd: pl });
   ff('-f', 'lavfi', '-i', 'color=blue:s=1920x1080:r=30:d=5', '-c:v', 'libx264', '-preset', 'slow', '-crf', '20', '-pix_fmt', 'yuv420p', '-g', '150', '-keyint_min', '150', '-sc_threshold', '0', '-x264-params', 'open-gop=0', '-frames:v', '150', 'bucle.mp4'); ff('-f', 'lavfi', '-i', 'anoisesrc=d=180:c=pink:a=0.1:r=48000', '-ac', '2', 'bucle.wav'); ff('-i', 'bucle.mp4', '-frames:v', '1', 'miniatura.jpg');
   for (const [f, x] of [['bucle_video.json', '{"frames":150,"fps":30,"segundos":5}'], ['bucle_audio.json', '{"pistas":[]}'], ['metadatos.md', 'x'], ['mezcla.json', '{}']]) pon(path.join(pl, f), x);

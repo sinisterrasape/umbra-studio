@@ -26,7 +26,7 @@ const huella = (f: string) => createHash('sha1').update(fs.readFileSync(f)).dige
 const id = motor.crearProyecto({ estilo: estiloId, titulo: 'Editor', origen: 'Una idea', opciones: { horizontal: F === 'horizontal', vertical: F === 'vertical', estilo: { duracion: 10, duracion_short: 10 }, ...(parte === 'doblaje' && { extras: { en: { horizontal: F === 'horizontal', vertical: F === 'vertical', subtitulos: true, metadatos: true } } }) } as any }).id;
 const t = path.join(motor.proyecto(id)!.carpeta, 'trabajo'), out = path.join(t, `out/edicion/${F}`);
 ok('sin prueba no se puede editar', ed.situacion(id) === 'sin_prueba' && (await pedir('', 'PUT', { rev: 0, formato: F, montaje: {} })).s === 400);
-await hasta('guion', ['esperando', 'error']); motor.aprobar(id);
+for (const n of ['analisis', 'guion']) { await hasta(n, ['esperando', 'error']); motor.aprobar(id); }
 const f0 = await hasta('prueba', ['esperando', 'error']);
 ok('la prueba termina y se puede editar', f0.estado === 'esperando' && ed.situacion(id) === 'listo', f0.mensaje);
 const e0 = (await pedir('')).d, b = e0.formatos[0].base as import('../src/proyectos/edicion.js').Base;
