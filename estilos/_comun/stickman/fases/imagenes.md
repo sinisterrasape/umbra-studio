@@ -36,3 +36,5 @@ una, en Google Flow: que salgan bien a la primera. Lee `ESTILO.md`, `guion.json`
 5. Actualiza `ESTADO.md`: el plan de planos (tiempo, fondo, figura y pose, cámara, qué ocurre) en una tabla corta. La fase siguiente lo seguirá.
 
 Termina con un resumen de 3 líneas: cuántas imágenes y qué cuenta cada una.
+
+<!-- umbra escribe: imagenes.json -->

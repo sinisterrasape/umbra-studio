@@ -1,5 +1,6 @@
 // Simulador de Codex, Antigravity y Gemini CLI: imita su salida sin gastar ninguna cuenta. Lo distingue por los argumentos.
-// FAKE_MODO=ok | limite | sesion | mudo. Guarda lo recibido en recibido.log de la carpeta de trabajo.
+// FAKE_MODO=ok | limite | sesion | mudo | parado (agy: se para una vez a medias) | parada (siempre) | olvido (responde sin escribir).
+// Guarda lo recibido en recibido.log de la carpeta de trabajo.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 const args = process.argv.slice(2);
@@ -25,7 +26,9 @@ if (modo.startsWith('minuto') && !fs.existsSync('espero')) { fs.writeFileSync('e
 const error = { limite: 'You have hit your usage limit (quota exceeded)', sesion: 'Not logged in: authentication required' }[modo];
 if (modo === 'mudo') { process.stderr.write('algo se rompió'); process.exit(3); }
 fs.appendFileSync('recibido.log', JSON.stringify({ cual, id, args, prompt, clave: process.env.GEMINI_API_KEY ?? null }) + '\n');
-if (!error) fs.writeFileSync('analisis.md', `# Hecho por ${cual}\n`);
+const para = cual === 'agy' && (modo === 'parada' || (modo === 'parado' && !fs.existsSync('paro')));
+if (para) fs.writeFileSync('paro', '');
+if (!error && !para && modo !== 'olvido') fs.writeFileSync('analisis.md', `# Hecho por ${cual}\n`);
 if (cual === 'codex') {
   out({ type: 'thread.started', thread_id: id }); out({ type: 'turn.started' });
   if (error) { out({ type: 'error', message: error }); out({ type: 'turn.failed', error: { message: error } }); process.exit(1); }
@@ -37,6 +40,12 @@ if (cual === 'codex') {
   const paso = (step_update) => out({ event: 'step_update', step_update });
   out({ event: 'init', conversation_id: id, init: {} });
   if (error) { out({ event: 'result', result: { conversation_id: id, status: 'ERROR', response: '', error } }); process.exit(1); }
+  if (para) {
+    const tool_info = { parameters: { CommandLine: 'Get-ChildItem -Name' } };
+    paso({ step_index: 1, state: 'ACTIVE', step_type: 'tool', tool_name: 'run_command', tool_info });
+    paso({ step_index: 1, state: 'ERROR', step_type: 'tool', tool_name: 'run_command', tool_info: { ...tool_info, error: { type: 'TOOL_ERROR', message: 'permission check failed: user denied permission to run command' } } });
+    out({ event: 'result', result: { conversation_id: id, status: 'SUCCESS', response: '', denied_actions: [{ action: 'command' }] } }); process.exit(0);
+  }
   for (const state of ['ACTIVE', 'DONE']) paso({ step_index: 1, state, step_type: 'tool', tool_name: 'run_command', tool_info: { parameters: { CommandLine: 'python x' } } });
   paso({ step_index: 2, state: 'ACTIVE', step_type: 'agent_response', text_delta: 'he' }); paso({ step_index: 2, state: 'DONE', step_type: 'agent_response', text_delta: 'cho' });
   out({ event: 'result', result: { conversation_id: id, status: 'SUCCESS', response: 'hecho\n', duration_seconds: 1.5, num_turns: 1 } });

@@ -19,3 +19,5 @@ Lee `ESTILO.md`, `ejemplo_escenas.py`, la cabecera de `motor/kit.py` y las funci
 
 **No renderices:** al terminar tú, la plataforma hace el vídeo en baja con su sonido. Si falla, recibirás el error aquí. Termina con un resumen de
 3 líneas, y di claramente si algo no quedó como en el guion.
+
+<!-- umbra escribe: escenas.py -->

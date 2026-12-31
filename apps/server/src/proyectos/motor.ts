@@ -7,6 +7,7 @@ import { emitir } from '../eventos.js';
 import { ahora } from '../util.js';
 import { estilo as cargarEstilo, fasesDe, textoDe, condicionDe, infoOpciones, rutaSkill, usaIA, type Estilo, type FaseEstilo } from '../estilos/cargador.js';
 import { imagenesDe, prepararImagen, recibirImagen, type ImagenPedida } from './imagenes.js';
+import { sinEscribir } from './escritos.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, type OpcionesEntrega } from './opciones.js';
 import { porTraducir, sellarTraducciones, sinTraducir } from './traducciones.js';
 import { esClon } from '../voces/clones.js';
@@ -344,6 +345,10 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   const desde = etapa.startsWith('local:') ? Number(etapa.slice(6)) || 0 : 0;
   if (etapa.startsWith('local')) etapa = 'local';
 
+  // Si la IA no llegó a escribir lo suyo, repetir los comandos no sirve: vuelve a ella.
+  const suyo = () => (usaIA(cfg) ? sinEscribir(path.join(e.dir, cfg.instrucciones!), rutas(p).trabajo, elegidas) : []);
+  if (etapa === 'local' && suyo().length) etapa = 'claude';
+
   // Entrega de un vídeo editado: si cambió algún texto, primero se traduce solo eso.
   if (nombre === 'entrega' && usaIA(cfg)) {
     const nota = porTraducir(rutas(p).trabajo, elegidas);
@@ -361,6 +366,8 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
         : r.texto;
       return ponerFase(id, nombre, { estado, mensaje });
     }
+    const sin = suyo();
+    if (sin.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'claude', mensaje: `${motorDe(p.motor).nombre} terminó sin dejar escrito: ${sin.join(', ')}. No se ha renderizado nada.\n\nPulsa «Reintentar» para que lo escriba.${r.texto ? `\n\nSu respuesta:\n${r.texto}` : ''}` });
     if (nombre === 'entrega') {
       const faltan = sinTraducir(rutas(p).trabajo, elegidas);
       if (faltan.length) return ponerFase(id, nombre, { estado: 'error', etapa: 'claude', mensaje: `${motorDe(p.motor).nombre} no ha traducido los subtítulos que cambiaste (${faltan.join('; ')}). Pulsa «Reintentar».` });
@@ -491,6 +498,8 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
     prompt = o.comentario
       ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.${e.entrada === 'medio' ? ' El usuario puede haber cambiado la imagen o el clip: si el cambio tiene que ver con lo que se ve, mira otra vez vista.jpg de la carpeta de entrada.' : ''}`
       : o.nota ? `El usuario ha editado el vídeo y se va a repetir esta fase.${ultimoError}` : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
+    const sin = sinEscribir(path.join(e.dir, cfg.instrucciones!), r.trabajo, leerOpciones(p.opciones));
+    if (sin.length) prompt += `\n\nTodavía falta que escribas: ${sin.join(', ')}.`;
     prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
   } else {
     // Con rondas y sin conversación: la fase la empezó otra IA.
@@ -535,6 +544,16 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
   if (!res.ok && resume && ia.sesionPerdida.test(res.texto)) {
     emitir(p.id, nombre, 'aviso', { texto: 'La sesión anterior no está disponible: empiezo una nueva para esta fase.' });
     res = await correr(instruccionInicial(p, e, nombre, cfg) + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : ''));
+  }
+  // Hay IA que, si se le niega una acción, se para a medias y dice que ha terminado bien. Se le pide seguir una sola vez,
+  // sin darle ese permiso.
+  if (res.ok && !res.texto.trim()) {
+    const conversacion = res.sesionId ?? resume, negado = res.negado?.filter(Boolean).join('; ');
+    if (conversacion) {
+      emitir(p.id, nombre, 'aviso', { texto: `${ia.nombre} se paró a medias${negado ? ` porque Umbra no le permite «${negado.slice(0, 200)}»` : ''}: le pido que siga sin eso.` });
+      res = await correr(`Te has parado antes de terminar la fase.${negado ? ` Esta acción no está permitida: «${negado}».` : ''} No la repitas ni busques otra forma de hacerla: sigue sin ella, solo con lo que tienes permitido. Si algo no se puede terminar así, dilo en la respuesta. Acaba lo que falte de la fase y responde con un resumen corto.`, conversacion);
+    }
+    if (res.ok && !res.texto.trim()) res = { ...res, ok: false, texto: `${ia.nombre} se paró sin terminar la fase ni dar una respuesta. No se ha renderizado nada. Pulsa «Reintentar» para que continúe.` };
   }
   ponerFase(p.id, nombre, { rondas: fase(p.id, nombre).rondas + 1 });
   emitir(p.id, nombre, 'resultado', { ia: ia.nombre, ok: res.ok, texto: res.texto, costeUsd: res.costeUsd, duracionMs: res.duracionMs, turnos: res.turnos });

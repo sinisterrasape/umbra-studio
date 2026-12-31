@@ -35,3 +35,5 @@ duración, narración…), la carpeta de entrada (`RESUMEN.md` y lo que indique)
 
 **No ejecutes la voz:** al terminar tú, la plataforma genera la voz real, mide los tiempos y crea `guion_para_aprobar.md`, que es lo que verá el
 usuario. Termina con un resumen de 3 líneas.
+
+<!-- umbra escribe: guion.json -->

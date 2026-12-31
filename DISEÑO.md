@@ -115,6 +115,11 @@ solo copia, `ffprobe` y `vista.jpg`), `"narrador": false` (sin idioma, voz ni id
 `umbra_opciones.json` → `estilo`, y `si` admite `"<opción>=<valor>"`) y fases sin `modelo` = solo locales (su
 «Pedir cambios» vuelve a la última fase con Claude y se repite desde ahí).
 
+**Lo que escribe la IA (2026-12-31):** las instrucciones de una fase pueden acabar con `<!-- umbra escribe: metadatos.json traducciones/{extra}.json -->`
+(`{extra}` = uno por idioma adicional). Si al terminar la IA falta alguno, está vacío o su JSON no vale, no se lanza ningún comando local y «Reintentar»
+vuelve a la IA. Además, si la IA se para sin responder (Antigravity lo hace cuando se le niega una orden), se le pide seguir una sola vez, sin darle permisos
+nuevos. Lo declaran la biblioteca y Stickman; 100 vs 100, Animatomía y Positive Music todavía no.
+
 **Añadir un estilo** = copiar su skill en `estilos/<id>/skill/`, escribir `estilo.json`, una miniatura y las
 instrucciones breves de cada fase. La plataforma lo muestra solo en la galería del inicio.
 

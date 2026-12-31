@@ -36,6 +36,8 @@ export interface ResultadoIA {
   /** Falta iniciar sesión (o poner la clave). */
   sinSesion: boolean;
   cancelado: boolean;
+  /** Acciones que se le negaron por no estar permitidas en el estilo. */
+  negado?: string[];
   costeUsd?: number;
   duracionMs?: number;
   turnos?: number;
