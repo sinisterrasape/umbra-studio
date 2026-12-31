@@ -63,6 +63,7 @@ pre code { background: none; padding: 0; }
 .pie .logo-simbolo { width: 15px; height: 16px; }
 main { max-width: 1200px; margin: 0 auto; padding: 22px 24px; }
 .suave { color: var(--suave); }
+.parrafos { white-space: pre-line; }
 .error { color: var(--mal); white-space: pre-wrap; overflow-wrap: anywhere; }
 .aviso { color: var(--aviso); }
 .estrecho { max-width: 780px; margin-inline: auto; }

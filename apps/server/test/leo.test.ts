@@ -20,6 +20,15 @@ if (fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8') === 'robot') { consol
 if (a.includes('--write-info-json')) fs.writeFileSync('original.info.json', JSON.stringify({ title: 'T', duration: 300, language: 'es' }));
 else if (!a.includes('--skip-download')) fs.copyFileSync(${JSON.stringify(en('v.mp4'))}, 'original.mp4');`);
 const gemini = poner('gemini.mjs', `import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+if (process.argv[2] === 'files') {
+  const modo = fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8'), log = (t) => fs.appendFileSync(${JSON.stringify(en('subidas.log'))}, t + '\\n'), x = process.argv[4];
+  if (process.env.GEMINI_API_KEY !== 'clave-de-prueba') process.exit(3);
+  if (modo === 'nosube' || (modo === 'noborra' && process.argv[3] === 'delete')) { process.stderr.write(JSON.stringify({ status_code: 500 })); process.exit(1); }
+  if (process.argv[3] === 'delete') { log('borra ' + x); process.exit(0); }
+  const [c, w, h, s] = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'v', '-show_entries', 'stream=codec_name,width,height:format=duration', '-of', 'csv=p=0', x], { encoding: 'utf8' }).trim().split(/[,\\s]+/);
+  log(['sube', x.split(/[\\\\/]/).pop(), c, w + 'x' + h, Math.round(s)].join(' ')); process.stdout.write(JSON.stringify({ name: 'files/copia1', state: 'ACTIVE' })); process.exit(0);
+}
 let p = ''; for await (const d of process.stdin.setEncoding('utf8')) p += d;
 const b = JSON.parse(p), v = b.input[0], modo = fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8'), tramo = v.processing.start_offset;
 fs.appendFileSync(${JSON.stringify(en('gemini.log'))}, JSON.stringify({ ...v, pide: b.input[1].text, campos: Object.keys(b.response_format.schema.properties) }) + '\\n');
@@ -99,13 +108,57 @@ assert.deepEqual(vistas().slice(antes).map((x) => x.processing.start_offset), [u
 assert.match(leer(d, 'entrada/RESUMEN.md'), /No hay copia del vídeo[\s\S]*## Lo que vio Gemini/);
 poner('modo', 'ok');
 
-// Un archivo propio: pregunta, y al seguir la IA sabe que nadie lo ha visto en movimiento.
+// Un archivo propio: no sale nada del ordenador sin permiso. Si la persona sigue sin subirlo, la IA sabe que nadie lo ha visto.
+const subidas = () => (fs.existsSync(en('subidas.log')) ? fs.readFileSync(en('subidas.log'), 'utf8').trim().split('\n') : []);
 const b = await crear(en('v.mp4'));
 d = await hasta(b, parado);
-assert.match(de(d).mensaje, /solo ve vídeos públicos de YouTube/); assert.equal(d.faltaGemini, null); assert.doesNotMatch(de(d).mensaje, /reintentar/);
+assert.deepEqual([de(d).estado, de(d).etapa, subidas().length], ['esperando', 'permiso', 0]);
+assert.match(de(d).mensaje, /subir una copia ligera[\s\S]*puede verlo una persona[\s\S]*no se sube nada/);
 await pedir(`/${b}/aprobar`, {});
 d = await hasta(b, (x) => parado(x) && de(x).etapa === 'aprobar');
 assert.match(leer(d, 'entrada/RESUMEN.md'), /Nadie ha visto el vídeo en movimiento/); assert.equal(de(d, 'guion').estado, 'pendiente');
+assert.equal(subidas().length, 0); assert.equal((await pedir(`/${b}/subir-a-gemini`, {})).estado, 400);
+
+// Con permiso: una sola subida de la copia ligera, las mismas miradas y se borra. No gasta horas de YouTube.
+const horas = () => (db.prepare('SELECT SUM(segundos) s FROM tendencias_gemini').get() as any).s, h0 = horas();
+let v0 = vistas().length;
+const s1 = await crear(en('v.mp4'));
+await hasta(s1, parado); await pedir(`/${s1}/subir-a-gemini`, {});
+d = await hasta(s1, (x) => parado(x) && de(x).etapa === 'aprobar');
+assert.deepEqual(subidas(), ['sube para_gemini.mp4 h264 160x90 300', 'borra files/copia1']);
+assert.deepEqual(vistas().slice(v0).map((x) => [x.uri, x.mime_type, x.processing.start_offset]), [undefined, '0s', '87s', '285s'].map((t) => ['files/copia1', 'video/mp4', t]));
+assert.equal(horas(), h0);
+const sueltos = () => fs.readdirSync(path.join(d.proyecto.carpeta, 'entrada')).filter((f) => /para_gemini|subido/.test(f));
+assert.deepEqual([d.mirada, sueltos()], [true, []]);
+assert.match(leer(d, 'entrada/transcripcion.txt'), /El vídeo no tiene audio/);
+
+// Se corta a mitad: borra igual, y al reintentar no vuelve a pedir permiso ni repite lo visto.
+poner('modo', 'corte'); fs.rmSync(en('subidas.log')); v0 = vistas().length;
+const s2 = await crear(en('v.mp4'));
+await hasta(s2, parado); await pedir(`/${s2}/subir-a-gemini`, {});
+d = await hasta(s2, (x) => parado(x) && de(x).etapa === 'mirar');
+assert.match(de(d).mensaje, /uso gratis/); assert.deepEqual([subidas().length, sueltos()], [2, []]);
+poner('modo', 'ok'); v0 = vistas().length;
+await pedir(`/${s2}/reintentar`, {}); await hasta(s2, (x) => parado(x) && de(x).etapa === 'aprobar');
+assert.deepEqual([subidas().length, vistas().length - v0], [4, 2]);
+
+// No se puede borrar, o Umbra se cerró con la copia subida: queda apuntado y se borra en la siguiente.
+poner('modo', 'noborra'); fs.rmSync(en('subidas.log'));
+const s3 = await crear(en('v.mp4'));
+await hasta(s3, parado); await pedir(`/${s3}/subir-a-gemini`, {});
+d = await hasta(s3, (x) => parado(x) && de(x).etapa === 'aprobar');
+assert.deepEqual(sueltos(), ['subido.json']); assert.ok(d.eventos.some((x: any) => /Google la borra sola a las 48 horas/.test(x.datos.texto ?? '')));
+poner('modo', 'ok');
+const { borrarSubido } = await import('../src/ingest/referencia.js');
+assert.equal(await borrarSubido(path.join(d.proyecto.carpeta, 'entrada')), true); assert.deepEqual(sueltos(), []);
+
+// Falla la subida: lo dice y no mira nada.
+poner('modo', 'nosube'); v0 = vistas().length;
+const s4 = await crear(en('v.mp4'));
+await hasta(s4, parado); await pedir(`/${s4}/subir-a-gemini`, {});
+d = await hasta(s4, (x) => parado(x) && de(x).etapa === 'mirar');
+assert.match(de(d).mensaje, /no se ha podido subir/); assert.equal(vistas().length, v0);
+poner('modo', 'ok');
 
 // Una idea no necesita Gemini: Leo hace la ficha.
 const total = vistas().length, c = await crear('Por qué el mar es salado');

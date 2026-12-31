@@ -18,8 +18,14 @@ Antes de que la IA escriba `analisis.md`, Gemini ve el vídeo de YouTube por su 
 2. El primer minuto plano a plano: 4 imágenes por segundo y alta calidad.
 3. Hasta 3 momentos clave de después, de 15 segundos: 6 imágenes por segundo y alta calidad.
 
-Queda en `entrada/mirada.md`. Lo visto se guarda (`mirada.json`): si se corta, sigue por lo que falte. Si Gemini no puede, o no es un vídeo público de
-YouTube, la fase espera a la persona: reintentar o seguir con otra IA, que mira hojas de fotogramas (24 a 96 de todo el vídeo y hasta 60 del primer minuto).
+Queda en `entrada/mirada.md`. Lo visto se guarda (`mirada.json`): si se corta, sigue por lo que falte. Si Gemini no puede, la fase
+espera a la persona: reintentar o seguir con otra IA, que mira hojas de fotogramas (24 a 96 de todo el vídeo y hasta 60 del primer minuto).
+
+**Lo que no está en YouTube** (archivos propios, TikTok, Instagram, Facebook): la fase pide permiso en cada vídeo, con el aviso de lo que Google puede
+hacer con la clave gratis. Con él, Umbra sube una copia ligera (hasta 1280 px, 12 imágenes por segundo, sin los datos del original) a los archivos
+temporales de la cuenta de esa persona, con `gemini-api files upload`, y la borra al acabar, también si falla o se cancela. Si no se puede borrar, Google lo
+hace a las 48 horas. No gasta las horas diarias de YouTube.
+
 Se copia cómo está hecho el original; el dibujo es el del estilo, y texto, personajes y marcas son propios.
 
 ## Cómo se arma un estilo

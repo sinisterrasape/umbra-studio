@@ -49,7 +49,7 @@ ok(`galería: ${estilos.map((e: any) => e.id)}`, estilos.length === 1 && estilos
 const p = (await post('/api/proyectos', { estilo: 'prueba', origen: video })).json;
 ok(`proyecto creado ${p.id}`, !!p.id);
 let d = await esperar(p.id, (d) => !d.trabajando && faseDe(d, 'analisis').estado === 'esperando');
-ok('un archivo propio: pregunta antes de seguir sin Gemini', faseDe(d, 'analisis').etapa === 'mirar');
+ok('un archivo propio: pide permiso antes de subirlo', faseDe(d, 'analisis').etapa === 'permiso');
 await post(`/api/proyectos/${p.id}/aprobar`);
 d = await esperar(p.id, (d) => !d.trabajando && faseDe(d, 'analisis').etapa === 'aprobar');
 ok('entrada hecha → análisis en pausa esperando aprobación', faseDe(d, 'entrada').estado === 'hecha');
