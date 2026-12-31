@@ -78,6 +78,7 @@ function aplicar() {
     orden('python -m pip install -q --disable-pip-version-check -U "yt-dlp[default]" edge-tts');
     if (fs.existsSync(path.join(raiz, 'datos', 'skills', 'stickman'))) orden('python scripts/instalar_stickman.py');
   }
+  orden('node scripts/gemini_api.mjs');
 }
 
 const que = process.argv[2];

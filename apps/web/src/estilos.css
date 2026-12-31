@@ -462,6 +462,8 @@ section > .agenda:last-child { border-bottom: 0; }
 .quien-analiza .sin { cursor: default; }
 .quien-analiza .sin b { color: var(--suave); }
 .preparar { margin: 12px 0; }
+.pasos-instalar { margin: 12px 0; padding-left: 22px; display: grid; gap: 8px; }
+.pasos-instalar code { overflow-wrap: anywhere; }
 .parte header { display: flex; align-items: center; gap: 12px; }
 .parte header input { flex: 1; min-width: 0; font-weight: 600; }
 .cuotas { margin: 14px 0; font-size: 14px; }

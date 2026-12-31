@@ -1,7 +1,9 @@
 // Los bloques de un capítulo. Cada uno se escribe aquí y se ve maquetado en la página de al lado.
 import { useRef, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import type { Bloque, Libro } from '../tipos';
+import type { Bloque, CapituloLibro, Libro } from '../tipos';
 
+/** El capítulo ya tiene algo escrito. */
+export const conTexto = (c: CapituloLibro) => c.bloques.some((b) => ('texto' in b ? b.texto : 'items' in b ? b.items.join('') : 'filas' in b ? b.filas.flat().join('') : b.material).trim());
 export type TipoBloque = 'texto' | 'apartado' | 'pasos' | 'lista' | 'tabla' | 'aviso' | 'imagen';
 export const NUEVOS: [TipoBloque, string][] = [['texto', 'Texto'], ['apartado', 'Apartado'], ['pasos', 'Pasos'], ['lista', 'Lista'], ['tabla', 'Tabla'], ['aviso', 'Aviso'], ['imagen', 'Imagen']];
 export function nuevoBloque(t: TipoBloque): Bloque {

@@ -97,8 +97,8 @@ export async function anadirVideo(id: string, enlace: unknown): Promise<Material
 }
 
 export function quitar(id: string, cual: string) {
-  const m = material(id, cual), capitulo = usaImagen(id, cual);
-  if (capitulo) throw new Error(`Esa imagen está en el capítulo «${capitulo.titulo}»: quítala antes de ahí`);
+  const m = material(id, cual), donde = usaImagen(id, cual);
+  if (donde) throw new Error(`Esa imagen está en ${donde}: quítala antes de ahí`);
   db.prepare('DELETE FROM productos_material WHERE id = ? AND producto_id = ?').run(cual, id);
   for (const f of [rutaTexto(id, m), rutaVista(id, m), ...(m.ext ? [rutaOriginal(id, m)] : [])]) fs.rmSync(f, { force: true });
 }

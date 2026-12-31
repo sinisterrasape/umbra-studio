@@ -347,6 +347,8 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 - Con `.git` (el PC del dueño) no se descarga nada: si hay commits nuevos, el botón solo vuelve a abrir Umbra.
 - Botón en Ajustes de Umbra y en la Cuenta de la web o el celular. El dueño ve la versión de cada uno, sin poder cambiarla.
 - Las Umbra anteriores a la 1.1 no tienen botón: la primera vez se actualizan a mano.
+- **Cierre inesperado** (2026-12-30; `scripts/cierre.mjs`): si Node se cierra por un fallo interno (p. ej. 3221226505), el lanzador lo anota en `datos/cierres.log` (hora, código,
+  memoria libre y fases y trabajos en marcha, sin textos de los vídeos) y reabre Umbra, tres veces como mucho en media hora. No retoma vídeos: esperan a «Reintentar».
 
 ## Publisher: publicar en YouTube (diseño aprobado 2026-12-26)
 
@@ -465,6 +467,12 @@ skill «Juano.IA» del usuario. El PC hace el trabajo; también se usa desde el 
   siguiente, y si ninguno puede, otra IA con el texto y las imágenes, con aviso. Baja resolución; 1 imagen por segundo, 1 cada 4 s desde 20 min y 1 cada 10 s desde 1 h.
 - La clave gratis admite 8 h de vídeo de YouTube al día y solo vídeos públicos. Umbra cuenta lo gastado (día del Pacífico; solo lo hecho desde Umbra).
   Con más de una hora avisa y la persona decide; si no sabía la duración, para antes de gastar. Google puede usar lo enviado en la versión gratis: se dice.
+- **Si YouTube no deja bajar la referencia de un vídeo** (2026-12-30; `ingest/referencia.ts`): pide comprobar que no eres un robot, y eso no se salta ni se
+  usan cookies. Gemini ve el vídeo por su enlace y deja `escenas.md`, `transcripcion.txt` y `RESUMEN.md`, sin fotogramas. Si no puede, la página del vídeo
+  ofrece instalar `gemini-api` o poner la clave, y, en el mismo proyecto y solo en el PC, pegar la transcripción copiada de YouTube (solo texto) o subir el archivo.
+- **`gemini-api` al día** (2026-12-30; `scripts/gemini_api.mjs`): cada actualización de Umbra lo instala o lo actualiza, con la huella que publica Google; si falla, se
+  queda el anterior. En la copia de desarrollo, al pulsar «Actualizar». El botón de instalar, en Windows, abre la página de Google con los pasos: Defender bloquea
+  la orden que bajaba y ejecutaba el instalador de golpe.
 - `tarea.ts`: buscar, estudiar y desmontar comparten turno, una cosa a la vez.
 
 **Cómo busca la parte 1** (`apps/server/src/tendencias/`)
@@ -631,11 +639,11 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - Un producto puede tener varios canales de Publisher o ninguno. Todo queda en el PC; el administrador solo verá cantidades.
 - La guía necesita capturas de Umbra: también se podrán subir imágenes propias (supuesto).
 
-**Plantillas ya hechas (pedido del usuario, 2026-12-28; falta que elija)**
+**Plantillas ya hechas (pedido del usuario, 2026-12-28; eligió las doce el 2026-12-30)**
 - Candidata: **Typst** (Apache-2.0), programa gratuito que maqueta PDF en el PC. Su catálogo tiene 48 plantillas de libro, casi todas MIT o MIT-0.
 - Probado con un capítulo de la guía y 21 plantillas de 17 paquetes: todas maquetan, unas 0,1 s por libro de 6 páginas. Programa, 51 MB.
 - Doce de serie: Moderna, Naranja, Pestañas, Ondas, Crema, Ornamento, Bauhaus, Informe, Noche, Abismo, Guía corta y Sobria. Cada una necesita un adaptador pequeño: títulos fijos en otro idioma, avisos, tablas e iconos.
-- «Buscar más plantillas»: busca en el catálogo público de Typst solo licencias que permiten vender. Al probar una, se baja al PC, la IA escribe su adaptador una vez y se comprueba con el texto del usuario; si sale mal, no se añade. Falta probar que la IA escriba bien el adaptador.
+- «Buscar más plantillas»: busca en el catálogo público de Typst solo licencias que permiten vender. Al probar una, se baja al PC, la IA escribe su adaptador una vez y se comprueba con el texto del usuario; si sale mal, no se añade. **Hecho** (más abajo, tras el paso 5).
 - No hace EPUB (su web lo da como pendiente): lo montaría Umbra con el mismo contenido por bloques.
 - Las portadas de Bookly cortan los subtítulos largos y su página de créditos prohíbe la venta: las portadas y los créditos los pone Umbra.
 - Maquetas de las siete pantallas, tres estilos propios y las doce plantillas: https://claude.ai/artifact/1vL3Xbv8VK8kDkfKcQNJnV (privado).
@@ -655,7 +663,18 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
    - Typst se descarga con un botón, una vez, de su GitHub oficial: versión fija y firma SHA-256 comprobada. Queda en `datos/typst/`.
    - La IA cambia un solo bloque y enseña el antes y el después; el libro no cambia hasta que se acepta.
    - Quitar del índice un capítulo escrito guarda antes una versión. Una imagen usada en el libro no se puede quitar del material.
-5. Diseño y exportación a PDF y EPUB.
+5. Diseño y exportación a PDF y EPUB. **Hecho** (`productos/exportar.ts`, `crearZip` en `zip.ts`; `plantillas/`; `paginas/DisenoLibro.tsx`; `test/productos-exportar.test.ts`). Decidido el 2026-12-30:
+   - Página `#/productos/p/<id>/diseno`: doce plantillas, nueve portadas de Umbra, color, imagen de portada, título, autor y tres tamaños (A5, 15 × 23 y A4), con la página real al lado. El diseño va en las versiones, como el texto.
+   - Moderna y Pestañas usan Bookly tal cual. Las otras diez son archivos `.typ` propios, adaptados de plantillas libres (autores y licencias en `plantillas/LICENCIAS.txt`): las originales traían textos en otros idiomas, páginas en blanco o medidas fijas de A4.
+   - Añadir una plantilla: su `.typ`, su línea en `plantillas.json` y `node scripts/miniaturas-plantillas.mjs` para la muestra.
+   - PDF con la plantilla. EPUB 3 escrito por Umbra: lleva la portada, el color y las imágenes; la letra y las páginas las pone cada lector. «Todo junto»: ZIP con los dos, la portada en grande y las imágenes. No gasta IA.
+   - Un capítulo sin texto no impide descargar: sale con su título y se avisa antes.
+   - El EPUB se comprueba con pruebas propias (XML, enlaces, imágenes), no con epubcheck, que es otro programa.
+   - **«Buscar más plantillas», hecho** (`productos/buscador.ts`, `adaptar.ts`, `catalogo.ts`; `libro/MasPlantillas.tsx`; `test/productos-plantillas.test.ts`). Decidido el 2026-12-30: solo libros y guías, se añade sola al terminar y se le pueden pedir cambios.
+     - Catálogo: el índice público de Typst, guardado un día. De 953 plantillas quedan 45: licencia que permite vender, última versión, y fuera las de universidades, tesis, otros alfabetos y juegos.
+     - La IA recibe el código y las primeras páginas del ejemplo, y escribe un solo `.typ`. Antes de usarlo, Umbra rechaza lo que lea archivos o use paquetes, y maqueta un libro difícil en los tres tamaños. Los errores vuelven a la IA (cuatro intentos) y luego mira el resultado y lo retoca (dos veces como mucho). Si no sale, no se añade.
+     - Se guardan en `datos/plantillas/`, con su autor y su licencia. Un cambio guarda la versión anterior y se ve en todos los libros que la usan. No se puede quitar si la usa otro libro.
+     - El número de página sale de la página real (`folio()` en `comun.typ`): con el contador, una plantilla que lo pinta en el fondo repetía el 2.
 6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
 7. Imágenes: código, Flow, Openverse, Pexels y propias.
 8. Revisión automática del archivo y prueba real con la guía de Umbra.

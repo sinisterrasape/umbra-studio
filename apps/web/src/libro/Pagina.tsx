@@ -4,17 +4,17 @@ import { postJson } from '../api';
 import type { EstadoTypst } from '../tipos';
 import type { Vista } from './usarLibro';
 
-/** «donde»: el bloque o el capítulo que se está escribiendo; la página lo sigue hasta que se pasa de página a mano. */
-export function Pagina({ ruta, vista, fallo, typst, bloque, capitulo, alDia, onTypst }: { ruta: string; vista: Vista | null; fallo: string; typst: EstadoTypst; bloque: string | null; capitulo: string; alDia: boolean; onTypst: () => Promise<unknown> }) {
+/** «vez»: al cambiar, la página vuelve a donde se le dice aunque se hubiera pasado a mano. «donde»: el bloque o el capítulo que se está escribiendo; la página lo sigue hasta que se pasa de página a mano. */
+export function Pagina({ ruta, vista, fallo, typst, bloque, capitulo, vez = 0, alDia, onTypst }: { ruta: string; vista: Vista | null; fallo: string; typst: EstadoTypst; bloque: string | null; capitulo: string; vez?: number; alDia: boolean; onTypst: () => Promise<unknown> }) {
   const [n, setN] = useState(1), [visto, setVisto] = useState<{ src: string; n: number } | null>(null), [mal, setMal] = useState('');
   const aMano = useRef(false), donde = useRef('');
   useEffect(() => {
     if (!vista) return;
-    const aqui = `${capitulo}/${bloque}`;
+    const aqui = `${capitulo}/${bloque}/${vez}`;
     if (donde.current !== aqui) { donde.current = aqui; aMano.current = false; }
     const suya = (bloque && vista.marcas[bloque]) || vista.marcas[capitulo];
     setN((x) => Math.min(Math.max(1, aMano.current || !suya ? x : suya), vista.paginas));
-  }, [vista, bloque, capitulo]);
+  }, [vista, bloque, capitulo, vez]);
   // La página de antes se queda hasta que la nueva está dibujada: no parpadea.
   const src = vista ? `${ruta}/vista/${vista.huella}/${n}` : '';
   useEffect(() => {

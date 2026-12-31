@@ -1,7 +1,10 @@
 // Productos digitales (ebooks y guías): la ficha, el índice y el texto, enteros en la base de este PC, con sus versiones.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { db } from '../db.js';
 import { ahora } from '../util.js';
+import { catalogo } from './catalogo.js';
 
 const EXTENSIONES = ['corta', 'media', 'larga'] as const;
 export type Extension = (typeof EXTENSIONES)[number];
@@ -19,6 +22,12 @@ export type Bloque = { id: string } & (
   | { tipo: 'tabla'; filas: string[][]; pie: string }
   | { tipo: 'imagen'; material: string; pie: string });
 type Textos = Record<string, Bloque[]>;
+export const TAMANOS = ['a5', '15x23', 'a4'] as const;
+/** Cómo se ve el libro. «color» vacío: el de la plantilla. «imagen»: la de la portada, del material. */
+export interface Diseno { plantilla: string; portada: string; color: string; imagen: string | null; tamano: (typeof TAMANOS)[number]; autor: string }
+/** Lo que va en los mismos datos que la ficha, para que una versión guarde el libro entero, pero no sale con ella. */
+interface Libreria { textos?: Textos; diseno?: Diseno }
+const DISENO: Diseno = { plantilla: 'moderna', portada: 'lisa', color: '', imagen: null, tamano: 'a5', autor: '' };
 export interface Producto extends Ficha { id: string; revision: number; archivado: string | null; creado: string; actualizado: string }
 export interface Version { numero: number; nota: string; creado: string }
 
@@ -31,10 +40,10 @@ CREATE TABLE IF NOT EXISTS productos_versiones (
 );`);
 
 type Fila = Omit<Producto, keyof Ficha> & { datos: string };
-// «textos» va en los mismos datos, para que una versión guarde el libro entero, pero la ficha no lo lleva: puede ser muy largo.
-const montar = ({ datos, ...f }: Fila): Producto => { const { textos: _, ...ficha } = JSON.parse(datos) as Omit<Ficha, 'canal' | 'web' | 'indice'> & { textos?: Textos }; return { ...f, canal: null, web: false, indice: null, ...ficha }; };
-const textosDe = (datos: string) => (JSON.parse(datos) as { textos?: Textos }).textos ?? {};
-const conTextos = (ficha: Ficha, textos: Textos) => JSON.stringify(Object.keys(textos).length ? { ...ficha, textos } : ficha);
+const montar = ({ datos, ...f }: Fila): Producto => { const { textos: _, diseno: __, ...ficha } = JSON.parse(datos) as Omit<Ficha, 'canal' | 'web' | 'indice'> & Libreria; return { ...f, canal: null, web: false, indice: null, ...ficha }; };
+const libreriaDe = (datos: string): Libreria => { const { textos, diseno } = JSON.parse(datos) as Libreria; return { textos, diseno }; };
+const textosDe = (datos: string) => libreriaDe(datos).textos ?? {};
+const unir = (ficha: Ficha, l: Libreria) => JSON.stringify({ ...ficha, ...l });
 const fila = (id: string) => {
   const f = db.prepare('SELECT * FROM productos WHERE id = ?').get(id) as Fila | undefined;
   if (!f) throw new Error('No existe el producto');
@@ -109,7 +118,7 @@ export const guardar = db.transaction((id: string, x: unknown) => {
   // Si se quita un capítulo que ya tenía texto, antes se guarda una versión: su texto no se pierde.
   const quitado = producto(id).indice?.capitulos.find((c) => textos[c.id]?.length && !ficha.indice?.capitulos.some((y) => y.id === c.id));
   if (quitado) anotarSiFalta(id, f.datos, `Antes de quitar «${quitado.titulo.slice(0, 80)}»`);
-  escribir(id, conTextos(ficha, textos));
+  escribir(id, unir(ficha, libreriaDe(f.datos)));
   return producto(id);
 });
 
@@ -145,7 +154,7 @@ function limpiarBloques(x: unknown): Bloque[] {
 /** El libro entero, capítulo a capítulo. */
 export function libro(id: string) {
   const f = fila(id), p = montar(f), textos = textosDe(f.datos);
-  return { id, nombre: p.titulo, revision: p.revision, titulo: p.indice?.titulo ?? '', subtitulo: p.indice?.subtitulo ?? '', publico: p.publico, aprobado: !!p.indice?.aprobado, capitulos: (p.indice?.capitulos ?? []).map((c) => ({ ...c, bloques: textos[c.id] ?? [] })) };
+  return { id, nombre: p.titulo, revision: p.revision, titulo: p.indice?.titulo ?? '', subtitulo: p.indice?.subtitulo ?? '', publico: p.publico, diseno: { ...DISENO, ...libreriaDe(f.datos).diseno }, aprobado: !!p.indice?.aprobado, capitulos: (p.indice?.capitulos ?? []).map((c) => ({ ...c, bloques: textos[c.id] ?? [] })) };
 }
 export type Libro = ReturnType<typeof libro>;
 /** Guarda un capítulo: su título y sus bloques. Devuelve la revisión nueva. */
@@ -154,23 +163,43 @@ export const guardarCapitulo = db.transaction((id: string, cual: string, x: unkn
   alDia(f, o.revision);
   if (!p.indice?.capitulos.some((c) => c.id === cual)) throw new Error('Ese capítulo ya no está en el índice');
   const indice = { ...p.indice, capitulos: p.indice.capitulos.map((c) => (c.id === cual ? { ...c, titulo: o.titulo as string } : c)) };
-  escribir(id, conTextos(limpiar({ ...p, indice }), { ...textosDe(f.datos), [cual]: bloques }));
+  escribir(id, unir(limpiar({ ...p, indice }), { ...libreriaDe(f.datos), textos: { ...textosDe(f.datos), [cual]: bloques } }));
   return { revision: f.revision + 1 };
 });
 export const anadirCapitulo = db.transaction((id: string) => {
   const f = fila(id), p = montar(f);
   if (!p.indice) throw new Error('El libro todavía no tiene índice');
-  escribir(id, conTextos(limpiar({ ...p, indice: { ...p.indice, capitulos: [...p.indice.capitulos, { id: nuevoCapitulo(), titulo: 'Capítulo nuevo', resumen: '' }] } }), textosDe(f.datos)));
+  escribir(id, unir(limpiar({ ...p, indice: { ...p.indice, capitulos: [...p.indice.capitulos, { id: nuevoCapitulo(), titulo: 'Capítulo nuevo', resumen: '' }] } }), libreriaDe(f.datos)));
 });
-/** El capítulo que usa esa imagen, si hay alguno. */
-export const usaImagen = (id: string, material: string) => libro(id).capitulos.find((c) => c.bloques.some((b) => b.tipo === 'imagen' && b.material === material));
+/** Guarda el diseño, y con él el título y el subtítulo que se leen en la portada. */
+export const guardarDiseno = db.transaction((id: string, x: unknown) => {
+  const o = objeto(x), texto = lector(x), f = fila(id), p = montar(f);
+  if (!p.indice) throw new Error('El libro todavía no tiene índice');
+  const titulo = texto('titulo', 'Título', 200);
+  if (!titulo) throw new Error('Ponle un título al libro');
+  if (!catalogo().plantillas.some((t) => t.id === o.plantilla)) throw new Error('Esa plantilla no existe');
+  if (!catalogo().portadas.some((t) => t.id === o.portada)) throw new Error('Esa portada no existe');
+  const tamano = TAMANOS.find((t) => t === o.tamano), color = texto('color', 'Color', 7).toLowerCase();
+  if (!tamano) throw new Error('Tamaño no válido');
+  if (color && !/^#[0-9a-f]{6}$/.test(color)) throw new Error('Color no válido');
+  const diseno: Diseno = { plantilla: o.plantilla as string, portada: o.portada as string, color, imagen: typeof o.imagen === 'string' && /^m_[\w-]{1,20}$/.test(o.imagen) ? o.imagen : null, tamano, autor: texto('autor', 'Autor', 80) };
+  escribir(id, unir(limpiar({ ...p, indice: { ...p.indice, titulo, subtitulo: texto('subtitulo', 'Subtítulo', 300) } }), { ...libreriaDe(f.datos), diseno }));
+});
+/** El nombre de otro libro que usa esa plantilla, si hay alguno. */
+export const usaPlantilla = (plantilla: string, menos: string | null) => { const f = (db.prepare('SELECT * FROM productos').all() as Fila[]).find((x) => x.id !== menos && libreriaDe(x.datos).diseno?.plantilla === plantilla); return f ? montar(f).titulo : null; };
+/** Dónde se usa esa imagen, si se usa. */
+export const usaImagen = (id: string, material: string) => {
+  const l = libro(id), c = l.capitulos.find((x) => x.bloques.some((b) => b.tipo === 'imagen' && b.material === material));
+  return c ? `el capítulo «${c.titulo}»` : l.diseno.imagen === material ? 'la portada' : null;
+};
 const escribir = (id: string, datos: string) => db.prepare('UPDATE productos SET datos = ?, revision = revision + 1, actualizado = ? WHERE id = ?').run(datos, ahora(), id);
 
 /** «copiarMaterial» copia los archivos y dice, de cada imagen del original, cuál es la de la copia. */
 export const duplicar = db.transaction((id: string, copiarMaterial: (nuevo: string) => Map<string, string>) => {
   const f = fila(id), p = montar(f), n = insertar(limpiar({ ...p, titulo: `${p.titulo.slice(0, 112)} (copia)` })), ids = copiarMaterial(n.id);
   const textos = Object.fromEntries(Object.entries(textosDe(f.datos)).map(([c, bs]) => [c, bs.map((b) => (b.tipo === 'imagen' ? { ...b, material: ids.get(b.material) ?? '' } : b))]));
-  db.prepare('UPDATE productos SET datos = ? WHERE id = ?').run(conTextos(limpiar(n), textos), n.id);
+  const { diseno } = libreriaDe(f.datos);
+  db.prepare('UPDATE productos SET datos = ? WHERE id = ?').run(unir(limpiar(n), { textos, diseno: diseno && { ...diseno, imagen: diseno.imagen ? ids.get(diseno.imagen) ?? null : null } }), n.id);
   return producto(n.id);
 });
 
@@ -212,5 +241,5 @@ export const recuperar = db.transaction((id: string, numero: number) => {
 export const ponerIndice = db.transaction((id: string, indice: Indice, nota: string) => {
   const { datos } = fila(id), ficha = JSON.parse(datos) as Ficha;
   if (ficha.indice) anotarSiFalta(id, datos, nota);
-  escribir(id, conTextos(limpiar({ ...ficha, indice }), textosDe(datos)));
+  escribir(id, unir(limpiar({ ...ficha, indice }), libreriaDe(datos)));
 });

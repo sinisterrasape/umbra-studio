@@ -51,6 +51,12 @@ export interface DetalleProyecto {
   narrador: boolean; campos: CampoOpcion[]; entrada: 'video' | 'medio' | 'idea';
   /** Imagen o clip que usa el proyecto (entrada/medio.<ext>), solo con entrada «medio» */
   medio: string | null;
+  /** No se pudo leer el vídeo del enlace: se puede subir el archivo o pegar su transcripción. Falta en versiones anteriores de Umbra. */
+  puedeSubir?: boolean;
+  /** Lo que falta para que Gemini vea ese vídeo por su enlace. */
+  faltaGemini?: 'programa' | 'clave' | null;
+  /** Gemini vio el vídeo por su enlace: hay escenas descritas (entrada/escenas.md) en vez de fotogramas. O se pegó la transcripción y solo hay texto. */
+  sinFotogramas?: boolean;
   /** ¿Se puede editar la prueba? (editor/modelo.ts) */
   editor: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no'; editorPorAplicar: boolean;
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];
@@ -75,7 +81,13 @@ export type Bloque = { id: string } & (
 export interface CapituloLibro extends Capitulo { bloques: Bloque[] }
 export interface PropuestaBloque extends TareaProducto { capitulo: string; pide: string; antes: Bloque; despues: Bloque | null; por: string }
 export interface EstadoTypst { instalado: boolean; instalando: string | null; error: string }
-export interface Libro { id: string; nombre: string; revision: number; aprobado: boolean; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
+/** «color» vacío: el de la plantilla. */
+export interface DisenoLibro { plantilla: string; portada: string; color: string; imagen: string | null; tamano: 'a5' | '15x23' | 'a4'; autor: string }
+/** «de»: solo las que ha añadido la persona. «vez» cambia cada vez que cambia la plantilla. */
+export interface PlantillaLibro { id: string; nombre: string; texto: string; grupo: string; color: string; de?: { paquete: string; autores: string; licencia: string }; por?: string; antes?: boolean; deshecho?: boolean; vez?: number }
+export interface PlantillaLibre { paquete: string; nombre: string; texto: string; autores: string; licencia: string; tipo: 'libro' | 'guia'; mini: string; puesta: boolean }
+export interface CatalogoLibro { plantillas: PlantillaLibro[]; portadas: { id: string; nombre: string; foto?: boolean }[]; tarea: (TareaProducto & { plantilla: string; nombre: string; pide: string }) | null }
+export interface Libro { id: string; nombre: string; titulo: string; subtitulo: string; revision: number; aprobado: boolean; diseno: DisenoLibro; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
 export interface IdeasProducto extends TareaProducto { ideas: { titulo: string; idea: string; publico: string; porque: string }[]; tema: string; canal: string; por: string }
 
 export const ICONO: Record<EstadoFase, string> = {

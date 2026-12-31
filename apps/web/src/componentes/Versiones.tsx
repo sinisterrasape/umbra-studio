@@ -11,7 +11,7 @@ export function Versiones({ versiones, ocupado, error, onGuardar, onVolver }: { 
   const guardar = (e: FormEvent) => { e.preventDefault(); void onGuardar(nota).then(() => setNota('')); };
   return (
     <>
-      <p className="suave">De la ficha, el índice y el texto. El material no cambia al volver a una versión.</p>
+      <p className="suave">De la ficha, el índice, el texto y el diseño. El material no cambia al volver a una versión.</p>
       <form onSubmit={guardar}>
         <label>Nota (opcional)<input value={nota} maxLength={120} onChange={(e) => setNota(e.target.value)} placeholder="Antes de cambiar la idea" /></label>
         <div className="acciones"><button disabled={ocupado}>Guardar versión</button></div>

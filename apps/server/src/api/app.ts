@@ -26,6 +26,7 @@ import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import * as tendencias from '../tendencias/buscador.js';
 import * as desmontaje from '../tendencias/desmontaje.js';
+import { PEGADA } from '../ingest/referencia.js';
 import { estadoGemini, instalarGemini } from '../tendencias/gemini.js';
 import * as estudio from '../tendencias/estudio.js';
 import { cancelar as cancelarTendencias } from '../tendencias/tarea.js';
@@ -33,6 +34,9 @@ import * as analisis from '../tendencias/analisis.js';
 import * as fuentes from '../tendencias/fuentes.js';
 import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import * as productos from '../productos/almacen.js';
+import * as adaptar from '../productos/adaptar.js';
+import { catalogo } from '../productos/catalogo.js';
+import * as exportar from '../productos/exportar.js';
 import * as indice from '../productos/indice.js';
 import * as materiales from '../productos/material.js';
 import * as pagina from '../productos/pagina.js';
@@ -45,7 +49,7 @@ const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml',
   '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ico': 'image/x-icon', '.json': 'application/json; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.log': 'text/plain; charset=utf-8', '.jsonl': 'text/plain; charset=utf-8',
-  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.aac': 'audio/aac', '.zip': 'application/zip', '.srt': 'text/plain; charset=utf-8',
+  '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.flac': 'audio/flac', '.aac': 'audio/aac', '.zip': 'application/zip', '.pdf': 'application/pdf', '.epub': 'application/epub+zip', '.srt': 'text/plain; charset=utf-8',
 };
 
 /** Sirve un archivo con soporte de Range (para que el reproductor de vídeo pueda saltar). */
@@ -83,6 +87,7 @@ function detalleProyecto(id: string) {
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
     editor: edicion.situacion(id), editorPorAplicar: edicion.porAplicar(id),
     narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
+    puedeSubir: p.tipo_origen === 'link' && motor.esperaArchivo(p), faltaGemini: motor.faltaGemini(p), sinFotogramas: ['escenas.md', PEGADA].some((f) => fs.existsSync(path.join(p.carpeta, 'entrada', f))),
   };
 }
 
@@ -224,7 +229,7 @@ export function crearApp() {
     try { estudio.borrarEstudio(c.req.param('canal')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
   app.get('/api/tendencias/videos/:id', (c) => c.json({ desmontaje: desmontaje.desmontaje(c.req.param('id')), segundos: desmontaje.duracionVista(c.req.param('id')), gemini: estadoGemini() }));
-  app.post('/api/tendencias/gemini/instalar', (c) => { instalarGemini(); return c.json({ ok: true }); });
+  app.post('/api/tendencias/gemini/instalar', (c) => { try { return c.json({ pasos: instalarGemini() }); } catch (e) { return c.json(error(e), 400); } });
   app.post('/api/tendencias/videos/:id', async (c) => {
     try { desmontaje.desmontar(c.req.param('id'), await c.req.json()); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
@@ -244,6 +249,17 @@ export function crearApp() {
   app.post('/api/productos/ideas', async (c) => { try { indice.pedirIdeas(await c.req.json()); return c.json(indice.ideas()); } catch (e) { return c.json(error(e), 400); } });
   app.post('/api/productos/typst', (c) => { typst.instalar(); return c.json(typst.estado()); });
   app.get('/api/productos/typst', (c) => c.json(typst.estado()));
+  // Las plantillas: las de Umbra, las que añade la persona desde el catálogo de Typst y lo que esté haciendo la IA con ellas.
+  const pl = '/api/productos/plantillas', plantillas = () => ({ ...catalogo(), tarea: adaptar.tarea() });
+  const conPlantillas = (hacer: (c: Context) => unknown): Handler => async (c) => { try { await hacer(c); return c.json(plantillas()); } catch (e) { return c.json(error(e), 400); } };
+  app.get(pl, (c) => c.json(plantillas()));
+  app.post(pl, conPlantillas(async (c) => adaptar.adaptar(await c.req.json())));
+  app.get(`${pl}/catalogo`, async (c) => { try { return c.json(await adaptar.mas()); } catch (e) { return c.json(error(e), 400); } });
+  app.delete(`${pl}/tarea`, conPlantillas(() => adaptar.olvidar()));
+  app.post(`${pl}/:cual/cambio`, conPlantillas(async (c) => adaptar.cambiar(c.req.param('cual')!, await c.req.json())));
+  app.post(`${pl}/:cual/volver`, conPlantillas((c) => adaptar.volver(c.req.param('cual')!)));
+  app.delete(`${pl}/:cual`, conPlantillas((c) => adaptar.quitar(c.req.param('cual')!, c.req.query('libro') ?? null)));
+  app.get(`${pl}/:cual/muestra`, (c) => { try { return servirArchivo(adaptar.muestra(c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
   app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
   app.get(pr, (c) => { try { return c.json(indice.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
@@ -276,6 +292,16 @@ export function crearApp() {
   app.post(`${pr}/libro/versiones/:numero/recuperar`, conLibro((id, c) => indice.recuperar(id, Number(c.req.param('numero')))));
   app.post(`${pr}/libro/propuesta`, conLibro(async (id, c) => parrafo.pedir(id, await c.req.json())));
   app.delete(`${pr}/libro/propuesta`, conLibro((id) => parrafo.descartar(id)));
+  // Diseño y descarga: el libro se prepara y después se baja con su nombre.
+  app.put(`${pr}/libro/diseno`, conLibro(async (id, c) => productos.guardarDiseno(id, await c.req.json())));
+  app.post(`${pr}/exportar/:que`, async (c) => { try { return c.json(await exportar.exportar(c.req.param('id'), c.req.param('que'))); } catch (e) { return c.json(error(e), 400); } });
+  app.get(`${pr}/descarga/:huella/:que`, (c) => {
+    try {
+      const { ruta, nombre } = exportar.descarga(c.req.param('id'), c.req.param('huella'), c.req.param('que')), r = servirArchivo(ruta, undefined);
+      r.headers.set('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(nombre).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16)}`)}`);
+      return r;
+    } catch (e) { return c.json(error(e), 404); }
+  });
   app.get(`${pr}/vista`, async (c) => { try { return c.json(await pagina.vista(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
   app.get(`${pr}/vista/:huella/:n`, async (c) => { try { return servirArchivo(await pagina.pagina(c.req.param('id'), c.req.param('huella'), Number(c.req.param('n'))), undefined); } catch (e) { return c.json(error(e), 404); } });
   // La copia ligera de una imagen, o el texto que se sacó del resto: así se comprueba qué va a leer la IA.
@@ -386,6 +412,9 @@ export function crearApp() {
       await motor.recibirSubida(c.req.param('id'), decodeURIComponent(c.req.header('x-nombre') ?? 'video.mp4'), c.req.raw.body);
       return c.json({ ok: true });
     } catch (e) { return c.json(error(e), 400); }
+  });
+  app.post('/api/proyectos/:id/transcripcion', async (c) => {
+    try { motor.pegarTranscripcion(c.req.param('id'), (await c.req.json<{ texto?: unknown }>()).texto); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
   app.put('/api/proyectos/:id/medio', async (c) => {
     try {

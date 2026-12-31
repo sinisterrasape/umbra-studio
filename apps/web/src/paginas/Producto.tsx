@@ -111,7 +111,7 @@ export function PaginaProducto({ id }: { id: string }) {
           </>}
         </div>
         <div>
-        {viendo === 'indice' ? <Decision editor={`#/productos/p/${encodeURIComponent(id)}/editor`} aprobado={f.indice!.aprobado} ocupado={parado} onAprobar={() => decidir(true)} onAbrir={() => decidir(false)} onPedir={proponer} /> : <div className="panel">
+        {viendo === 'indice' ? <Decision editor={`#/productos/p/${encodeURIComponent(id)}/editor`} diseno={`#/productos/p/${encodeURIComponent(id)}/diseno`} aprobado={f.indice!.aprobado} ocupado={parado} onAprobar={() => decidir(true)} onAbrir={() => decidir(false)} onPedir={proponer} /> : <div className="panel">
           <h2>{f.indice ? 'Otro índice' : 'El índice'}</h2>
           <p>{f.indice?.aprobado ? 'El índice está aprobado. Para proponer otro, vuelve a abrirlo primero.' : f.indice ? 'La IA empieza de cero con esta ficha y este material. El índice de ahora se guarda como versión.' : 'Tu IA lee la ficha y el material y propone los capítulos. Puede tardar desde unos segundos hasta varios minutos. Tú lo apruebas antes de escribir nada.'}</p>
           <SelectorIA texto="IA que propone" valor={ia} onChange={setIa} />

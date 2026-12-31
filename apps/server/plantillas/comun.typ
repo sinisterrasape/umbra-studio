@@ -1,5 +1,21 @@
 // Lo que comparten las plantillas de Umbra. El libro llega como datos (JSON): lo que escribe la persona nunca se ejecuta como código.
 #let libro = json(sys.inputs.libro)
+#let diseno = libro.diseno
+
+// ---- Tamaño y color
+#let papel = (a5: "a5", "15x23": "us-trade", a4: "a4").at(diseno.tamano)
+#let letra = (a5: 9.5pt, "15x23": 10.5pt, a4: 11.5pt).at(diseno.tamano)
+#let color = rgb(diseno.color)
+#let luz(c) = oklch(c).components().at(0)
+/// El mismo color con otra luz, para que siempre se lea.
+#let con-luz(c, l) = { let (_, croma, tono, _) = oklch(c).components(); rgb(oklch(l, croma, tono)) }
+/// Para letras y líneas sobre papel blanco, y sobre papel oscuro.
+#let tinta = if luz(color) > 48% { con-luz(color, 48%) } else { color }
+#let brillo = if luz(color) < 74% { con-luz(color, 74%) } else { color }
+/// El color muy aguado, para fondos.
+#let agua(c, cuanto) = std.color.mix((c, cuanto), (white, 100% - cuanto), space: std.rgb)
+/// Blanco o casi negro: lo que se lea mejor encima.
+#let encima(c) = if luz(c) < 66% { white } else { rgb("#16181d") }
 
 /// En qué página cae cada bloque: así el editor enseña la página de lo que se está escribiendo.
 #let marca(id) = context [#metadata((id: id, pag: here().page()))<marca>]
@@ -27,12 +43,18 @@
     let columnas = b.filas.first().len()
     let celdas = b.filas.enumerate().map(((n, f)) => f.enumerate().map(((k, c)) => [#if n + k == 0 { marca(b.id) }#linea(c)]))
     let t = table(columns: columnas, align: left, inset: 7pt, table.header(..celdas.first()), ..celdas.slice(1).flatten())
-    show figure: set block(breakable: true)
+    // Una tabla corta no se parte entre dos páginas; una larga sí, repitiendo su cabecera.
+    show figure: set block(breakable: b.filas.len() > 14)
     if b.pie.len() > 0 { figure(t, kind: table, caption: linea(b.pie)) } else { align(center, t) }
   }
   if b.tipo == "imagen" {
-    let i = [#marca(b.id)#image(b.archivo, width: 88%)]
-    if b.pie.len() > 0 { figure(i, kind: image, caption: linea(b.pie)) } else { align(center, i) }
+    // Nunca más alta que media página larga: una captura de móvil no se come la hoja.
+    let i = [#marca(b.id)#layout(s => {
+      let x = image(b.archivo, width: 88%, alt: b.pie.map(t => t.t).join(default: ""))
+      let alto = measure(x, width: s.width).height
+      if alto > 62% * page.height { image(b.archivo, height: 62% * page.height, alt: b.pie.map(t => t.t).join(default: "")) } else { x }
+    })]
+    if b.pie.len() > 0 { figure(i, kind: image, caption: linea(b.pie)) } else { block(width: 100%, above: 1.6em, below: 1.6em, align(center, i)) }
   }
 }
 
@@ -42,4 +64,56 @@
     for b in c.bloques { bloque(b, aviso) }
   }
   marca("fin")
+}
+
+// ---- Para las plantillas hechas aquí
+/// El capítulo de esta página, recortado si es muy largo. Nada en la página donde empieza uno.
+#let recorta(t, max) = if t.clusters().len() > max { t.clusters().slice(0, max - 2).join().trim() + "…" } else { t }
+#let capitulo-aqui(siempre: false, max: 58) = {
+  let pag = here().page()
+  let hs = query(heading.where(level: 1)).filter(h => h.has("label"))
+  if not siempre and hs.any(h => h.location().page() == pag) { return none }
+  let h = hs.filter(h => h.location().page() <= pag).at(-1, default: none)
+  if h == none { return none }
+  recorta(libro.capitulos.find(c => c.id == str(h.label)).titulo, max)
+}
+#let numero() = counter(heading).get().first()
+#let folio() = str(here().page() - 1)
+
+/// Lo que tienen todas: papel, letra, español, figuras numeradas por capítulo. Lo propio de cada una va encima.
+#let base(fuente: "Lato", fondo: white, texto: rgb("#1d1f24"), margen: (x: 14%, top: 13%, bottom: 13%), it) = {
+  set document(title: libro.titulo, author: diseno.autor)
+  set page(paper: papel, margin: margen, fill: fondo)
+  set text(font: fuente, size: letra, lang: "es", fill: texto)
+  set par(justify: true, leading: .72em, spacing: 1.15em)
+  set heading(numbering: "1.1")
+  set list(indent: .4em, body-indent: .6em, spacing: .85em)
+  set enum(indent: .4em, body-indent: .6em, spacing: .85em)
+  set figure(numbering: n => numbering("1.1", numero(), n), gap: .9em)
+  show figure: set block(above: 1.6em, below: 1.6em)
+  show figure.caption: set text(size: .88em)
+  show figure.where(kind: table): set figure.caption(position: top)
+  show table: set par(justify: false)
+  show table: set text(size: .94em, hyphenate: false)
+  show table.cell.where(y: 0): set text(weight: "bold")
+  show heading: set text(hyphenate: false)
+  show heading: set par(justify: false)
+  show heading: set block(sticky: true)
+  show outline: set par(justify: false)
+  it
+}
+/// Lo primero de cada capítulo: página nueva y figuras desde 1.
+#let abre(aparte: true) = {
+  if aparte { pagebreak(weak: true) }
+  for k in (image, table) { counter(figure.where(kind: k)).update(0) }
+}
+/// Una línea del índice con aire encima.
+#let aire(e, cuanto: 1em) = block(above: cuanto, e)
+/// El aviso sencillo: un recuadro con una raya a la izquierda.
+#let recuadro(fondo, raya, ..mas) = texto => block(width: 100%, inset: (x: 1.1em, y: .95em), above: 1.5em, below: 1.5em, fill: fondo, stroke: (left: 2.5pt + raya), ..mas, texto)
+/// El índice, en su propia página y sin contar como capítulo.
+#let indice(titulo: "Índice", estilo: it => it) = {
+  counter(page).update(1)
+  estilo[#outline(title: titulo, depth: 2, indent: auto)]
+  pagebreak(weak: true)
 }

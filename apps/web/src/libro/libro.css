@@ -64,19 +64,66 @@
 .hoja-real img { display: block; width: 100%; max-width: 560px; max-height: calc(100dvh - 160px); object-fit: contain; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .25)); }
 .paginador { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 14px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .paginador button { min-height: 40px; padding: 8px 15px; font-size: 14px; }
+.mesa.de-diseno { grid-template-columns: minmax(0, 1fr) minmax(340px, 40%); }
+.disenar { padding-bottom: 40px !important; }
+.disenar h2 { margin-block: 30px 12px; font-size: 19px; }
+.disenar > h2:first-child { margin-top: 0; }
+.muestras { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px; margin-top: 14px; }
+/* Las del catálogo libre: cada una con su botón */
+.muestras.libres { margin: 8px 0 0; padding: 0; list-style: none; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.libres li { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 10px; border: 1px solid var(--borde); border-radius: 16px; background: var(--panel); overflow-wrap: anywhere; }
+.muestras.libres img { height: 210px; object-fit: contain; background: var(--relleno); }
+.muestras.libres button { flex-direction: row; justify-content: center; align-items: center; min-height: 40px; margin-top: auto; padding: 8px 14px; border-radius: 99px; text-align: center; }
+.busca-plantillas { display: grid; gap: 10px; }
+.busca-plantillas .segmentos { overflow-x: auto; justify-self: start; max-width: 100%; }
+.busca-plantillas .segmentos button { flex: none; }
+.cuantas { margin: 16px 0 0; }
+.dialogo .al-pie { position: sticky; bottom: -22px; margin: 14px -24px -22px; padding: 12px 24px; border-top: 1px solid var(--linea); background: var(--fondo); }
+.marcha-plantilla { margin-top: 14px; }
+.muestras + label, .imagen-portada + label { margin-top: 20px; }
+.muestras button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; padding: 8px 8px 10px; border: 1px solid var(--borde); border-radius: 16px; background: var(--panel); box-shadow: none; color: var(--texto); text-align: left; }
+.muestras button:hover, .tamanos button:hover { background: var(--relleno); }
+.muestras img { display: block; width: 100%; height: auto; margin-bottom: 8px; border: 1px solid var(--linea); border-radius: 8px; }
+.muestras b, .tamanos b { font-size: 14px; }
+.muestras small, .tamanos small, .descargas small { display: block; color: var(--suave); font-size: 13px; font-weight: 400; line-height: 1.35; }
+:is(.muestras, .tamanos) button[aria-pressed=true], .de-plantilla:is([aria-pressed=true], [data-puesto]) { border-color: var(--azul); box-shadow: 0 0 0 2px var(--azul); }
+.colores { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.colores .color { width: 40px; min-width: 40px; min-height: 40px; padding: 0; border: 3px solid var(--fondo); border-radius: 50%; box-shadow: 0 0 0 1px var(--borde); }
+.colores .color[aria-pressed=true] { box-shadow: 0 0 0 3px var(--azul); }
+.colores .de-plantilla { display: flex; align-items: center; gap: 8px; min-height: 40px; margin: 0; padding: 6px 14px; border: 1px solid var(--borde); border-radius: 99px; background: var(--panel); color: var(--texto); font-size: 14px; font-weight: 600; cursor: pointer; }
+.colores .de-plantilla:not([aria-pressed=true], [data-puesto]) { box-shadow: none; }
+.colores .de-plantilla:focus-within { outline: 2px solid var(--azul); outline-offset: 2px; }
+.colores .de-plantilla i { width: 20px; height: 20px; border-radius: 50%; }
+.colores input[type=color] { width: 26px; min-height: 26px; height: 26px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: none; cursor: pointer; }
+.imagen-portada { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 16px; }
+.imagen-portada label { flex: 1 1 220px; min-width: 0; margin: 0; }
+.tamanos { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tamanos button { display: block; padding: 12px 14px; border: 1px solid var(--borde); border-radius: 16px; background: var(--panel); box-shadow: none; color: var(--texto); text-align: left; }
+.descargas { display: grid; gap: 10px; margin: 14px 0; padding: 0; list-style: none; }
+.descargas li { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; border-radius: 16px; background: var(--relleno); }
+.descargas li > div { min-width: 0; }
+.descargas button { flex: none; }
+.descargas .ok { margin-top: 4px; color: var(--texto); font-weight: 600; }
 @media (max-width: 1100px) { .mesa { grid-template-columns: 200px minmax(0, 1fr) minmax(280px, 34%); } }
 @media (max-width: 900px) {
   .mesa { grid-template-columns: minmax(0, 1fr); }
-  .mesa nav, .libro[data-ver=texto] .al-lado, .libro[data-ver=pagina] .escribir { display: none; }
+  .mesa nav, .libro:is([data-ver=texto], [data-ver=diseno]) .al-lado, .libro[data-ver=pagina] .escribir { display: none; }
   .libro .movil { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--linea); }
   .libro .movil select { flex: 1; min-width: 0; }
   .al-lado { border-left: 0; }
   .libro > header { flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
   .libro > header h1 { flex: 1; }
   .ordenes-libro { width: 100%; margin: 0; }
-  .ordenes-libro button { flex: 1; }
+  .libro > header .ordenes-libro > * { flex: 1; }
+  .mesa.de-diseno { grid-template-columns: minmax(0, 1fr); }
+  .libro .movil .segmentos:only-child { flex: 1; }
+  .libro .movil .segmentos:only-child button { flex: 1; }
+  .disenar .segmentos { overflow-x: auto; }
+  .disenar .segmentos button { flex: none; }
   .formato { flex-wrap: nowrap; overflow-x: auto; }
   .formato button { flex: none; }
   .cabeza button { opacity: 1; }
 }
+@media (max-width: 640px) { .dialogo .al-pie { bottom: -20px; margin: 14px -20px -20px; padding-inline: 20px; } }
+@media (max-width: 520px) { .muestras { grid-template-columns: repeat(2, minmax(0, 1fr)); } .descargas li { flex-direction: column; align-items: stretch; } .libro > header .ordenes-libro > * { padding-inline: 6px; font-size: 13px; } .disenar .segmentos button { padding-inline: 10px; font-size: 13px; } }
 @media (hover: none) { .cabeza button { opacity: 1; } }

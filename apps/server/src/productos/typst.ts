@@ -8,8 +8,9 @@ import { pipeline } from 'node:stream/promises';
 import { DATOS_DIR } from '../config.js';
 import { ejecutar } from '../util.js';
 import { sacarDeZip } from '../zip.js';
+import { PLANTILLAS_DIR, propias, rutaPropia } from './catalogo.js';
 
-const VERSION = '0.15.1';
+export const VERSION = '0.15.1';
 /** Lo que se baja en cada sistema, con el SHA-256 que publica GitHub. */
 const PAQUETES: Record<string, [string, string]> = {
   'win32-x64': ['typst-x86_64-pc-windows-msvc', '19ce3551153c2fe7ee9fa2f95208310c8f4d3209fedb699e0333faf8913f6736'],
@@ -17,8 +18,8 @@ const PAQUETES: Record<string, [string, string]> = {
   'darwin-arm64': ['typst-aarch64-apple-darwin', '48f62ed034aa3a7978309579ac6ca00045e2ef0da73114e8af27cfd8e74dc05a'],
   'darwin-x64': ['typst-x86_64-apple-darwin', '7f9fdd9584866245de9a79e0add8f9236fae6f40a8a45e2c4771ccc14db4e0fa'],
 };
-export const PLANTILLAS_DIR = path.resolve(import.meta.dirname, '../../plantillas');
 const casa = path.join(DATOS_DIR, 'typst'), win = process.platform === 'win32';
+export const PAQUETES_DIR = path.join(casa, 'paquetes');
 const programa = path.join(casa, VERSION, win ? 'typst.exe' : 'typst');
 /** Se escribe al final: si falta, la instalación se quedó a medias. */
 const listo = path.join(casa, VERSION, 'listo');
@@ -51,17 +52,23 @@ async function bajar() {
   try {
     fs.mkdirSync(prueba, { recursive: true });
     ponerPlantillas(prueba);
-    fs.writeFileSync(path.join(prueba, 'libro.json'), JSON.stringify({ titulo: 'Prueba', subtitulo: '', capitulos: [{ id: 'c_1', titulo: 'Uno', bloques: [] }] }));
+    fs.writeFileSync(path.join(prueba, 'libro.json'), JSON.stringify({ titulo: 'Prueba', subtitulo: '', diseno: { plantilla: 'moderna', portada: 'lisa', color: '#1d5fa8', imagen: null, tamano: 'a5', autor: '' }, capitulos: [{ id: 'c_1', titulo: 'Uno', bloques: [] }] }));
     await typst(['compile', '--input', 'libro=/libro.json', path.join(prueba, 'moderna.typ'), path.join(prueba, 'prueba.pdf')], prueba);
   } finally { fs.rmSync(prueba, { recursive: true, force: true }); }
   fs.writeFileSync(listo, VERSION);
 }
 
-export function ponerPlantillas(dir: string) { for (const f of fs.readdirSync(PLANTILLAS_DIR)) if (f.endsWith('.typ')) fs.copyFileSync(path.join(PLANTILLAS_DIR, f), path.join(dir, f)); }
+/** Copia las plantillas de Umbra y, si se pide, una de las añadidas. */
+export function ponerPlantillas(dir: string, suya: string | null = null) {
+  for (const f of fs.readdirSync(PLANTILLAS_DIR)) if (/\.(typ|svg)$/.test(f)) fs.copyFileSync(path.join(PLANTILLAS_DIR, f), path.join(dir, f));
+  if (suya && propias().some((p) => p.id === suya)) fs.copyFileSync(rutaPropia(suya, '.typ'), path.join(dir, `${suya}.typ`));
+}
+/** Typst tal cual, con su código de salida y lo que dice. */
+export const lanzarTypst = (args: string[], timeoutMs: number) => ejecutar(programa, args, { timeoutMs });
 
 /** Lanza Typst sin dejarle leer nada fuera de «raiz». Solo usa las letras de Umbra: el libro sale igual en todos los ordenadores. */
 export async function typst([orden, ...args]: string[], raiz: string): Promise<string> {
-  const r = await ejecutar(programa, [orden, '--root', raiz, '--font-path', path.join(PLANTILLAS_DIR, 'letras'), '--ignore-system-fonts', '--package-cache-path', path.join(casa, 'paquetes'), ...args], { timeoutMs: 120_000 });
+  const r = await ejecutar(programa, [orden, '--root', raiz, '--font-path', path.join(PLANTILLAS_DIR, 'letras'), '--ignore-system-fonts', '--package-cache-path', PAQUETES_DIR, ...args], { timeoutMs: 120_000 });
   if (r.codigo !== 0) throw new Error(`Typst no pudo maquetar el libro: ${/^error: .*/m.exec(r.error)?.[0].slice(7, 300) ?? 'no contesta'}`);
   return r.salida;
 }

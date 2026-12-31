@@ -4,7 +4,7 @@ import { api } from '../api';
 import { useSeguir } from '../componentes/ComunTendencias';
 import { Dialogo } from '../componentes/Dialogo';
 import { Versiones } from '../componentes/Versiones';
-import { Editable, nombreDe, nuevoBloque, NUEVOS, type TipoBloque } from '../libro/Bloques';
+import { conTexto, Editable, nombreDe, nuevoBloque, NUEVOS, type TipoBloque } from '../libro/Bloques';
 import { PedirCambio, Propuesta } from '../libro/ConIA';
 import '../libro/libro.css';
 import { Pagina } from '../libro/Pagina';
@@ -71,7 +71,6 @@ export function EditorLibro({ id }: { id: string }) {
   const descartar = () => u.hacer(() => api<Libro>(`${u.ruta}/libro/propuesta`, { method: 'DELETE' }));
   const aceptar = () => { if (p?.despues) cambiarBloque(p.despues); void descartar(); };
   const nuevoCapitulo = async () => { const x = await u.pedir('capitulos', {}, true); if (x) abrir(x.capitulos.at(-1)!.id); };
-  const escritos = (c: CapituloLibro) => c.bloques.some((b) => ('texto' in b ? b.texto : 'items' in b ? b.items.join('') : 'filas' in b ? b.filas.flat().join('') : b.material).trim());
   const deOtro = p && (p.capitulo !== cap.id || !cap.bloques.some((b) => b.id === p.antes.id)) ? caps.find((c) => c.id === p.capitulo && c.bloques.some((b) => b.id === p.antes.id)) : null;
 
   return (
@@ -84,6 +83,7 @@ export function EditorLibro({ id }: { id: string }) {
           <button type="button" className="secundario" disabled={!u.puede.deshacer} title="Ctrl+Z" onClick={() => atras('deshacer')}>Deshacer</button>
           <button type="button" className="secundario" disabled={!u.puede.rehacer} title="Ctrl+Y" onClick={() => atras('rehacer')}>Rehacer</button>
           <button type="button" className="secundario" onClick={() => setVersiones(true)}>Versiones</button>
+          <a className="boton secundario" title="Diseño y descarga" href={`${volver}/diseno`}>Diseño</a>
         </div>
       </header>
       <div className="movil">
@@ -92,7 +92,7 @@ export function EditorLibro({ id }: { id: string }) {
       </div>
       <div className="mesa">
         <nav aria-label="Capítulos">
-          <ol>{caps.map((c, n) => <li key={c.id}><button type="button" aria-current={c.id === cap.id || undefined} onClick={() => abrir(c.id)}><span>{n + 1}. {c.titulo || 'Sin título'}</span><i className={escritos(c) ? 'hecho' : ''} role="img" aria-label={escritos(c) ? 'Con texto' : 'Sin escribir'} /></button></li>)}</ol>
+          <ol>{caps.map((c, n) => <li key={c.id}><button type="button" aria-current={c.id === cap.id || undefined} onClick={() => abrir(c.id)}><span>{n + 1}. {c.titulo || 'Sin título'}</span><i className={conTexto(c) ? 'hecho' : ''} role="img" aria-label={conTexto(c) ? 'Con texto' : 'Sin escribir'} /></button></li>)}</ol>
           <button type="button" className="secundario" disabled={u.ocupado || caps.length >= 40} onClick={() => void nuevoCapitulo()}>+ Capítulo</button>
           <p className="leyenda-libro"><span><i className="hecho" />Con texto</span><span><i />Sin escribir</span></p>
         </nav>
@@ -139,7 +139,7 @@ export function EditorLibro({ id }: { id: string }) {
     </div>
   );
 }
-const Puerta = ({ volver, children }: { volver: string; children: ReactNode }) => <div className="libro puerta"><div className="panel"><p><a href={volver}>← Volver al libro</a></p>{children}</div></div>;
+export const Puerta = ({ volver, children }: { volver: string; children: ReactNode }) => <div className="libro puerta"><div className="panel"><p><a href={volver}>← Volver al libro</a></p>{children}</div></div>;
 
 function PonerEnlace({ texto, onPoner, onCerrar }: { texto: string; onPoner: (texto: string, url: string) => void; onCerrar: () => void }) {
   const [t, setT] = useState(texto.replace(/[[\]\n]/g, ' ').trim()), [url, setUrl] = useState(''), [mal, setMal] = useState(false);
