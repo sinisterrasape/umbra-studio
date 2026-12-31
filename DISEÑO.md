@@ -333,8 +333,13 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
   (`scripts/catalogo_voces.py` lo regenera), porque Microsoft describe casi todas igual. Página `#/voces`: filtros, favoritas y frase propia.
   El mismo componente sirve para elegir el narrador; ahí salen antes las recomendadas (`IDIOMAS`) y las clonadas.
 - **Clonación:** VoxCPM2 (Apache 2.0), en local. Se eligió entre tres: habla los 11 idiomas, da 48 kHz y usa 5,8 GB de tarjeta. Descartados
-  Chatterbox V3 (sin indonesio) y Qwen3-TTS (sin hindi, árabe ni indonesio); XTTS-v2 no permite uso comercial. Se instala aparte:
-  `python scripts/instalar_clonacion.py` → `datos/voces/{entorno,voxcpm2}`.
+  Chatterbox V3 (sin indonesio) y Qwen3-TTS (sin hindi, árabe ni indonesio); XTTS-v2 no permite uso comercial.
+- **Windows y Mac (2026-12-31):** el mismo modelo en los dos, y cada ordenador descarga solo lo suyo. Windows: PyTorch con NVIDIA de 8 GB y el
+  original (~10 GB). Mac con chip de Apple y macOS 14: `mlx-audio` y la adaptación de `mlx-community`, de 8 bits, o de 4 bits si tiene menos de
+  12 GB de memoria (~4-5 GB). `mlx` queda fijo en 0.32.5: es la última que admite macOS 14.
+- **Instalar:** botón en Voces → Clonar mi voz, nunca de serie. `src/voces/instalar.ts` mira el ordenador, dice si puede y lanza
+  `scripts/instalar_clonacion.py` (pasos, porcentaje, cancelar y seguir por donde iba) → `datos/voces/{entorno,voxcpm2 | voxcpm2-mac}`.
+  Pruebas: `instalar-clonacion.test.ts` (simulado) y `clonar-real.test.ts <carpeta>` (de verdad, en los dos sistemas; en GitHub, `voz-mac.yml`).
 - **Grabación:** 30 s leídos en la web o un archivo. Se miden ruido, volumen y saturación, y solo se guardan los mejores ≤ 20 s con su texto
   (`datos/voces/clones/<id>`, fuera de git). Hace falta confirmar que la voz es propia o hay permiso. No se borra una voz que use un proyecto.
 - **Motor:** `src/voces/motor.ts` mantiene abierto `scripts/clonar.py`, que atiende de una en una; se cierra a los 90 s sin uso o si un trabajo

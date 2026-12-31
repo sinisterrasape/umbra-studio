@@ -10,7 +10,7 @@ jobs:
   clonar:
     strategy:
       fail-fast: false
-      matrix: { mac: [macos-14, macos-15] }
+      matrix: { mac: [macos-15] }   # GitHub ya no ofrece macOS 14
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 40
     steps:

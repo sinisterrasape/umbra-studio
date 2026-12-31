@@ -201,12 +201,15 @@ function MiVoz({ c, idiomas, onBorrada }: { c: Clon; idiomas: Idioma[]; onBorrad
   );
 }
 
+/** Por dónde va la barra al empezar cada paso: los programas y la voz son casi todo. */
+const INICIO = [0, 0.02, 0.4, 0.45];
 /** Lo que sale mientras falta el motor: si este ordenador puede, un botón que instala solo lo suyo y cómo va. */
 function InstalarClonacion({ onLista }: { onLista: () => void }) {
   const [e, setE] = useState<EstadoClonacion | null>(null);
   const [mal, setMal] = useState('');
   const mirar = (p: Promise<EstadoClonacion>) => p.then((x) => { setE(x); setMal(''); if (x.instalada && !x.avance) onLista(); }, (x) => setMal(mensaje(x)));
   const activo = !!e?.avance;
+  const s = useSegundos(activo);
   useEffect(() => { void mirar(api('/api/clonacion')); }, []);
   useEffect(() => {
     if (!activo) return;
@@ -221,9 +224,9 @@ function InstalarClonacion({ onLista }: { onLista: () => void }) {
       {!e.equipo.apto ? <p>{e.equipo.motivo} El catálogo de voces funciona igual.</p> : <>
         <p>Es gratis y tu voz no sale de este ordenador. Umbra descarga solo la versión para el tuyo ({e.equipo.nombre}): ocupa unos {e.equipo.gb} GB y se instala una vez.</p>
         {a ? <>
-          <p role="status">Paso {a.paso} de {a.pasos}: {a.texto}{a.fraccion !== null ? ` · ${Math.round(a.fraccion * 100)} %` : '…'}</p>
-          <progress value={a.fraccion ?? undefined} aria-label={a.texto} />
-          <p className="suave">Puedes seguir usando Umbra, pero no la cierres.</p>
+          <p role="status">Paso {a.paso} de {a.pasos}: {a.texto}{a.fraccion !== null ? ` · ${Math.round(a.fraccion * 100)} %` : '…'} <span className="suave">({s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`})</span></p>
+          <progress value={(INICIO[a.paso - 1] ?? 0) + (a.fraccion ?? 0) * 0.55} aria-label="Instalación de la clonación de voz" />
+          <p className="suave">Puede tardar varios minutos. Sigue usando Umbra, pero no la cierres.</p>
           <p><button type="button" className="secundario" onClick={() => void mirar(postJson('/api/clonacion/cancelar', {}))}>Cancelar</button></p>
         </> : <p><button type="button" onClick={() => void mirar(postJson('/api/clonacion/instalar', {}))}>{e.error ? 'Volver a intentarlo' : 'Instalar clonación'}</button></p>}
       </>}
