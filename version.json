@@ -1,12 +1,12 @@
 {
-  "version": "1.9",
+  "version": "1.10",
   "fecha": "2026-12-31",
   "novedades": [
-    "Productos (Umbra Digital Products): crea un ebook o una guía de principio a fin. Está en la barra, en tu ordenador.",
-    "Partes de una idea o de tu material. Tu IA propone el índice y escribe los capítulos; tú apruebas el índice, un capítulo de muestra y el libro terminado.",
-    "Editor con la página real al lado, 12 plantillas y un botón para buscar más, dibujos hechos por tu IA y fotos gratis con su crédito.",
-    "Umbra revisa el libro antes de descargarlo en PDF y EPUB. La primera vez, pulsa «Preparar la página»: instala sola lo que falta.",
-    "Si YouTube no deja leer un vídeo, Gemini puede verlo por el enlace, o puedes pegar la transcripción o subir el archivo.",
-    "Umbra está más protegida y se vuelve a abrir sola si se cierra por un fallo interno."
+    "Oficina (AI Command Center): mira en 3D o 2D qué hace cada agente con tus vídeos y cuál te espera. Está en la barra; si tu PC va lento, apágala en Ajustes.",
+    "Ponles tu nombre: el lápiz junto a cada agente lo cambia en toda la Oficina.",
+    "Dora mantiene limpio Umbra: borra sola los restos temporales de más de 7 días. Lo demás te lo pregunta y lo guarda 7 días en su papelera. Está en Ajustes.",
+    "Todos los estilos siguen los mismos pasos. El primero es Leo, que entiende a fondo tu referencia o tu idea y espera tu visto bueno antes del guion.",
+    "Con tu clave gratis de Gemini, Leo ve el vídeo de referencia entero. Si es un archivo tuyo, envía una copia a Google y la borra al acabar. Si se acaba el uso, sigue otra de tus IA.",
+    "Cada paso gasta menos de tu suscripción: la IA arranca solo con lo que necesita."
   ]
 }
