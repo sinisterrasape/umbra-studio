@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
 import { Bloques } from '../componentes/Bloques';
+import { InstalarGemini } from '../componentes/InstalarGemini';
 import { FormularioClave, PasoSesion, useSesionIA } from '../componentes/MotorIA';
 import { OpcionesEntregaEditor, camposOk, resumen, useCatalogo } from '../componentes/OpcionesEntrega';
 import { VistaArchivo, VistaMedio, esMedio } from '../componentes/Medio';
@@ -199,28 +200,11 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
 
 /** Lo que falta para que Gemini vea por su enlace un vídeo que YouTube no deja bajar. */
 function PrepararGemini({ falta, recargar }: { falta: 'programa' | 'clave' | null; recargar: () => Promise<unknown> | void }) {
-  const [instalando, setInstalando] = useState(false);
   const [preparado, setPreparado] = useState(false);
-  const [error, setError] = useState('');
   useEffect(() => { if (falta) setPreparado(true); }, [falta]);
-  // Mientras se instala en su ventana, se mira si ya está.
-  useEffect(() => {
-    if (!instalando || falta !== 'programa') return;
-    const t = setInterval(() => void recargar(), 3000);
-    return () => clearInterval(t);
-  }, [instalando, falta]);
-  const instalar = async () => { setError(''); try { await postJson('/api/tendencias/gemini/instalar', {}); setInstalando(true); } catch (e) { setError(e instanceof Error ? e.message : String(e)); } };
-  if (!falta) return preparado ? <p className="aviso">Gemini ya está listo. Pulsa «Reintentar» para que vea el vídeo.</p> : null;
-  return (
-    <div className="preparar">
-      {falta === 'programa' ? <>
-        <p>Para que Gemini vea el vídeo falta <b>gemini-api</b>, el programa oficial de Google. Se abrirá una ventana que lo descarga (7 MB) y lo instala.</p>
-        <button type="button" className="secundario" onClick={() => void instalar()}>{instalando ? 'Abrir otra vez la ventana' : 'Instalar gemini-api'}</button>
-        {instalando && <p className="aviso">Esperando a que termine la instalación… Se detecta sola.</p>}
-      </> : <FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void recargar()} />}
-      {error && <p className="error">{error}</p>}
-    </div>
-  );
+  if (falta === 'programa') return <InstalarGemini onMirar={recargar} />;
+  if (falta === 'clave') return <div className="preparar"><FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void recargar()} /></div>;
+  return preparado ? <p className="aviso">Gemini ya está listo. Pulsa «Reintentar» para que vea el vídeo.</p> : null;
 }
 
 /** Otra salida si no se puede leer el vídeo del enlace: pegar lo que dice, copiado de su página. */

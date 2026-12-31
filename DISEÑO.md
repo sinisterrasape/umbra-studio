@@ -468,6 +468,9 @@ skill «Juano.IA» del usuario. El PC hace el trabajo; también se usa desde el 
 - **Si YouTube no deja bajar la referencia de un vídeo** (2026-12-30; `ingest/referencia.ts`): pide comprobar que no eres un robot, y eso no se salta ni se
   usan cookies. Gemini ve el vídeo por su enlace y deja `escenas.md`, `transcripcion.txt` y `RESUMEN.md`, sin fotogramas. Si no puede, la página del vídeo
   ofrece instalar `gemini-api` o poner la clave, y, en el mismo proyecto y solo en el PC, pegar la transcripción copiada de YouTube (solo texto) o subir el archivo.
+- **`gemini-api` al día** (2026-12-30; `scripts/gemini_api.mjs`): cada actualización de Umbra lo instala o lo actualiza, con la huella que publica Google; si falla, se
+  queda el anterior. En la copia de desarrollo, al pulsar «Actualizar». El botón de instalar, en Windows, abre la página de Google con los pasos: Defender bloquea
+  la orden que bajaba y ejecutaba el instalador de golpe.
 - `tarea.ts`: buscar, estudiar y desmontar comparten turno, una cosa a la vez.
 
 **Cómo busca la parte 1** (`apps/server/src/tendencias/`)

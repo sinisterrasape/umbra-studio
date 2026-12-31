@@ -33,7 +33,7 @@ call npm start
 rem Umbra se ha cerrado para actualizarse o volver a abrirse. Cada linea va entera: este archivo tambien puede cambiar.
 if exist "%ACT%\lista.json" (node "%ACT%\nueva\scripts\aplicar.mjs" aplicar & del /q "%ACT%\lista.json" 2>nul & "%~f0" auto & exit /b)
 if exist "%ACT%\probando.json" (node scripts\aplicar.mjs revertir & del /q "%ACT%\probando.json" 2>nul & "%~f0" auto & exit /b)
-if exist "%ACT%\reiniciar" (del /q "%ACT%\reiniciar" & "%~f0" auto & exit /b)
+if exist "%ACT%\reiniciar" (del /q "%ACT%\reiniciar" & node scripts\gemini_api.mjs & "%~f0" auto & exit /b)
 echo.
 echo La plataforma se ha detenido. Pulsa una tecla para cerrar esta ventana.
 pause >nul

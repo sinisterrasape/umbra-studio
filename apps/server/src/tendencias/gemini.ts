@@ -1,10 +1,12 @@
 // Gemini ve un vídeo público de YouTube entero, con su movimiento y su sonido, a partir del enlace: no se baja nada.
 // Con el programa oficial de Google «gemini-api» y la clave de cada persona, que solo se le pasa a ese programa.
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { leerClaves } from '../claves.js';
 import { db } from '../db.js';
 import { abrirVentana, buscarPrograma, CASA, LOCAL } from '../motores/comun.js';
+import { abrirCarpeta } from '../util.js';
 import type { AlLanzar } from './ia.js';
 
 db.exec('CREATE TABLE IF NOT EXISTS tendencias_gemini (dia TEXT PRIMARY KEY, segundos INTEGER NOT NULL)');
@@ -19,10 +21,18 @@ const dia = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Ange
 const usados = () => (db.prepare('SELECT segundos FROM tendencias_gemini WHERE dia = ?').get(dia()) as { segundos: number } | undefined)?.segundos ?? 0;
 
 export const estadoGemini = () => ({ instalado: !!programa(), clave: !!leerClaves().gemini, usados: usados(), tope: TOPE_DIA });
-export function instalarGemini() {
-  const base = 'https://raw.githubusercontent.com/google-gemini/gemini-api-cli/main/scripts/install';
-  abrirVentana('instalar-gemini-api', 'Instalando gemini-api, el programa oficial de Google.', process.platform === 'win32'
-    ? `powershell -NoProfile -ExecutionPolicy Bypass -Command "iwr -useb ${base}.ps1 | iex"` : `curl -fsSL ${base}.sh | bash`);
+const REPO = 'google-gemini/gemini-api-cli', CARPETA = path.join(LOCAL, 'Programs', 'gemini-api');
+/** En Windows, los pasos para que lo instale la persona: Defender bloquea bajar y ejecutar un instalador en una sola orden. */
+export const pasosGemini = () => ({ pagina: `https://github.com/${REPO}/releases/latest`, archivo: `gemini-api_Windows_${process.arch === 'arm64' ? 'arm64' : 'x86_64'}.zip`, carpeta: CARPETA });
+/** Windows: deja lista y abre la carpeta donde va, y devuelve los pasos. Mac: el instalador de Google, en su ventana. */
+export function instalarGemini(): ReturnType<typeof pasosGemini> | null {
+  if (process.platform === 'win32') {
+    fs.mkdirSync(CARPETA, { recursive: true });
+    abrirCarpeta(CARPETA);
+    return pasosGemini();
+  }
+  abrirVentana('instalar-gemini-api', 'Instalando gemini-api, el programa oficial de Google.', `curl -fsSL https://raw.githubusercontent.com/${REPO}/main/scripts/install.sh | bash`);
+  return null;
 }
 
 /** Por qué no ha podido Gemini, para contarlo y seguir con otra IA. */

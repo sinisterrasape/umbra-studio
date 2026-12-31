@@ -19,6 +19,6 @@ principal() {
   # Umbra se ha cerrado para actualizarse o volver a abrirse.
   if [ -f "$act/lista.json" ]; then node "$act/nueva/scripts/aplicar.mjs" aplicar; rm -f "$act/lista.json"; exec bash "$yo" auto; fi
   if [ -f "$act/probando.json" ]; then node scripts/aplicar.mjs revertir; rm -f "$act/probando.json"; exec bash "$yo" auto; fi
-  if [ -f "$act/reiniciar" ]; then rm -f "$act/reiniciar"; exec bash "$yo" auto; fi
+  if [ -f "$act/reiniciar" ]; then rm -f "$act/reiniciar"; node scripts/gemini_api.mjs; exec bash "$yo" auto; fi
 }
 principal "$@"; exit
