@@ -3,7 +3,7 @@
 // ACE-Step compone como una CANCIÓN (intro suave, cuerpo, final que se apaga): se generan GENERAR segundos y se
 // recorta la ventana más estable del cuerpo (sin intro ni final), para que el bucle no suba y baje cada 3 min.
 // Con la opción «Música» a 0 % (100 % naturaleza) no se genera nada. Si ya hay musica.wav con el mismo texto y
-// duración, se reutiliza (p. ej. al repetir «Preparar» por un cambio del título).
+// duración, se reutiliza (p. ej. al repetir el análisis por un cambio del título).
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -18,7 +18,7 @@ if (o.musica <= 0) {
 }
 const mezcla = JSON.parse(fs.readFileSync('mezcla.json', 'utf8'));
 const texto = String(mezcla.musica?.texto ?? '').trim();
-if (!texto) throw new Error('mezcla.json no trae "musica": { "texto": … } y la opción «Música» es mayor que 0 %: pide cambios en «Preparar»');
+if (!texto) throw new Error('mezcla.json no trae "musica": { "texto": … } y la opción «Música» es mayor que 0 %: pide cambios en «Análisis de la música»');
 const NECESARIO = AUDIO.bloque + AUDIO.union + 2; // lo que recorta musica.wav
 const GENERAR = 270; // margen para la intro (~1 min) y el final (~15 s)
 const segundos = NECESARIO;

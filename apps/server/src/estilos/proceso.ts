@@ -17,10 +17,13 @@ export const PASOS: Record<string, { quien: string; que: string; aprueba?: boole
 
 type Obj = Record<string, any>;
 const esObj = (x: unknown): x is Obj => !!x && typeof x === 'object' && !Array.isArray(x);
-/** Lo del estilo manda; los objetos se completan por dentro y las listas se cambian enteras. */
+/** Lo del estilo manda; los objetos se completan por dentro, las listas se cambian enteras y null quita lo heredado. */
 function unir(base: Obj, suyo: Obj): Obj {
   const r = { ...base };
-  for (const [k, v] of Object.entries(suyo)) r[k] = esObj(v) && esObj(base[k]) ? unir(base[k], v) : v;
+  for (const [k, v] of Object.entries(suyo)) {
+    if (v === null) delete r[k];
+    else r[k] = esObj(v) ? unir(esObj(base[k]) ? base[k] : {}, v) : v;
+  }
   return r;
 }
 /** «opciones» como objeto cambia o añade opciones del proceso por su id: { "duracion": { "max": 300 } }. */
@@ -43,7 +46,12 @@ function leerProceso(id: string, vistos: string[] = []): Obj {
   return completar(p.hereda ? leerProceso(p.hereda, [...vistos, id]) : {}, p);
 }
 /** Ficha completa: la del estilo sobre la de su proceso. Sin «proceso», tal cual. */
-export const conProceso = (ficha: Obj): Obj => (ficha.proceso === undefined ? ficha : completar(leerProceso(ficha.proceso), ficha));
+export function conProceso(ficha: Obj): Obj {
+  if (ficha.proceso === undefined) return ficha;
+  const r = completar(leerProceso(ficha.proceso), ficha);
+  for (const n of Object.keys(r.sin ?? {})) delete r.fases?.[n];
+  return r;
+}
 
 /** Instrucciones de una fase, con los huecos {{…}} rellenos con los «textos» de su proceso o de su estilo. */
 export const instruccionesDe = (e: Pick<Estilo, 'dir' | 'textos'>, f: FaseEstilo) =>
@@ -55,7 +63,9 @@ export function erroresProceso(e: Partial<Estilo>, dir: string): string[] {
   if (!fs.existsSync(path.join(dir, 'ESTILO.md'))) err.push('falta «ESTILO.md», que explica a la IA cómo es el estilo');
   for (const n of suyos) if (!PASOS[n]) err.push(`«${n}» no es un paso del proceso (${orden.slice(1).join(', ')})`);
   if (suyos.some((n, i) => i > 0 && orden.indexOf(n) < orden.indexOf(suyos[i - 1]))) err.push(`los pasos van en este orden: ${orden.slice(1).join(', ')}`);
+  for (const n of Object.keys(e.sin ?? {})) if (!['analisis', 'guion'].includes(n) || !e.sin![n]) err.push(`«sin»: solo se puede saltar analisis o guion, diciendo por qué`);
   for (const [n, p] of Object.entries(PASOS).slice(1)) {
+    if (e.sin?.[n]) continue;
     const f = e.fases?.[n];
     if (!f) { err.push(`falta el paso «${n}»`); continue; }
     for (const k of p.debe) if (!f[k] || (Array.isArray(f[k]) && !(f[k] as unknown[]).length)) err.push(`fase ${n}: falta «${k}»`);

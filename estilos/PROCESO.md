@@ -36,7 +36,7 @@ Se copia cómo está hecho el original; el dibujo es el del estilo, y texto, per
 { "id": "grabado", "nombre": "Grabado antiguo", "descripcion": "…", "grupo": "imprenta", "proceso": "biblioteca" }
 ```
 
-- **Procesos** (`estilos/_comun/<proceso>/proceso.json`): `umbra` tiene los pasos, opciones y permisos comunes. `biblioteca` (dibuja en `escenas.js`) y `stickman` (en `escenas.py`) lo heredan con `hereda` y cambian la prueba.
+- **Procesos** (`estilos/_comun/<proceso>/proceso.json`): `umbra` tiene los pasos, opciones y permisos comunes. `biblioteca` (dibuja en `escenas.js`), `stickman` (en `escenas.py`) y `remotion` lo heredan con `hereda`.
 - **Cambiar algo en un estilo:** se escribe solo ese campo. Los objetos se completan y las listas se cambian enteras. `opciones` como objeto cambia o añade por id (`{ "duracion": { "max": 300 } }`); `herramientas_extra` suma permisos.
 - **Instrucciones comunes** (`_comun/umbra/fases/`): guion y entrega, con huecos `{{…}}` que rellena `textos`. Las rutas parten siempre de la carpeta del estilo.
 - **Herramientas distintas** (Remotion, Blender, ffmpeg…): un proceso nuevo que hereda de `umbra` y cambia las órdenes `local` y `verificar`.
@@ -44,8 +44,10 @@ Se copia cómo está hecho el original; el dibujo es el del estilo, y texto, per
 
 ## Un estilo nuevo de la biblioteca
 
-Carpeta con `estilo.json` (como el de arriba), `ESTILO.md`, `estilo.js`, `ejemplo_escenas.js` y `miniatura.jpg`. Comprobarlo: `npx tsx test/proceso.test.ts` desde `apps/server` (sube el número de estilos). Leo: `npx tsx test/leo.test.ts`.
+Carpeta con `estilo.json` (como el de arriba), `ESTILO.md`, `estilo.js`, `ejemplo_escenas.js` y `miniatura.jpg`. Comprobarlo: `npx tsx test/proceso.test.ts` desde `apps/server` (sube el número de estilos). Leo: `npx tsx test/leo.test.ts` y `test/musica.test.ts`.
 
-## Pendiente
+## Los que usan otras herramientas
 
-100 vs 100, Animatomía y Positive Music siguen con su ficha completa, que vale igual. Los dos primeros ya reciben lo que ve Gemini, con sus instrucciones de análisis de siempre. Positive Music llama `preparar` a su guion. Pasarlos de uno en uno.
+- **100 vs 100 y Animatomía** heredan de `remotion`: Remotion, render en la GPU, sin opciones propias. Leo usa las instrucciones comunes y cada uno añade su encuesta con el texto `propio`. Guion, prueba y entrega siguen con sus `fases/`.
+- **Positive Music** hereda de `umbra` y no tiene guion: `"sin": { "guion": "motivo" }` (solo se pueden saltar `analisis` y `guion`). Leo solo analiza la música: con `"escuchar": "referencia"`, Gemini oye el primer minuto del enlace elegido, sin imagen, y lo deja en `entrada/musica_referencia.md`. Sin enlace no se usa Gemini.
+- `null` en la ficha quita lo heredado. `"antes": { "preparar": "analisis" }` cambia el nombre de una fase en los vídeos ya empezados.

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { idiomasSubtitulos, vttATexto, YTDLP } from '../ingest/entrada.js';
 import { compactar } from '../tendencias/desmontaje.js';
 import { Frenado } from '../tendencias/youtube.js';
-import { ejecutar } from '../util.js';
+import { ejecutar, idDeVideo } from '../util.js';
 import { leerDeZip } from '../zip.js';
 
 const LEER_PDF = fileURLToPath(new URL('../../scripts/leer-pdf.mjs', import.meta.url));
@@ -58,14 +58,7 @@ export function palabras(t: string) {
   return `${n.toLocaleString('es')} ${n === 1 ? 'palabra' : 'palabras'}`;
 }
 
-/** El id de un vídeo a partir de su enlace. Null si no es un vídeo de YouTube. */
-export function idDeVideo(enlace: string): string | null {
-  try {
-    const u = new URL(/^https?:/i.test(enlace.trim()) ? enlace.trim() : `https://${enlace.trim()}`), h = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
-    const id = h === 'youtu.be' ? u.pathname.slice(1) : h === 'youtube.com' ? u.searchParams.get('v') ?? u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1] : null;
-    return id && /^[\w-]{11}$/.test(id) ? id : null;
-  } catch { return null; }
-}
+export { idDeVideo };
 
 /** Lo que dice un vídeo, por sus subtítulos: no se baja el vídeo. «carpeta» es de usar y tirar. */
 export async function leerVideo(id: string, carpeta: string): Promise<Leido & { titulo: string }> {

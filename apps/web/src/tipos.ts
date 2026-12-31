@@ -13,7 +13,7 @@ export interface EstiloResumen {
 }
 export interface Grupo { id: string; nombre: string; descripcion: string; miniatura?: string; /** categoría de la biblioteca (si no, grupo de los originales) */ categoria?: boolean }
 export interface CampoOpcion {
-  id: string; titulo: string; tipo: 'seleccion' | 'numero' | 'reparto'; ayuda?: string; por_defecto: string | number;
+  id: string; titulo: string; tipo: 'seleccion' | 'numero' | 'reparto' | 'enlace'; ayuda?: string; por_defecto: string | number;
   valores?: { valor: string; texto: string }[];
   min?: number; max?: number; unidad?: string; sugerencias?: { valor: number; texto: string }[];
   total?: { de: { horizontal?: string; vertical?: string }; nombre: string; al_dia?: number };

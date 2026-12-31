@@ -76,6 +76,12 @@ export interface Estilo {
   entrada?: 'video' | 'medio' | 'idea';
   /** false = el estilo no tiene narrador: la web no pide idioma, voz ni idiomas adicionales. */
   narrador?: boolean;
+  /** Pasos del proceso que este estilo no tiene, con el motivo: { "guion": "No hay narrador" }. */
+  sin?: Record<string, string>;
+  /** Fases que cambiaron de nombre, { "viejo": "nuevo" }: los vídeos ya empezados siguen con el nuevo. */
+  antes?: Record<string, string>;
+  /** Opción de tipo «enlace» con la música de referencia: Gemini escucha su primer minuto antes del análisis. */
+  escuchar?: string;
   /** Opciones propias del estilo que el usuario elige en cada vídeo (van a umbra_opciones.json → estilo). */
   opciones?: CampoOpcion[];
   /** Estilos que entregan el vídeo ya montado: cómo editarlo por encima (estilos/_comun/editor/externo.py). */
@@ -130,8 +136,9 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
     } else if (c.tipo === 'reparto') {
       if (typeof c.por_defecto !== 'number' || c.por_defecto < 0 || c.por_defecto > 100) err.push(`opciones.${c.id}: «por_defecto» debe ser un número de 0 a 100`);
       if (!Array.isArray(c.partes) || c.partes.length !== 2 || !c.partes.every((x) => typeof x === 'string' && x)) err.push(`opciones.${c.id}: un reparto necesita «partes» con dos nombres`);
-    } else err.push(`opciones.${c.id}: tipo «${(c as any).tipo}» no válido (seleccion, numero, reparto)`);
+    } else if (c.tipo !== 'enlace') err.push(`opciones.${c.id}: tipo «${(c as any).tipo}» no válido (seleccion, numero, reparto, enlace)`);
   }
+  if (e.escuchar && !e.opciones?.some((c) => c.id === e.escuchar && c.tipo === 'enlace')) err.push(`«escuchar»: no hay una opción de tipo enlace llamada «${e.escuchar}»`);
   for (const [n, f] of Object.entries(e.fases ?? {})) {
     if (n === 'entrada') err.push('«entrada» es una fase común de la plataforma: no la declares');
     if (f.modelo === undefined) {

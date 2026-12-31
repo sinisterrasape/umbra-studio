@@ -183,7 +183,7 @@ q = [deEstilo('100vs100', 'entrega', P1, { extras: { fr: {}, it: {} } }), deEsti
 ok('100 vs 100: textos de cada idioma elegido, sin los del Experimento 001', q[0] === `localization/es.json${deEjemplo}|localization/fr.json${deEjemplo}|localization/it.json` && q[1] === '', q);
 q = [deEstilo('animatomia', 'guion', P2, {}), deEstilo('animatomia', 'guion', P2, {}, ['src/guiones/activo.ts']), deEstilo('animatomia', 'entrega', P2, { extras: { en: {} } }), deEstilo('animatomia', 'entrega', P2, {}, ['localization/es.json'])];
 ok('Animatomía: guion activo y textos por idioma', q[0] === `src/guiones/activo.ts${deEjemplo}` && q[1] === '' && q[2] === 'localization/es.json|localization/en.json' && q[3] === '', q);
-q = [deEstilo('positive-music', 'preparar', 'plantilla', {}), deEstilo('positive-music', 'preparar', 'plantilla', {}, ['mezcla.json', 'metadatos.md'])];
+q = [deEstilo('positive-music', 'analisis', 'plantilla', {}), deEstilo('positive-music', 'analisis', 'plantilla', {}, ['mezcla.json', 'metadatos.md'])];
 ok('Positive Music: mezcla y metadatos', q[0] === 'mezcla.json|metadatos.md' && q[1] === '', q);
 
 // Permisos: la orden del estilo pasa y no se puede encadenar otra detrás.

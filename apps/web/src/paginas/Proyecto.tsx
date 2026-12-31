@@ -183,7 +183,7 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
 
       {esActual && (
         <div className="acciones">
-          {f.estado === 'esperando' && <button className={sinVer ? 'secundario' : ''} disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{sinVer ? 'Seguir con otra IA' : !f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
+          {f.estado === 'esperando' && <button className={sinVer ? 'secundario' : ''} disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{sinVer ? (d.entrada === 'medio' ? 'Seguir sin referencia' : 'Seguir con otra IA') : !f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
           {(problema || sinVer) && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar{sinVer ? ' con Gemini' : ''}</button>}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && <SubirVideo id={id} desactivado={ocupado} recargar={recargar} />}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && d.entrada !== 'medio' && <PegarTranscripcion d={d} desactivado={ocupado} recargar={recargar} />}
@@ -207,7 +207,7 @@ function PrepararGemini({ falta, recargar }: { falta: 'programa' | 'clave' | nul
   useEffect(() => { if (falta) setPreparado(true); }, [falta]);
   if (falta === 'programa') return <InstalarGemini onMirar={recargar} />;
   if (falta === 'clave') return <div className="preparar"><FormularioClave url="https://aistudio.google.com/app/apikey" onGuardada={() => void recargar()} /></div>;
-  return preparado ? <p className="aviso">Gemini ya está listo: ya puede ver el vídeo.</p> : null;
+  return preparado ? <p className="aviso">Gemini ya está listo: pulsa «Reintentar con Gemini».</p> : null;
 }
 
 /** Otra salida si no se puede leer el vídeo del enlace: pegar lo que dice, copiado de su página. */

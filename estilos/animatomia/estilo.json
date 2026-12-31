@@ -2,41 +2,16 @@
   "id": "animatomia",
   "nombre": "Animatomía",
   "descripcion": "Anatomía animal en 3D narrada en segunda persona: rayos X con órganos y parásitos, etiquetas HUD, IMAGEN REAL y escenarios 3D. Todo el 3D en Blender, montaje en Remotion, voz neural continua. Vídeo largo y/o Short vertical, doblajes y subtítulos en los idiomas que elijas.",
-  "miniatura": "miniatura.jpg",
+  "proceso": "remotion",
   "skill": "skill/animatomia",
   "plantilla": "skill/animatomia/template",
-  "crear": [
-    "python",
-    "{skill}/scripts/nuevo_video.py",
-    "{trabajo}"
-  ],
+  "textos": {
+    "familia": "Animatomía",
+    "leer": "Está en la skill lo que falta: en `PROTOCOLO.md`, «Reglas de todas las fases» y «A · Análisis»; en `SKILL.md`, «LEY de los recursos» y «Paso 0 · Encuesta»;\n`references/guia-estilo.md` y, para ver cómo resuelve el canal sus recursos, `references/momentos_referencia.md`. Búscalo con `grep -n \"^## \"` y léelo por rangos, nunca\nenteros los largos. La plataforma ya creó tu carpeta con la skill (plantilla, `npm ci`, herramientas y Blender): no lo repitas.",
+    "propio": "\n12. **Fórmula y datos:** segunda persona, gancho, «¿POR QUÉ?», giro y «lo más cruel al final»; animales, escenarios, cortes por minuto y cada cifra con su fuente.\n13. **ENCUESTA INICIAL** de `SKILL.md`, con cada respuesta ya rellenada con tu propuesta (por defecto: misma historia con guion propio, unos 3 min, canal\n    ANIMATOMÍA). Idioma, voz, formatos e idiomas adicionales, tal cual los eligió el usuario. Con Short, propón su enfoque: 30–60 s, qué momento cuenta y su gancho.\n14. **Recursos que pedirá el guion:** cada uno con su fuente prevista (Sketchfab, Poly Haven, Poly Pizza, código en Blender, Wikimedia) y si hay que construir algo\n    nuevo en el motor: mapa o globo, regla o escala, microscopio, mito, pariente, clips reales… Marca con **⚠** lo que necesite decisión del usuario.\n\nRellena también la cabecera, «Decisiones» y «Recursos del guion» de `ESTADO.md`."
+  },
   "fases": {
-    "analisis": {
-      "titulo": "Análisis",
-      "modelo": "opus",
-      "esfuerzo": "high",
-      "instrucciones": "fases/analisis.md",
-      "documento": "analisis.md"
-    },
-    "guion": {
-      "titulo": "Guion",
-      "modelo": "opus",
-      "esfuerzo": "high",
-      "instrucciones": "fases/guion.md",
-      "local": [
-        "npm run preparar"
-      ],
-      "recurso": "cpu",
-      "documento": "guion_para_aprobar.md",
-      "entregables": [
-        "guion_para_aprobar.md"
-      ]
-    },
     "prueba": {
-      "titulo": "Prueba en baja",
-      "modelo": "opus",
-      "esfuerzo": "high",
-      "instrucciones": "fases/prueba.md",
       "local": [
         {
           "comando": "npm run blender-baja",
@@ -55,24 +30,9 @@
           "si": "vertical"
         },
         "node {estilo}/../_comun/editor/editor.mjs incorporar {estilo}"
-      ],
-      "recurso": "gpu",
-      "entregables": [
-        {
-          "ruta": "out/prueba_baja.mp4",
-          "si": "horizontal"
-        },
-        {
-          "ruta": "out/short_baja.mp4",
-          "si": "vertical"
-        }
       ]
     },
     "entrega": {
-      "titulo": "Entrega",
-      "modelo": "sonnet",
-      "esfuerzo": "medium",
-      "instrucciones": "fases/entrega.md",
       "local": [
         {
           "comando": "node {estilo}/../_comun/editor/editor.mjs final {estilo} horizontal \"npm run blender-hd\" \"npm run master\"",
@@ -104,79 +64,10 @@
         },
         "node {estilo}/scripts/mover_renders.mjs",
         "npm run verificar"
-      ],
-      "recurso": "gpu",
-      "entregables": [
-        "out/Entrega_Final.zip",
-        {
-          "ruta": "renders/video_master.mp4",
-          "si": "horizontal"
-        },
-        {
-          "ruta": "renders/short_01.mp4",
-          "si": "vertical"
-        }
-      ],
-      "pausa": false,
-      "verificar": "node {estilo}/../_comun/editor/editor.mjs entregar {estilo}"
+      ]
     }
   },
-  "herramientas_permitidas": [
-    "Read",
-    "Edit",
-    "Write",
-    "Glob",
-    "Grep",
-    "TodoWrite",
-    "Agent",
-    "Task",
-    "Bash(npm run *)",
-    "Bash(npx *)",
-    "Bash(node *)",
-    "Bash(python *)",
-    "Bash(edge-tts *)",
-    "Bash(ffmpeg *)",
-    "Bash(ffprobe *)",
-    "Bash(blender *)",
-    "Bash(grep *)",
-    "Bash(tail *)",
-    "Bash(head *)",
-    "Bash(ls *)",
-    "Bash(sed -n *)",
-    "Bash(mkdir *)",
-    "Bash(cp *)",
-    "mcp__blender"
-  ],
-  "entrega": {
-    "formatos": [
-      "horizontal",
-      "vertical"
-    ],
-    "bloquear_tras": "prueba"
-  },
   "editor": {
-    "prueba": {
-      "horizontal": "out/prueba_baja.mp4",
-      "vertical": "out/short_baja.mp4"
-    },
-    "render": {
-      "horizontal": "out/video_master.mp4",
-      "vertical": "out/short_01.mp4"
-    },
-    "final": {
-      "horizontal": "renders/video_master.mp4",
-      "vertical": "renders/short_01.mp4"
-    },
-    "lineas": {
-      "horizontal": {
-        "tiempos": "public/audio/timeline.json",
-        "guion": "public/audio/guion.json"
-      },
-      "vertical": {
-        "tiempos": "public/audio/timeline_short.json",
-        "guion": "public/audio/guion_short.json"
-      }
-    },
     "antes": [
       "npm run tiempos-audio"
     ],
@@ -205,5 +96,10 @@
       "public/modelos",
       "public/real"
     ]
-  }
+  },
+  "herramientas_extra": [
+    "Bash(node *)",
+    "Bash(blender *)",
+    "mcp__blender"
+  ]
 }

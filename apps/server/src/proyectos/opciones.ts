@@ -2,6 +2,7 @@
 // e idiomas adicionales con lo que lleva cada uno. La plataforma fabrica solo lo elegido: lo pasa a Claude en
 // cada fase, salta los comandos locales que no tocan y lo deja en <trabajo>/umbra_opciones.json para los
 // scripts de la skill (doblaje, empaquetado, verificación).
+import { idDeVideo } from '../util.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT } from '../config.js';
@@ -99,13 +100,13 @@ export interface OpcionesEntrega {
 export const MAX_RECOMENDACIONES = 3000;
 
 /**
- * Campo propio de un estilo: una selección entre valores, un número (p. ej. la duración en minutos) o un reparto
+ * Campo propio de un estilo: un enlace de YouTube (puede quedar vacío), una selección entre valores, un número (p. ej. la duración en minutos) o un reparto
  * (porcentaje 0–100 entre dos partes, p. ej. música / naturaleza, que la interfaz dibuja como una barra partida).
  */
 export interface CampoOpcion {
   id: string;
   titulo: string;
-  tipo: 'seleccion' | 'numero' | 'reparto';
+  tipo: 'seleccion' | 'numero' | 'reparto' | 'enlace';
   ayuda?: string;
   por_defecto: string | number;
   /** seleccion: los valores posibles con su texto */
@@ -143,7 +144,10 @@ function valoresEstilo(dados: Record<string, unknown> | undefined, campos: Campo
   const r: Record<string, string | number> = {};
   for (const c of campos) {
     const v = dados?.[c.id] ?? c.por_defecto;
-    if (c.tipo === 'seleccion') {
+    if (c.tipo === 'enlace') {
+      r[c.id] = String(v ?? '').trim();
+      if (r[c.id] && !idDeVideo(r[c.id] as string)) throw new Error(`${c.titulo}: usa el enlace de un vídeo de YouTube o déjalo vacío`);
+    } else if (c.tipo === 'seleccion') {
       if (!c.valores?.some((x) => x.valor === v)) throw new Error(`${c.titulo}: «${v}» no es una opción válida`);
       r[c.id] = String(v);
     } else {
@@ -242,6 +246,7 @@ const lista = (xs: string[]) => (xs.length ? xs.join(', ') : 'ninguno');
 
 /** Texto de un valor de un campo propio del estilo («90 minutos», «Solo naturaleza»…). */
 export function textoValor(c: CampoOpcion, v: string | number | undefined): string {
+  if (c.tipo === 'enlace') return String(v || 'ninguna');
   if (c.tipo === 'seleccion') return c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—');
   if (c.tipo === 'reparto') {
     const n = Math.round(Number(v ?? 0));

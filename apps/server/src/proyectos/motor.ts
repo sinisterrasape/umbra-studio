@@ -16,7 +16,7 @@ import { esClon } from '../voces/clones.js';
 import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
 import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
 import type { ResultadoIA } from '../motores/tipos.js';
-import { borrarSubido, MAX_PEGADA, MIRADA, mirarAFondo, ordenarPegado, PEGADA, seguirSinMirada, SIN_MIRADA, usarPegada, verReferencia } from '../ingest/referencia.js';
+import { borrarSubido, MAX_PEGADA, MIRADA, mirarAFondo, MUSICA, oirMusica, ordenarPegado, PEGADA, porOir, seguirSinMirada, seguirSinOir, SIN_MIRADA, usarPegada, verReferencia } from '../ingest/referencia.js';
 import { idDeVideo } from '../productos/leer.js';
 import { estadoGemini, SinGemini } from '../tendencias/gemini.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
@@ -49,6 +49,15 @@ const pausa = (id: string, ms: number) => new Promise<boolean>((resolve) => {
 /** Proyectos que se están borrando: no se puede lanzar nada en ellos. */
 export const borrando = new Set<string>();
 
+// Un estilo cambió el nombre de una fase: los vídeos ya empezados pasan al nuevo.
+for (const { estilo: id } of db.prepare('SELECT DISTINCT estilo FROM proyectos').all() as { estilo: string }[]) {
+  for (const [viejo, nuevo] of Object.entries(cargarEstilo(id)?.antes ?? {})) db.transaction(() => {
+    const de = 'proyecto_id IN (SELECT id FROM proyectos WHERE estilo = ?)';
+    db.prepare(`UPDATE OR IGNORE fases SET nombre = ? WHERE nombre = ? AND ${de}`).run(nuevo, viejo, id);
+    for (const t of ['eventos', 'trabajos']) db.prepare(`UPDATE ${t} SET fase = ? WHERE fase = ? AND ${de}`).run(nuevo, viejo, id);
+    db.prepare('UPDATE proyectos SET fase_actual = ? WHERE fase_actual = ? AND estilo = ?').run(nuevo, viejo, id);
+  })();
+}
 // Al arrancar, lo que estaba en marcha se quedó sin proceso.
 db.prepare("UPDATE fases SET estado = 'interrumpida', mensaje = 'La plataforma se cerró mientras esta fase trabajaba. Pulsa Reintentar.' WHERE estado = 'en_curso'").run();
 
@@ -337,13 +346,14 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   escribirOpciones(rutas(p).trabajo, elegidas);
   const f = fase(id, nombre);
   // Leo no empieza sin que Gemini haya visto la referencia. Si se le acabó el uso, sigue otra IA; si falla por otra cosa, decide la persona.
-  if (nombre === 'analisis' && !f.sesion_id && !f.rondas && porMirar(p, e)) {
-    const r = await mirar(p);
+  const musica = musicaDe(p, e), oir = nombre === 'analisis' && !!e.escuchar && porOir(rutas(p).entrada, musica);
+  if (oir || (nombre === 'analisis' && !f.sesion_id && !f.rondas && porMirar(p, e))) {
+    const r = await mirar(p, oir ? musica : null);
     if (r === 'cancelado') return ponerFase(id, nombre, { estado: 'interrumpida', etapa: null, mensaje: 'Cancelado.' });
     if (r?.agotado) {
-      seguirSinMirada(rutas(p).entrada, r.motivo);
-      emitir(id, nombre, 'aviso', { texto: `Gemini no puede ver el vídeo: ${r.motivo}. Sigue otra IA con la transcripción y las imágenes, sin subir nada.` });
-    } else if (r) return ponerFase(id, nombre, { estado: 'esperando', etapa: 'mirar', mensaje: `Gemini no ha podido ver el vídeo: ${r.motivo}.\n\nPuedes reintentarlo cuando esté resuelto, o continuar con otra IA: leerá la transcripción y mirará muchas imágenes sueltas, pero no verá el movimiento ni oirá la música, los efectos o el tono de la voz.` });
+      seguirSinGemini(p, e, r.motivo);
+      emitir(id, nombre, 'aviso', { texto: oir ? `Gemini no puede escuchar la música: ${r.motivo}. La música sale de las opciones que elegiste.` : `Gemini no puede ver el vídeo: ${r.motivo}. Sigue otra IA con la transcripción y las imágenes, sin subir nada.` });
+    } else if (r) return ponerFase(id, nombre, { estado: 'esperando', etapa: 'mirar', mensaje: oir ? `Gemini no ha podido escuchar la música: ${r.motivo}.\n\nPuedes reintentarlo cuando esté resuelto, o continuar sin referencia: la música saldrá de las opciones que elegiste.` : `Gemini no ha podido ver el vídeo: ${r.motivo}.\n\nPuedes reintentarlo cuando esté resuelto, o continuar con otra IA: leerá la transcripción y mirará muchas imágenes sueltas, pero no verá el movimiento ni oirá la música, los efectos o el tono de la voz.` });
   }
   // Un proyecto que aún no ha usado la IA empieza con la primera conectada.
   if (usaIA(cfg) && fases(id).every((x) => !x.sesion_id && !x.rondas)) {
@@ -580,21 +590,36 @@ function porMirar(p: Proyecto, e: Estilo): boolean {
   const { entrada } = rutas(p);
   return p.tipo_origen !== 'idea' && e.entrada !== 'medio' && ![MIRADA, SIN_MIRADA, PEGADA].some((f) => fs.existsSync(path.join(entrada, f)));
 }
+/** La música de referencia que eligió la persona, si el estilo la pide. */
+const musicaDe = (p: Proyecto, e: Estilo) => (e.escuchar ? idDeVideo(String(leerOpciones(p.opciones).estilo?.[e.escuchar] ?? '')) : null);
+function seguirSinGemini(p: Proyecto, e: Estilo, motivo: string) {
+  if (!e.escuchar) return seguirSinMirada(rutas(p).entrada, motivo);
+  const id = musicaDe(p, e);
+  if (id) seguirSinOir(rutas(p).entrada, id);
+}
 /** El análisis está parado hasta que la persona decida qué hacer sin Gemini. */
 export const faltaMirada = (id: string) => { const f = fase(id, 'analisis') as Fase | undefined; return f?.estado === 'esperando' && f.etapa === 'mirar'; };
-/** Gemini ve la referencia a fondo. Null si fue bien; si no, el motivo o «cancelado». */
-async function mirar(p: Proyecto): Promise<{ motivo: string; agotado: boolean } | 'cancelado' | null> {
+/** Gemini ve la referencia a fondo, o escucha un minuto de «musica». Null si fue bien; si no, el motivo o «cancelado». */
+async function mirar(p: Proyecto, musica: string | null): Promise<{ motivo: string; agotado: boolean } | 'cancelado' | null> {
   const id = idDeVideo(p.origen);
   let cortado = false;
   pausas.set(p.id, () => { cortado = true; });
-  const medido = medir({ proyectoId: p.id, fase: 'analisis', tipo: 'ia', nombre: 'Gemini (ve el vídeo)' });
+  const medido = medir({ proyectoId: p.id, fase: 'analisis', tipo: 'ia', nombre: musica ? 'Gemini (escucha la música)' : 'Gemini (ve el vídeo)' });
   try {
-    const r = await mirarAFondo({
+    const o = {
       id, carpeta: rutas(p).entrada, proyectoId: p.id, carpetaLogs: rutas(p).logs,
-      aviso: (t) => { ponerFase(p.id, 'analisis', { estado: 'en_curso', etapa: 'mirar', mensaje: t }); emitir(p.id, 'analisis', 'progreso', { texto: t }); },
-      alLanzar: (h) => { if (h) enMarcha.set(p.id, h); else enMarcha.delete(p.id); },
+      aviso: (t: string) => { ponerFase(p.id, 'analisis', { estado: 'en_curso', etapa: 'mirar', mensaje: t }); emitir(p.id, 'analisis', 'progreso', { texto: t }); },
+      alLanzar: (h: Parameters<typeof enMarcha.set>[1] | null) => { if (h) enMarcha.set(p.id, h); else enMarcha.delete(p.id); },
       seguir: () => { if (cortado) throw new Error('Cancelado.'); },
-    });
+    };
+    if (musica) {
+      await oirMusica({ ...o, id: musica });
+      medido(true);
+      emitir(p.id, 'analisis', 'aviso', { texto: 'Gemini ha escuchado un minuto de la música de referencia.' });
+      emitir(p.id, 'analisis', 'documento', { ruta: `entrada/${MUSICA}` });
+      return null;
+    }
+    const r = await mirarAFondo(o);
     medido(true);
     emitir(p.id, 'analisis', 'aviso', { texto: `Gemini ha visto el vídeo: ${r.escenas} escenas y ${r.tramos} ${r.tramos === 1 ? 'trozo' : 'trozos'} con detalle.${r.faltan ? ` Se le acabó el uso antes de mirar ${r.faltan} más: se completan con las imágenes.` : ''}` });
     emitir(p.id, 'analisis', 'documento', { ruta: `entrada/${MIRADA}` });
@@ -721,9 +746,9 @@ export function aprobar(id: string) {
   const e = cargarEstilo(p.estilo)!;
   // Aprobar aquí es elegir seguir sin que Gemini vea el vídeo.
   if (faltaMirada(id)) {
-    seguirSinMirada(rutas(p).entrada, f.mensaje ?? '');
+    seguirSinGemini(p, e, f.mensaje ?? '');
     void borrarSubido(rutas(p).entrada);
-    emitir(id, f.nombre, 'usuario', { texto: 'Seguir con otra IA, sin Gemini' });
+    emitir(id, f.nombre, 'usuario', { texto: e.escuchar ? 'Seguir sin la música de referencia' : 'Seguir con otra IA, sin Gemini' });
     return lanzar(id, f.nombre);
   }
   const faltan = (imagenesDe(e.fases[f.nombre]?.imagenes, rutas(p).trabajo) ?? []).filter((x) => x.estado !== 'lista');

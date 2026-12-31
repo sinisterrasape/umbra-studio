@@ -2,42 +2,24 @@
   "id": "100vs100",
   "nombre": "100 vs 100",
   "descripcion": "Simulación voxel de dos grupos de 100 personajes compitiendo por una meta. Narrador neural, vídeo largo y/o Short vertical, doblaje y subtítulos en los idiomas que elijas.",
-  "miniatura": "miniatura.jpg",
+  "proceso": "remotion",
   "skill": "skill/100vs100",
   "plantilla": "skill/100vs100/template",
-  "crear": [
-    "python",
-    "{skill}/scripts/nuevo_video.py",
-    "{trabajo}"
-  ],
+  "textos": {
+    "familia": "100 vs 100",
+    "leer": "Está en la skill lo que falta: en `PROTOCOLO.md`, «Reglas de contexto» y «S1»; en `SKILL.md`, «Paso 0 bis», «Paso 0 · Encuesta inicial» y «Principios del\nformato». Búscalo con `grep -n \"^## \"` y léelo por rangos, nunca enteros. La plataforma ya creó tu carpeta con la skill (plantilla, `npm ci` y herramientas): no lo repitas.",
+    "propio": "\n12. **Reto:** los dos lados, el reto y la condición de victoria, giros con su minuto, todas las cifras y el desenlace, como en\n    `references/ejemplo-experimento-004/analisis_referencia.md` (léelo por rangos).\n13. **ENCUESTA INICIAL** de `SKILL.md`, con cada respuesta ya rellenada con tu propuesta: adaptación cultural para Latinoamérica en general, duración la del\n    original, fidelidad «igual, adaptado», el `GOAL.kind` que propones y un concepto de 5 líneas (lados, reto, giro, desenlace previsto y duración). Idioma, voz,\n    formatos e idiomas adicionales, tal cual los eligió el usuario. Marca con **⚠** lo que necesite su decisión.\n\nRellena también la cabecera y «Decisiones» de `ESTADO.md`. No escribas código de la simulación todavía."
+  },
   "fases": {
-    "analisis": {
-      "titulo": "Análisis",
-      "modelo": "opus",
-      "esfuerzo": "high",
-      "instrucciones": "fases/analisis.md",
-      "documento": "analisis.md"
-    },
     "guion": {
-      "titulo": "Guion",
-      "modelo": "opus",
-      "esfuerzo": "high",
-      "instrucciones": "fases/guion.md",
       "local": [
         "npm run preparar",
         "npx tsx scripts/tabla_guion.ts"
-      ],
-      "recurso": "cpu",
-      "documento": "guion_para_aprobar.md",
-      "entregables": [
-        "guion_para_aprobar.md"
       ]
     },
     "prueba": {
-      "titulo": "Prueba en baja",
       "modelo": "sonnet",
       "esfuerzo": "medium",
-      "instrucciones": "fases/prueba.md",
       "local": [
         {
           "comando": "npm run prueba",
@@ -48,25 +30,9 @@
           "si": "vertical"
         },
         "node {estilo}/../_comun/editor/editor.mjs incorporar {estilo}"
-      ],
-      "recurso": "gpu",
-      "entregables": [
-        {
-          "ruta": "out/prueba_baja.mp4",
-          "si": "horizontal"
-        },
-        {
-          "ruta": "out/short_baja.mp4",
-          "si": "vertical"
-        }
       ]
     },
     "entrega": {
-      "titulo": "Entrega",
-      "modelo": "sonnet",
-      "esfuerzo": "medium",
-      "instrucciones": "fases/entrega.md",
-      "pausa": false,
       "local": [
         {
           "comando": "node {estilo}/../_comun/editor/editor.mjs final {estilo} horizontal \"npm run master\"",
@@ -83,75 +49,10 @@
         },
         "node {estilo}/scripts/limpiar_out.mjs",
         "npm run verificar"
-      ],
-      "recurso": "gpu",
-      "verificar": "node {estilo}/../_comun/editor/editor.mjs entregar {estilo}",
-      "entregables": [
-        "out/Entrega_Final.zip",
-        {
-          "ruta": "renders/video_master.mp4",
-          "si": "horizontal"
-        },
-        {
-          "ruta": "renders/short_01.mp4",
-          "si": "vertical"
-        }
       ]
     }
   },
-  "herramientas_permitidas": [
-    "Read",
-    "Edit",
-    "Write",
-    "Glob",
-    "Grep",
-    "TodoWrite",
-    "Agent",
-    "Task",
-    "Bash(npm run *)",
-    "Bash(npx *)",
-    "Bash(python *)",
-    "Bash(edge-tts *)",
-    "Bash(ffmpeg *)",
-    "Bash(ffprobe *)",
-    "Bash(grep *)",
-    "Bash(tail *)",
-    "Bash(head *)",
-    "Bash(ls *)",
-    "Bash(sed -n *)",
-    "Bash(mkdir *)",
-    "Bash(cp *)"
-  ],
-  "entrega": {
-    "formatos": [
-      "horizontal",
-      "vertical"
-    ],
-    "bloquear_tras": "prueba"
-  },
   "editor": {
-    "prueba": {
-      "horizontal": "out/prueba_baja.mp4",
-      "vertical": "out/short_baja.mp4"
-    },
-    "render": {
-      "horizontal": "out/video_master.mp4",
-      "vertical": "out/short_01.mp4"
-    },
-    "final": {
-      "horizontal": "renders/video_master.mp4",
-      "vertical": "renders/short_01.mp4"
-    },
-    "lineas": {
-      "horizontal": {
-        "tiempos": "public/audio/timeline.json",
-        "guion": "public/audio/guion.json"
-      },
-      "vertical": {
-        "tiempos": "public/audio/timeline_short.json",
-        "guion": "public/audio/guion_short.json"
-      }
-    },
     "remotion": {
       "horizontal": {
         "composicion": "VideoCompleto"

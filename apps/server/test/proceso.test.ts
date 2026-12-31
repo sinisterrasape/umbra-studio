@@ -9,6 +9,7 @@ const raiz = path.resolve(import.meta.dirname, '../../..'), tmp = fs.mkdtempSync
 const pon = (f: string, x: string | object) => { const r = path.join(tmp, f); fs.mkdirSync(path.dirname(r), { recursive: true }); fs.writeFileSync(r, typeof x === 'string' ? x : JSON.stringify(x)); };
 for (const d of fs.readdirSync(path.join(raiz, 'estilos'))) if (fs.existsSync(path.join(raiz, 'estilos', d, 'estilo.json'))) fs.cpSync(path.join(raiz, 'estilos', d), path.join(est, d), { recursive: true, filter: (x) => !/node_modules|[\\/]skill[\\/]|[\\/]plantilla[\\/]/.test(x) });
 fs.cpSync(path.join(raiz, 'estilos/_comun'), path.join(est, '_comun'), { recursive: true });
+for (const d of ['100vs100/skill/100vs100/template', 'animatomia/skill/animatomia/template', 'positive-music/skill/positive-music', 'positive-music/plantilla']) fs.mkdirSync(path.join(est, d), { recursive: true });
 fs.mkdirSync(path.join(tmp, 'datos/skills/stickman/directing-stickman-videos'), { recursive: true });
 // Un proceso pequeño que hereda los pasos y opciones de Umbra, pero con órdenes que no dibujan nada.
 const nodo = (que: string) => `node motor.mjs ${que}`;
@@ -30,11 +31,11 @@ const { conProceso, erroresProceso, instruccionesDe, PASOS } = await import('../
 
 // Los de verdad.
 const suyos = cargarEstilos().filter((e) => e.proceso);
-assert.equal(suyos.length, 105);
+assert.equal(suyos.length, 108);
 for (const e of suyos) {
   assert.deepEqual(e.errores, [], e.id);
-  assert.deepEqual(fasesDe(e), Object.keys(PASOS), e.id);
-  for (const f of Object.values(e.fases)) assert.ok(!instruccionesDe(e, f).includes('{{'), e.id);
+  assert.deepEqual(fasesDe(e), Object.keys(PASOS).filter((n) => !e.sin?.[n]), e.id);
+  for (const f of Object.values(e.fases)) if (f.instrucciones) assert.ok(!instruccionesDe(e, f).includes('{{'), e.id);
 }
 const b8 = estilo('stickman-b8')!, b10 = estilo('stickman-b10')!, g = estilo('grabado')!;
 assert.deepEqual([b8.fases.prueba.recurso, b8.fases.prueba.modelo, b8.opciones!.length, (b8.opciones![0] as any).max, b8.entrega!.formatos!.length], ['gpu', 'opus', 6, 300, 2]);
@@ -54,6 +55,9 @@ assert.match(sueltas('guion', 'prueba', 'entrega'), /falta el paso «analisis»/
 assert.equal(sueltas('analisis', 'guion', 'prueba', 'entrega'), '');
 assert.match(con({ fases: { guion: { pausa: false } } }), /esperar la aprobación/);
 assert.match(con({ fases: { entrega: { verificar: '' } } }), /fase entrega: falta «verificar»/);
+assert.equal(con({ sin: { guion: 'Solo música' } }), '');
+assert.match(con({ sin: { prueba: 'x' } }), /solo se puede saltar analisis o guion/);
+assert.match(con({ escuchar: 'x' }), /no hay una opción de tipo enlace/);
 pon('estilos/_comun/bucle/proceso.json', { hereda: 'bucle' });
 assert.match(con({ proceso: 'bucle' }), /se hereda a sí mismo/);
 pon('estilos/_comun/hueco/proceso.json', { hereda: 'mini', fases: { prueba: { instrucciones: 'ESTILO.md' } } });

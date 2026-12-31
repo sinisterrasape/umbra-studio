@@ -35,3 +35,12 @@ export const ahora = () => new Date().toISOString();
 
 /** «\\equipo\carpeta» y parecidas: abrirlas ya manda datos a otro ordenador. */
 export const rutaDeRed = (r: string) => /^[\\/]{2}/.test(r.trim());
+
+/** El id de un vídeo a partir de su enlace. Null si no es un vídeo de YouTube. */
+export function idDeVideo(enlace: string): string | null {
+  try {
+    const u = new URL(/^https?:/i.test(enlace.trim()) ? enlace.trim() : `https://${enlace.trim()}`), h = u.hostname.toLowerCase().replace(/^(www|m|music)\./, '');
+    const id = h === 'youtu.be' ? u.pathname.slice(1) : h === 'youtube.com' ? u.searchParams.get('v') ?? u.pathname.match(/^\/(?:shorts|live|embed)\/([^/]+)/)?.[1] : null;
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  } catch { return null; }
+}

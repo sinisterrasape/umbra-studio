@@ -101,8 +101,8 @@ export async function mirarVideo(/** Id de YouTube, o «files/…» de lo subido
   for (const [model, espera] of MODELOS) {
     seguir();
     const cuerpo = { model, store: false, response_format: { type: 'text', mime_type: 'application/json', schema: esquema }, input: [
-      { type: 'video', ...(subido ? { uri: id, mime_type: 'video/mp4' } : { uri: `https://www.youtube.com/watch?v=${id}` }), resolution: tramo ? 'high' : 'low',
-        processing: tramo ? { type: 'static', fps: tramo.fps, start_offset: `${tramo.desde}s`, end_offset: `${tramo.hasta}s` } : { type: 'static', fps: fotogramas(segundos ?? 3600) } }, { type: 'text', text: prompt }] };
+      { type: 'video', ...(subido ? { uri: id, mime_type: 'video/mp4' } : { uri: `https://www.youtube.com/watch?v=${id}` }), ...(tramo?.fps === 0 ? {} : { resolution: tramo ? 'high' : 'low' }),
+        processing: tramo?.fps === 0 ? { type: 'static', content_layers: ['audio'], start_offset: `${tramo.desde}s`, end_offset: `${tramo.hasta}s` } : tramo ? { type: 'static', fps: tramo.fps, start_offset: `${tramo.desde}s`, end_offset: `${tramo.hasta}s` } : { type: 'static', fps: fotogramas(segundos ?? 3600) } }, { type: 'text', text: prompt }] };
     const r = await correr(p, clave, ['generate', '--body', '@-', '--stream=false'], JSON.stringify(cuerpo), espera * margen, alLanzar);
     seguir();
     let j: any = null;

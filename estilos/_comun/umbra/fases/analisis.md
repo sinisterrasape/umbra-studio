@@ -24,9 +24,9 @@ Escribe `analisis.md`, concreto y sin relleno (máximo 150 líneas), con estas p
 8. **Música y efectos:** estilo, entradas, silencios y efecto de cada acción importante.
 9. **Textos en pantalla.**
 10. **Cómo lo hacemos aquí:** tabla con cada recurso importante, cómo se consigue con lo que ofrece `ESTILO.md` y, si no se puede igual, la alternativa más parecida.
-11. **Dudas:** solo las que cambien de verdad el vídeo, con tu propuesta y **⚠**.
+11. **Dudas:** solo las que cambien de verdad el vídeo, con tu propuesta y **⚠**.{{propio}}
 
-La duración, el idioma, la voz y los formatos ya los eligió el usuario: adapta la estructura a esa duración y no propongas otros.
+{{decidido}}
 Pon en `ESTADO.md` las decisiones más importantes en pocas líneas. El usuario aprobará el análisis o pedirá cambios.
 Termina con un resumen de 3 líneas.
 

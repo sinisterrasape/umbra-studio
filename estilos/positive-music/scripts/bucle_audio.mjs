@@ -42,7 +42,7 @@ if (base) pistas.push({ ...base, papel: 'base', volumen: 1 });
 if (detalle) pistas.push({ ...detalle, papel: 'detalle', volumen: Math.max(DETALLE.min, Math.min(DETALLE.max, detalle.pedido || DETALLE.normal)) });
 const conMusica = o.musica > 0 && fs.existsSync('musica.wav');
 if (o.musica > 0 && !conMusica) throw new Error('Falta musica.wav (la genera musica.mjs con ACE-Step)');
-if (!pistas.length && o.musica < 100) throw new Error('mezcla.json no tiene ninguna pista válida de la biblioteca: pide cambios en «Preparar» (o descarga la biblioteca en Ajustes)');
+if (!pistas.length && o.musica < 100) throw new Error('mezcla.json no tiene ninguna pista válida de la biblioteca: pide cambios en «Análisis de la música» (o descarga la biblioteca en Ajustes)');
 
 const db = (x) => Math.pow(10, x / 20);
 const N = (bloque + union) * tasa; // muestras por canal que necesita la mezcla antes de cerrar el bucle

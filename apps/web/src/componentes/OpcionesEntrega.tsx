@@ -32,7 +32,8 @@ const NADA: Extra = { horizontal: false, vertical: false, subtitulos: false, met
 
 /** Texto de un valor de una opción propia del estilo. */
 export const textoValor = (c: CampoOpcion, v: string | number | undefined) =>
-  c.tipo === 'seleccion' ? c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—')
+  c.tipo === 'enlace' ? String(v || 'ninguna')
+    : c.tipo === 'seleccion' ? c.valores?.find((x) => x.valor === v)?.texto ?? String(v ?? '—')
     : c.tipo === 'reparto' ? `${Math.round(Number(v ?? 0))} % ${(c.partes?.[0] ?? '').toLowerCase()} · ${100 - Math.round(Number(v ?? 0))} % ${(c.partes?.[1] ?? '').toLowerCase()}`
     : c.sugerencias?.find((x) => x.valor === v)?.texto ?? `${v ?? '—'}${c.unidad ? ` ${c.unidad}` : ''}`;
 
@@ -158,6 +159,14 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
 
 /** Una opción propia del estilo: botones para una selección; número con botones rápidos para un número. */
 function Campo({ n, campo: c, valor, total, onChange }: { n: number; campo: CampoOpcion; valor: string | number; total: number | null; onChange: (v: string | number) => void }) {
+  if (c.tipo === 'enlace') return (
+    <>
+      <h3>{n} · {c.titulo}</h3>
+      {c.ayuda && <p className="suave">{c.ayuda}</p>}
+      <input id={`campo-${c.id}`} type="url" aria-label={c.titulo} value={valor} placeholder="https://www.youtube.com/watch?v=…" onChange={(e) => onChange(e.target.value)} />
+      {!enlaceOk(valor) && <p className="error">Usa el enlace de un vídeo de YouTube o déjalo vacío.</p>}
+    </>
+  );
   if (c.tipo === 'reparto') return <Reparto n={n} campo={c} valor={Number(valor)} onChange={onChange} />;
   const fuera = c.tipo === 'numero' && (!Number.isFinite(Number(valor)) || (c.min !== undefined && Number(valor) < c.min) || (c.max !== undefined && Number(valor) > c.max));
   return (
@@ -213,9 +222,11 @@ function Reparto({ n, campo: c, valor, onChange }: { n: number; campo: CampoOpci
   );
 }
 
+const enlaceOk = (v: string | number) => !String(v).trim() || /(youtu\.be\/|youtube\.com\/(watch\?(.*&)?v=|shorts\/|live\/|embed\/))[\w-]{11}/i.test(String(v));
 /** ¿Los valores de las opciones propias son válidos? (para desactivar el botón de crear o guardar) */
 export const camposOk = (o: OpcionesEntrega, campos: CampoOpcion[] = []) => campos.every((c) => {
   const v = o.estilo?.[c.id] ?? c.por_defecto;
+  if (c.tipo === 'enlace') return enlaceOk(v);
   if (c.tipo === 'seleccion') return !!c.valores?.some((x) => x.valor === v);
   const x = Number(v);
   if (c.tipo === 'reparto') return Number.isFinite(x) && x >= 0 && x <= 100;

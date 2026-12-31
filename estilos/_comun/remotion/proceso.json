@@ -1,0 +1,110 @@
+{
+  "hereda": "umbra",
+  "miniatura": "miniatura.jpg",
+  "instalar": "",
+  "crear": [
+    "python",
+    "{skill}/scripts/nuevo_video.py",
+    "{trabajo}"
+  ],
+  "preparar": [
+    "node {estilo}/../_comun/remotion/preparar.mjs {estilo}"
+  ],
+  "entrada": "video",
+  "opciones": [],
+  "textos": {
+    "decidido": "El idioma, la voz, los formatos y los idiomas adicionales ya los eligió el usuario (`umbra_opciones.json`): no propongas otros. La duración es la del original, salvo que haya motivo para cambiarla."
+  },
+  "fases": {
+    "analisis": {
+      "esfuerzo": "high"
+    },
+    "guion": {
+      "esfuerzo": "high",
+      "instrucciones": "fases/guion.md",
+      "local": [
+        "npm run preparar"
+      ],
+      "entregables": [
+        "guion_para_aprobar.md"
+      ]
+    },
+    "prueba": {
+      "instrucciones": "fases/prueba.md",
+      "recurso": "gpu",
+      "entregables": [
+        {
+          "ruta": "out/prueba_baja.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "out/short_baja.mp4",
+          "si": "vertical"
+        }
+      ]
+    },
+    "entrega": {
+      "instrucciones": "fases/entrega.md",
+      "recurso": "gpu",
+      "verificar": "node {estilo}/../_comun/editor/editor.mjs entregar {estilo}",
+      "entregables": [
+        "out/Entrega_Final.zip",
+        {
+          "ruta": "renders/video_master.mp4",
+          "si": "horizontal"
+        },
+        {
+          "ruta": "renders/short_01.mp4",
+          "si": "vertical"
+        }
+      ]
+    }
+  },
+  "editor": {
+    "prueba": {
+      "horizontal": "out/prueba_baja.mp4",
+      "vertical": "out/short_baja.mp4"
+    },
+    "render": {
+      "horizontal": "out/video_master.mp4",
+      "vertical": "out/short_01.mp4"
+    },
+    "final": {
+      "horizontal": "renders/video_master.mp4",
+      "vertical": "renders/short_01.mp4"
+    },
+    "lineas": {
+      "horizontal": {
+        "tiempos": "public/audio/timeline.json",
+        "guion": "public/audio/guion.json"
+      },
+      "vertical": {
+        "tiempos": "public/audio/timeline_short.json",
+        "guion": "public/audio/guion_short.json"
+      }
+    }
+  },
+  "herramientas_permitidas": [
+    "Read",
+    "Edit",
+    "Write",
+    "Glob",
+    "Grep",
+    "TodoWrite",
+    "Agent",
+    "Task",
+    "Bash(npm run *)",
+    "Bash(npx *)",
+    "Bash(python *)",
+    "Bash(edge-tts *)",
+    "Bash(ffmpeg *)",
+    "Bash(ffprobe *)",
+    "Bash(grep *)",
+    "Bash(tail *)",
+    "Bash(head *)",
+    "Bash(ls *)",
+    "Bash(sed -n *)",
+    "Bash(mkdir *)",
+    "Bash(cp *)"
+  ]
+}

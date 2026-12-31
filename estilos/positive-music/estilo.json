@@ -2,86 +2,257 @@
   "id": "positive-music",
   "nombre": "Positive Music",
   "descripcion": "Vídeos de 1 a 8 horas de sonidos de agua (lluvia, arroyos, cascadas, fuentes…) con música suave opcional generada en tu PC (ACE-Step), para dormir, estudiar, meditar o spa. Subes una imagen o un clip en bucle; Umbra mezcla un bucle de audio de 3 min que empalma consigo mismo y arma las horas sin volver a renderizar. Sin narrador.",
-  "miniatura": "miniatura.jpg",
+  "proceso": "umbra",
+  "sin": {
+    "guion": "No hay narrador ni texto: solo música y sonidos"
+  },
+  "antes": {
+    "preparar": "analisis"
+  },
+  "escuchar": "referencia",
   "skill": "skill/positive-music",
+  "instalar": "",
   "plantilla": "plantilla",
+  "preparar": [
+    "node {estilo}/scripts/sonidos.mjs"
+  ],
   "entrada": "medio",
   "narrador": false,
-  "entrega": { "formatos": ["horizontal"], "bloquear_tras": "prueba" },
-  "preparar": ["node {estilo}/scripts/sonidos.mjs"],
+  "entrega": {
+    "formatos": [
+      "horizontal"
+    ],
+    "bloquear_tras": "prueba"
+  },
   "opciones": [
     {
-      "id": "duracion", "titulo": "Duración", "tipo": "numero", "unidad": "min", "min": 1, "max": 600, "por_defecto": 90,
+      "id": "duracion",
+      "titulo": "Duración",
+      "tipo": "numero",
+      "unidad": "min",
+      "min": 1,
+      "max": 600,
+      "por_defecto": 90,
       "ayuda": "Lo que dura el vídeo final. El montaje tarda minutos aunque sean horas.",
       "sugerencias": [
-        { "valor": 60, "texto": "1 h" }, { "valor": 90, "texto": "1 h 30" }, { "valor": 120, "texto": "2 h" },
-        { "valor": 180, "texto": "3 h" }, { "valor": 480, "texto": "8 h" }
+        {
+          "valor": 60,
+          "texto": "1 h"
+        },
+        {
+          "valor": 90,
+          "texto": "1 h 30"
+        },
+        {
+          "valor": 120,
+          "texto": "2 h"
+        },
+        {
+          "valor": 180,
+          "texto": "3 h"
+        },
+        {
+          "valor": 480,
+          "texto": "8 h"
+        }
       ]
     },
     {
-      "id": "musica", "titulo": "Música / naturaleza", "tipo": "reparto", "por_defecto": 25, "partes": ["Música", "Naturaleza"],
+      "id": "musica",
+      "titulo": "Música / naturaleza",
+      "tipo": "reparto",
+      "por_defecto": 25,
+      "partes": [
+        "Música",
+        "Naturaleza"
+      ],
       "ayuda": "Cuánta música lleva bajo los sonidos del agua. 0 % = 100 % naturaleza (no se genera música). La música la crea ACE-Step en tu PC.",
       "frases": [
-        { "hasta": 0, "texto": "solo naturaleza, sin música" }, { "hasta": 15, "texto": "muy suave, casi una sensación" },
-        { "hasta": 35, "texto": "suave, una melodía tranquila de fondo" }, { "hasta": 60, "texto": "presente, se oye clara" },
-        { "hasta": 99, "texto": "la música manda" }, { "hasta": 100, "texto": "solo música" }
+        {
+          "hasta": 0,
+          "texto": "solo naturaleza, sin música"
+        },
+        {
+          "hasta": 15,
+          "texto": "muy suave, casi una sensación"
+        },
+        {
+          "hasta": 35,
+          "texto": "suave, una melodía tranquila de fondo"
+        },
+        {
+          "hasta": 60,
+          "texto": "presente, se oye clara"
+        },
+        {
+          "hasta": 99,
+          "texto": "la música manda"
+        },
+        {
+          "hasta": 100,
+          "texto": "solo música"
+        }
       ]
     },
     {
-      "id": "objetivo", "titulo": "Para qué es", "tipo": "seleccion", "por_defecto": "dormir",
+      "id": "referencia",
+      "titulo": "Música de referencia (opcional)",
+      "tipo": "enlace",
+      "por_defecto": "",
+      "ayuda": "Enlace de YouTube de un vídeo con la música que te gusta. Gemini escucha solo su primer minuto y la tuya se crea con ese ambiente, sin copiar la melodía."
+    },
+    {
+      "id": "objetivo",
+      "titulo": "Para qué es",
+      "tipo": "seleccion",
+      "por_defecto": "dormir",
       "ayuda": "Cambia la mezcla y el volumen (para dormir, más suave) y el enfoque del título.",
       "valores": [
-        { "valor": "dormir", "texto": "Dormir" }, { "valor": "estudiar", "texto": "Estudiar / concentrarse" },
-        { "valor": "meditar", "texto": "Meditar" }, { "valor": "spa", "texto": "Spa / relajarse" }
+        {
+          "valor": "dormir",
+          "texto": "Dormir"
+        },
+        {
+          "valor": "estudiar",
+          "texto": "Estudiar / concentrarse"
+        },
+        {
+          "valor": "meditar",
+          "texto": "Meditar"
+        },
+        {
+          "valor": "spa",
+          "texto": "Spa / relajarse"
+        }
       ]
     },
     {
-      "id": "idioma", "titulo": "Idioma del título y la descripción", "tipo": "seleccion", "por_defecto": "en",
+      "id": "idioma",
+      "titulo": "Idioma del título y la descripción",
+      "tipo": "seleccion",
+      "por_defecto": "en",
       "valores": [
-        { "valor": "en", "texto": "Inglés" }, { "valor": "es", "texto": "Español" }, { "valor": "pt", "texto": "Portugués" },
-        { "valor": "fr", "texto": "Francés" }, { "valor": "de", "texto": "Alemán" }, { "valor": "it", "texto": "Italiano" },
-        { "valor": "hi", "texto": "Hindi" }, { "valor": "ja", "texto": "Japonés" }
+        {
+          "valor": "en",
+          "texto": "Inglés"
+        },
+        {
+          "valor": "es",
+          "texto": "Español"
+        },
+        {
+          "valor": "pt",
+          "texto": "Portugués"
+        },
+        {
+          "valor": "fr",
+          "texto": "Francés"
+        },
+        {
+          "valor": "de",
+          "texto": "Alemán"
+        },
+        {
+          "valor": "it",
+          "texto": "Italiano"
+        },
+        {
+          "valor": "hi",
+          "texto": "Hindi"
+        },
+        {
+          "valor": "ja",
+          "texto": "Japonés"
+        }
       ]
     },
     {
-      "id": "clip", "titulo": "Si subes un clip", "tipo": "seleccion", "por_defecto": "listo",
+      "id": "clip",
+      "titulo": "Si subes un clip",
+      "tipo": "seleccion",
+      "por_defecto": "listo",
       "ayuda": "Solo cuenta con un clip (con una imagen se anima sola con un zoom lento de ida y vuelta).",
       "valores": [
-        { "valor": "listo", "texto": "Ya está en bucle: usarlo tal cual" },
-        { "valor": "fundir", "texto": "Fundir el final con el inicio (1 s)" }
+        {
+          "valor": "listo",
+          "texto": "Ya está en bucle: usarlo tal cual"
+        },
+        {
+          "valor": "fundir",
+          "texto": "Fundir el final con el inicio (1 s)"
+        }
       ]
     }
   ],
   "fases": {
-    "preparar": {
-      "titulo": "Preparar",
+    "analisis": {
+      "titulo": "Análisis de la música",
       "modelo": "haiku",
       "esfuerzo": "low",
-      "instrucciones": "fases/preparar.md",
+      "instrucciones": "fases/analisis.md",
       "documento": "metadatos.md",
-      "local": ["node {estilo}/scripts/musica.mjs", "node {estilo}/scripts/bucle_video.mjs", "node {estilo}/scripts/bucle_audio.mjs"],
+      "local": [
+        "node {estilo}/scripts/musica.mjs",
+        "node {estilo}/scripts/bucle_video.mjs",
+        "node {estilo}/scripts/bucle_audio.mjs"
+      ],
       "recurso": "gpu",
-      "entregables": ["mezcla.json", "metadatos.md", "bucle.mp4", "bucle.wav", "miniatura.jpg"]
+      "entregables": [
+        "mezcla.json",
+        "metadatos.md",
+        "bucle.mp4",
+        "bucle.wav",
+        "miniatura.jpg"
+      ]
     },
     "prueba": {
       "titulo": "Prueba 1 min",
-      "local": ["node {estilo}/scripts/prueba.mjs", "node {estilo}/../_comun/editor/editor.mjs incorporar {estilo}"],
+      "local": [
+        "node {estilo}/scripts/prueba.mjs",
+        "node {estilo}/../_comun/editor/editor.mjs incorporar {estilo}"
+      ],
       "recurso": "cpu",
-      "entregables": ["out/prueba_1min.mp4"]
+      "entregables": [
+        "out/prueba_1min.mp4"
+      ],
+      "modelo": null,
+      "esfuerzo": null
     },
     "entrega": {
       "titulo": "Entrega",
       "pausa": false,
-      "local": ["node {estilo}/scripts/montar.mjs", "node {estilo}/scripts/verificar.mjs"],
+      "local": [
+        "node {estilo}/scripts/montar.mjs",
+        "node {estilo}/scripts/verificar.mjs"
+      ],
       "recurso": "cpu",
       "verificar": "node {estilo}/../_comun/editor/editor.mjs entregar {estilo}",
-      "entregables": ["out/video.mp4", "out/miniatura.jpg", "out/metadatos.txt"]
+      "entregables": [
+        "out/video.mp4",
+        "out/miniatura.jpg",
+        "out/metadatos.txt"
+      ],
+      "modelo": null,
+      "esfuerzo": null,
+      "instrucciones": null
     }
   },
   "editor": {
-    "prueba": { "horizontal": "out/prueba_1min.mp4" },
-    "final": { "horizontal": "out/video.mp4" },
-    "bucle": { "video": "bucle.mp4", "sonido": "bucle.wav", "datos": "bucle_video.json" }
+    "prueba": {
+      "horizontal": "out/prueba_1min.mp4"
+    },
+    "final": {
+      "horizontal": "out/video.mp4"
+    },
+    "bucle": {
+      "video": "bucle.mp4",
+      "sonido": "bucle.wav",
+      "datos": "bucle_video.json"
+    }
   },
-  "herramientas_permitidas": ["Read", "Write", "Edit"]
+  "herramientas_permitidas": [
+    "Read",
+    "Write",
+    "Edit"
+  ]
 }
