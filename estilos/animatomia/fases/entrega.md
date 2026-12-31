@@ -22,3 +22,5 @@ metadatos y `out/Entrega_Final.zip`), `npm run tempos` (si hay doblajes), mueve 
 `npm run verificar`. Si algo falla (frases por encima de ×1,10 en `tempos`, `REVISAR` en `verificar`), recibirás el
 error en esta misma conversación para corregirlo. Los modelos y texturas descargados se borran solo cuando el
 usuario lo confirme (`npm run limpiar-recursos`). No hagas commit, push ni cambios en la skill.
+
+<!-- umbra escribe: localization/{idioma}.json localization/{extra}.json -->

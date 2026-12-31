@@ -346,7 +346,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   if (etapa.startsWith('local')) etapa = 'local';
 
   // Si la IA no llegó a escribir lo suyo, repetir los comandos no sirve: vuelve a ella.
-  const suyo = () => (usaIA(cfg) ? sinEscribir(path.join(e.dir, cfg.instrucciones!), rutas(p).trabajo, elegidas) : []);
+  const suyo = () => (usaIA(cfg) ? sinEscribir(path.join(e.dir, cfg.instrucciones!), rutas(p).trabajo, elegidas, e.plantilla && path.join(e.dir, e.plantilla)) : []);
   if (etapa === 'local' && suyo().length) etapa = 'claude';
 
   // Entrega de un vídeo editado: si cambió algún texto, primero se traduce solo eso.
@@ -498,7 +498,7 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
     prompt = o.comentario
       ? `El usuario responde o pide cambios en la fase «${cfg.titulo ?? nombre}»:\n\n${o.comentario}${ultimoError}\n\nAplícalo, deja al día ${cfg.documento ?? 'los archivos'} y ESTADO.md, y termina con un resumen corto.${e.entrada === 'medio' ? ' El usuario puede haber cambiado la imagen o el clip: si el cambio tiene que ver con lo que se ve, mira otra vez vista.jpg de la carpeta de entrada.' : ''}`
       : o.nota ? `El usuario ha editado el vídeo y se va a repetir esta fase.${ultimoError}` : `Continúa la fase donde lo dejaste (la ejecución anterior se interrumpió).${ultimoError}`;
-    const sin = sinEscribir(path.join(e.dir, cfg.instrucciones!), r.trabajo, leerOpciones(p.opciones));
+    const sin = sinEscribir(path.join(e.dir, cfg.instrucciones!), r.trabajo, leerOpciones(p.opciones), e.plantilla && path.join(e.dir, e.plantilla));
     if (sin.length) prompt += `\n\nTodavía falta que escribas: ${sin.join(', ')}.`;
     prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
   } else {

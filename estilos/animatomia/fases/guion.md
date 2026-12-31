@@ -34,3 +34,5 @@ Equivale a la fase B de `PROTOCOLO.md` (léelo por rangos). Parte de `analisis.m
 **No ejecutes `npm run preparar`:** al terminar tú, la plataforma genera la voz real y `guion_para_aprobar.md`
 (duración, palabras/s y silencio al final de cada plano, del vídeo largo y del Short), que es lo que verá el usuario. Termina con un resumen de
 5 líneas: duración prevista, planos, escenarios, recursos y piezas nuevas del motor.
+
+<!-- umbra escribe: src/guiones/activo.ts -->

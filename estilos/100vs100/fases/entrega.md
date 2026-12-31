@@ -24,3 +24,5 @@ doblajes); luego mueve a `renders/` todo lo que no sea
 ejemplo, frases por encima de ×1,10 en `tempos` o `REVISAR` en `verificar`), recibirás el error en esta misma
 conversación para corregirlo. No hagas commit, push ni cambios en la skill: aquí no aplica el paso 9 del
 protocolo, y tampoco el 10 (memoria del canal).
+
+<!-- umbra escribe: localization/{idioma}.json localization/{extra}.json -->

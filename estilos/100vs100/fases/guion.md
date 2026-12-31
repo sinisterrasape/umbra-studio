@@ -20,3 +20,5 @@ Equivale a los pasos 4–8 de la sesión S1 de `PROTOCOLO.md` (léelo por rangos
 **No ejecutes `npm run preparar` ni `tabla_guion.ts`:** al terminar tú, la plataforma los lanza (voz, línea
 de tiempo, audio) y genera `guion_para_aprobar.md` con la duración real, que es lo que verá el usuario.
 Termina con un resumen de 5 líneas: duración prevista, beats, ganador y giro.
+
+<!-- umbra escribe: src/story/guion.ts?horizontal src/story/short.ts?vertical -->

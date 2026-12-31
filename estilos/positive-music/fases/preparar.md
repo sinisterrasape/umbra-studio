@@ -14,3 +14,5 @@ audio, la prueba y el montaje los hacen scripts locales después de ti. Gasta lo
 4. Pon en `ESTADO.md` (máx. 10 líneas) la mezcla elegida y el título.
 
 Si el usuario pide cambios («más lluvia», «otra música», «otro título»), cambia solo `mezcla.json` y/o `metadatos.md`.
+
+<!-- umbra escribe: mezcla.json metadatos.md -->

@@ -167,6 +167,25 @@ ok('un archivo por idioma adicional', falta({}) === 'metadatos.json' && falta({ 
 fs.writeFileSync(path.join(vacia, 'metadatos.json'), '{ roto');
 ok('un JSON roto cuenta como no escrito', falta({}) === 'metadatos.json (no es un JSON válido)');
 
+// Los estilos con instrucciones propias, con su plantilla de verdad: recién copiada, lo que trae es de otro vídeo y no cuenta.
+const reales = path.join(dir, '../../../estilos'), cr = (s: string) => s.replaceAll('\n', '\r\n');
+const deEstilo = (estilo: string, fase: string, plantilla: string, o: object, escritos: string[] = []) => {
+  const pl = path.join(reales, estilo, plantilla), t = fs.mkdtempSync(path.join(tmp, 'estilo-'));
+  fs.cpSync(pl, t, { recursive: true, filter: (x) => !/node_modules|public/.test(path.relative(pl, x)) });
+  for (const x of escritos) { fs.mkdirSync(path.dirname(path.join(t, x)), { recursive: true }); fs.writeFileSync(path.join(t, x), x.endsWith('.json') ? '{"title":"nuevo"}' : 'nuevo'); }
+  const a = path.join(t, 'localization/fr.json'); if (fs.existsSync(a) && !escritos.includes('localization/fr.json')) fs.writeFileSync(a, cr(fs.readFileSync(a, 'utf8').replaceAll('\r\n', '\n')));
+  return sinEscribir(path.join(reales, estilo, `fases/${fase}.md`), t, { idioma: 'es', horizontal: true, vertical: false, extras: {}, ...o } as any, pl).join('|');
+};
+const P1 = 'skill/100vs100/template', P2 = 'skill/animatomia/template', deEjemplo = ' (sigue siendo el de la plantilla)';
+let q = [deEstilo('100vs100', 'guion', P1, {}), deEstilo('100vs100', 'guion', P1, { horizontal: false, vertical: true }), deEstilo('100vs100', 'guion', P1, {}, ['src/story/guion.ts'])];
+ok('100 vs 100: el guion de ejemplo no cuenta, y solo se miran los formatos elegidos', q[0] === `src/story/guion.ts${deEjemplo}` && q[1] === `src/story/short.ts${deEjemplo}` && q[2] === '', q);
+q = [deEstilo('100vs100', 'entrega', P1, { extras: { fr: {}, it: {} } }), deEstilo('100vs100', 'entrega', P1, { idioma: 'en', extras: { fr: {} } }, ['localization/en.json', 'localization/fr.json'])];
+ok('100 vs 100: textos de cada idioma elegido, sin los del Experimento 001', q[0] === `localization/es.json${deEjemplo}|localization/fr.json${deEjemplo}|localization/it.json` && q[1] === '', q);
+q = [deEstilo('animatomia', 'guion', P2, {}), deEstilo('animatomia', 'guion', P2, {}, ['src/guiones/activo.ts']), deEstilo('animatomia', 'entrega', P2, { extras: { en: {} } }), deEstilo('animatomia', 'entrega', P2, {}, ['localization/es.json'])];
+ok('Animatomía: guion activo y textos por idioma', q[0] === `src/guiones/activo.ts${deEjemplo}` && q[1] === '' && q[2] === 'localization/es.json|localization/en.json' && q[3] === '', q);
+q = [deEstilo('positive-music', 'preparar', 'plantilla', {}), deEstilo('positive-music', 'preparar', 'plantilla', {}, ['mezcla.json', 'metadatos.md'])];
+ok('Positive Music: mezcla y metadatos', q[0] === 'mezcla.json|metadatos.md' && q[1] === '', q);
+
 // Permisos: la orden del estilo pasa y no se puede encadenar otra detrás.
 const [, , , regla] = [0, ...permisosAntigravity({ herramientas: ['WebSearch', 'Bash(python motor/motor.py hoja *)'], carpetasExtra: ['C:\\entrada'] }, true)] as string[];
 const re = new RegExp(`^${regla.slice('command(regex:'.length, -1)}$`);
