@@ -3,7 +3,7 @@
 Normalmente lo lanza Umbra con el botón de Voces → Clonar mi voz. A mano: python scripts/instalar_clonacion.py
 
 Mira en qué ordenador está y descarga solo lo suyo:
-  Windows o Linux  tarjeta NVIDIA de 8 GB: PyTorch con CUDA y el modelo original (unos 10 GB)
+  Windows o Linux  tarjeta NVIDIA de 8 GB: PyTorch con CUDA y el modelo original (unos 14 GB)
   Mac              chip de Apple y macOS 14: MLX y el modelo adaptado a Apple (unos 4 GB; con menos de 12 GB de memoria, la versión ligera)
 Crea un entorno de Python propio, sin tocar el del ordenador. Se puede repetir: solo hace lo que falte y sigue las descargas a medias.
 """
@@ -18,10 +18,12 @@ ORIGINAL = ('openbmb/VoxCPM2', '7936080b41163874f38610f46f438e2c0757f9fd', 4_970
 APPLE = ('mlx-community/VoxCPM2-8bit', 'd52725898a0675703f7f9ddc5a4d1a3cdbb99032', 3_230_000_000)
 APPLE_LIGERO = ('mlx-community/VoxCPM2-4bit', 'dc9e5c187858da5f4a13dc4c247e297339216381', 2_300_000_000)
 PASOS = 4
+ahora = ''
 
 
 def avance(n, texto, fraccion=None):
     """Una línea para la persona y, si lo lanza Umbra, otra para la barra."""
+    global ahora; ahora = texto
     if fraccion is None: print(f'[{n}/{PASOS}] {texto}', flush=True)
     if os.environ.get('UMBRA_AVANCE'): print('@@' + json.dumps({'paso': n, 'pasos': PASOS, 'texto': texto, 'fraccion': fraccion}), flush=True)
 
@@ -67,7 +69,7 @@ def main():
     sirve = lambda: py.exists() and subprocess.run([str(py), '-c', prueba], capture_output=True).returncode == 0
     listo = sirve()
 
-    falta = (0 if completo else max(0, modelo[2] - pesa(destino))) + (0 if listo else 2e9 if MAC else 8e9); libre = shutil.disk_usage(BASE).free
+    falta = (0 if completo else max(0, modelo[2] - pesa(destino))) + (0 if listo else 2e9 if MAC else 9.5e9); libre = shutil.disk_usage(BASE).free
     if falta and libre < falta + 1e9: sys.exit(f'ERROR: hacen falta {(falta + 1e9) / 1e9:.0f} GB libres en el disco y quedan {libre / 1e9:.0f}')
 
     avance(1, 'Preparando el espacio')
@@ -75,6 +77,8 @@ def main():
     if not listo and (not py.exists() or subprocess.run([str(py), '-m', 'pip', '--version'], capture_output=True).returncode): correr(sys.executable, '-m', 'venv', '--clear', entorno)
     avance(2, 'Instalando los programas')
     if not listo:
+        # El pip que trae Python 3.12 no entiende los requisitos de mlx-audio.
+        correr(py, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', '-q', 'pip==26.3.1')
         for p in paquetes: correr(py, '-m', 'pip', 'install', '--disable-pip-version-check', '--no-input', *p)
         if not sirve(): sys.exit('ERROR: los programas se han instalado, pero no funcionan en este ordenador')
     avance(3, 'Descargando el oído que comprueba cada frase')
@@ -84,4 +88,4 @@ def main():
 
 
 try: main()
-except subprocess.CalledProcessError: sys.exit('ERROR: se ha cortado una descarga. Comprueba la conexión y repite: sigue por donde iba')
+except subprocess.CalledProcessError: sys.exit(f'ERROR: ha fallado el paso «{ahora}». Comprueba la conexión y repite: sigue por donde iba')

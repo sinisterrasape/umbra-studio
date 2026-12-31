@@ -19,7 +19,7 @@ const hasta = async (c: (d: any) => boolean) => { const vistos: any[] = []; for 
 const mac = { mac: true, arm: true, macos: 15, memoriaGB: 8, grafica: null }, pc = { mac: false, arm: false, macos: 0, memoriaGB: 16, grafica: { nombre: 'RTX 5050', mb: 8151 } };
 ok('Mac con chip de Apple: puede, sin NVIDIA y con menos descarga', valorar(mac).apto && valorar(mac).gb === 4 && valorar({ ...mac, memoriaGB: 16 }).gb === 5);
 ok('Mac Intel o macOS 13: no, y dice por qué', /chip de Apple/.test(valorar({ ...mac, arm: false }).motivo) && /macOS 14/.test(valorar({ ...mac, macos: 13 }).motivo));
-ok('Windows con NVIDIA de 8 GB: puede', valorar(pc).apto && valorar(pc).gb === 10);
+ok('Windows con NVIDIA de 8 GB: puede', valorar(pc).apto && valorar(pc).gb === 14);
 ok('Windows sin NVIDIA o con 6 GB: no, y dice por qué', /NVIDIA/.test(valorar({ ...pc, grafica: null }).motivo) && /6 GB/.test(valorar({ ...pc, grafica: { nombre: 'RTX 3050', mb: 6144 } }).motivo));
 
 ok('sin pulsar no se instala nada', !(await llamar('/api/clonacion')).d.avance && !fs.existsSync(path.join(tmp, 'datos/voces/entorno')));

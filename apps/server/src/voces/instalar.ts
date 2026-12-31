@@ -20,7 +20,7 @@ export function valorar(e: { mac: boolean; arm: boolean; macos: number; memoriaG
     return { apto: !motivo, motivo, nombre, gb: e.memoriaGB < 12 ? 4 : 5 };
   }
   const motivo = !e.grafica ? 'Hace falta una tarjeta gráfica NVIDIA de 8 GB y en este ordenador no la encuentro.' : e.grafica.mb < 7500 ? `Hace falta una tarjeta NVIDIA de 8 GB y la tuya (${e.grafica.nombre}) tiene ${Math.round(e.grafica.mb / 1024)} GB.` : '';
-  return { apto: !motivo, motivo, nombre: e.grafica?.nombre ?? '', gb: 10 };
+  return { apto: !motivo, motivo, nombre: e.grafica?.nombre ?? '', gb: 14 };
 }
 
 let mirado: Promise<Equipo> | null = null;

@@ -335,7 +335,7 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
 - **Clonación:** VoxCPM2 (Apache 2.0), en local. Se eligió entre tres: habla los 11 idiomas, da 48 kHz y usa 5,8 GB de tarjeta. Descartados
   Chatterbox V3 (sin indonesio) y Qwen3-TTS (sin hindi, árabe ni indonesio); XTTS-v2 no permite uso comercial.
 - **Windows y Mac (2026-12-31):** el mismo modelo en los dos, y cada ordenador descarga solo lo suyo. Windows: PyTorch con NVIDIA de 8 GB y el
-  original (~10 GB). Mac con chip de Apple y macOS 14: `mlx-audio` y la adaptación de `mlx-community`, de 8 bits, o de 4 bits si tiene menos de
+  original (~14 GB). Mac con chip de Apple y macOS 14: `mlx-audio` y la adaptación de `mlx-community`, de 8 bits, o de 4 bits si tiene menos de
   12 GB de memoria (~4-5 GB). `mlx` queda fijo en 0.32.5: es la última que admite macOS 14.
 - **Instalar:** botón en Voces → Clonar mi voz, nunca de serie. `src/voces/instalar.ts` mira el ordenador, dice si puede y lanza
   `scripts/instalar_clonacion.py` (pasos, porcentaje, cancelar y seguir por donde iba) → `datos/voces/{entorno,voxcpm2 | voxcpm2-mac}`.
