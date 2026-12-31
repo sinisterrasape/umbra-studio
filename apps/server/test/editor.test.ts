@@ -157,6 +157,8 @@ fs.rmSync(iaOrden);
 if (toca('voz')) {
 // ---------- cambiar lo que dice la voz ----------
 const largo = 'Esta es otra frase, bastante más larga que la de antes, para que todo lo demás se mueva', sig0 = b.lineas.at(-1)!.inicio;
+// Las partes anteriores guardan su propio montaje: aquí se vuelve al del principio.
+await guardar({ subtitulos: subs, estiloSub: { dy: -100, escala: 1.3, color: '#ffee00' } });
 ok('una frase vacía se rechaza', (await pedir('/decir', 'POST', { formato: F, linea: 0, texto: ' ' })).s === 400);
 await pedir('/decir', 'POST', { formato: F, linea: 0, texto: largo }); e = await quieto();
 const nb = e.formatos[0].base;
