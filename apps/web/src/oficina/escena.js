@@ -8,12 +8,11 @@ export const ASPECTO = {
   animador: { color: 0x3d74c9, piel: 0x9b6a4a, pelo: 0x1f1a18, extra: 'cascos' },
   editor: { color: 0xc2456b, piel: 0xf0c5a2, pelo: 0x3b2a20, extra: 'melena' },
   autor: { color: 0x5c8a3a, piel: 0xe8b48c, pelo: 0xb98a4a, extra: 'gorra' },
-  revisor: { color: 0x7d8794, piel: 0xc68a62, pelo: 0x2a201b, extra: '' },
 };
 // Salas: 5 columnas de 4 × 3,7 m a cada lado de un pasillo central (z = 0).
 export const SALAS = [
   { id: 'investigador', nombre: 'Investigación', x: -8, z: -2.6 }, { id: 'guionista', nombre: 'Guion', x: -4, z: -2.6 },
-  { id: 'animador', nombre: 'Animación', x: 0, z: -2.6 }, { id: 'revisor', nombre: 'Revisión', x: 4, z: -2.6 },
+  { id: 'animador', nombre: 'Animación', x: 0, z: -2.6 }, { id: 'reuniones', nombre: 'Reuniones', x: 4, z: -2.6 },
   { id: 'maquina', nombre: 'Máquinas', x: 8, z: -2.6 }, { id: 'autor', nombre: 'Libros', x: -8, z: 2.6 },
   { id: 'editor', nombre: 'Entrega', x: -4, z: 2.6 }, { id: 'descanso', nombre: 'Descanso', x: 2, z: 2.6, ancho: 8 },
   { id: 'director', nombre: 'Dirección', x: 8, z: 2.6 },
@@ -27,12 +26,12 @@ const REPOSO = {
   animador: { x: 3.6, z: 2.15, giro: CAMARA, taza: true }, director: { x: 5.1, z: 2.35, giro: Math.PI * 1.1, taza: true },
 };
 
-/** `transparente`: sin fondo, para ponerla sobre otra página. Ahí la rueda solo acerca con Ctrl, y así la página se puede bajar. */
-export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
-  const ren = new T.WebGLRenderer({ antialias: true, alpha: transparente, powerPreference: 'low-power' });
+/** Sin fondo: se ve el cristal de la página. La rueda solo acerca con Ctrl, y así la página se puede bajar. */
+export function crearOficina(caja, alPulsar) {
+  const ren = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
   ren.shadowMap.enabled = true; ren.shadowMap.type = T.PCFSoftShadowMap; ren.shadowMap.autoUpdate = false;
   caja.prepend(ren.domElement);
-  const sc = new T.Scene(); if (!transparente) sc.background = new T.Color(0xf1e6d6);
+  const sc = new T.Scene();
   const cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 120);
   const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -119,6 +118,9 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
   cil(sc, 0.55, 0.55, 0.06, 1.1, 0.42, 3.5, mat(C.mesa), 32); cil(sc, 0.06, 0.06, 0.4, 1.1, 0.2, 3.5, mat(C.pata)); cil(sc, 0.05, 0.045, 0.1, 1.25, 0.5, 3.4, mat(0xffffff));
   caj(sc, 1.7, 0.9, 0.5, 4.8, 0.45, 1.35, mat(0xa8754a)); caj(sc, 1.76, 0.06, 0.56, 4.8, 0.92, 1.35, mat(C.mesa)); caj(sc, 0.42, 0.5, 0.36, 5.25, 1.2, 1.33, mat(C.oscuro)); cil(sc, 0.05, 0.045, 0.1, 4.6, 1, 1.4, mat(0xffffff)); cil(sc, 0.05, 0.045, 0.1, 4.4, 1, 1.35, mat(0xffffff));
   for (const [x, z] of [[-6.4, -4.2], [9.7, 4.1], [-2.4, 4.1], [2.4, -4.2], [-9.7, 4.1]]) planta(x, z);
+  // sala de reuniones: mesa redonda, cuatro sillas y pizarra
+  cil(sc, 0.85, 0.85, 0.07, 4, 0.76, -2.7, mat(C.mesa), 32); cil(sc, 0.09, 0.09, 0.72, 4, 0.38, -2.7, mat(C.pata)); cil(sc, 0.4, 0.44, 0.05, 4, 0.05, -2.7, mat(C.pata));
+  for (const [x, z] of [[-1.15, 0], [1.15, 0], [0, -1.1], [0, 1.1]]) { cil(sc, 0.25, 0.25, 0.08, 4 + x, 0.48, -2.7 + z, mat(C.silla)); cil(sc, 0.04, 0.04, 0.46, 4 + x, 0.23, -2.7 + z, mat(C.pata)); }
   // máquinas
   const luces = [];
   for (let i = 0; i < 3; i++) { caj(sc, 0.8, 1.75, 0.7, 7 + i * 0.95, 0.9, -4.05, mat(0x343c4d)).userData.id = 'maquina'; for (let j = 0; j < 5; j++) { const l = new T.Mesh(new T.PlaneGeometry(0.5, 0.06), new T.MeshBasicMaterial({ color: 0x3a4660 })); l.position.set(7 + i * 0.95, 0.4 + j * 0.28, -3.69); sc.add(l); luces.push(l); } }
@@ -127,7 +129,7 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
   const barra = pon(sc, new T.BoxGeometry(1, 0.14, 0.03), new T.MeshBasicMaterial({ color: 0x35c98a }), 7.1, 0.98, -2.155, false); barra.visible = false;
 
   const mesas = {}, gente = {};
-  Object.keys(ASPECTO).forEach((id, i) => { mesas[id] = mesa(id); if (id !== 'revisor') gente[id] = personaje(id, i); });
+  Object.keys(ASPECTO).forEach((id, i) => { mesas[id] = mesa(id); gente[id] = personaje(id, i); });
 
   // --- lugares y caminos (siempre por el pasillo) ---
   function lugar(id, tipo) {
@@ -210,7 +212,6 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
   // --- cámara, etiquetas y ratón ---
   let zoom = 1, px = 0, pz = 0;
   const v = new T.Vector3(), etiquetas = new Map();
-  const alto = { maquina: 2.25, revisor: 1.75 };
   function encuadrar() {
     const w = caja.clientWidth, h = caja.clientHeight; if (!w || !h) return null;
     const pr = lento ? 1 : Math.min(devicePixelRatio, 2);
@@ -226,7 +227,7 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
     const cajas = [];
     for (const [id, d] of etiquetas) {
       const p = gente[id]; let x, y, z;
-      if (p) { ({ x, y, z } = p.g.position); y += 1.88; } else if (id === 'maquina') { x = 7.95; y = alto.maquina; z = -3.9; } else { x = MESA[id].x; y = alto.revisor; z = MESA[id].z - 0.2; }
+      if (p) { ({ x, y, z } = p.g.position); y += 1.88; } else { x = 7.95; y = 2.25; z = -3.9; }
       v.set(x, y, z).project(cam);
       const m = d.medida ??= [d.offsetWidth, d.offsetHeight];
       cajas.push({ d, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h, w: m[0], h: m[1] });
@@ -250,15 +251,15 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
   });
   c.addEventListener('pointercancel', () => { arr = null; });
   const acercar = (f) => { zoom = Math.max(1, Math.min(3, zoom * f)); if (zoom === 1) px = pz = 0; };
-  c.addEventListener('wheel', (e) => { if (transparente && !e.ctrlKey) return; e.preventDefault(); acercar(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
+  c.addEventListener('wheel', (e) => { if (!e.ctrlKey) return; e.preventDefault(); acercar(e.deltaY < 0 ? 1.12 : 1 / 1.12); }, { passive: false });
   c.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (!cerrada) alPulsar('sin-3d'); });
 
   // --- bucle: 30 fotogramas por segundo como mucho, 12 si nadie se mueve y 4 mientras se renderiza un vídeo ---
-  let tt = 1, antesMs = 0, vivo = true, cerrada = false; const cuenta = { n: 0 };
+  let tt = 1, antesMs = 0, cerrada = false;
   function cuadro(ms) {
     if (cerrada) return;
     requestAnimationFrame(cuadro);
-    if (!vivo || !foto) return;
+    if (!foto) return;
     const andan = Object.values(gente).some((p) => p.ruta.length || p.pausa > 0);
     const fps = lento ? 4 : quieto ? 4 : arr?.mov || andan || ocupada ? 30 : 12;
     if (ms - antesMs < 1000 / fps - 3) return;
@@ -273,7 +274,7 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
     luces.forEach((l, j) => l.material.color.setHex(!maq ? 0x3a4660 : Math.sin(tt * 5 + j * 2.3) > -0.2 ? 0x35c98a : 0x1c5b44));
     if (!lento || sombras) { ren.shadowMap.needsUpdate = true; sombras = false; }
     const tam = encuadrar(); if (!tam) return;
-    ren.render(sc, cam); etiquetar(tam); cuenta.n++;
+    ren.render(sc, cam); etiquetar(tam);
   }
   requestAnimationFrame(cuadro);
   const alVolver = () => { if (!document.hidden && foto) for (const p of Object.values(gente)) { p.ruta = []; p.pausa = 0; decidir(p, true); } };
@@ -281,5 +282,5 @@ export function crearOficina(caja, alPulsar, { transparente = false } = {}) {
   const cerrar = () => { cerrada = true; document.removeEventListener('visibilitychange', alVolver); ren.dispose(); ren.forceContextLoss(); c.remove(); };
   const noche = (si) => { cielo.intensity = si ? 0.62 : 1.45; cielo.color.setHex(si ? 0xc3d0ff : 0xffffff); sol.intensity = si ? 1.25 : 2.5; sol.color.setHex(si ? 0xffd9ae : 0xfff1dc); sombras = true; };
 
-  return { cerrar, noche, poner, etiquetas, cuenta, zoom: acercar, centrar: () => { zoom = 1; px = pz = 0; }, activar: (x) => { vivo = x; }, donde: () => Object.fromEntries(Object.values(gente).map((p) => [p.id, { lugar: p.lugar?.clave, anda: p.ruta.length > 0, lleva: !!p.llevando }])) };
+  return { cerrar, noche, poner, etiquetas, zoom: acercar, centrar: () => { zoom = 1; px = pz = 0; }, donde: () => Object.fromEntries(Object.values(gente).map((p) => [p.id, { lugar: p.lugar?.clave, anda: p.ruta.length > 0, lleva: !!p.llevando }])) };
 }

@@ -6,6 +6,7 @@ import { FuentesTendencias } from '../componentes/FuentesTendencias';
 import { PanelVersion } from '../componentes/Version';
 import { ConexionWeb } from '../componentes/ConexionWeb';
 import { ElegirModo } from '../componentes/ElegirModo';
+import { AjustesOficina } from '../oficina/encendida';
 import { useSonidoActivo } from '../sonido';
 
 interface Herramienta { id: string; nombre: string; ok: boolean; detalle: string; obligatoria: boolean }
@@ -26,6 +27,7 @@ export function Ajustes() {
         <h2>Apariencia y sonido</h2>
         <div className="fila-ajuste"><span>Modo</span><ElegirModo /></div>
         <label className="fila-ajuste">Sonidos<input type="checkbox" checked={sonido} onChange={alternarSonido} /></label>
+        <AjustesOficina />
       </div>
       <PanelVersion />
       <ElegirMotor onCambio={cargar} />

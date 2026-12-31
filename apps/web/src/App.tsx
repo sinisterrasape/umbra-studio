@@ -8,6 +8,7 @@ import { Bienvenida } from './paginas/Bienvenida';
 import { PaginaEditor } from './paginas/Editor';
 import { DisenoLibro } from './paginas/DisenoLibro';
 import { EditorLibro } from './paginas/EditorLibro';
+import { PaginaOficina, useOficina, usePendientes } from './oficina/encendida';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
 import { Personas, useEsperan } from './paginas/Personas';
@@ -54,6 +55,7 @@ export function App() {
   const viva = useConexion();
   const esperan = useEsperan();
   const version = useVersion();
+  const oficina = useOficina(), pendientes = usePendientes(oficina);
   // Al volver de una actualización, esta página sigue siendo la vieja: se recarga.
   const primera = useRef('');
   const cambiando = version?.estado === 'reiniciando' || (!viva && actualizando(version));
@@ -73,6 +75,7 @@ export function App() {
   const [, seccion, param, ...resto] = ruta.split('/');
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
   if (!seccion) pagina = <Bienvenida />;
+  else if (seccion === 'oficina') pagina = <PaginaOficina />;
   else if (seccion === 'proyectos') pagina = <Proyectos />;
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
@@ -106,6 +109,7 @@ export function App() {
       <footer className="pie"><Compas className="logo-simbolo" /><span>Umbra Studio · © {new Date().getFullYear()} ShadowYield Networks</span></footer>
       <Barra destinos={[
         { ruta: '/', nombre: 'Inicio', icono: <Icono de="inicio" />, aqui: !seccion },
+        ...(oficina ? [{ ruta: '/oficina', nombre: 'Oficina', icono: <Icono de="oficina" />, aqui: seccion === 'oficina', extra: pendientes > 0 && <b className="cuantos" title="Te esperan">{pendientes}</b> }] : []),
         { ruta: '/proyectos', nombre: 'Proyectos', icono: <Icono de="proyectos" />, aqui: ['proyectos', 'p'].includes(seccion) },
         { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo'].includes(seccion) },
         { ruta: '/productos', nombre: 'Productos', icono: <Icono de="productos" />, aqui: seccion === 'productos' },

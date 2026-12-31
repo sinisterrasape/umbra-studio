@@ -43,6 +43,7 @@ import * as pagina from '../productos/pagina.js';
 import * as parrafo from '../productos/parrafo.js';
 import * as typst from '../productos/typst.js';
 import { abrirCarpeta } from '../util.js';
+import * as oficina from '../oficina/foto.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
 const MIME: Record<string, string> = {
@@ -120,6 +121,7 @@ export function crearApp() {
   app.use('/api/publisher/*', soloUmbra);
   app.use('/api/tendencias/*', soloUmbra);
   app.use('/api/productos/*', soloUmbra);
+  app.use('/api/oficina/*', soloUmbra);
 
   // Publisher: canales de YouTube de este equipo. «conectar» lleva a Google y «vuelta» es la dirección a la que Google regresa.
   app.get('/api/publisher/canales', (c) => { void canales.revisar(); return c.json({ listo: canales.listo(), canales: canales.canales().map((x) => ({ ...x, programados: subida.programados(x.id) })) }); });
@@ -501,6 +503,23 @@ export function crearApp() {
       }
     });
   });
+
+  // Oficina: quién hace qué. Solo se mira; aprobar sigue estando en la página de cada proyecto.
+  app.get('/api/oficina/esperan', (c) => c.json(oficina.esperan()));
+  app.get('/api/oficina/directo', (c) => streamSSE(c, async (s) => {
+    let nueva: string | null = null, despertar: (() => void) | null = null;
+    const dejar = oficina.seguir((t) => { nueva = t; despertar?.(); });
+    s.onAbort(() => { dejar(); despertar?.(); });
+    try {
+      while (!s.aborted) {
+        if (nueva !== null) { const data = nueva; nueva = null; await s.writeSSE({ data }); continue; }
+        let t: NodeJS.Timeout | undefined;
+        await Promise.race([new Promise<void>((r) => (despertar = r)), new Promise<void>((r) => { t = setTimeout(r, 15_000); })]);
+        clearTimeout(t); despertar = null;
+        if (nueva === null && !s.aborted) await s.writeSSE({ data: '', event: 'latido' });
+      }
+    } finally { dejar(); }
+  }));
 
   // Interfaz web compilada (SPA)
   app.get('*', (c) => {
