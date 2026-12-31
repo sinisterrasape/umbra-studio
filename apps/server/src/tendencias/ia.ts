@@ -4,6 +4,7 @@ import path from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { lanzarTurno } from '../motores/comun.js';
 import { MOTORES, siguienteMotor } from '../motores/index.js';
+import type { ResultadoIA } from '../motores/tipos.js';
 import { ejecutar } from '../util.js';
 import { IDIOMAS_YT } from './idiomas.js';
 
@@ -12,7 +13,7 @@ export interface Visto { faceless: Faceless; motivo: string }
 export type AlLanzar = (p: ChildProcess | null) => void;
 
 /** Con qué IA se pregunta: la elegida para la búsqueda o, si no hay, el orden de Ajustes. Si se agota, sigue la siguiente. */
-export interface ConIA { cwd: string; alLanzar: AlLanzar; elegida: string | null; /** Las que han contestado. */ usadas: Set<string>; /** Permisos; si no se dicen, leer archivos. */ herramientas?: string[]; /** Cómo se lee la respuesta; si no se dice, como JSON. Null: no vale. */ leer?: (texto: string) => any }
+export interface ConIA { cwd: string; alLanzar: AlLanzar; elegida: string | null; /** Las que han contestado. */ usadas: Set<string>; /** Permisos; si no se dicen, leer archivos. */ herramientas?: string[]; /** Cómo se lee la respuesta; si no se dice, como JSON. Null: no vale. */ leer?: (texto: string) => any; /** Cada respuesta, valga o no, con lo que ha gastado. */ alResponder?: (r: ResultadoIA) => void }
 
 /** Primer objeto JSON de una respuesta, aunque venga entre texto o en un bloque de código. */
 export function jsonDe(texto: string): any {
@@ -21,7 +22,7 @@ export function jsonDe(texto: string): any {
 }
 
 /** Pregunta a la primera IA conectada; si está agotada, a la siguiente. «fondo»: un modelo mejor, para lo que hay que pensar. Null si ninguna contesta. Solo puede leer su carpeta. */
-export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas, herramientas = ['Read'], leer = jsonDe }: ConIA, fondo = false): Promise<any> {
+export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas, herramientas = ['Read'], leer = jsonDe, alResponder }: ConIA, fondo = false): Promise<any> {
   const usados = new Set<string>(), primera = MOTORES.find((m) => m.id === elegida);
   for (let m = primera && (await primera.estado()).sesion ? primera : await siguienteMotor(usados); m; m = await siguienteMotor(usados)) {
     usados.add(m.id);
@@ -29,7 +30,7 @@ export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas
     alLanzar(t.proceso);
     const reloj = setTimeout(() => t.proceso?.kill(), fondo ? 600000 : 240000);
     const r = await t.resultado;
-    clearTimeout(reloj); alLanzar(null);
+    clearTimeout(reloj); alLanzar(null); alResponder?.(r);
     const j = r.ok ? leer(r.texto) : null;
     if (j) { usadas.add(m.nombre); return j; }
     if (r.cancelado) return null;

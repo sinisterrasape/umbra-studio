@@ -27,13 +27,16 @@ function marcar(c: Campo, m: string) {
   else escribirEn(c, a, b, `${m}${x || 'texto'}${m}`, [a + l, a + l + (x || 'texto').length]);
 }
 
-export function EditorLibro({ id }: { id: string }) {
+export function EditorLibro({ id, capitulo = '' }: { id: string; capitulo?: string }) {
   const u = useLibro(id), { l, caps } = u, volver = `#/productos/p/${encodeURIComponent(id)}`;
-  const [cual, setCual] = useState(''), [activo, setActivo] = useState<string | null>(null), [ver, setVer] = useState<'texto' | 'pagina'>('texto');
+  const [cual, setCual] = useState(capitulo), [activo, setActivo] = useState<string | null>(null), [ver, setVer] = useState<'texto' | 'pagina'>('texto');
   const [versiones, setVersiones] = useState(false), [enlace, setEnlace] = useState<{ c: Campo; a: number; b: number } | null>(null), [quitado, setQuitado] = useState(false);
   const zona = useRef<HTMLElement>(null), ultimo = useRef<Campo | null>(null);
   useEffect(() => { document.documentElement.classList.add('con-editor'); return () => document.documentElement.classList.remove('con-editor'); }, []);
   const cap = caps.find((c) => c.id === cual) ?? caps[0], p = l?.propuesta ?? null, pensando = p?.estado === 'en_curso';
+  // Mientras la IA escribe el libro solo se lee: lo que llega del servidor es lo último.
+  const escribiendo = !!l?.escribiendo;
+  useSeguir(escribiendo, u.releer, `${id}/escritura`);
   useSeguir(pensando, u.refrescar, `${id}/propuesta`);
   const abrir = useCallback((c: string, b: string | null = null) => { setCual(c); setActivo(b); setQuitado(false); }, []);
 
@@ -42,12 +45,13 @@ export function EditorLibro({ id }: { id: string }) {
     const tecla = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
       const t = e.target as HTMLElement, k = e.key.toLowerCase(), campo = t.matches?.('input, textarea, select'), suyo = t.matches?.('[data-rico]');
+      if (escribiendo) return;
       if ((k === 'z' || k === 'y') && (!campo || suyo || t.matches('[data-titulo]')) && !document.querySelector('.velo')) { e.preventDefault(); atras(k === 'y' || e.shiftKey ? 'rehacer' : 'deshacer'); }
       if (suyo && (k === 'b' || k === 'i')) { e.preventDefault(); marcar(t as Campo, k === 'b' ? '**' : '*'); }
     };
     window.addEventListener('keydown', tecla);
     return () => window.removeEventListener('keydown', tecla);
-  }, [atras]);
+  }, [atras, escribiendo]);
 
   if (!l) return <Puerta volver={volver}>{u.error ? <p className="error" role="alert">{u.error}</p> : <p>Cargando…</p>}</Puerta>;
   if (!l.aprobado || !cap) return <Puerta volver={volver}><h1>{l.nombre}</h1><p>El editor se abre cuando apruebas el índice. Ve al libro, revísalo y pulsa «Aprobar el índice».</p></Puerta>;
@@ -80,8 +84,8 @@ export function EditorLibro({ id }: { id: string }) {
         <h1>{l.nombre}</h1>
         <span className="suave" role="status">{u.guardado ? 'Guardado' : u.error ? 'Sin guardar' : 'Guardando…'}</span>
         <div className="ordenes-libro">
-          <button type="button" className="secundario" disabled={!u.puede.deshacer} title="Ctrl+Z" onClick={() => atras('deshacer')}>Deshacer</button>
-          <button type="button" className="secundario" disabled={!u.puede.rehacer} title="Ctrl+Y" onClick={() => atras('rehacer')}>Rehacer</button>
+          <button type="button" className="secundario" disabled={escribiendo || !u.puede.deshacer} title="Ctrl+Z" onClick={() => atras('deshacer')}>Deshacer</button>
+          <button type="button" className="secundario" disabled={escribiendo || !u.puede.rehacer} title="Ctrl+Y" onClick={() => atras('rehacer')}>Rehacer</button>
           <button type="button" className="secundario" onClick={() => setVersiones(true)}>Versiones</button>
           <a className="boton secundario" title="Diseño y descarga" href={`${volver}/diseno`}>Diseño</a>
         </div>
@@ -93,10 +97,12 @@ export function EditorLibro({ id }: { id: string }) {
       <div className="mesa">
         <nav aria-label="Capítulos">
           <ol>{caps.map((c, n) => <li key={c.id}><button type="button" aria-current={c.id === cap.id || undefined} onClick={() => abrir(c.id)}><span>{n + 1}. {c.titulo || 'Sin título'}</span><i className={conTexto(c) ? 'hecho' : ''} role="img" aria-label={conTexto(c) ? 'Con texto' : 'Sin escribir'} /></button></li>)}</ol>
-          <button type="button" className="secundario" disabled={u.ocupado || caps.length >= 40} onClick={() => void nuevoCapitulo()}>+ Capítulo</button>
+          <button type="button" className="secundario" disabled={u.ocupado || escribiendo || caps.length >= 40} onClick={() => void nuevoCapitulo()}>+ Capítulo</button>
           <p className="leyenda-libro"><span><i className="hecho" />Con texto</span><span><i />Sin escribir</span></p>
         </nav>
         <section className="escribir" ref={zona} aria-label="Texto" onFocus={(e) => { const t = e.target as HTMLElement; if (t.matches('[data-rico]')) ultimo.current = t as Campo; }}>
+          {escribiendo && <p className="aviso ia-escribe" role="status">Tu IA está escribiendo el libro. Puedes leerlo; para cambiarlo, espera a que termine o párala desde <a href={volver}>el libro</a>.</p>}
+          <fieldset className="opciones" disabled={escribiendo}>
           <div className="formato" role="toolbar" aria-label="Añadir y dar formato" onMouseDown={(e) => { if ((e.target as HTMLElement).closest('[data-formato]')) e.preventDefault(); }}>
             {NUEVOS.map(([t, nombre]) => <button key={t} type="button" onClick={() => anadir(t)}>+ {nombre}</button>)}
             <span className="hueco" />
@@ -125,13 +131,14 @@ export function EditorLibro({ id }: { id: string }) {
           })}
           {quitado && <p role="status">Bloque quitado. <button type="button" className="enlace" onClick={() => atras('deshacer')}>Deshacer</button></p>}
           {!cap.bloques.length && !quitado && <p className="vacio-libro">Este capítulo está vacío. Empieza con <button type="button" className="enlace" onClick={() => anadir('texto')}>un texto</button> o añade otro bloque desde arriba.</p>}
+          </fieldset>
         </section>
         <section className="al-lado" aria-label="Así queda la página">
           <Pagina ruta={u.ruta} vista={u.vista} fallo={u.falloVista} typst={l.typst} bloque={activo} capitulo={cap.id} alDia={u.guardado} onTypst={u.refrescar} />
         </section>
       </div>
       {versiones && <Dialogo titulo="Versiones" ocupado={u.ocupado} onCerrar={() => setVersiones(false)}>
-        <Versiones versiones={l.versiones} ocupado={u.ocupado || pensando} error={u.error} onGuardar={async (nota) => { await u.pedir('versiones', { nota }); }} onVolver={async (v) => { if (await u.pedir(`versiones/${v.numero}/recuperar`, {}, true)) { setActivo(null); setVersiones(false); } }} />
+        <Versiones versiones={l.versiones} ocupado={u.ocupado || pensando || escribiendo} error={u.error} onGuardar={async (nota) => { await u.pedir('versiones', { nota }); }} onVolver={async (v) => { if (await u.pedir(`versiones/${v.numero}/recuperar`, {}, true)) { setActivo(null); setVersiones(false); } }} />
         {u.error && <p className="error" role="alert">{u.error}</p>}
         <div className="acciones"><button type="button" className="secundario" onClick={() => setVersiones(false)}>Cerrar</button></div>
       </Dialogo>}

@@ -127,3 +127,13 @@
 @media (max-width: 640px) { .dialogo .al-pie { bottom: -20px; margin: 14px -20px -20px; padding-inline: 20px; } }
 @media (max-width: 520px) { .muestras { grid-template-columns: repeat(2, minmax(0, 1fr)); } .descargas li { flex-direction: column; align-items: stretch; } .libro > header .ordenes-libro > * { padding-inline: 6px; font-size: 13px; } .disenar .segmentos button { padding-inline: 10px; font-size: 13px; } }
 @media (hover: none) { .cabeza button { opacity: 1; } }
+.capitulos.escritos li { align-items: center; }
+.capitulos.escritos b, .capitulos.escritos small { display: block; overflow-wrap: anywhere; }
+.capitulos.escritos small { font-size: 13px; }
+.escritos .falta { color: var(--aviso, var(--acento)); }
+.escritos li[aria-current] .n { background: var(--azul); color: #fff; }
+.escritos .boton { min-height: 40px; padding: 8px 15px; font-size: 14px; }
+.gasto { margin: 14px 0 0; font-size: 13px; }
+.otro-cambio { margin-top: 20px; padding-top: 6px; border-top: 1px solid var(--linea); }
+@media (max-width: 700px) { .capitulos.escritos li { grid-template-columns: 34px minmax(0, 1fr) auto; } }
+.ia-escribe { margin-bottom: 28px; }

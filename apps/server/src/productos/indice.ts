@@ -22,6 +22,10 @@ const IDEAS = 'ideas';
 export interface Propuesta extends Trabajo { capitulo: string; pide: string; antes: Bloque; despues: Bloque | null; por: string }
 export const propuestas = almacen<Propuesta>('productos_parrafos');
 
+/** Lo que está escribiendo la IA en cada libro, y lo que lleva gastado. Lo hace escribir.ts. */
+export interface Escrito extends Trabajo { capitulo: string; gasto: { respuestas: number; segundos: number; /** Lo que costaría por la API, si la IA lo dice. */ usd: number; ias: string[] } }
+export const escritos = almacen<Escrito>('productos_escritura');
+
 /** Letras de material que van en la propia pregunta. De lo que no cabe, la IA recibe el principio y puede abrir el archivo entero. */
 const TOPE = 120_000;
 const CAPITULOS: Record<Extension, [string, string]> = { corta: ['entre 4 y 6', '15 a 25'], media: ['entre 7 y 10', '30 a 50'], larga: ['entre 10 y 16', '60 a 100'] };
@@ -45,13 +49,13 @@ export const ideas = () => pedidos.leer(IDEAS);
 
 // ---- Lo que toca a la vez la ficha, el material y las tareas
 const quieto = (id: string) => { if (turno.enMarcha(id)) throw new Error('Tu IA está trabajando en este producto: espera a que termine o cancélalo'); };
-export function borrar(id: string) { quieto(id); almacenados.borrar(id); material.borrarTodo(id); pedidos.borrar(id); propuestas.borrar(id); }
+export function borrar(id: string) { quieto(id); almacenados.borrar(id); material.borrarTodo(id); pedidos.borrar(id); propuestas.borrar(id); escritos.borrar(id); }
 export function recuperar(id: string, numero: number) { quieto(id); almacenados.recuperar(id, numero); }
 export const duplicar = (id: string) => almacenados.duplicar(id, (nuevo) => material.copiar(id, nuevo));
 
 // ---- Material para la IA
 /** Prepara la carpeta de la IA y el trozo de la pregunta con todo el material. */
-function prepararMaterial(id: string, dir: string, avisos: string[]): string[] {
+export function prepararMaterial(id: string, dir: string, avisos: string[]): string[] {
   const todos = material.materiales(id), textos = todos.filter((m) => m.tipo !== 'imagen'), fotos = todos.filter((m) => m.tipo === 'imagen');
   // Lo corto entra entero; lo que sobra se reparte entre lo largo.
   let queda = TOPE, faltan = textos.length;

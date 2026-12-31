@@ -680,6 +680,12 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
      - La IA recibe el código y las primeras páginas del ejemplo, y escribe un solo `.typ`. Antes de usarlo, Umbra rechaza lo que lea archivos o use paquetes, y maqueta un libro difícil en los tres tamaños. Los errores vuelven a la IA (cuatro intentos) y luego mira el resultado y lo retoca (dos veces como mucho). Si no sale, no se añade.
      - Se guardan en `datos/plantillas/`, con su autor y su licencia. Un cambio guarda la versión anterior y se ve en todos los libros que la usan. No se puede quitar si la usa otro libro.
      - El número de página sale de la página real (`folio()` en `comun.typ`): con el contador, una plantilla que lo pinta en el fondo repetía el 2.
-6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
+6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado. **Hecho** (`productos/escribir.ts`, `componentes/Escritura.tsx`, `test/productos-escribir.test.ts`). Decidido el 2026-12-31:
+   - Pestaña «Escritura», al aprobar el índice. En cada libro se elige el tono (cercano, profesional o directo), una nota para la IA, la IA y el capítulo de muestra. Umbra propone el segundo, o el primero vacío si ese ya tiene texto.
+   - La muestra se ve en la página real. Se aprueba o se piden cambios; al aprobarla, los demás se escriben seguidos con ella como modelo. Cada uno se guarda al terminar, así que parar, un límite o un cierre no pierden lo hecho.
+   - Solo se escriben los capítulos vacíos. Antes de reescribir uno se guarda una versión. Mientras la IA escribe, el editor solo se lee.
+   - La IA contesta en Markdown sencillo y Umbra lo pasa a bloques: falla menos que un JSON largo. Si no se entiende o es muy corto, prueba la siguiente IA.
+   - Lo que solo sabe la persona queda como [FALTA: …] y se cuenta en la lista. Con la web permitida, cada dato lleva su enlace y pasa a las fuentes del índice.
+   - Lo gastado: respuestas, tiempo y, si la IA lo dice, lo que costaría por la API.
 7. Imágenes: código, Flow, Openverse, Pexels y propias.
 8. Revisión automática del archivo y prueba real con la guía de Umbra.

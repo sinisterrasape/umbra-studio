@@ -92,6 +92,6 @@ export function useLibro(id: string) {
   const instalado = !!l?.typst.instalado;
   useEffect(() => { if (instalado && guardado) void maquetar(); }, [instalado, guardado, caps, maquetar]);
 
-  return { ruta, l, caps, escrito, guardado, error, ocupado, vista, falloVista, cambiar, deshacer: () => mover('antes', 'luego'), rehacer: () => mover('luego', 'antes'), puede: { deshacer: !!historia.current.antes.length, rehacer: !!historia.current.luego.length }, hacer, pedir, refrescar };
+  return { ruta, l, caps, escrito, guardado, error, ocupado, vista, falloVista, cambiar, releer: useCallback(() => api<Libro>(`${ruta}/libro`).then(recibir), [ruta, recibir]), deshacer: () => mover('antes', 'luego'), rehacer: () => mover('luego', 'antes'), puede: { deshacer: !!historia.current.antes.length, rehacer: !!historia.current.luego.length }, hacer, pedir, refrescar };
 }
 export type UsoLibro = ReturnType<typeof useLibro>;

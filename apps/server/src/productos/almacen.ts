@@ -25,8 +25,12 @@ type Textos = Record<string, Bloque[]>;
 export const TAMANOS = ['a5', '15x23', 'a4'] as const;
 /** Cómo se ve el libro. «color» vacío: el de la plantilla. «imagen»: la de la portada, del material. */
 export interface Diseno { plantilla: string; portada: string; color: string; imagen: string | null; tamano: (typeof TAMANOS)[number]; autor: string }
+export type Tono = 'cercano' | 'profesional' | 'directo';
+/** Cómo escribe la IA este libro. «nota»: lo que pide la persona para todo él. «muestra»: el capítulo de muestra. */
+export interface Escritura { tono: Tono; nota: string; muestra: string; aprobada: boolean; terminado: boolean }
+const ESCRITURA: Escritura = { tono: 'cercano', nota: '', muestra: '', aprobada: false, terminado: false };
 /** Lo que va en los mismos datos que la ficha, para que una versión guarde el libro entero, pero no sale con ella. */
-interface Libreria { textos?: Textos; diseno?: Diseno }
+interface Libreria { textos?: Textos; diseno?: Diseno; escritura?: Escritura }
 const DISENO: Diseno = { plantilla: 'moderna', portada: 'lisa', color: '', imagen: null, tamano: 'a5', autor: '' };
 export interface Producto extends Ficha { id: string; revision: number; archivado: string | null; creado: string; actualizado: string }
 export interface Version { numero: number; nota: string; creado: string }
@@ -40,8 +44,8 @@ CREATE TABLE IF NOT EXISTS productos_versiones (
 );`);
 
 type Fila = Omit<Producto, keyof Ficha> & { datos: string };
-const montar = ({ datos, ...f }: Fila): Producto => { const { textos: _, diseno: __, ...ficha } = JSON.parse(datos) as Omit<Ficha, 'canal' | 'web' | 'indice'> & Libreria; return { ...f, canal: null, web: false, indice: null, ...ficha }; };
-const libreriaDe = (datos: string): Libreria => { const { textos, diseno } = JSON.parse(datos) as Libreria; return { textos, diseno }; };
+const montar = ({ datos, ...f }: Fila): Producto => { const { textos: _, diseno: __, escritura: ___, ...ficha } = JSON.parse(datos) as Omit<Ficha, 'canal' | 'web' | 'indice'> & Libreria; return { ...f, canal: null, web: false, indice: null, ...ficha }; };
+const libreriaDe = (datos: string): Libreria => { const { textos, diseno, escritura } = JSON.parse(datos) as Libreria; return { textos, diseno, escritura }; };
 const textosDe = (datos: string) => libreriaDe(datos).textos ?? {};
 const unir = (ficha: Ficha, l: Libreria) => JSON.stringify({ ...ficha, ...l });
 const fila = (id: string) => {
@@ -154,7 +158,7 @@ function limpiarBloques(x: unknown): Bloque[] {
 /** El libro entero, capítulo a capítulo. */
 export function libro(id: string) {
   const f = fila(id), p = montar(f), textos = textosDe(f.datos);
-  return { id, nombre: p.titulo, revision: p.revision, titulo: p.indice?.titulo ?? '', subtitulo: p.indice?.subtitulo ?? '', publico: p.publico, diseno: { ...DISENO, ...libreriaDe(f.datos).diseno }, aprobado: !!p.indice?.aprobado, capitulos: (p.indice?.capitulos ?? []).map((c) => ({ ...c, bloques: textos[c.id] ?? [] })) };
+  return { id, nombre: p.titulo, revision: p.revision, titulo: p.indice?.titulo ?? '', subtitulo: p.indice?.subtitulo ?? '', publico: p.publico, diseno: { ...DISENO, ...libreriaDe(f.datos).diseno }, escritura: { ...ESCRITURA, ...libreriaDe(f.datos).escritura }, aprobado: !!p.indice?.aprobado, capitulos: (p.indice?.capitulos ?? []).map((c) => ({ ...c, bloques: textos[c.id] ?? [] })) };
 }
 export type Libro = ReturnType<typeof libro>;
 /** Guarda un capítulo: su título y sus bloques. Devuelve la revisión nueva. */
@@ -166,6 +170,16 @@ export const guardarCapitulo = db.transaction((id: string, cual: string, x: unkn
   escribir(id, unir(limpiar({ ...p, indice }), { ...libreriaDe(f.datos), textos: { ...textosDe(f.datos), [cual]: bloques } }));
   return { revision: f.revision + 1 };
 });
+/** Pone lo que ha escrito la IA. Si el capítulo ya tenía algo, antes se guarda una versión con esa nota. «fuentes»: las webs que cita. */
+export const ponerCapitulo = db.transaction((id: string, cual: string, x: Bloque[], fuentes: Indice['fuentes'], nota: string) => {
+  const f = fila(id), p = montar(f), textos = textosDe(f.datos);
+  if (!p.indice?.capitulos.some((c) => c.id === cual)) throw new Error('Ese capítulo ya no está en el índice');
+  if (textos[cual]?.length) anotarSiFalta(id, f.datos, nota);
+  const todas = [...p.indice.fuentes, ...fuentes].filter((a, n, xs) => xs.findIndex((b) => b.url === a.url) === n);
+  escribir(id, unir(limpiar({ ...p, indice: { ...p.indice, fuentes: todas } }), { ...libreriaDe(f.datos), textos: { ...textos, [cual]: limpiarBloques(x) } }));
+});
+export const ponerEscritura = db.transaction((id: string, x: Partial<Escritura>) => { const f = fila(id), l = libreriaDe(f.datos); escribir(id, unir(limpiar(montar(f)), { ...l, escritura: { ...ESCRITURA, ...l.escritura, ...x } })); });
+export const guardarVersionSiFalta = (id: string, nota: string) => anotarSiFalta(id, fila(id).datos, nota);
 export const anadirCapitulo = db.transaction((id: string) => {
   const f = fila(id), p = montar(f);
   if (!p.indice) throw new Error('El libro todavía no tiene índice');
@@ -198,8 +212,8 @@ const escribir = (id: string, datos: string) => db.prepare('UPDATE productos SET
 export const duplicar = db.transaction((id: string, copiarMaterial: (nuevo: string) => Map<string, string>) => {
   const f = fila(id), p = montar(f), n = insertar(limpiar({ ...p, titulo: `${p.titulo.slice(0, 112)} (copia)` })), ids = copiarMaterial(n.id);
   const textos = Object.fromEntries(Object.entries(textosDe(f.datos)).map(([c, bs]) => [c, bs.map((b) => (b.tipo === 'imagen' ? { ...b, material: ids.get(b.material) ?? '' } : b))]));
-  const { diseno } = libreriaDe(f.datos);
-  db.prepare('UPDATE productos SET datos = ? WHERE id = ?').run(unir(limpiar(n), { textos, diseno: diseno && { ...diseno, imagen: diseno.imagen ? ids.get(diseno.imagen) ?? null : null } }), n.id);
+  const { diseno, escritura } = libreriaDe(f.datos);
+  db.prepare('UPDATE productos SET datos = ? WHERE id = ?').run(unir(limpiar(n), { textos, escritura, diseno: diseno && { ...diseno, imagen: diseno.imagen ? ids.get(diseno.imagen) ?? null : null } }), n.id);
   return producto(n.id);
 });
 
