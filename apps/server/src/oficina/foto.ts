@@ -2,6 +2,7 @@
 import path from 'node:path';
 import { db } from '../db.js';
 import { bus, type Evento } from '../eventos.js';
+import { enOficina } from '../limpieza/dora.js';
 
 export type EstadoAgente = 'trabaja' | 'maquina' | 'vigila' | 'espera' | 'problema' | 'libre';
 type EstadoEncargo = 'trabaja' | 'maquina' | 'espera' | 'problema';
@@ -18,6 +19,7 @@ export const EQUIPO = [
   { id: 'animador', nombre: 'Nico', oficio: 'Animador', hace: 'Prepara las escenas y revisa la prueba en baja calidad.' },
   { id: 'editor', nombre: 'Marta', oficio: 'Editora', hace: 'Prepara la entrega: títulos, textos, subtítulos y vídeo final.' },
   { id: 'autor', nombre: 'Teo', oficio: 'Autor', hace: 'Propone ideas, índices y textos para los libros de Productos.' },
+  { id: 'limpieza', nombre: 'Dora', oficio: 'Limpieza', hace: 'Quita restos temporales, mide lo que ocupa cada cosa y pregunta antes de tocar lo demás. Es un programa: no gasta suscripción.' },
 ];
 const DE_FASE: Record<string, string> = { entrada: 'director', analisis: 'investigador', guion: 'guionista', prueba: 'animador', preparar: 'editor', entrega: 'editor' };
 const agenteDeFase = (f: string | null) => DE_FASE[f ?? ''] ?? 'director';
@@ -79,12 +81,13 @@ const textoEspera = (f: FilaFase, e: EstadoEncargo) => (e === 'espera' ? `Te esp
 
 /** Quién necesita a la persona. Es lo que se pregunta cada pocos segundos para el número de la barra y los avisos. */
 export function esperan(filas = activas.all() as FilaFase[]): Espera[] {
-  return filas.flatMap((f) => {
+  const poco: Espera[] = enOficina().poco ? [{ clave: `disco|${new Date().toDateString()}`, agente: 'limpieza', nombre: 'Dora', tipo: 'problema', proyecto: 'Limpieza', enlace: '#/dora', texto: 'Queda poco sitio en el disco', desde: new Date(new Date().toDateString()).toISOString() }] : [];
+  return [...poco, ...filas.flatMap((f): Espera[] => {
     const e = estadoDe(f);
     if (e !== 'espera' && e !== 'problema') return [];
     const a = EQUIPO.find((x) => x.id === agenteDeFase(f.nombre))!;
     return [{ clave: `${f.proyecto_id}|${f.nombre}|${f.actualizado}`, agente: a.id, nombre: a.nombre, tipo: e, proyecto: f.titulo, enlace: `#/p/${f.proyecto_id}`, texto: textoEspera(f, e), desde: f.actualizado }];
-  });
+  })];
 }
 
 // Tendencias y Productos solo guardan «en curso» y el nombre del paso. Cada módulo crea su tabla: se pregunta por las que hay.
@@ -143,6 +146,8 @@ export function foto(ahora = Date.now()) {
     encargos.push(e);
   }
   encargos.push(...tareas());
+  const dora = enOficina();
+  if (dora.haciendo) encargos.push({ agente: 'limpieza', estado: 'trabaja', proyecto: 'Limpieza de Umbra', proyectoId: 'dora', enlace: '#/dora', desde: dora.haciendo.desde, accion: null, texto: dora.haciendo.texto });
 
   const ts = trabajos.all() as { recurso: string; estado: string; inicio: string; fase: string; proyecto_id: string; titulo: string | null }[];
   const corriendo = ts.filter((t) => t.estado === 'corriendo').map((t) => {
@@ -152,7 +157,7 @@ export function foto(ahora = Date.now()) {
   const actividad = (historial.all() as Parameters<typeof pasoDe>[0][]).map(pasoDe).filter((x) => x !== null)
     .filter((a, i, t) => !i || a.texto !== t[i - 1].texto || a.proyectoId !== t[i - 1].proyectoId).slice(0, 80);
 
-  const enMarcha = encargos.filter((e) => e.estado === 'trabaja' || e.estado === 'maquina').length, ultimoCambio = cambioFase.get() as string | undefined;
+  const enMarcha = encargos.filter((e) => e.agente !== 'limpieza' && (e.estado === 'trabaja' || e.estado === 'maquina')).length, ultimoCambio = cambioFase.get() as string | undefined;
   medias ??= calcularMedias();
   const agentes = EQUIPO.map((a) => {
     const suyos = encargos.filter((e) => e.agente === a.id).sort((x, y) => ORDEN.indexOf(x.estado) - ORDEN.indexOf(y.estado));
@@ -162,6 +167,7 @@ export function foto(ahora = Date.now()) {
       estado = reciente ? 'trabaja' : 'vigila';
       texto = reciente ? 'Reparte el siguiente paso' : `Vigila ${enMarcha === 1 ? 'un encargo' : `${enMarcha} encargos`}`;
     }
+    if (a.id === 'limpieza' && !suyos.length && dora.poco) { estado = 'problema'; texto = 'Queda poco sitio en el disco'; }
     return { ...a, estado, texto, accion: suyos[0]?.accion ?? null, encargos: suyos, media: medias![a.id] ?? null };
   });
   return { agentes, esperan: esperan(filas), actividad, maquina: { corriendo, cola: ts.length - corriendo.length, gpu: corriendo.some((t) => t.recurso === 'gpu') }, enMarcha };

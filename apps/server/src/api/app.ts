@@ -48,6 +48,7 @@ import * as revision from '../productos/revisar.js';
 import * as parrafo from '../productos/parrafo.js';
 import * as typst from '../productos/typst.js';
 import { abrirCarpeta } from '../util.js';
+import * as dora from '../limpieza/dora.js';
 import * as oficina from '../oficina/foto.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
@@ -538,6 +539,17 @@ export function crearApp() {
       }
     } finally { dejar(); }
   }));
+
+  // Dora, la limpieza. También solo en el PC del dueño. Se manda el nombre de la propuesta, nunca una ruta.
+  app.use('/api/dora/*', async (c, sigue) => (desarrollo ? sigue() : c.json({ error: 'No existe' }, 404)));
+  app.get('/api/dora/estado', (c) => c.json(dora.estado()));
+  const conDora = (f: (id?: string) => Promise<unknown>): Handler => async (c) => {
+    try { await f((await c.req.json<{ id?: string }>().catch(() => ({} as { id?: string }))).id); return c.json(dora.estado()); } catch (e) { return c.json(error(e), 409); }
+  };
+  app.post('/api/dora/ronda', conDora(() => dora.ronda()));
+  app.post('/api/dora/quitar', conDora((id) => dora.quitar(String(id))));
+  app.post('/api/dora/devolver', conDora((id) => dora.devolver(String(id))));
+  app.post('/api/dora/vaciar', conDora((id) => dora.vaciar(id === undefined ? undefined : String(id))));
 
   // Interfaz web compilada (SPA)
   app.get('*', (c) => {

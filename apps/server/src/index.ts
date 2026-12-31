@@ -5,6 +5,8 @@ import { crearApp } from './api/app.js';
 import { iniciarVersion } from './actualizar.js';
 import { DATOS_DIR, PORT } from './config.js';
 import { iniciarNube } from './nube/conector.js';
+import { desarrollo } from './actualizar.js';
+import { iniciarDora } from './limpieza/dora.js';
 import { iniciarSubidas } from './publisher/subida.js';
 
 // Un fallo inesperado se anota y el servidor sigue vivo: los proyectos en pausa no deben perder su interfaz.
@@ -24,6 +26,7 @@ const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, 
   iniciarVersion();
   iniciarNube();
   iniciarSubidas();
+  if (desarrollo) iniciarDora(); // de momento, solo en el PC del dueño
 });
 servidor.on('error', (e: NodeJS.ErrnoException) => {
   if (e.code === 'EADDRINUSE') {

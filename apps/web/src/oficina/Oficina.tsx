@@ -45,6 +45,7 @@ function Ficha({ f, id, cerrar }: { f: Foto; id: string; cerrar: () => void }) {
     {boton}
     <div className="of-quien"><Cara a={a} /><div><h2>{a.nombre}</h2><p className="suave">{a.oficio}</p></div><Estado de={a.estado} /></div>
     <p className="suave">{a.hace}</p>
+    {id === 'limpieza' && !a.encargos.length && <a className="boton secundario" href="#/dora">Ver la limpieza</a>}
     {a.encargos.length > 0 && <h3>En su mesa</h3>}
     {a.encargos.map((e) => (
       <div className="of-encargo" key={e.proyectoId}>
@@ -63,11 +64,11 @@ function Ficha({ f, id, cerrar }: { f: Foto; id: string; cerrar: () => void }) {
 }
 function Plano({ f, elegido, elegir }: { f: Foto; elegido: string | null; elegir: (id: string) => void }) {
   const carta = (a: Agente) => <button type="button" key={a.id} className={`of-carta es-${a.estado}`} aria-pressed={elegido === a.id} onClick={() => elegir(a.id)}><Cara a={a} /><span><b>{a.nombre}</b>{a.estado === 'libre' ? 'Libre' : a.texto}</span></button>;
-  return <div className="of-plano">{SALAS.filter((s) => s.id !== 'reuniones').map((s) => {
+  return <div className="of-plano">{[...SALAS.filter((s) => s.id !== 'reuniones'), { id: 'limpieza', nombre: 'Limpieza' }].map((s) => {
     const a = f.agentes.find((x) => x.id === s.id), libres = f.agentes.filter((x) => x.estado === 'libre');
     return <div key={s.id} className={`of-sala sala-${s.id}`}><h3>{s.nombre}</h3>
       {s.id === 'descanso' ? (libres.length ? <div className="of-gente">{libres.map(carta)}</div> : <p>Todos están ocupados.</p>)
-        : s.id === 'maquina' ? <button type="button" className="of-carta" aria-pressed={elegido === 'maquina'} onClick={() => elegir('maquina')}>{maquinas(f)}</button> : !a || a.estado === 'libre' ? <p>Mesa libre</p> : carta(a)}</div>;
+        : s.id === 'maquina' ? <button type="button" className="of-carta" aria-pressed={elegido === 'maquina'} onClick={() => elegir('maquina')}>{maquinas(f)}</button> : !a || a.estado === 'libre' ? <p>{s.id === 'limpieza' ? 'Todo en orden' : 'Mesa libre'}</p> : carta(a)}</div>;
   })}</div>;
 }
 function Etiqueta({ id, clase, titulo, sub, voz, elegido, elegir }: { id: string; clase: string; titulo: string; sub: string; voz: string; elegido: string | null; elegir: (id: string) => void }) {

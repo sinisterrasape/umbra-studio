@@ -20,7 +20,7 @@ const proyecto = (id: string, fase: string, estado: string, etapa: string | null
 };
 
 ok('sin proyectos, todos libres y nadie espera', foto().agentes.every((a) => a.estado === 'libre') && !esperan().length);
-ok('seis personajes: la Revisora no sale mientras no exista', foto().agentes.length === 6 && !foto().agentes.some((a) => a.id === 'revisor'));
+ok('siete personajes, con Dora: la Revisora no sale mientras no exista', foto().agentes.length === 7 && !foto().agentes.some((a) => a.id === 'revisor'));
 
 proyecto('a', 'guion', 'en_curso', 'claude');
 emitir('a', 'guion', 'claude', { tipo: 'herramienta', nombre: 'Write', detalle: 'C:\\x\\guion.json' });

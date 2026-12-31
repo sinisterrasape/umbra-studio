@@ -8,6 +8,7 @@ export const ASPECTO = {
   animador: { color: 0x3d74c9, piel: 0x9b6a4a, pelo: 0x1f1a18, extra: 'cascos' },
   editor: { color: 0xc2456b, piel: 0xf0c5a2, pelo: 0x3b2a20, extra: 'melena' },
   autor: { color: 0x5c8a3a, piel: 0xe8b48c, pelo: 0xb98a4a, extra: 'gorra' },
+  limpieza: { color: 0x2b93a8, piel: 0xc68a62, pelo: 0x2a201b, extra: 'panuelo' }, // sin mesa: barre el pasillo
 };
 // Salas: 5 columnas de 4 × 3,7 m a cada lado de un pasillo central (z = 0).
 export const SALAS = [
@@ -24,6 +25,7 @@ const REPOSO = {
   investigador: { x: SOFA[0][0], z: SOFA[0][1], giro: Math.PI, sentado: true }, guionista: { x: SOFA[1][0], z: SOFA[1][1], giro: Math.PI, sentado: true },
   editor: { x: SOFA[2][0], z: SOFA[2][1], giro: Math.PI, sentado: true }, autor: { x: -1.25, z: 3.35, giro: -Math.PI / 2, sentado: true },
   animador: { x: 3.6, z: 2.15, giro: CAMARA, taza: true }, director: { x: 5.1, z: 2.35, giro: Math.PI * 1.1, taza: true },
+  limpieza: { x: 3.7, z: 3.7, giro: CAMARA },
 };
 
 /** Sin fondo: se ve el cristal de la página. La rueda solo acerca con Ctrl, y así la página se puede bajar. */
@@ -79,17 +81,20 @@ export function crearOficina(caja, alPulsar) {
     if (a.extra === 'mono') esf(cabeza, 0.12, 0, 0.24, 0.13, pelo);
     if (a.extra === 'melena') caj(cabeza, 0.42, 0.42, 0.14, 0, -0.1, 0.16, pelo);
     if (a.extra === 'gorra') { cil(cabeza, 0.255, 0.262, 0.14, 0, 0.13, 0.01, ropa); caj(cabeza, 0.3, 0.03, 0.2, 0, 0.08, -0.29, ropa); }
+    if (a.extra === 'panuelo') { const t = pon(cabeza, new T.SphereGeometry(0.265, 22, 10, 0, 6.3, 0, 1.35), ropa, 0, 0.045, 0.02); t.rotation.x = 0.3; esf(cabeza, 0.06, 0, 0.06, 0.28, ropa); }
     if (a.extra === 'gafas') for (const s of [-1, 1]) pon(cabeza, new T.TorusGeometry(0.06, 0.012, 6, 18), osc, s * 0.085, 0.02, -0.225);
     if (a.extra === 'cascos') { const t = pon(cabeza, new T.TorusGeometry(0.265, 0.025, 8, 24, Math.PI), osc, 0, 0.04, 0); t.rotation.y = 0; for (const s of [-1, 1]) { const o = cil(cabeza, 0.08, 0.08, 0.07, s * 0.25, 0, 0, osc); o.rotation.z = Math.PI / 2; } }
     if (a.extra === 'corbata') caj(cu, 0.08, 0.32, 0.03, 0, 0.95, -0.23, mat(0x2b2140));
     const brazos = [-1, 1].map((s) => { const h = new T.Group(); h.position.set(s * 0.27, 1.02, 0); pon(h, new T.CapsuleGeometry(0.075, 0.34, 4, 10), ropa, 0, -0.2, 0); esf(h, 0.08, 0, -0.43, 0, piel); cu.add(h); return h; });
     const taza = cil(brazos[1], 0.06, 0.05, 0.12, 0, -0.46, -0.1, mat(0xffffff)); taza.visible = false;
     const carpeta = caj(brazos[0], 0.3, 0.4, 0.04, 0.02, -0.42, -0.1, ropa); carpeta.visible = false;
+    const escoba = new T.Group(); escoba.visible = false; escoba.position.set(0, 0, -0.42); cu.add(escoba);
+    if (!MESA[id]) { cil(escoba, 0.02, 0.02, 1.2, 0, 0.75, 0, mat(0xa8754a), 8); caj(escoba, 0.34, 0.2, 0.1, 0, 0.12, 0, mat(0xe0b04a)); }
     const pie = new T.Group(), sentado = new T.Group(); cu.add(pie, sentado);
     const piernas = [-1, 1].map((s) => { const h = new T.Group(); h.position.set(s * 0.11, 0.62, 0); caj(h, 0.14, 0.62, 0.16, 0, -0.31, 0, osc); pie.add(h); return h; });
     for (const s of [-1, 1]) { caj(sentado, 0.15, 0.15, 0.5, s * 0.12, 0.5, -0.2, osc); caj(sentado, 0.13, 0.5, 0.14, s * 0.12, 0.1, -0.42, osc); }
     const aro = new T.Mesh(new T.RingGeometry(0.42, 0.53, 40), new T.MeshBasicMaterial({ color: 0xf2a51f })); aro.rotation.x = -Math.PI / 2; aro.position.y = 0.035; aro.visible = false; g.add(aro);
-    return { id, i, g, cu, cabeza, brazos, taza, carpeta, pie, sentado, piernas, aro, ruta: [], lugar: null, pose: 'descansa', estado: 'libre', recado: null };
+    return { id, i, g, cu, cabeza, brazos, taza, carpeta, escoba, pie, sentado, piernas, aro, ruta: [], lugar: null, pose: 'descansa', estado: 'libre', recado: null };
   }
 
   // --- edificio ---
@@ -129,11 +134,12 @@ export function crearOficina(caja, alPulsar) {
   const barra = pon(sc, new T.BoxGeometry(1, 0.14, 0.03), new T.MeshBasicMaterial({ color: 0x35c98a }), 7.1, 0.98, -2.155, false); barra.visible = false;
 
   const mesas = {}, gente = {};
-  Object.keys(ASPECTO).forEach((id, i) => { mesas[id] = mesa(id); gente[id] = personaje(id, i); });
+  Object.keys(ASPECTO).forEach((id, i) => { if (MESA[id]) mesas[id] = mesa(id); gente[id] = personaje(id, i); });
 
   // --- lugares y caminos (siempre por el pasillo) ---
   function lugar(id, tipo) {
     const m = MESA[id];
+    if (!m && tipo !== 'reposo') { const x = { mesa: -9, vuelta: 9 }[tipo] ?? 3; return { clave: `${tipo}:${id}`, x, y: 0.03, z: 0, giro: CAMARA, via: [] }; }
     if (tipo === 'mesa') return { clave: `mesa:${id}`, x: m.x, y: 0.18, z: m.z + 0.9, giro: 0, sentado: true, via: [[m.x + 1.3, m.z + 0.95]] };
     if (tipo === 'pie') return { clave: `pie:${id}`, x: m.x + 1.3, y: 0.03, z: m.z + 1.2, giro: CAMARA, via: [] };
     if (tipo === 'visita') return { clave: `visita:${id}`, x: m.x + 1.35, y: 0.03, z: m.z + 0.7, giro: Math.PI / 2, via: [] };
@@ -147,14 +153,14 @@ export function crearOficina(caja, alPulsar) {
     p.ruta = misma ? [...p.lugar.via, ...[...l.via].reverse(), [l.x, l.z]] : [...salir(p.lugar), ...salir(l).reverse(), [l.x, l.z]];
   }
   function plantar(p, l) { p.lugar = l; p.destino = null; p.ruta = []; p.g.position.set(l.x, l.y, l.z); p.g.rotation.y = l.giro; }
-  const sitio = (p) => lugar(p.id, ['trabaja', 'maquina', 'vigila'].includes(p.estado) ? 'mesa' : ['espera', 'problema'].includes(p.estado) ? 'pie' : 'reposo');
+  const sitio = (p, ya) => lugar(p.id, !ya && !MESA[p.id] && p.estado === 'trabaja' && p.lugar?.clave.startsWith('mesa') ? 'vuelta' : ['trabaja', 'maquina', 'vigila'].includes(p.estado) ? 'mesa' : ['espera', 'problema'].includes(p.estado) ? 'pie' : 'reposo');
 
   let foto = null, lento = false, ocupada = false, sombras = true;
   function decidir(p, ya) {
     if (p.ruta.length || p.pausa > 0) return;
     if (p.recado && !ya) { const l = lugar(p.recado, 'visita'); p.recado = null; p.llevando = true; ir(p, l); return; }
     p.recado = null; p.llevando = false;
-    const l = sitio(p);
+    const l = sitio(p, ya);
     if (!p.lugar || ya) plantar(p, l); else if (l.clave !== p.lugar.clave) ir(p, l);
   }
 
@@ -168,7 +174,7 @@ export function crearOficina(caja, alPulsar) {
     }
     for (const a of f.agentes) {
       const m = mesas[a.id], p = gente[a.id];
-      m.carpetas.forEach((c, i) => { const e = a.encargos[i]; c.visible = !!e; if (e) c.material.color.setHex(e.estado === 'espera' ? 0xf2a51f : e.estado === 'problema' ? 0xd0453a : ASPECTO[a.id].color); });
+      m?.carpetas.forEach((c, i) => { const e = a.encargos[i]; c.visible = !!e; if (e) c.material.color.setHex(e.estado === 'espera' ? 0xf2a51f : e.estado === 'problema' ? 0xd0453a : ASPECTO[a.id].color); });
       if (!p) continue;
       p.estado = a.estado; p.accion = a.accion;
       decidir(p, ya);
@@ -183,10 +189,11 @@ export function crearOficina(caja, alPulsar) {
     const anda = p.ruta.length > 0, l = p.lugar, s = !anda && l?.sentado, e = p.estado, k = t * 7 + p.i * 2;
     p.pie.visible = !s; p.sentado.visible = !!s;
     const trabajando = s && l.clave.startsWith('mesa') && e === 'trabaja', esperando = !anda && l?.clave.startsWith('pie');
-    p.aro.visible = esperando; p.taza.visible = !anda && !!l?.taza; p.carpeta.visible = !!p.llevando;
+    p.escoba.visible = !MESA[p.id] && e === 'trabaja' && !s; p.aro.visible = esperando; p.taza.visible = !anda && !!l?.taza; p.carpeta.visible = !!p.llevando;
     const [bi, bd] = p.brazos; bi.rotation.set(0, 0, 0); bd.rotation.set(0, 0, 0); p.cabeza.rotation.set(0, 0, 0); p.cu.rotation.set(0, 0, 0);
     p.cu.position.y = Math.sin(t * 2 + p.i) * 0.012; p.piernas.forEach((h) => { h.rotation.x = 0; });
     if (anda) { const v = Math.sin(t * 10) * 0.55; p.piernas[0].rotation.x = v; p.piernas[1].rotation.x = -v; bi.rotation.x = p.llevando ? 1 : -v * 0.8; bd.rotation.x = v * 0.8; p.cu.position.y = Math.abs(Math.cos(t * 10)) * 0.04; }
+    if (p.escoba.visible) { const v = Math.sin(t * 5) * 0.3; bi.rotation.set(0.9, 0, 0.35); bd.rotation.set(1.05, 0, -0.35); p.escoba.rotation.x = v * 0.6; p.escoba.position.z = -0.42 - v * 0.2; return; }
     else if (trabajando) {
       if (p.accion === 'lee') { bi.rotation.x = 0.9; bd.rotation.set(2.1, 0, -0.35); p.cabeza.rotation.set(0.12 + Math.sin(t * 0.8) * 0.06, Math.sin(t * 0.7) * 0.18, 0); }
       else { const f = p.accion === 'consola' ? 1.6 : 1; bi.rotation.x = 1.05 + Math.sin(k * f) * 0.13; bd.rotation.x = 1.05 + Math.cos(k * f * 1.15) * 0.13; p.cabeza.rotation.x = 0.06; }
@@ -200,7 +207,7 @@ export function crearOficina(caja, alPulsar) {
   }
   function mover(p, dt) {
     if (p.pausa > 0) { p.pausa -= dt; if (p.pausa <= 0) decidir(p); return; }
-    if (!p.ruta.length) return;
+    if (!p.ruta.length) { if (!MESA[p.id] && p.estado === 'trabaja' && !quieto && !lento) decidir(p); return; } // Dora barre de un lado a otro
     let paso = 3.3 * dt; const o = p.g.position; o.y = 0.03;
     while (paso > 0 && p.ruta.length) {
       const [x, z] = p.ruta[0], dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);

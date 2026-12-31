@@ -19,7 +19,7 @@ function useOpcion(k: string) {
 }
 /** De momento, solo existe en el PC del dueño: lo dice el servidor. */
 let hay: Promise<boolean> | undefined;
-function useHay() {
+export function useHay() {
   const [v, setV] = useState(false);
   useEffect(() => { let vale = true; (hay ??= api<{ hay: boolean }>('/api/oficina').then((x) => x.hay, () => { hay = undefined; return false; })).then((x) => { if (vale) setV(x); }); return () => { vale = false; }; }, []);
   return v;
@@ -64,6 +64,7 @@ export function AjustesOficina() {
   return <>
     <label className="fila-ajuste">Oficina (en pruebas)<input type="checkbox" checked={encendida} onChange={() => guardar(CLAVE, !encendida)} /></label>
     {encendida && <label className="fila-ajuste">Avisar cuando un vídeo te espere<input type="checkbox" checked={avisos && permitidos()} onChange={() => void cambiarAvisos()} /></label>}
+    <div className="fila-ajuste"><span>Limpieza de Umbra (Dora)</span><a className="boton secundario" href="#/dora">Abrir</a></div>
     {nota && <p className="aviso" role="status">{nota}</p>}
   </>;
 }

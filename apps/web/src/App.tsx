@@ -7,6 +7,7 @@ import { actualizando, useVersion } from './componentes/Version';
 import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
 import { PaginaEditor } from './paginas/Editor';
+import { Dora, PocoSitio } from './paginas/Dora';
 import { DisenoLibro } from './paginas/DisenoLibro';
 import { EditorLibro } from './paginas/EditorLibro';
 import { PaginaOficina, useOficina, usePendientes } from './oficina/encendida';
@@ -77,6 +78,7 @@ export function App() {
   let pagina = <p>Página no encontrada. <a href="#/">Volver al inicio</a></p>;
   if (!seccion) pagina = <Bienvenida />;
   else if (seccion === 'oficina') pagina = <PaginaOficina />;
+  else if (seccion === 'dora') pagina = <Dora />;
   else if (seccion === 'proyectos') pagina = <Proyectos />;
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
@@ -91,7 +93,7 @@ export function App() {
   else if (seccion === 'productos') pagina = <Productos pestana={param} />;
   else if (seccion === 'publisher') pagina = <RutaPublisher partes={[param, ...resto]} />;
   else if (seccion === 'ajustes') pagina = <Ajustes />;
-  else if (seccion === 'nuevo' && param) pagina = <Nuevo key={param} estiloId={decodeURIComponent(param)} />;
+  else if (seccion === 'nuevo' && param) pagina = <><PocoSitio /><Nuevo key={param} estiloId={decodeURIComponent(param)} /></>;
   else if (seccion === 'p' && param && resto[0] === 'editor') pagina = <PaginaEditor key={`e${param}`} id={decodeURIComponent(param)} />;
   else if (seccion === 'p' && param) pagina = <PaginaProyecto key={param} id={decodeURIComponent(param)} />;
   return (
@@ -118,7 +120,7 @@ export function App() {
         { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },
         { ruta: '/voces', nombre: 'Voces', icono: <Icono de="voces" />, aqui: seccion === 'voces' },
         ...(esperan !== null ? [{ ruta: '/personas', nombre: 'Personas', icono: <Icono de="personas" />, aqui: seccion === 'personas', extra: esperan > 0 && <b className="cuantos" title="Solicitudes por contestar">{esperan}</b> }] : []),
-        { ruta: '/ajustes', nombre: 'Ajustes', icono: <Icono de="ajustes" />, aqui: seccion === 'ajustes', extra: version?.nueva && !actualizando(version) && <b className="cuantos" title="Hay una versión nueva de Umbra">Nueva</b> },
+        { ruta: '/ajustes', nombre: 'Ajustes', icono: <Icono de="ajustes" />, aqui: ['ajustes', 'dora'].includes(seccion), extra: version?.nueva && !actualizando(version) && <b className="cuantos" title="Hay una versión nueva de Umbra">Nueva</b> },
       ]} />
     </>
   );

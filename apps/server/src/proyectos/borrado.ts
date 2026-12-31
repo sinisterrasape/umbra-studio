@@ -62,8 +62,9 @@ export function archivosDeSesion(p: Pick<Proyecto, 'id' | 'motor'>): string[] {
   });
 }
 
-async function tamano(dir: string): Promise<{ bytes: number; archivos: number }> {
-  let bytes = 0, archivos = 0;
+/** «ultimo»: cuándo se tocó por última vez algo de dentro. No entra en los enlaces. */
+export async function tamano(dir: string): Promise<{ bytes: number; archivos: number; ultimo: number }> {
+  let bytes = 0, archivos = 0, ultimo = 0;
   const pila = [dir];
   while (pila.length) {
     const d = pila.pop()!;
@@ -74,11 +75,11 @@ async function tamano(dir: string): Promise<{ bytes: number; archivos: number }>
       if (e.isDirectory()) pila.push(r);
       else if (e.isFile()) {
         archivos++;
-        try { bytes += (await fs.promises.stat(r)).size; } catch { /* desapareció */ }
+        try { const s = await fs.promises.stat(r); bytes += s.size; ultimo = Math.max(ultimo, s.mtimeMs, s.ctimeMs); } catch { /* desapareció */ }
       }
     }
   }
-  return { bytes, archivos };
+  return { bytes, archivos, ultimo };
 }
 
 export async function tamanoProyecto(id: string) {
