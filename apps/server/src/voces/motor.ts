@@ -14,7 +14,14 @@ const LIMITE_MS = 15 * 60_000;
 
 /** Pruebas: UMBRA_CLONADOR_FALSO=ruta.mjs sustituye el motor por un simulador de Node. */
 const FALSO = process.env.UMBRA_CLONADOR_FALSO;
-export const instalado = () => !!FALSO || (fs.existsSync(PYTHON) && fs.existsSync(path.join(MODELO, 'config.json')));
+/** La ficha que deja el instalador. Sin ella es una instalación anterior: la versión 1, completa. */
+const ficha = (): { version: number; completa: boolean } => { try { return JSON.parse(fs.readFileSync(path.join(BASE, 'motor.json'), 'utf8')); } catch { return { version: 1, completa: true }; } };
+export const instalado = () => !!FALSO || (fs.existsSync(PYTHON) && fs.existsSync(path.join(MODELO, 'config.json')) && ficha().completa);
+/** Umbra trae un motor más nuevo que el instalado (scripts/clonacion.json). */
+export const hayNuevo = () => !FALSO && instalado() && ficha().version < JSON.parse(fs.readFileSync(path.join(ROOT, 'scripts/clonacion.json'), 'utf8'))[process.platform === 'darwin' ? 'mac' : 'windows'];
+let cerrado = false;
+/** Mientras se instala o actualiza no se puede hablar. */
+export function cerrar(si: boolean) { cerrado = si; if (si) soltar(); }
 
 let hijo: ChildProcess | null = null;
 let reposo: NodeJS.Timeout | undefined;
@@ -57,6 +64,7 @@ process.on('exit', () => hijo?.kill());
 export const hablando = () => pendientes > 0;
 
 export function pedir<T>(peticion: Record<string, unknown>): Promise<T> {
+  if (cerrado) return Promise.reject(new Error('La clonación de voz se está actualizando: espera a que termine.'));
   if (!instalado()) return Promise.reject(new Error('Falta instalar la clonación de voz: abre Voces → Clonar mi voz.'));
   pendientes++;
   clearTimeout(reposo);

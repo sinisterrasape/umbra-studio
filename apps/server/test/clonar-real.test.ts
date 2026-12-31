@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-const [base, salida] = process.argv.slice(2).map((x) => path.resolve(x));
+const [base, salida] = process.argv.slice(2, 4).map((x) => path.resolve(x));
 if (!base) { console.error('Falta la carpeta del motor'); process.exit(2); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'clonar-'));
 Object.assign(process.env, { PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), UMBRA_CLONACION: base, PYTHONIOENCODING: 'utf-8' });
@@ -37,6 +37,16 @@ if (!e.instalada) {
   const gb = (d: string): number => fs.readdirSync(d, { withFileTypes: true }).reduce((n, x) => n + (x.isDirectory() ? gb(path.join(d, x.name)) : x.isFile() ? fs.statSync(path.join(d, x.name)).size : 0), 0);
   console.log(`  ${s()} s en total · ocupa ${(gb(base) / 1e9).toFixed(1)} GB · carpetas: ${fs.readdirSync(base).join(', ')}`);
   ok(`instalada, con los pasos a la vista (${vistos.size}) y la barra avanzando (${[...trozos].join(' ')})`, e.instalada && vistos.size >= 2 && trozos.size > 2);
+}
+
+// Actualizar de verdad: la ficha dice que hay una versión vieja, con otro modelo. Con «actualizar» como tercer dato.
+if (process.argv[4] === 'actualizar') {
+  const t = Date.now(), m = path.join(base, 'motor.json');
+  fs.writeFileSync(m, JSON.stringify({ version: 0, modelo: 'viejo', completa: true }));
+  ok('ofrece actualizar', (await llamar('/api/clonacion')).nueva);
+  await llamar('/api/clonacion/instalar', 'POST', {});
+  while ((e = await llamar('/api/clonacion')).avance) await new Promise((r) => setTimeout(r, 500));
+  ok(`actualizada en ${s(t)} s sin bajar lo que ya estaba${e.error && `: ${e.error}`}`, e.instalada && !e.nueva && !e.error);
 }
 
 const LEIDO = 'Hola, esta es mi voz, tal y como suena cuando cuento una historia. Hace muchos años, un viajero cruzó el desierto con una vieja brújula, un poco de agua y ninguna prisa. Nadie sabía qué buscaba, ni siquiera él.';

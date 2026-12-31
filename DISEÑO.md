@@ -339,6 +339,8 @@ los textos y las láminas de referencia. Hoy no la usa ningún estilo de la gale
   12 GB de memoria (~4-5 GB). `mlx` queda fijo en 0.32.5: es la última que admite macOS 14.
 - **Instalar:** botón en Voces → Clonar mi voz, nunca de serie. `src/voces/instalar.ts` mira el ordenador, dice si puede y lanza
   `scripts/instalar_clonacion.py` (pasos, porcentaje, cancelar y seguir por donde iba) → `datos/voces/{entorno,voxcpm2 | voxcpm2-mac}`.
+  **Actualizar:** al cambiar un paquete o un modelo se sube el número de ese sistema en `scripts/clonacion.json`; quien tenga otro en
+  `datos/voces/motor.json` ve «Actualizar clonación», que baja solo lo que cambia y no toca `clones/`.
   Pruebas: `instalar-clonacion.test.ts` (simulado) y `clonar-real.test.ts <carpeta>` (de verdad, en los dos sistemas; en GitHub, `voz-mac.yml`).
 - **Grabación:** 30 s leídos en la web o un archivo. Se miden ruido, volumen y saturación, y solo se guardan los mejores ≤ 20 s con su texto
   (`datos/voces/clones/<id>`, fuera de git). Hace falta confirmar que la voz es propia o hay permiso. No se borra una voz que use un proyecto.

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { ejecutar } from './util.js';
 import { equipo } from './voces/instalar.js';
-import { instalado } from './voces/motor.js';
+import { hayNuevo, instalado } from './voces/motor.js';
 import { PROYECTOS_DIR } from './config.js';
 import { motorActivo } from './motores/index.js';
 
@@ -41,7 +41,7 @@ function vozRusa(): Herramienta {
 
 async function clonacion(): Promise<Herramienta> {
   const e = instalado() ? null : await equipo();
-  return { id: 'clonacion', nombre: 'Voces clonadas (VoxCPM2)', ok: !e, obligatoria: false, detalle: !e ? 'instalado' : e.apto ? `Opcional, unos ${e.gb} GB: se instala en Voces → Clonar mi voz` : e.motivo };
+  return { id: 'clonacion', nombre: 'Voces clonadas (VoxCPM2)', ok: !e, obligatoria: false, detalle: !e ? (hayNuevo() ? 'instalado; hay una versión nueva en Voces → Clonar mi voz' : 'instalado') : e.apto ? `Opcional, unos ${e.gb} GB: se instala en Voces → Clonar mi voz` : e.motivo };
 }
 
 async function tiktok(): Promise<Herramienta> {

@@ -3,7 +3,7 @@ name: Voz en Mac
 on:
   push:
     branches: [claude/voces-mac]
-    paths: [scripts/instalar_clonacion.py, apps/server/scripts/clonar.py, apps/server/src/voces/**, apps/server/test/clonar-real.test.ts, .github/workflows/voz-mac.yml]
+    paths: [scripts/instalar_clonacion.py, scripts/clonacion.json, apps/server/scripts/clonar.py, apps/server/src/voces/**, apps/server/test/clonar-real.test.ts, .github/workflows/voz-mac.yml]
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - name: Botones y clones, simulados
         run: . scripts/entorno_mac.sh; cd apps/server; npx tsx test/instalar-clonacion.test.ts && npx tsx test/clones.test.ts
       - name: Instalar y clonar de verdad
-        run: . scripts/entorno_mac.sh; cd apps/server; npx tsx test/clonar-real.test.ts /tmp/motor /tmp/audios
+        run: . scripts/entorno_mac.sh; cd apps/server; npx tsx test/clonar-real.test.ts /tmp/motor /tmp/audios actualizar
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'voz-${{ matrix.mac }}', path: /tmp/audios, if-no-files-found: ignore }

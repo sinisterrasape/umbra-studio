@@ -203,11 +203,11 @@ function MiVoz({ c, idiomas, onBorrada }: { c: Clon; idiomas: Idioma[]; onBorrad
 
 /** Por dónde va la barra al empezar cada paso: los programas y la voz son casi todo. */
 const INICIO = [0, 0.02, 0.4, 0.45];
-/** Lo que sale mientras falta el motor: si este ordenador puede, un botón que instala solo lo suyo y cómo va. */
-function InstalarClonacion({ onLista }: { onLista: () => void }) {
+/** Lo que sale mientras falta el motor o hay uno más nuevo: si este ordenador puede, un botón que instala solo lo suyo y cómo va. */
+function InstalarClonacion({ onLista, actualiza = false }: { onLista: () => void; actualiza?: boolean }) {
   const [e, setE] = useState<EstadoClonacion | null>(null);
   const [mal, setMal] = useState('');
-  const mirar = (p: Promise<EstadoClonacion>) => p.then((x) => { setE(x); setMal(''); if (x.instalada && !x.avance) onLista(); }, (x) => setMal(mensaje(x)));
+  const mirar = (p: Promise<EstadoClonacion>) => p.then((x) => { setE(x); setMal(''); if (x.instalada && !x.nueva && !x.avance) onLista(); }, (x) => setMal(mensaje(x)));
   const activo = !!e?.avance;
   const s = useSegundos(activo);
   useEffect(() => { void mirar(api('/api/clonacion')); }, []);
@@ -218,17 +218,18 @@ function InstalarClonacion({ onLista }: { onLista: () => void }) {
   }, [activo]);
   if (!e) return mal ? <p className="error" role="alert">{mal}</p> : <p>Cargando…</p>;
   const a = e.avance;
+  const act = actualiza || e.nueva;
   return (
     <div className="panel">
-      <h2>{e.equipo.apto ? 'Instala la clonación de voz' : 'Este ordenador no puede clonar voces'}</h2>
+      <h2>{e.equipo.apto ? (act ? 'Hay una versión nueva de la clonación' : 'Instala la clonación de voz') : 'Este ordenador no puede clonar voces'}</h2>
       {!e.equipo.apto ? <p>{e.equipo.motivo} El catálogo de voces funciona igual.</p> : <>
-        <p>Es gratis y tu voz no sale de este ordenador. Umbra descarga solo la versión para el tuyo ({e.equipo.nombre}): ocupa unos {e.equipo.gb} GB y se instala una vez.</p>
+        <p>{act ? 'Descarga solo lo que cambia y tus voces guardadas se quedan. Mientras se actualiza, no se pueden usar.' : `Es gratis y tu voz no sale de este ordenador. Umbra descarga solo la versión para el tuyo (${e.equipo.nombre}): ocupa unos ${e.equipo.gb} GB y se instala una vez.`}</p>
         {a ? <>
           <p role="status">Paso {a.paso} de {a.pasos}: {a.texto}{a.fraccion !== null ? ` · ${Math.round(a.fraccion * 100)} %` : '…'} <span className="suave">({s < 60 ? `${s} s` : `${Math.floor(s / 60)} min`})</span></p>
           <progress value={(INICIO[a.paso - 1] ?? 0) + (a.fraccion ?? 0) * 0.55} aria-label="Instalación de la clonación de voz" />
           <p className="suave">Puede tardar varios minutos. Sigue usando Umbra, pero no la cierres.</p>
           <p><button type="button" className="secundario" onClick={() => void mirar(postJson('/api/clonacion/cancelar', {}))}>Cancelar</button></p>
-        </> : <p><button type="button" onClick={() => void mirar(postJson('/api/clonacion/instalar', {}))}>{e.error ? 'Volver a intentarlo' : 'Instalar clonación'}</button></p>}
+        </> : <p><button type="button" onClick={() => void mirar(postJson('/api/clonacion/instalar', {}))}>{e.error ? 'Volver a intentarlo' : act ? 'Actualizar clonación' : 'Instalar clonación'}</button></p>}
       </>}
       {(mal || e.error) && <p className="error" role="alert">{mal || e.error}</p>}
     </div>
@@ -239,6 +240,7 @@ export function MisVoces({ datos, idiomas, recargar }: { datos: RespuestaVoces; 
   if (!datos.clonacion.instalada) return <InstalarClonacion onLista={recargar} />;
   return (
     <>
+      {datos.clonacion.nueva && <InstalarClonacion actualiza onLista={recargar} />}
       <p className="suave">Tu voz se queda en este ordenador. Las que guardes aquí también aparecen al elegir el narrador de un vídeo.</p>
       {datos.clones.map((c) => <MiVoz key={c.id} c={c} idiomas={idiomas} onBorrada={recargar} />)}
       <Nueva onGuardada={recargar} />

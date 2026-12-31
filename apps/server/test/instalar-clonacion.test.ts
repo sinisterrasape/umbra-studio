@@ -35,5 +35,20 @@ await Promise.all([llamar('/api/clonacion/instalar', 'POST'), llamar('/api/clona
 const v = await hasta((d) => !d.avance);
 ok('enseña los pasos y el porcentaje, y termina instalada', v.some((d) => d.avance?.paso === 2) && v.some((d) => d.avance?.fraccion > 0 && d.avance.fraccion < 1) && v.at(-1).instalada && v.at(-1).error === '');
 ok('Voces ya la da por instalada', (await llamar('/api/voces')).d.clonacion.instalada);
+
+// Actualizar: la ficha dice qué versión hay puesta.
+const motor = path.join(tmp, 'datos/voces/motor.json'), poner = (x: object | null) => (x ? fs.writeFileSync(motor, JSON.stringify(x)) : fs.rmSync(motor));
+poner(null);
+ok('una instalación anterior, sin ficha, vale y no pide actualizar', (await llamar('/api/clonacion')).d.instalada && !(await llamar('/api/clonacion')).d.nueva);
+poner({ version: 0, modelo: 'x', completa: false });
+ok('una actualización a medias no se da por instalada', !(await llamar('/api/clonacion')).d.instalada);
+poner({ version: 0, modelo: 'x', completa: true });
+const voz = path.join(tmp, 'datos/voces/clones/guardada.txt'); fs.mkdirSync(path.dirname(voz), { recursive: true }); fs.writeFileSync(voz, 'mi voz');
+ok('avisa de que hay una nueva, y la actual sigue sirviendo', (await llamar('/api/voces')).d.clonacion.nueva && (await llamar('/api/voces')).d.clonacion.instalada);
+await llamar('/api/clonacion/instalar', 'POST'); await hasta((d) => d.avance?.paso === 2);
+const { pedir } = await import('../src/voces/motor.js');
+ok('mientras se actualiza, la voz lo dice', await pedir({ op: 'decir' }).then(() => false, (e: Error) => /actualizando/.test(e.message)));
+const u = (await hasta((d) => !d.avance)).at(-1);
+ok('queda al día y las voces guardadas siguen', u.instalada && !u.nueva && fs.readFileSync(voz, 'utf8') === 'mi voz');
 console.log(fallos ? `${fallos} fallos` : 'Todo bien');
 process.exit(fallos ? 1 : 0);

@@ -1,11 +1,11 @@
-// Instalar la clonación de voz desde Voces: mira si este ordenador puede y lanza scripts/instalar_clonacion.py, que baja solo lo de su sistema.
+// Instalar y actualizar la clonación de voz desde Voces: mira si este ordenador puede y lanza scripts/instalar_clonacion.py, que baja solo lo de su sistema.
 import { spawn, type ChildProcess } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
 import { ROOT } from '../config.js';
 import { matarArbol } from '../jobs/cola.js';
 import { ejecutar } from '../util.js';
-import { BASE, instalado } from './motor.js';
+import { BASE, cerrar, hablando, hayNuevo, instalado } from './motor.js';
 
 /** Pruebas: UMBRA_INSTALADOR_FALSO=ruta.mjs sustituye al instalador. */
 const FALSO = process.env.UMBRA_INSTALADOR_FALSO;
@@ -42,12 +42,14 @@ export function equipo(): Promise<Equipo> {
 interface Avance { paso: number; pasos: number; texto: string; fraccion: number | null }
 let hijo: ChildProcess | null = null, avance: Avance | null = null, fallo = '', cancelada = false;
 export const instalando = () => !!hijo;
-export const estado = async () => ({ instalada: instalado(), equipo: await equipo(), avance, error: fallo });
+export const estado = async () => ({ instalada: instalado(), nueva: hayNuevo(), equipo: await equipo(), avance, error: fallo });
 
 export async function instalar() {
   const e = await equipo();
-  if (hijo || instalado()) return;
+  if (hijo || (instalado() && !hayNuevo())) return;
   if (!e.apto) throw new Error(e.motivo);
+  if (hablando()) throw new Error('Hay una voz clonada hablando: espera a que termine.');
+  cerrar(true);
   avance = { paso: 1, pasos: 4, texto: 'Preparando el espacio', fraccion: null }; fallo = ''; cancelada = false;
   const h = hijo = spawn(FALSO ? process.execPath : 'python', FALSO ? [FALSO] : ['-X', 'utf8', path.join(ROOT, 'scripts/instalar_clonacion.py')],
     { windowsHide: true, detached: false, env: { ...process.env, UMBRA_CLONACION: BASE, UMBRA_AVANCE: '1', HF_HUB_DISABLE_TELEMETRY: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -59,7 +61,7 @@ export async function instalar() {
   h.stderr!.setEncoding('utf8').on('data', (d: string) => (dicho = (dicho + d).slice(-8000)));
   const fin = (codigo: number | null) => {
     if (hijo !== h) return;
-    hijo = null; avance = null;
+    hijo = null; avance = null; cerrar(false);
     if (codigo === 0 || cancelada) return;
     fallo = /^ERROR: (.+)/m.exec(dicho)?.[1]?.trim() ?? 'No se ha podido instalar. Repite: sigue por donde iba';
     console.error(`Clonación de voz: ${dicho.trim().slice(-1500)}`);
