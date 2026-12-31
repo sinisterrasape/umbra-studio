@@ -70,7 +70,10 @@ export interface Producto extends Ficha { id: string; revision: number; archivad
 export interface VersionProducto { numero: number; nota: string; creado: string }
 export interface MaterialProducto { id: string; tipo: 'documento' | 'nota' | 'imagen' | 'video'; nombre: string; detalle: string; aviso: string | null }
 export interface TareaProducto { estado: 'en_curso' | 'lista' | 'error' | 'cancelada'; paso: string | null; avance: number; avisos: string[] }
-export interface DetalleProducto { producto: Producto; versiones: VersionProducto[]; material: MaterialProducto[]; tarea: TareaProducto | null }
+export interface DetalleProducto { producto: Producto; versiones: VersionProducto[]; material: MaterialProducto[]; tarea: TareaProducto | null; escritura: EscrituraLibro }
+export type Tono = 'cercano' | 'profesional' | 'directo';
+/** Lo que ha escrito la IA. «huecos»: datos que ha dejado para la persona, como [FALTA: …]. */
+export interface EscrituraLibro { tono: Tono; nota: string; muestra: string; aprobada: boolean; terminado: boolean; capitulos: { id: string; escrito: boolean; palabras: number; huecos: number }[]; tarea: (TareaProducto & { capitulo: string }) | null; gasto: { respuestas: number; segundos: number; usd: number; ias: string[] } | null }
 export type Bloque = { id: string } & (
   | { tipo: 'apartado'; texto: string }
   | { tipo: 'texto'; texto: string }
@@ -87,7 +90,7 @@ export interface DisenoLibro { plantilla: string; portada: string; color: string
 export interface PlantillaLibro { id: string; nombre: string; texto: string; grupo: string; color: string; de?: { paquete: string; autores: string; licencia: string }; por?: string; antes?: boolean; deshecho?: boolean; vez?: number }
 export interface PlantillaLibre { paquete: string; nombre: string; texto: string; autores: string; licencia: string; tipo: 'libro' | 'guia'; mini: string; puesta: boolean }
 export interface CatalogoLibro { plantillas: PlantillaLibro[]; portadas: { id: string; nombre: string; foto?: boolean }[]; tarea: (TareaProducto & { plantilla: string; nombre: string; pide: string }) | null }
-export interface Libro { id: string; nombre: string; titulo: string; subtitulo: string; revision: number; aprobado: boolean; diseno: DisenoLibro; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; typst: EstadoTypst }
+export interface Libro { id: string; nombre: string; titulo: string; subtitulo: string; revision: number; aprobado: boolean; diseno: DisenoLibro; capitulos: CapituloLibro[]; imagenes: { id: string; nombre: string }[]; versiones: VersionProducto[]; propuesta: PropuestaBloque | null; escribiendo: boolean; typst: EstadoTypst }
 export interface IdeasProducto extends TareaProducto { ideas: { titulo: string; idea: string; publico: string; porque: string }[]; tema: string; canal: string; por: string }
 
 export const ICONO: Record<EstadoFase, string> = {

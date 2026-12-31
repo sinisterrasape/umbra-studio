@@ -21,3 +21,5 @@ No hace falta leer `motor/mundo.py`: búscalo con Grep solo si necesitas saber c
 
 **No renderices:** al terminar tú, la plataforma hace el vídeo en baja con su sonido (unos 8 minutos por minuto de vídeo). Si falla, recibirás el error aquí.
 Termina con un resumen de 3 líneas, y di claramente si algo no quedó como en el guion.
+
+<!-- umbra escribe: escenas.py -->

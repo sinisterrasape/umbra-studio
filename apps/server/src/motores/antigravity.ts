@@ -48,6 +48,7 @@ export const antigravity: Motor = {
           vistos.add(s.step_index);
           l.evento({ tipo: 'herramienta', nombre: s.tool_name ?? s.tool_info.name ?? '', detalle: detalleDe(s.tool_info.parameters) });
         }
+        if (s.step_type === 'tool' && s.state === 'ERROR' && /denied permission|permission check failed/i.test(s.tool_info?.error?.message ?? '')) (l.res.negado ??= []).push(detalleDe(s.tool_info.parameters ?? {}));
       } else if (m.event === 'result') {
         const r = m.result ?? {};
         Object.assign(l.res, { sesionId: r.conversation_id || l.res.sesionId, duracionMs: Math.round((r.duration_seconds ?? 0) * 1000), turnos: r.num_turns });

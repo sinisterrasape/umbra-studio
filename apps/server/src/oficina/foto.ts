@@ -90,7 +90,7 @@ export function esperan(filas = activas.all() as FilaFase[]): Espera[] {
 // Tendencias y Productos solo guardan «en curso» y el nombre del paso. Cada módulo crea su tabla: se pregunta por las que hay.
 const TAREAS: Record<string, [agente: string, enlace: string, nombre: string]> = {
   tendencias_estudios: ['investigador', '#/tendencias', 'Estudiar un canal'], tendencias_desmontajes: ['investigador', '#/tendencias', 'Desmontar un vídeo'],
-  productos_tareas: ['autor', '#/productos', 'Libro'], productos_parrafos: ['autor', '#/productos', 'Cambiar un texto del libro'], productos_plantillas: ['autor', '#/productos', 'Adaptar una plantilla'],
+  productos_tareas: ['autor', '#/productos', 'Libro'], productos_escritura: ['autor', '#/productos', 'Escribir un libro'], productos_parrafos: ['autor', '#/productos', 'Cambiar un texto del libro'], productos_plantillas: ['autor', '#/productos', 'Adaptar una plantilla'],
 };
 function tareas(): Encargo[] {
   const hay = new Set(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all() as string[]);

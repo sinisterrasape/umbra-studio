@@ -35,3 +35,5 @@ La plataforma sustituye el flujo de la skill: no uses sus scripts de voz, su `au
 
 **No ejecutes la voz:** al terminar tú, la plataforma genera la voz real, mide los tiempos y crea `guion_para_aprobar.md`, que es lo que verá el
 usuario. Termina con un resumen de 3 líneas.
+
+<!-- umbra escribe: guion.json -->

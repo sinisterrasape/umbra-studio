@@ -135,6 +135,38 @@ await pedir(`/api/proyectos/${rel.id}/reintentar`, 'POST', {});
 d = await esperar(rel.id);
 ok('relevo: al reintentar sigue su conversación', d.fases[1].estado === 'esperando' && recibido(d).at(-1).id === s0, d.fases[1]);
 
+// La IA se para a medias o no escribe lo suyo: se le pide seguir una vez y no se renderiza sin sus archivos.
+const est2 = path.join(tmp, 'estilos/corto');
+for (const x of ['skill', 'plantilla', 'fases']) fs.mkdirSync(path.join(est2, x), { recursive: true });
+fs.writeFileSync(path.join(est2, 'plantilla/ESTADO.md'), '# ESTADO\n');
+fs.writeFileSync(path.join(est2, 'fases/a.md'), 'Escribe analisis.md\n\n<!-- umbra escribe: analisis.md -->\n');
+fs.writeFileSync(path.join(est2, 'render.mjs'), "import fs from 'node:fs'; fs.appendFileSync('render.txt', 'x');");
+fs.writeFileSync(path.join(est2, 'estilo.json'), JSON.stringify({ id: 'corto', nombre: 'Corto', descripcion: '', entrada: 'idea', skill: 'skill', plantilla: 'plantilla', herramientas_permitidas: ['Read', 'Write'],
+  fases: { analisis: { modelo: 'opus', esfuerzo: 'low', instrucciones: 'fases/a.md', local: ['node {estilo}/render.mjs'], entregables: ['render.txt'] } } }));
+await pedir('/api/motores', 'PUT', { primera: 'antigravity' });
+const corto = async (modo: string) => { process.env.FAKE_MODO = modo; return esperar((await pedir('/api/proyectos', 'POST', { estilo: 'corto', origen: 'una idea' })).json.id); };
+const renders = (x: any) => { const f = path.join(x.proyecto.carpeta, 'trabajo/render.txt'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').length : 0; };
+d = await corto('parado');
+let v = recibido(d);
+ok('parada a medias: sigue una vez y termina', d.fases[1].estado === 'esperando' && v.length === 2 && v[1].id === v[0].id && v[1].prompt.includes('Get-ChildItem -Name') && renders(d) === 1, d.fases[1]);
+ok('parada a medias: se cuenta en el chat y no gana permisos', d.eventos.some((e: any) => e.tipo === 'aviso' && /se paró a medias/.test(e.datos.texto)) && JSON.stringify(v[0].args.slice(0, 8)) === JSON.stringify(v[1].args.slice(0, 8)) && !v[1].args.join().includes('Get-ChildItem'));
+d = await corto('parada');
+ok('parada siempre: solo se insiste una vez y no se renderiza', d.fases[1].estado === 'error' && d.fases[1].etapa === 'claude' && recibido(d).length === 2 && renders(d) === 0, d.fases[1]);
+d = await corto('olvido');
+ok('sin su archivo: para antes de renderizar', d.fases[1].estado === 'error' && /sin dejar escrito: analisis\.md/.test(d.fases[1].mensaje) && renders(d) === 0 && recibido(d).length === 1, d.fases[1]);
+process.env.FAKE_MODO = 'ok';
+db.prepare("UPDATE fases SET etapa = 'local:0' WHERE proyecto_id = ? AND nombre = 'analisis'").run(d.proyecto.id); // como quedaba antes
+await pedir(`/api/proyectos/${d.proyecto.id}/reintentar`, 'POST', {});
+d = await esperar(d.proyecto.id);
+ok('sin su archivo: Reintentar vuelve a la IA y termina', d.fases[1].estado === 'esperando' && renders(d) === 1 && recibido(d).at(-1).prompt.includes('Todavía falta que escribas: analisis.md'), d.fases[1]);
+await pedir('/api/motores', 'PUT', { primera: null });
+const { sinEscribir } = await import('../src/proyectos/escritos.js');
+const hoja = path.join(dir, '../../../estilos/_comun/biblioteca/fases/entrega.md'), vacia = fs.mkdtempSync(path.join(tmp, 'hoja-'));
+const falta = (extras: object) => sinEscribir(hoja, vacia, { extras } as any).join('|');
+ok('un archivo por idioma adicional', falta({}) === 'metadatos.json' && falta({ en: {}, fr: {} }) === 'metadatos.json|traducciones/en.json|traducciones/fr.json', falta({ en: {} }));
+fs.writeFileSync(path.join(vacia, 'metadatos.json'), '{ roto');
+ok('un JSON roto cuenta como no escrito', falta({}) === 'metadatos.json (no es un JSON válido)');
+
 // Permisos: la orden del estilo pasa y no se puede encadenar otra detrás.
 const [, , , regla] = [0, ...permisosAntigravity({ herramientas: ['WebSearch', 'Bash(python motor/motor.py hoja *)'], carpetasExtra: ['C:\\entrada'] }, true)] as string[];
 const re = new RegExp(`^${regla.slice('command(regex:'.length, -1)}$`);

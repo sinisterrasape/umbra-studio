@@ -41,6 +41,8 @@ emitir('a', 'guion', 'resultado', { ok: true, costeUsd: 1.5, duracionMs: 60_000,
 ok('…y otra vez con el siguiente', agente('guionista').media?.encargos === 2 && agente('guionista').media?.coste === 2);
 db.prepare("INSERT INTO productos_plantillas (id, datos, creado) VALUES ('p', ?, ?)").run(JSON.stringify({ estado: 'en_curso', paso: 'Comprobando' }), T0);
 ok('una tarea de Productos la lleva Teo', agente('autor').texto === 'Comprobando');
+db.prepare("INSERT INTO productos_escritura (id, datos, creado) VALUES ('e', ?, ?)").run(JSON.stringify({ estado: 'en_curso', paso: 'Escribiendo el capítulo 1' }), T0);
+ok('escribir un libro también es de Teo', agente('autor').encargos.some((e) => e.texto === 'Escribiendo el capítulo 1'));
 
 // En directo
 const antes = bus.listenerCount('global'), ctrl = new AbortController();

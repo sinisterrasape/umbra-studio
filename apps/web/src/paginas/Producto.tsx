@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { Dialogo } from '../componentes/Dialogo';
 import { Marcha, SelectorIA, useSeguir } from '../componentes/ComunTendencias';
 import { CamposFicha, Punto, useIA } from '../componentes/FichaProducto';
+import { CapitulosEscritos, DecidirEscritura, type PedirEscritura } from '../componentes/Escritura';
 import { Decision, EditarIndice } from '../componentes/IndiceProducto';
 import { Material } from '../componentes/MaterialProducto';
 import { Versiones } from '../componentes/Versiones';
@@ -19,7 +20,7 @@ export function PaginaProducto({ id }: { id: string }) {
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [borrar, setBorrar] = useState(false);
-  const [vista, setVista] = useState<'indice' | 'ficha'>();
+  const [vista, setVista] = useState<'indice' | 'ficha' | 'escritura'>();
   const [ia, setIa] = useIA();
   // Lo escrito, lo último que tiene el servidor y los guardados en fila, para que no se crucen.
   const escrito = useRef<Ficha | null>(null), servidor = useRef(''), revision = useRef(0), fila = useRef<Promise<unknown>>(Promise.resolve());
@@ -64,14 +65,15 @@ export function PaginaProducto({ id }: { id: string }) {
   };
   const cambiar = (x: Ficha) => { escrito.current = x; setF(x); setGuardado(JSON.stringify(x) === servidor.current); };
   // Mientras trabaja la IA no se puede escribir, así que lo que llega del servidor es lo último.
-  const enCurso = d?.tarea?.estado === 'en_curso';
-  useSeguir(enCurso, () => api<DetalleProducto>(ruta).then((x) => { recibir(x); if (x.tarea?.estado === 'lista') setVista('indice'); }), ruta);
+  const escribiendo = d?.escritura.tarea?.estado === 'en_curso', enCurso = d?.tarea?.estado === 'en_curso' || escribiendo;
+  useSeguir(enCurso, () => api<DetalleProducto>(ruta).then((x) => { recibir(x); if (!escribiendo && x.tarea?.estado === 'lista') setVista('indice'); }), ruta);
   const proponer = async (cambio?: string) => { let bien = false; await hacer(async () => { recibir(await postJson(`${ruta}/indice`, { ia, cambio })); bien = true; }); return bien; };
+  const escribir: PedirEscritura = async (que, cuerpo) => { let bien = false; await hacer(async () => { recibir(await postJson(`${ruta}/escritura/${que}`, cuerpo)); bien = true; }); return bien; };
   const decidir = (aprobado: boolean) => {
     const antes = escrito.current!;
     cambiar({ ...antes, indice: { ...antes.indice!, aprobado } });
     setOcupado(true); setError('');
-    guardar().then(async () => { if (aprobado) setD(await postJson<DetalleProducto>(`${ruta}/versiones`, { nota: 'Índice aprobado' })); }, (e: Error) => { cambiar(antes); setError(e.message); })
+    guardar().then(async () => { if (aprobado) setD(await postJson<DetalleProducto>(`${ruta}/versiones`, { nota: 'Índice aprobado' })); setVista(undefined); }, (e: Error) => { cambiar(antes); setError(e.message); })
       .catch((e: Error) => setError(e.message)).finally(() => setOcupado(false));
   };
   const eliminar = async () => {
@@ -80,7 +82,8 @@ export function PaginaProducto({ id }: { id: string }) {
   };
 
   if (!d || !f) return error ? <p className="error" role="alert">{error} <a href="#/productos">Volver a Productos</a></p> : <p>Cargando…</p>;
-  const { producto: p, versiones, material, tarea } = d, viendo = f.indice ? vista ?? 'indice' : 'ficha', parado = ocupado || enCurso;
+  const editor = `#/productos/p/${encodeURIComponent(id)}/editor`;
+  const { producto: p, versiones, material, tarea, escritura } = d, aprobado = !!f.indice?.aprobado, pedida = vista === 'escritura' && !aprobado ? undefined : vista, viendo = f.indice ? pedida ?? (aprobado ? 'escritura' : 'indice') : 'ficha', parado = ocupado || enCurso;
   return (
     <section>
       <p><a href="#/productos">Volver a Productos</a></p>
@@ -95,14 +98,15 @@ export function PaginaProducto({ id }: { id: string }) {
         </div>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {tarea && <Marcha t={tarea} cancelada="Propuesta cancelada. Tu índice no ha cambiado." cancelar="/api/productos/cancelar" />}
+      {viendo === 'escritura' ? escritura.tarea && <Marcha t={escritura.tarea} cancelada="Escritura parada. Lo que ya estaba escrito se queda." cancelar="/api/productos/cancelar" /> : tarea && <Marcha t={tarea} cancelada="Propuesta cancelada. Tu índice no ha cambiado." cancelar="/api/productos/cancelar" />}
       {f.indice && <div className="mandos"><div className="segmentos" role="group" aria-label="Ver">
         <button type="button" aria-pressed={viendo === 'indice'} onClick={() => setVista('indice')}>Índice</button>
         <button type="button" aria-pressed={viendo === 'ficha'} onClick={() => setVista('ficha')}>Ficha y material</button>
+        {aprobado && <button type="button" aria-pressed={viendo === 'escritura'} onClick={() => setVista('escritura')}>Escritura</button>}
       </div></div>}
       <div className="con-versiones">
         <div>
-          {viendo === 'indice' ? <EditarIndice indice={f.indice!} fijo={enCurso || f.indice!.aprobado} onCambio={(indice) => cambiar({ ...escrito.current!, indice })} /> : <>
+          {viendo === 'escritura' ? <CapitulosEscritos ruta={ruta} editor={editor} indice={f.indice!} e={escritura} /> : viendo === 'indice' ? <EditarIndice indice={f.indice!} fijo={enCurso || f.indice!.aprobado} onCambio={(indice) => cambiar({ ...escrito.current!, indice })} /> : <>
             <fieldset className="opciones" disabled={enCurso}><div className="panel">
               <h2>Ficha</h2>
               <CamposFicha f={f} onCambio={cambiar} />
@@ -111,7 +115,7 @@ export function PaginaProducto({ id }: { id: string }) {
           </>}
         </div>
         <div>
-        {viendo === 'indice' ? <Decision editor={`#/productos/p/${encodeURIComponent(id)}/editor`} diseno={`#/productos/p/${encodeURIComponent(id)}/diseno`} aprobado={f.indice!.aprobado} ocupado={parado} onAprobar={() => decidir(true)} onAbrir={() => decidir(false)} onPedir={proponer} /> : <div className="panel">
+        {viendo === 'escritura' ? <DecidirEscritura key={escritura.muestra} editor={editor} diseno={`#/productos/p/${encodeURIComponent(id)}/diseno`} indice={f.indice!} e={escritura} ocupado={parado} onPedir={escribir} /> : viendo === 'indice' ? <Decision aprobado={f.indice!.aprobado} ocupado={parado} onAprobar={() => decidir(true)} onAbrir={() => decidir(false)} onPedir={proponer} /> : <div className="panel">
           <h2>{f.indice ? 'Otro índice' : 'El índice'}</h2>
           <p>{f.indice?.aprobado ? 'El índice está aprobado. Para proponer otro, vuelve a abrirlo primero.' : f.indice ? 'La IA empieza de cero con esta ficha y este material. El índice de ahora se guarda como versión.' : 'Tu IA lee la ficha y el material y propone los capítulos. Puede tardar desde unos segundos hasta varios minutos. Tú lo apruebas antes de escribir nada.'}</p>
           <SelectorIA texto="IA que propone" valor={ia} onChange={setIa} />

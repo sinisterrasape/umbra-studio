@@ -16,3 +16,5 @@ hay (y míralas con `python motor/motor.py hoja --formato … --t …`). No camb
 
 **No renderices ni empaquetes:** la plataforma hace el vídeo final, los doblajes, los subtítulos, `out/Entrega_Final.zip` y la verificación. Si algo
 falla (por ejemplo, una traducción demasiado larga), recibirás el error aquí para corregirlo. Termina con un resumen de 2 líneas.
+
+<!-- umbra escribe: metadatos.json traducciones/{extra}.json -->

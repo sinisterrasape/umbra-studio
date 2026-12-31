@@ -36,6 +36,7 @@ import { IDIOMAS_YT } from '../tendencias/idiomas.js';
 import * as productos from '../productos/almacen.js';
 import * as adaptar from '../productos/adaptar.js';
 import { catalogo } from '../productos/catalogo.js';
+import * as escribir from '../productos/escribir.js';
 import * as exportar from '../productos/exportar.js';
 import * as indice from '../productos/indice.js';
 import * as materiales from '../productos/material.js';
@@ -241,9 +242,10 @@ export function crearApp() {
 
   // Productos digitales: fichas, material, índice y versiones.
   const pr = '/api/productos/:id';
+  const detalle = (id: string) => ({ ...indice.detalle(id), escritura: escribir.estado(id) });
   /** Hace algo con un producto y devuelve cómo queda entero. */
   const conProducto = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
-    try { const id = c.req.param('id')!; await hacer(id, c); return c.json(indice.detalle(id)); } catch (e) { return c.json(error(e), 400); }
+    try { const id = c.req.param('id')!; await hacer(id, c); return c.json(detalle(id)); } catch (e) { return c.json(error(e), 400); }
   };
   app.get('/api/productos', (c) => c.json(productos.productos()));
   app.post('/api/productos', async (c) => { try { return c.json(productos.crear(await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
@@ -263,7 +265,7 @@ export function crearApp() {
   app.delete(`${pl}/:cual`, conPlantillas((c) => adaptar.quitar(c.req.param('cual')!, c.req.query('libro') ?? null)));
   app.get(`${pl}/:cual/muestra`, (c) => { try { return servirArchivo(adaptar.muestra(c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
   app.post('/api/productos/cancelar', (c) => { indice.cancelar(); return c.json({ ok: true }); });
-  app.get(pr, (c) => { try { return c.json(indice.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
+  app.get(pr, (c) => { try { return c.json(detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
   app.put(pr, async (c) => { try { return c.json(productos.guardar(c.req.param('id'), await c.req.json())); } catch (e) { return c.json(error(e), 400); } });
   app.delete(pr, (c) => { try { indice.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
   app.post(`${pr}/duplicar`, (c) => { try { return c.json(indice.duplicar(c.req.param('id'))); } catch (e) { return c.json(error(e), 400); } });
@@ -280,11 +282,13 @@ export function crearApp() {
   app.post(`${pr}/material/nota`, conProducto(async (id, c) => materiales.anadirNota(id, await c.req.json())));
   app.post(`${pr}/material/video`, conProducto(async (id, c) => materiales.anadirVideo(id, (await c.req.json<{ enlace?: unknown }>()).enlace)));
   app.delete(`${pr}/material/:cual`, conProducto((id, c) => materiales.quitar(id, c.req.param('cual')!)));
+  // La IA escribe los capítulos: la muestra, el resto, los cambios y el visto bueno final.
+  for (const [que, hacer] of [['muestra', escribir.muestra], ['seguir', escribir.seguir], ['cambio', escribir.cambiar], ['terminar', escribir.terminar]] as [string, (id: string, q: any) => void][]) app.post(`${pr}/escritura/${que}`, conProducto(async (id, c) => hacer(id, await c.req.json())));
   // El editor: el texto del libro, la página real y los cambios con IA de un solo bloque.
   const conLibro = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
     try {
       const id = c.req.param('id')!; await hacer(id, c);
-      return c.json({ ...productos.libro(id), imagenes: materiales.materiales(id).filter((m) => m.tipo === 'imagen').map((m) => ({ id: m.id, nombre: m.nombre })), versiones: productos.versiones(id), propuesta: parrafo.propuesta(id), typst: typst.estado() });
+      return c.json({ ...productos.libro(id), imagenes: materiales.materiales(id).filter((m) => m.tipo === 'imagen').map((m) => ({ id: m.id, nombre: m.nombre })), versiones: productos.versiones(id), propuesta: parrafo.propuesta(id), escribiendo: escribir.escribiendo(id), typst: typst.estado() });
     } catch (e) { return c.json(error(e), 400); }
   };
   app.get(`${pr}/libro`, conLibro(() => {}));
