@@ -48,7 +48,10 @@ ok(`galería: ${estilos.map((e: any) => e.id)}`, estilos.length === 1 && estilos
 
 const p = (await post('/api/proyectos', { estilo: 'prueba', origen: video })).json;
 ok(`proyecto creado ${p.id}`, !!p.id);
-let d = await esperar(p.id, (d) => faseDe(d, 'analisis').estado === 'esperando');
+let d = await esperar(p.id, (d) => !d.trabajando && faseDe(d, 'analisis').estado === 'esperando');
+ok('un archivo propio: pregunta antes de seguir sin Gemini', faseDe(d, 'analisis').etapa === 'mirar');
+await post(`/api/proyectos/${p.id}/aprobar`);
+d = await esperar(p.id, (d) => !d.trabajando && faseDe(d, 'analisis').etapa === 'aprobar');
 ok('entrada hecha → análisis en pausa esperando aprobación', faseDe(d, 'entrada').estado === 'hecha');
 ok('documento analisis.md servido', (await app.fetch(new Request(`http://localhost/api/proyectos/${p.id}/archivo?ruta=analisis.md`))).status === 200);
 const sesion1 = faseDe(d, 'analisis').sesion_id;

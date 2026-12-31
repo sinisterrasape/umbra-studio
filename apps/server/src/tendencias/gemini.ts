@@ -44,17 +44,20 @@ export const fotogramas = (segundos: number) => (segundos <= 1200 ? 1 : segundos
 /**
  * Hace una pregunta sobre un vídeo y devuelve el objeto que pide el esquema. «segundos»: lo que dura, o null si no se sabe; entonces
  * «medir» lo saca de la respuesta para apuntar el gasto. «margen»: cuántas veces más se espera, para respuestas largas.
+ * «tramo»: mira solo ese trozo, con más imágenes por segundo y más calidad; se apunta lo que dura el trozo.
  */
-export async function mirarVideo(id: string, segundos: number | null, prompt: string, esquema: object, alLanzar: AlLanzar, seguir: () => void, { margen = 1, medir }: { margen?: number; medir?: (j: any) => number } = {}): Promise<any> {
+export async function mirarVideo(id: string, segundos: number | null, prompt: string, esquema: object, alLanzar: AlLanzar, seguir: () => void, { margen = 1, medir, tramo }: { margen?: number; medir?: (j: any) => number; tramo?: { desde: number; hasta: number; fps: number } } = {}): Promise<any> {
   const p = programa(), clave = leerClaves().gemini;
   if (!p) throw new SinGemini('falta instalar gemini-api');
   if (!clave) throw new SinGemini('falta tu clave de Gemini');
+  if (tramo) segundos = tramo.hasta - tramo.desde;
   if (usados() + (segundos ?? 0) > TOPE_DIA) throw new SinGemini('con este vídeo se pasan las 8 horas diarias de la clave gratis');
   let motivo = '';
   for (const [model, espera] of MODELOS) {
     seguir();
     const cuerpo = { model, store: false, response_format: { type: 'text', mime_type: 'application/json', schema: esquema }, input: [
-      { type: 'video', uri: `https://www.youtube.com/watch?v=${id}`, resolution: 'low', processing: { type: 'static', fps: fotogramas(segundos ?? 3600) } }, { type: 'text', text: prompt }] };
+      { type: 'video', uri: `https://www.youtube.com/watch?v=${id}`, resolution: tramo ? 'high' : 'low',
+        processing: tramo ? { type: 'static', fps: tramo.fps, start_offset: `${tramo.desde}s`, end_offset: `${tramo.hasta}s` } : { type: 'static', fps: fotogramas(segundos ?? 3600) } }, { type: 'text', text: prompt }] };
     const r = await new Promise<{ codigo: number | null; salida: string; error: string }>((fin) => {
       const h = spawn(p.cmd, [...p.previos, 'generate', '--body', '@-', '--stream=false', '--no-interactive', '-o', 'json'], {
         windowsHide: true, env: { ...process.env, GEMINI_API_KEY: clave, GEMINI_ACCESS_TOKEN: undefined, GOOGLE_API_KEY: undefined } });

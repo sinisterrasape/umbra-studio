@@ -16,7 +16,7 @@ import { esClon } from '../voces/clones.js';
 import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
 import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
 import type { ResultadoIA } from '../motores/tipos.js';
-import { MAX_PEGADA, ordenarPegado, PEGADA, usarPegada, verReferencia } from '../ingest/referencia.js';
+import { MAX_PEGADA, MIRADA, mirarAFondo, ordenarPegado, PEGADA, seguirSinMirada, SIN_MIRADA, usarPegada, verReferencia } from '../ingest/referencia.js';
 import { idDeVideo } from '../productos/leer.js';
 import { estadoGemini, SinGemini } from '../tendencias/gemini.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
@@ -164,7 +164,8 @@ export function pegarTranscripcion(id: string, texto: unknown) {
 
 /** Qué falta para que Gemini vea por su enlace el vídeo que YouTube no dejó bajar. Null si nada, o si no es el caso. */
 export function faltaGemini(p: Proyecto): 'programa' | 'clave' | null {
-  if (p.tipo_origen !== 'link' || !esperaArchivo(p) || !fase(p.id, 'entrada').mensaje?.startsWith(new Verificacion().message)) return null;
+  const enEntrada = p.tipo_origen === 'link' && esperaArchivo(p) && fase(p.id, 'entrada').mensaje?.startsWith(new Verificacion().message);
+  if (!enEntrada && !(faltaMirada(p.id) && idDeVideo(p.origen))) return null;
   const g = estadoGemini();
   return !g.instalado ? 'programa' : !g.clave ? 'clave' : null;
 }
@@ -335,13 +336,19 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   const elegidas = leerOpciones(p.opciones);
   escribirOpciones(rutas(p).trabajo, elegidas);
   const f = fase(id, nombre);
+  // Leo no empieza sin haber visto la referencia. Si Gemini no puede, decide la persona.
+  if (nombre === 'analisis' && !f.sesion_id && !f.rondas && porMirar(p, e)) {
+    const r = await mirar(p);
+    if (r === 'cancelado') return ponerFase(id, nombre, { estado: 'interrumpida', etapa: null, mensaje: 'Cancelado.' });
+    if (r) return ponerFase(id, nombre, { estado: 'esperando', etapa: 'mirar', mensaje: `Gemini no ha podido ver el vídeo: ${r}.\n\n${idDeVideo(p.origen) ? 'Puedes reintentarlo cuando esté resuelto, o continuar con otra IA:' : 'Puedes continuar con otra IA:'} leerá la transcripción y mirará muchas imágenes sueltas, pero no verá el movimiento ni oirá la música, los efectos o el tono de la voz.` });
+  }
   // Un proyecto que aún no ha usado la IA empieza con la primera conectada.
   if (usaIA(cfg) && fases(id).every((x) => !x.sesion_id && !x.rondas)) {
     const m = await siguienteMotor(new Set(), e.herramientas_permitidas);
     if (m && m.id !== motorDe(p.motor).id) ponerMotor(p, m.id);
   }
   // «claude» es el nombre interno de la etapa de la IA, sea cual sea el motor (así siguen valiendo los proyectos guardados).
-  let etapa = f.etapa ?? 'claude';
+  let etapa = f.etapa && f.etapa !== 'mirar' ? f.etapa : 'claude';
   // Reintentar tras un fallo local sigue desde el comando que falló («local:N»); un comentario del usuario siempre vuelve a Claude.
   if (opciones.comentario || !opciones.continuar || etapa === 'claude') etapa = 'claude';
   // Fase solo local (sin «modelo»): nunca llama a Claude.
@@ -565,6 +572,40 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
   return res;
 }
 
+/** ¿Falta que Gemini vea la referencia? No con una idea, una imagen, el texto pegado o si la persona eligió seguir sin él. */
+function porMirar(p: Proyecto, e: Estilo): boolean {
+  const { entrada } = rutas(p);
+  return p.tipo_origen !== 'idea' && e.entrada !== 'medio' && ![MIRADA, SIN_MIRADA, PEGADA].some((f) => fs.existsSync(path.join(entrada, f)));
+}
+/** El análisis está parado hasta que la persona decida qué hacer sin Gemini. */
+export const faltaMirada = (id: string) => { const f = fase(id, 'analisis') as Fase | undefined; return f?.estado === 'esperando' && f.etapa === 'mirar'; };
+
+/** Gemini ve la referencia a fondo. Null si fue bien; si no, el motivo o «cancelado». */
+async function mirar(p: Proyecto): Promise<string | null> {
+  const id = idDeVideo(p.origen);
+  if (!id) return 'por ahora solo ve vídeos públicos de YouTube, y este no lo es';
+  let cortado = false;
+  pausas.set(p.id, () => { cortado = true; });
+  const medido = medir({ proyectoId: p.id, fase: 'analisis', tipo: 'ia', nombre: 'Gemini (ve el vídeo)' });
+  try {
+    const r = await mirarAFondo({
+      id, carpeta: rutas(p).entrada,
+      aviso: (t) => { ponerFase(p.id, 'analisis', { estado: 'en_curso', etapa: 'mirar', mensaje: t }); emitir(p.id, 'analisis', 'progreso', { texto: t }); },
+      alLanzar: (h) => { if (h) enMarcha.set(p.id, h); else enMarcha.delete(p.id); },
+      seguir: () => { if (cortado) throw new Error('Cancelado.'); },
+    });
+    medido(true);
+    emitir(p.id, 'analisis', 'aviso', { texto: `Gemini ha visto el vídeo: ${r.escenas} escenas y ${r.tramos} ${r.tramos === 1 ? 'trozo' : 'trozos'} con detalle.` });
+    emitir(p.id, 'analisis', 'documento', { ruta: `entrada/${MIRADA}` });
+    return null;
+  } catch (x) {
+    medido(false);
+    if (cortado) return 'cancelado';
+    if (!(x instanceof SinGemini)) throw x;
+    return x.message;
+  } finally { pausas.delete(p.id); }
+}
+
 /** YouTube no deja bajar el vídeo: Gemini lo mira por su enlace. Null si se cancela. Si no puede, el error dice cómo seguir. */
 async function sinCopia(p: Proyecto, aviso: (t: string) => void, preparar: Promise<void>) {
   const id = idDeVideo(p.origen);
@@ -647,8 +688,11 @@ async function faseEntrada(p: Proyecto, e: Estilo) {
   avanzar(p.id, e, 'entrada');
 }
 
+/** Las fases con que se creó el proyecto: un estilo puede ganar pasos después. */
+const ordenDe = (id: string, e: Estilo) => fases(id).map((f) => f.nombre).filter((n) => n === 'entrada' || !!e.fases[n]);
+
 function avanzar(id: string, e: Estilo, actual: string) {
-  const orden = fasesDe(e);
+  const orden = ordenDe(id, e);
   const siguiente = orden[orden.indexOf(actual) + 1];
   if (!siguiente) {
     db.prepare("UPDATE proyectos SET estado = 'terminado' WHERE id = ?").run(id);
@@ -674,6 +718,12 @@ export function aprobar(id: string) {
   if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera un momento');
   const p = proyecto(id)!;
   const e = cargarEstilo(p.estilo)!;
+  // Aprobar aquí es elegir seguir sin que Gemini vea el vídeo.
+  if (faltaMirada(id)) {
+    seguirSinMirada(rutas(p).entrada, f.mensaje ?? '');
+    emitir(id, f.nombre, 'usuario', { texto: 'Seguir con otra IA, sin Gemini' });
+    return lanzar(id, f.nombre);
+  }
   const faltan = (imagenesDe(e.fases[f.nombre]?.imagenes, rutas(p).trabajo) ?? []).filter((x) => x.estado !== 'lista');
   if (faltan.length) throw new Error(`Faltan imágenes: ${faltan.map((x) => x.titulo).join(', ')}`);
   emitir(id, f.nombre, 'usuario', { texto: '✔ Aprobado' });
@@ -731,11 +781,12 @@ export function pedirCambios(id: string, texto: string) {
   if (!texto.trim()) throw new Error('Escribe qué quieres cambiar');
   const f = faseActual(id);
   if (f.nombre === 'entrada') throw new Error('La fase de entrada no usa la IA: pulsa Reintentar');
+  if (faltaMirada(id)) throw new Error('Decide primero si reintentas con Gemini o sigues con otra IA');
   if (!['esperando', 'error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('Espera a que termine la fase');
   const e = cargarEstilo(proyecto(id)!.estilo)!;
   if (usaIA(e.fases[f.nombre])) return lanzar(id, f.nombre, { comentario: texto.trim() });
   // Fase solo local: el cambio lo hace la última fase anterior con Claude; desde ahí se repite todo.
-  const orden = fasesDe(e);
+  const orden = ordenDe(id, e);
   const destino = orden.slice(1, orden.indexOf(f.nombre)).reverse().find((n) => usaIA(e.fases[n]));
   if (!destino) throw new Error('Esta fase no usa la IA y no hay ninguna anterior que lo haga: pulsa Reintentar');
   if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
@@ -749,7 +800,7 @@ export function pedirCambios(id: string, texto: string) {
 
 export function reintentar(id: string) {
   const f = faseActual(id);
-  if (!['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado)) throw new Error('No hay nada que reintentar');
+  if (!['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado) && !faltaMirada(id)) throw new Error('No hay nada que reintentar');
   lanzar(id, f.nombre, { continuar: f.nombre !== 'entrada' });
 }
 

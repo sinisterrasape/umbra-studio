@@ -3,7 +3,8 @@
 Convierte la idea del usuario en un guion listo para animar. Lee `ESTILO.md` (cómo es este estilo), `umbra_opciones.json` (idioma, formatos,
 duración, narración…), la carpeta de entrada (`RESUMEN.md` y lo que indique) y `recursos.md` (música). {{leer}}
 
-1. Entiende el material. **Si el usuario pegó un guion o pide usar su texto tal cual, respétalo palabra por palabra** y solo divídelo en líneas.
+1. Entiende el material. `analisis.md`, si está, lo aprobó el usuario: sigue su estructura, sus personajes y su ritmo, y que `dibujo` y `tono` cumplan lo que
+   dice de cámara, luz y voz. **Si el usuario pegó un guion o pide usar su texto tal cual, respétalo palabra por palabra** y solo divídelo en líneas.
    Si es un tema, escribe tú. Si es un vídeo de referencia, toma la idea y la estructura, {{referencia}}
 2. Escribe `guion.json`:
 

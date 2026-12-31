@@ -153,6 +153,13 @@
   }
  ],
  "fases": {
+  "analisis": {
+   "titulo": "Análisis",
+   "modelo": "opus",
+   "esfuerzo": "medium",
+   "instrucciones": "../_comun/umbra/fases/analisis.md",
+   "documento": "analisis.md"
+  },
   "guion": {
    "titulo": "Guion",
    "modelo": "opus",

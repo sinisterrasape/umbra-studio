@@ -1,0 +1,120 @@
+// Leo mira la referencia a fondo antes del guion: vídeo entero, primer minuto y momentos clave. Si Gemini no puede, para y pregunta.
+// Todo simulado: npx tsx test/leo.test.ts
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'leo-')), en = (r: string) => path.join(tmp, r);
+const poner = (r: string, t: string | object) => { fs.mkdirSync(path.dirname(en(r)), { recursive: true }); fs.writeFileSync(en(r), typeof t === 'string' ? t : JSON.stringify(t)); return en(r); };
+for (const d of ['estilos/ver/skill', 'estilos/ver/plantilla', 'proyectos', 'datos']) fs.mkdirSync(en(d), { recursive: true });
+poner('estilos/ver/a.md', 'x\n<!-- umbra escribe: analisis.md -->');
+const fase = { modelo: 'haiku', esfuerzo: 'low', instrucciones: 'a.md', documento: 'analisis.md' };
+poner('estilos/ver/estilo.json', { id: 'ver', nombre: 'Ver', descripcion: 'x', entrada: 'idea', skill: 'skill', plantilla: 'plantilla', fases: { analisis: fase, guion: fase } });
+const { ejecutar } = await import('../src/util.js');
+await ejecutar('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=size=160x90:rate=5', '-t', '300', '-pix_fmt', 'yuv420p', en('v.mp4')]);
+// YouTube deja bajarlo: 5 minutos.
+const ytdlp = poner('ytdlp.mjs', `import fs from 'node:fs';
+const a = process.argv.join(' ');
+if (fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8') === 'robot') { console.error('Sign in to confirm you are not a bot'); process.exit(1); }
+if (a.includes('--write-info-json')) fs.writeFileSync('original.info.json', JSON.stringify({ title: 'T', duration: 300, language: 'es' }));
+else if (!a.includes('--skip-download')) fs.copyFileSync(${JSON.stringify(en('v.mp4'))}, 'original.mp4');`);
+const gemini = poner('gemini.mjs', `import fs from 'node:fs';
+let p = ''; for await (const d of process.stdin.setEncoding('utf8')) p += d;
+const b = JSON.parse(p), v = b.input[0], modo = fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8'), tramo = v.processing.start_offset;
+fs.appendFileSync(${JSON.stringify(en('gemini.log'))}, JSON.stringify({ ...v, pide: b.input[1].text, campos: Object.keys(b.response_format.schema.properties) }) + '\\n');
+if (modo === 'lento') await new Promise((r) => setTimeout(r, 30000));
+if (modo === 'agotado' || (modo === 'corte' && tramo && tramo !== '0s')) { process.stderr.write(JSON.stringify({ status_code: 429 })); process.exit(1); }
+const plano = (inicio) => ({ inicio, seve: 'Una mano', camara: 'Travelling lento', luz: 'Contraluz con destello', movimiento: 'Gira', suena: 'Piano', textos: '' });
+const r = tramo ? { planos: [plano('0:02')], claves: 'El destello' } : { duracion: '5:00', vertical: false, idioma: 'es', estilo: 'Tinta', camara: 'Planos cortos', brillos: 'Halos', personajes: 'Un relojero',
+  escenas: [{ inicio: '0:00', dice: 'Hola', seve: 'Un taller', suena: 'Piano', textos: '' }], momentos: [{ inicio: '1:30', porque: 'El giro' }, { inicio: '1:35', porque: 'Pisa al anterior' }, { inicio: '4:58', porque: 'El final' }, { inicio: '0:10', porque: 'Ya visto' }] };
+process.stdout.write(JSON.stringify({ status: 'completed', steps: [{ type: 'model_output', content: [{ type: 'text', text: JSON.stringify(r) }] }] }));`);
+Object.assign(process.env, { PLATAFORMA_ESTILOS: en('estilos'), PLATAFORMA_PROYECTOS: en('proyectos'), PLATAFORMA_DATOS: en('datos'), PLATAFORMA_YTDLP_FAKE: ytdlp, FAKE_PROMPTS: '1',
+  PLATAFORMA_GEMINI_API_FAKE: gemini, PLATAFORMA_CLAUDE_FAKE: path.join(import.meta.dirname, 'claude-falso.mjs') });
+poner('modo', 'ok');
+const app = (await import('../src/api/app.js')).crearApp(), { db } = await import('../src/db.js'), { tramosDe } = await import('../src/ingest/referencia.js');
+const pedir = async (ruta: string, cuerpo?: unknown) => { const r = await app.fetch(new Request(`http://localhost/api/proyectos${ruta}`, cuerpo === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) })); return { estado: r.status, j: await r.json() as any }; };
+const de = (d: any, n = 'analisis') => d.fases.find((f: any) => f.nombre === n);
+const hasta = async (id: string, que: (d: any) => boolean) => { let j: any; for (const t = Date.now(); Date.now() - t < 40000;) { ({ j } = await pedir(`/${id}`)); if (que(j)) return j; await new Promise((r) => setTimeout(r, 80)); } throw new Error(`tiempo agotado: ${JSON.stringify(j.fases)}`); };
+const parado = (d: any) => !d.trabajando && ['esperando', 'error', 'interrumpida'].includes(de(d).estado);
+const crear = async (origen = 'https://youtu.be/zLWdi1ydhMI') => (await pedir('', { estilo: 'ver', origen })).j.id as string;
+const leer = (d: any, f: string) => fs.readFileSync(path.join(d.proyecto.carpeta, f), 'utf8');
+const vistas = () => (fs.existsSync(en('gemini.log')) ? fs.readFileSync(en('gemini.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []);
+
+// Los trozos: primer minuto y momentos de después, sin pisarse ni salirse.
+assert.deepEqual(tramosDe(300, [{ inicio: 90, porque: 'a' }, { inicio: 95, porque: 'b' }, { inicio: 298, porque: 'c' }, { inicio: 10, porque: 'd' }]).map((t) => [t.desde, t.hasta]), [[0, 60], [87, 102], [285, 300]]);
+assert.deepEqual(tramosDe(40, [{ inicio: 20, porque: 'a' }]).map((t) => [t.desde, t.hasta]), [[0, 40]]);
+assert.deepEqual(tramosDe(3600, [61, 100, 200, 300].map((inicio) => ({ inicio, porque: '' }))).length, 4);
+
+// Sin clave: la fase espera a la persona. No se puede pedir cambios hasta decidir.
+const a = await crear();
+let d = await hasta(a, parado);
+assert.deepEqual([de(d).estado, de(d).etapa, d.faltaGemini, d.mirada], ['esperando', 'mirar', 'clave', false]);
+assert.match(de(d).mensaje, /falta tu clave de Gemini[\s\S]*continuar con otra IA/);
+assert.equal((await pedir(`/${a}/cambios`, { texto: 'hola' })).estado, 400);
+assert.ok(!fs.existsSync(path.join(d.proyecto.carpeta, 'trabajo/prompts.log')), 'ninguna IA ha empezado');
+// Más imágenes: 72 de todo el vídeo, 60 del primer minuto, y sus hojas.
+const e = path.join(d.proyecto.carpeta, 'entrada'), hay = fs.readdirSync(e);
+assert.deepEqual([fs.readdirSync(path.join(e, 'fotogramas')).length, fs.readdirSync(path.join(e, 'inicio')).length], [72, 60]);
+for (const f of ['hoja_fotogramas.jpg', 'hoja_detalle_1.jpg', 'hoja_detalle_2.jpg', 'hoja_detalle_3.jpg', 'hoja_inicio_1.jpg', 'hoja_inicio_2.jpg']) assert.ok(hay.includes(f), f);
+assert.match(leer(d, 'entrada/RESUMEN.md'), /hoja_inicio_1\.jpg`, `hoja_inicio_2\.jpg`/);
+
+// Con la clave se corta en la primera lupa: vuelve a preguntar. Al reintentar, no repite lo ya visto.
+poner('datos/claves.json', { gemini: 'clave-de-prueba' }); poner('modo', 'corte');
+await pedir(`/${a}/reintentar`, {});
+d = await hasta(a, (x) => parado(x) && /uso gratis/.test(de(x).mensaje));
+assert.deepEqual([de(d).etapa, d.faltaGemini], ['mirar', null]);
+const v = vistas();
+assert.deepEqual([v[0].resolution, v[0].processing], ['low', { type: 'static', fps: 1 }]);
+assert.deepEqual([v[1].resolution, v[1].processing], ['high', { type: 'static', fps: 4, start_offset: '0s', end_offset: '60s' }]);
+for (const c of ['personajes', 'voces', 'camara', 'luz', 'brillos', 'sonido', 'momentos']) assert.ok(v[0].campos.includes(c), c);
+poner('modo', 'ok');
+await pedir(`/${a}/reintentar`, {});
+d = await hasta(a, (x) => parado(x) && de(x).etapa === 'aprobar');
+assert.deepEqual(vistas().slice(v.length).map((x) => x.processing.start_offset), ['87s', '285s']);
+assert.equal((db.prepare('SELECT SUM(segundos) s FROM tendencias_gemini').get() as any).s, 300 + 60 + 15 + 15);
+const m = leer(d, 'entrada/mirada.md');
+assert.match(m, /## Personajes\nUn relojero[\s\S]*## Brillos y efectos de imagen\nHalos[\s\S]*de 1:27 a 1:42: El giro[\s\S]*### 1:29\n[\s\S]*Cámara: Travelling lento/);
+assert.equal(leer(d, 'entrada/RESUMEN.md').match(/## Lo que vio Gemini/g)!.length, 1);
+assert.equal(d.mirada, true);
+// Pedir cambios y aprobar siguen igual, sin volver a mirar.
+const n = vistas().length;
+await pedir(`/${a}/cambios`, { texto: 'más ritmo' }); await hasta(a, (x) => parado(x) && de(x).rondas === 2);
+await pedir(`/${a}/aprobar`, {}); await hasta(a, (x) => de(x, 'guion').estado === 'esperando');
+assert.equal(vistas().length, n);
+
+// Cancelar mientras mira.
+poner('modo', 'lento');
+const l = await crear();
+for (let i = 0; i < 200 && vistas().length === n; i++) await new Promise((r) => setTimeout(r, 80));
+await pedir(`/${l}/cancelar`, {});
+assert.equal(de(await hasta(l, parado)).estado, 'interrumpida');
+poner('modo', 'ok');
+
+// YouTube no deja bajarlo: la entrada usa la pasada entera y Leo solo mira lo que falta.
+poner('modo', 'robot');
+const antes = vistas().length;
+d = await hasta(await crear(), (x) => parado(x) && de(x).etapa === 'aprobar');
+assert.deepEqual(vistas().slice(antes).map((x) => x.processing.start_offset), [undefined, '0s', '87s', '285s']);
+assert.match(leer(d, 'entrada/RESUMEN.md'), /No hay copia del vídeo[\s\S]*## Lo que vio Gemini/);
+poner('modo', 'ok');
+
+// Un archivo propio: pregunta, y al seguir la IA sabe que nadie lo ha visto en movimiento.
+const b = await crear(en('v.mp4'));
+d = await hasta(b, parado);
+assert.match(de(d).mensaje, /solo ve vídeos públicos de YouTube/); assert.equal(d.faltaGemini, null); assert.doesNotMatch(de(d).mensaje, /reintentar/);
+await pedir(`/${b}/aprobar`, {});
+d = await hasta(b, (x) => parado(x) && de(x).etapa === 'aprobar');
+assert.match(leer(d, 'entrada/RESUMEN.md'), /Nadie ha visto el vídeo en movimiento/); assert.equal(de(d, 'guion').estado, 'pendiente');
+
+// Una idea no necesita Gemini: Leo hace la ficha.
+const total = vistas().length, c = await crear('Por qué el mar es salado');
+assert.equal(de(await hasta(c, parado)).etapa, 'aprobar'); assert.equal(vistas().length, total);
+
+// Un vídeo empezado antes de que el estilo tuviera análisis sigue con sus pasos.
+db.prepare("DELETE FROM fases WHERE proyecto_id = ? AND nombre = 'analisis'").run(c);
+db.prepare("UPDATE proyectos SET fase_actual = 'entrada' WHERE id = ?").run(c); db.prepare("UPDATE fases SET estado = 'error' WHERE proyecto_id = ? AND nombre = 'entrada'").run(c);
+await pedir(`/${c}/reintentar`, {});
+await hasta(c, (x) => de(x, 'guion').estado === 'esperando');
+console.log('Leo: todo bien');
+process.exit(0);

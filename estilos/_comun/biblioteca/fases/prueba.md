@@ -1,7 +1,8 @@
 # Fase · Prueba (biblioteca de estilos)
 
 El guion está aprobado y la voz ya está medida. Dibuja y anima el vídeo entero en `escenas.js`; el usuario verá una prueba en baja resolución.
-Lee `ESTILO.md`, `ejemplo_escenas.js`, `guion.json` y `voz/tiempos_*.json`. Si dudas de una función, busca su cabecera en `motor/web/` con Grep.
+Lee `ESTILO.md`, `ejemplo_escenas.js`, `guion.json` y `voz/tiempos_*.json`. Si dudas de una función, busca su cabecera en `motor/web/` con Grep. Sigue `analisis.md`, si está: planos,
+cámara, luz, brillos, ritmo y sonido que aprobó el usuario.
 
 1. Escribe `escenas.js`: módulo que importa de `'estilo'` y exporta `dibujar(t, formato)` (pinta el fotograma del segundo `t`) y `EFECTOS`
    (lista `[segundo, id, volumen]`, o `{ horizontal: […], vertical: […] }`).

@@ -5,10 +5,22 @@ Todos siguen los mismos pasos y cambian solo sus herramientas (`apps/server/src/
 | Paso | Quién | Qué hace | Tiene que declarar |
 |---|---|---|---|
 | entrada | Bruno (código) | Reúne el material y crea la carpeta | nada: es de Umbra |
-| analisis (opcional) | Leo | Estudia el vídeo de referencia | `documento`; se aprueba |
+| analisis | Leo, y Gemini | Entiende a fondo la referencia, o la idea si no hay vídeo | `documento`; se aprueba |
 | guion | Vera, y voz | Escribe el guion y mide la voz | `documento`; se aprueba |
 | prueba | Nico, y render en baja | Escenas y vídeo de prueba | `entregables`; se aprueba |
 | entrega | Marta, y render final | Textos, vídeo final y comprobación | `verificar` y `entregables` |
+
+## Cómo mira Leo
+
+Antes de que la IA escriba `analisis.md`, Gemini ve el vídeo de YouTube por su enlace (`apps/server/src/ingest/referencia.ts`, `mirarAFondo`):
+
+1. El vídeo entero, en una pasada: historia, personajes, voces, cámara, luz, brillos, color, escenarios, movimiento, montaje, sonido y textos.
+2. El primer minuto plano a plano: 4 imágenes por segundo y alta calidad.
+3. Hasta 3 momentos clave de después, de 15 segundos: 6 imágenes por segundo y alta calidad.
+
+Queda en `entrada/mirada.md`. Lo visto se guarda (`mirada.json`): si se corta, sigue por lo que falte. Si Gemini no puede, o no es un vídeo público de
+YouTube, la fase espera a la persona: reintentar o seguir con otra IA, que mira hojas de fotogramas (24 a 96 de todo el vídeo y hasta 60 del primer minuto).
+Se copia cómo está hecho el original; el dibujo es el del estilo, y texto, personajes y marcas son propios.
 
 ## Cómo se arma un estilo
 
@@ -26,8 +38,8 @@ Todos siguen los mismos pasos y cambian solo sus herramientas (`apps/server/src/
 
 ## Un estilo nuevo de la biblioteca
 
-Carpeta con `estilo.json` (como el de arriba), `ESTILO.md`, `estilo.js`, `ejemplo_escenas.js` y `miniatura.jpg`. Comprobarlo: `npx tsx test/proceso.test.ts` desde `apps/server` (sube el número de estilos).
+Carpeta con `estilo.json` (como el de arriba), `ESTILO.md`, `estilo.js`, `ejemplo_escenas.js` y `miniatura.jpg`. Comprobarlo: `npx tsx test/proceso.test.ts` desde `apps/server` (sube el número de estilos). Leo: `npx tsx test/leo.test.ts`.
 
 ## Pendiente
 
-100 vs 100, Animatomía y Positive Music siguen con su ficha completa, que vale igual. Positive Music llama `preparar` a su guion. Pasarlos de uno en uno.
+100 vs 100, Animatomía y Positive Music siguen con su ficha completa, que vale igual. Los dos primeros ya reciben lo que ve Gemini, con sus instrucciones de análisis de siempre. Positive Music llama `preparar` a su guion. Pasarlos de uno en uno.

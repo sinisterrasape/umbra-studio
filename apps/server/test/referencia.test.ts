@@ -12,7 +12,7 @@ const en = (r: string) => path.join(tmp, r);
 const poner = (r: string, t: string) => { fs.mkdirSync(path.dirname(en(r)), { recursive: true }); fs.writeFileSync(en(r), t); return en(r); };
 for (const d of ['estilos/ver/skill', 'estilos/ver/plantilla', 'proyectos', 'datos']) fs.mkdirSync(en(d), { recursive: true });
 poner('estilos/ver/a.md', 'x');
-poner('estilos/ver/estilo.json', JSON.stringify({ id: 'ver', nombre: 'Ver', descripcion: 'x', skill: 'skill', plantilla: 'plantilla', fases: { analisis: { titulo: 'A', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'a.md' } } }));
+poner('estilos/ver/estilo.json', JSON.stringify({ id: 'ver', nombre: 'Ver', descripcion: 'x', skill: 'skill', plantilla: 'plantilla', fases: { guion: { titulo: 'A', modelo: 'haiku', esfuerzo: 'low', instrucciones: 'a.md' } } }));
 const ytdlp = poner('ytdlp.mjs', `
 import fs from 'node:fs';
 const a = process.argv.join(' '), modo = fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8');

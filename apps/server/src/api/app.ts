@@ -28,7 +28,7 @@ import * as canales from '../publisher/canales.js';
 import * as subida from '../publisher/subida.js';
 import * as tendencias from '../tendencias/buscador.js';
 import * as desmontaje from '../tendencias/desmontaje.js';
-import { PEGADA } from '../ingest/referencia.js';
+import { MIRADA, PEGADA } from '../ingest/referencia.js';
 import { estadoGemini, instalarGemini } from '../tendencias/gemini.js';
 import * as estudio from '../tendencias/estudio.js';
 import { cancelar as cancelarTendencias } from '../tendencias/tarea.js';
@@ -95,7 +95,7 @@ function detalleProyecto(id: string) {
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
     editor: edicion.situacion(id), editorPorAplicar: edicion.porAplicar(id),
     narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
-    puedeSubir: p.tipo_origen === 'link' && motor.esperaArchivo(p), faltaGemini: motor.faltaGemini(p), sinFotogramas: ['escenas.md', PEGADA].some((f) => fs.existsSync(path.join(p.carpeta, 'entrada', f))),
+    puedeSubir: p.tipo_origen === 'link' && motor.esperaArchivo(p), faltaGemini: motor.faltaGemini(p), mirada: fs.existsSync(path.join(p.carpeta, 'entrada', MIRADA)), sinFotogramas: ['escenas.md', PEGADA].some((f) => fs.existsSync(path.join(p.carpeta, 'entrada', f))),
   };
 }
 

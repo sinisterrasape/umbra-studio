@@ -57,6 +57,8 @@ export interface DetalleProyecto {
   faltaGemini?: 'programa' | 'clave' | null;
   /** Gemini vio el vídeo por su enlace: hay escenas descritas (entrada/escenas.md) en vez de fotogramas. O se pegó la transcripción y solo hay texto. */
   sinFotogramas?: boolean;
+  /** Gemini vio el vídeo a fondo (entrada/mirada.md). */
+  mirada?: boolean;
   /** ¿Se puede editar la prueba? (editor/modelo.ts) */
   editor: 'listo' | 'viejo' | 'sin_prueba' | 'cerrado' | 'no'; editorPorAplicar: boolean;
   trabajos: { id: number; fase: string; nombre: string; recurso: string; estado: string; inicio: string | null; fin: string | null }[];

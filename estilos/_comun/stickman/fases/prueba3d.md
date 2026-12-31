@@ -2,7 +2,8 @@
 
 El guion está aprobado y la voz ya está medida. Rueda el vídeo entero en `escenas.py`; el usuario verá una prueba en baja resolución.
 Lee `ESTILO.md`, `ejemplo_escenas.py`, el texto inicial de `motor/kit.py` (ahí está todo lo que puedes usar), `guion.json`, `voz/tiempos_*.json` y `recursos.md`.
-No hace falta leer `motor/mundo.py`: búscalo con Grep solo si necesitas saber cómo está hecho algo.
+No hace falta leer `motor/mundo.py`: búscalo con Grep solo si necesitas saber cómo está hecho algo. Sigue `analisis.md`, si está: planos,
+cámara, luz, brillos, ritmo y sonido que aprobó el usuario.
 
 1. Haz primero la lista de planos: para cada línea, 1–3 planos con toma, lugar, gesto, emoción de la cara, transición y sonido. Después escribe `escenas.py` con `PLANOS`, `EFECTOS` y, si
    procede, `MUSICA` y `ROTULOS`.

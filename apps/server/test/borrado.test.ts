@@ -53,6 +53,8 @@ ok('la lista ya no lo incluye', !(await pedir('/api/proyectos')).json.some((p: a
 // 2. Proyecto trabajando (Claude simulado tarda 8 s): se detiene y se borra.
 process.env.FAKE_ESPERA = '8000';
 const p2 = await crear();
+await esperar(p2.id, (d) => d.fases[1].estado === 'esperando' && !d.trabajando);
+await pedir(`/api/proyectos/${p2.id}/aprobar`, { method: 'POST' });
 await esperar(p2.id, (d) => d.fases[1].estado === 'en_curso' && d.trabajando);
 const t0 = Date.now();
 const r2 = await pedir(`/api/proyectos/${p2.id}`, { method: 'DELETE' });

@@ -1,7 +1,8 @@
 # Fase · Prueba (Stickman)
 
 El guion está aprobado y la voz ya está medida. Dibuja y anima el vídeo entero en `escenas.py`; el usuario verá una prueba en baja resolución.
-Lee `ESTILO.md`, `ejemplo_escenas.py`, la cabecera de `motor/kit.py` y las funciones que vayas a usar, `guion.json` y `voz/tiempos_*.json`.
+Lee `ESTILO.md`, `ejemplo_escenas.py`, la cabecera de `motor/kit.py` y las funciones que vayas a usar, `guion.json` y `voz/tiempos_*.json`. Sigue `analisis.md`, si está: planos,
+cámara, luz, brillos, ritmo y sonido que aprobó el usuario.
 
 1. Escribe `escenas.py` con `dibujar(im, t, formato)` (dibuja en `im` el fotograma del segundo `t`; puede devolver otra imagen) y `EFECTOS`.
    - Ata cada acción a la voz con `tiempos.cargar(formato)`: `T[i].inicio`, `T[i].fin`, `T.palabra(i, 'texto')`. No escribas segundos a mano.

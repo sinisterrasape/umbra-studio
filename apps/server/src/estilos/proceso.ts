@@ -7,9 +7,9 @@ import { ESTILOS_DIR } from '../config.js';
 import type { Estilo, FaseEstilo } from './cargador.js';
 
 /** «entrada» es de la plataforma. «debe»: lo que el paso tiene que declarar para que Umbra sepa pararse, enseñar y comprobar. */
-export const PASOS: Record<string, { quien: string; que: string; opcional?: boolean; aprueba?: boolean; debe: (keyof FaseEstilo)[] }> = {
+export const PASOS: Record<string, { quien: string; que: string; aprueba?: boolean; debe: (keyof FaseEstilo)[] }> = {
   entrada: { quien: 'Bruno', que: 'Reúne el material y crea la carpeta de trabajo', debe: [] },
-  analisis: { quien: 'Leo', que: 'Estudia el vídeo de referencia', opcional: true, aprueba: true, debe: ['documento'] },
+  analisis: { quien: 'Leo', que: 'Entiende a fondo la referencia, o la idea si no hay vídeo', aprueba: true, debe: ['documento'] },
   guion: { quien: 'Vera', que: 'Escribe el guion y se mide la voz', aprueba: true, debe: ['documento'] },
   prueba: { quien: 'Nico', que: 'Hace las escenas y el vídeo de prueba', aprueba: true, debe: ['entregables'] },
   entrega: { quien: 'Marta', que: 'Textos, vídeo final y comprobación', debe: ['verificar', 'entregables'] },
@@ -57,7 +57,7 @@ export function erroresProceso(e: Partial<Estilo>, dir: string): string[] {
   if (suyos.some((n, i) => i > 0 && orden.indexOf(n) < orden.indexOf(suyos[i - 1]))) err.push(`los pasos van en este orden: ${orden.slice(1).join(', ')}`);
   for (const [n, p] of Object.entries(PASOS).slice(1)) {
     const f = e.fases?.[n];
-    if (!f) { if (!p.opcional) err.push(`falta el paso «${n}»`); continue; }
+    if (!f) { err.push(`falta el paso «${n}»`); continue; }
     for (const k of p.debe) if (!f[k] || (Array.isArray(f[k]) && !(f[k] as unknown[]).length)) err.push(`fase ${n}: falta «${k}»`);
     if (p.aprueba && f.pausa === false) err.push(`fase ${n}: tiene que esperar la aprobación del usuario`);
     if (f.instrucciones && fs.existsSync(path.join(dir, f.instrucciones))) {

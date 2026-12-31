@@ -71,7 +71,7 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
       descripcion = info.description ?? '';
       autor = info.uploader ?? info.channel ?? '';
     } catch { /* sin info.json */ }
-    // El vídeo de referencia solo se mira (24 fotogramas a 480 px) y se escucha: basta una copia ligera. La ficha ya
+    // El vídeo de referencia solo se mira (fotogramas a 480 px) y se escucha: basta una copia ligera. La ficha ya
     // leída se reutiliza para bajar a la vez el vídeo y los subtítulos sin volver a preguntar a la página.
     const conFicha = ['--load-info-json', 'original.info.json'];
     const bajar = (nombre: string, origen: string[]) => paso(o, nombre, [...YTDLP, '-S', 'lang,res:360,+size,+br', '-N', '4',
@@ -118,15 +118,24 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
   const datos: DatosEntrada = { video, duracion, ancho: v.width, alto: v.height, fps: d ? Math.round((n / d) * 100) / 100 : 0, titulo, transcripcion: 'ninguna' };
 
   aviso('Extrayendo audio y fotogramas…');
-  const total = 24;
-  const [audio, fotos] = await Promise.all([
+  // Todo el vídeo: 24 imágenes, o hasta 96 si es largo. Y aparte el primer minuto, que marca el estilo: 60, una por segundo.
+  const veces = Math.min(4, Math.max(1, Math.ceil(duracion / 120))), total = 24 * veces, hojas = 'scale=320:-2,tile=6x';
+  const primero = Math.min(60, Math.max(duracion, 1));
+  fs.mkdirSync(path.join(o.carpeta, 'inicio'), { recursive: true });
+  const [audio, fotos, inicio] = await Promise.all([
     tieneAudio ? paso(o, 'audio', ['ffmpeg', '-y', '-hide_banner', '-i', video, '-vn', '-ac', '1', '-ar', '16000', 'audio.wav']) : Promise.resolve(null),
     paso(o, 'fotogramas', ['ffmpeg', '-y', '-hide_banner', '-i', video, '-vf', `fps=${(total / Math.max(duracion, 1)).toFixed(5)},scale=480:-2`,
       '-frames:v', String(total), '-q:v', '4', 'fotogramas/%03d.jpg']),
+    paso(o, 'inicio', ['ffmpeg', '-y', '-hide_banner', '-t', '60', '-i', video, '-vf', `fps=${Math.min(8, 60 / primero).toFixed(5)},scale=480:-2`, '-frames:v', '60', '-q:v', '4', 'inicio/%03d.jpg']),
   ]);
   if (audio && !audio.ok) aviso('No se pudo extraer el audio (sigo sin él).');
   if (!fotos.ok) throw new Error(`No se pudieron extraer los fotogramas:\n${fotos.resumen}`);
-  await paso(o, 'hoja', ['ffmpeg', '-y', '-hide_banner', '-i', 'fotogramas/%03d.jpg', '-vf', 'scale=320:-2,tile=6x4:padding=4', '-frames:v', '1', 'hoja_fotogramas.jpg']);
+  const hoja = (nombre: string, de: string, vf: string, cuantas: number, a: string) => paso(o, nombre, ['ffmpeg', '-y', '-hide_banner', '-i', `${de}/%03d.jpg`, '-vf', vf, '-frames:v', String(cuantas), a]);
+  await Promise.all([
+    hoja('hoja', 'fotogramas', `select='not(mod(n,${veces}))',${hojas}4:padding=4`, 1, 'hoja_fotogramas.jpg'),
+    ...(veces > 1 ? [hoja('hojas', 'fotogramas', `${hojas}4:padding=4`, veces, 'hoja_detalle_%d.jpg')] : []),
+    ...(inicio.ok ? [hoja('hoja-inicio', 'inicio', `${hojas}5:padding=4`, 2, 'hoja_inicio_%d.jpg')] : []),
+  ]);
 
   // Transcripción: subtítulos del vídeo si los hay; si no, Whisper (si está instalado).
   const vtt = preferirSub(o.carpeta);
@@ -148,7 +157,7 @@ export async function prepararEntrada(o: OpcionesEntrada): Promise<DatosEntrada>
       : '(El vídeo no tiene audio.)\n');
   }
 
-  fs.writeFileSync(path.join(o.carpeta, 'RESUMEN.md'), resumen(o.origen, datos, autor, descripcion, tieneAudio));
+  fs.writeFileSync(path.join(o.carpeta, 'RESUMEN.md'), resumen(o.origen, datos, autor, descripcion, tieneAudio, fs.readdirSync(o.carpeta).sort()));
   fs.writeFileSync(path.join(o.carpeta, 'entrada.json'), JSON.stringify(datos, null, 2));
   return datos;
 }
@@ -208,7 +217,8 @@ export function vttATexto(vtt: string): string {
   return salida.join('\n') + '\n';
 }
 
-function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: string, audio: boolean) {
+function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: string, audio: boolean, archivos: string[]) {
+  const hojas = (de: string, que: string) => { const n = archivos.filter((f) => f.startsWith(de)); return n.length ? `- ${n.map((f) => `\`${f}\``).join(', ')}: ${que}\n` : ''; };
   const min = Math.floor(d.duracion / 60), seg = Math.round(d.duracion % 60);
   return `# Material de entrada
 
@@ -221,7 +231,7 @@ function resumen(origen: string, d: DatosEntrada, autor: string, descripcion: st
 ## Archivos
 - \`${d.video}\`: ${esLink(origen) ? 'copia ligera del vídeo (unos 360p): sirve para ver qué pasa, no para juzgar su nitidez' : 'vídeo original'}
 - \`hoja_fotogramas.jpg\`: 24 fotogramas repartidos por todo el vídeo en una sola imagen (6×4, en orden)
-- \`fotogramas/001.jpg … 024.jpg\`: los mismos fotogramas sueltos (480 px)
+${hojas('hoja_inicio_', 'el primer minuto con detalle, unas 60 imágenes en orden')}${hojas('hoja_detalle_', 'todo el vídeo con más imágenes, en orden')}- \`fotogramas/\` (todo el vídeo) e \`inicio/\` (primer minuto): las mismas imágenes sueltas (480 px)
 - \`transcripcion.txt\`, \`ffprobe.json\`${esLink(origen) ? ', `original.info.json`' : ''}
 ${descripcion ? `\n## Descripción original\n${descripcion.slice(0, 1500)}\n` : ''}`;
 }
