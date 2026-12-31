@@ -540,8 +540,7 @@ export function crearApp() {
     } finally { dejar(); }
   }));
 
-  // Dora, la limpieza. También solo en el PC del dueño. Se manda el nombre de la propuesta, nunca una ruta.
-  app.use('/api/dora/*', async (c, sigue) => (desarrollo ? sigue() : c.json({ error: 'No existe' }, 404)));
+  // Dora, la limpieza, en todas las Umbra. Se manda el nombre de la propuesta, nunca una ruta.
   app.get('/api/dora/estado', (c) => c.json(dora.estado()));
   const conDora = (f: (id?: string) => Promise<unknown>): Handler => async (c) => {
     try { await f((await c.req.json<{ id?: string }>().catch(() => ({} as { id?: string }))).id); return c.json(dora.estado()); } catch (e) { return c.json(error(e), 409); }

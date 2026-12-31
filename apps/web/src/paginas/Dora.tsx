@@ -1,8 +1,7 @@
-// Dora, la limpieza de Umbra: qué ocupa cada cosa, qué propone quitar y su papelera de 7 días. Solo en el PC del dueño, como la Oficina.
+// Dora, la limpieza de Umbra: qué ocupa cada cosa, qué propone quitar y su papelera de 7 días. En todas las Umbra, aunque no tengan la Oficina.
 import { useEffect, useState } from 'react';
 import { api, postJson } from '../api';
 import { legible } from '../componentes/BorrarProyecto';
-import { useHay } from '../oficina/encendida';
 
 interface Estado {
   haciendo: { texto: string } | null; disco: { libre: number; total: number; poco: boolean } | null; ultima: string | null; medido: string | null; dias: number;
@@ -17,20 +16,18 @@ const fecha = (t: string) => new Date(t).toLocaleString('es', { day: 'numeric', 
 const suma = (xs: { bytes: number | null }[]) => xs.reduce((n, x) => n + (x.bytes ?? 0), 0);
 
 export function Dora() {
-  const hay = useHay(), [e, setE] = useState<Estado | null>(null), [ocupado, setOcupado] = useState(false), [error, setError] = useState(''), [dicho, setDicho] = useState('');
+  const [e, setE] = useState<Estado | null>(null), [ocupado, setOcupado] = useState(false), [error, setError] = useState(''), [dicho, setDicho] = useState('');
   const trabaja = ocupado || !!e?.haciendo;
   useEffect(() => {
-    if (!hay) return;
     const pedir = () => api<Estado>('/api/dora/estado').then(setE, (x: Error) => setError(x.message));
     void pedir();
     const t = setInterval(() => { if (!document.hidden) void pedir(); }, 5000);
     return () => clearInterval(t);
-  }, [hay]);
+  }, []);
   const hacer = async (que: string, id?: string, bien = '') => {
     setOcupado(true); setError(''); setDicho('');
     try { setE(await postJson<Estado>(`/api/dora/${que}`, { id })); setDicho(bien); } catch (x) { setError((x as Error).message); } finally { setOcupado(false); }
   };
-  if (!hay) return null;
   if (!e) return <section><h1>Dora</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">Cargando…</p>}</section>;
   const quedan = (f: string) => { const d = Math.max(0, Math.ceil(e.dias - (Date.now() - Date.parse(f)) / 86_400_000)); return d ? `Se borra en ${d} ${d === 1 ? 'día' : 'días'}` : 'Se borra en la próxima limpieza'; };
   return (
@@ -74,9 +71,9 @@ export function Dora() {
   );
 }
 
-/** Antes de empezar un vídeo: si queda poco sitio, se dice. Sin Dora en este PC no sale nada. */
+/** Antes de empezar un vídeo: si queda poco sitio, se dice. */
 export function PocoSitio() {
-  const hay = useHay(), [libre, setLibre] = useState<number | null>(null);
-  useEffect(() => { if (hay) api<Estado>('/api/dora/estado').then((e) => setLibre(e.disco?.poco ? e.disco.libre : null), () => { /* sin aviso */ }); }, [hay]);
+  const [libre, setLibre] = useState<number | null>(null);
+  useEffect(() => { api<Estado>('/api/dora/estado').then((e) => setLibre(e.disco?.poco ? e.disco.libre : null), () => { /* sin aviso */ }); }, []);
   return libre === null ? null : <div className="panel sesion" role="status"><h3>Queda poco sitio en el disco</h3><p>Hay {legible(libre)} libres y un vídeo puede necesitar más de 1 GB. <a href="#/dora">Ver qué se puede quitar</a></p></div>;
 }

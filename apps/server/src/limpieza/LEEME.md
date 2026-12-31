@@ -1,6 +1,6 @@
 # Dora: la limpieza de Umbra (2026-12-31, en pruebas)
 
-Página `#/dora` (se abre desde Ajustes y desde su ficha en la Oficina), solo en el PC del dueño. Es un programa: no usa IA.
+Página `#/dora` en todas las Umbra (se abre desde Ajustes y, donde haya Oficina, desde su ficha). Es un programa: no usa IA. En la Oficina barre mientras limpia y, cuando no, reparte café.
 
 - **Sola**, una vez al día y nunca con un vídeo en marcha: restos temporales de Umbra (`umbra-…` en la carpeta temporal del equipo) sin tocar desde hace 7 días, y lo que cumple 7 días en su papelera.
 - **Pregunta:** piezas del editor de vídeos terminados hace más de 7 días (solo del motor común: se rehacen sin IA), carpetas de `proyectos/` sin vídeo, restos conocidos de `datos/` (lista `RESTOS`) y carpetas de `estilos/` sin ficha. Con el sí van a `datos/papelera/`.

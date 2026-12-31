@@ -167,7 +167,7 @@ export function foto(ahora = Date.now()) {
       estado = reciente ? 'trabaja' : 'vigila';
       texto = reciente ? 'Reparte el siguiente paso' : `Vigila ${enMarcha === 1 ? 'un encargo' : `${enMarcha} encargos`}`;
     }
-    if (a.id === 'limpieza' && !suyos.length && dora.poco) { estado = 'problema'; texto = 'Queda poco sitio en el disco'; }
+    if (a.id === 'limpieza' && !suyos.length) { if (dora.poco) estado = 'problema'; texto = dora.poco ? 'Queda poco sitio en el disco' : 'Reparte café'; }
     return { ...a, estado, texto, accion: suyos[0]?.accion ?? null, encargos: suyos, media: medias![a.id] ?? null };
   });
   return { agentes, esperan: esperan(filas), actividad, maquina: { corriendo, cola: ts.length - corriendo.length, gpu: corriendo.some((t) => t.recurso === 'gpu') }, enMarcha };

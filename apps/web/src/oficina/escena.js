@@ -8,7 +8,7 @@ export const ASPECTO = {
   animador: { color: 0x3d74c9, piel: 0x9b6a4a, pelo: 0x1f1a18, extra: 'cascos' },
   editor: { color: 0xc2456b, piel: 0xf0c5a2, pelo: 0x3b2a20, extra: 'melena' },
   autor: { color: 0x5c8a3a, piel: 0xe8b48c, pelo: 0xb98a4a, extra: 'gorra' },
-  limpieza: { color: 0x2b93a8, piel: 0xc68a62, pelo: 0x2a201b, extra: 'panuelo' }, // sin mesa: barre el pasillo
+  limpieza: { color: 0x2b93a8, piel: 0xc68a62, pelo: 0x2a201b, extra: 'panuelo' }, // sin mesa: barre el pasillo o reparte café
 };
 // Salas: 5 columnas de 4 × 3,7 m a cada lado de un pasillo central (z = 0).
 export const SALAS = [
@@ -25,7 +25,6 @@ const REPOSO = {
   investigador: { x: SOFA[0][0], z: SOFA[0][1], giro: Math.PI, sentado: true }, guionista: { x: SOFA[1][0], z: SOFA[1][1], giro: Math.PI, sentado: true },
   editor: { x: SOFA[2][0], z: SOFA[2][1], giro: Math.PI, sentado: true }, autor: { x: -1.25, z: 3.35, giro: -Math.PI / 2, sentado: true },
   animador: { x: 3.6, z: 2.15, giro: CAMARA, taza: true }, director: { x: 5.1, z: 2.35, giro: Math.PI * 1.1, taza: true },
-  limpieza: { x: 3.7, z: 3.7, giro: CAMARA },
 };
 
 /** Sin fondo: se ve el cristal de la página. La rueda solo acerca con Ctrl, y así la página se puede bajar. */
@@ -90,11 +89,14 @@ export function crearOficina(caja, alPulsar) {
     const carpeta = caj(brazos[0], 0.3, 0.4, 0.04, 0.02, -0.42, -0.1, ropa); carpeta.visible = false;
     const escoba = new T.Group(); escoba.visible = false; escoba.position.set(0, 0, -0.42); cu.add(escoba);
     if (!MESA[id]) { cil(escoba, 0.02, 0.02, 1.2, 0, 0.75, 0, mat(0xa8754a), 8); caj(escoba, 0.34, 0.2, 0.1, 0, 0.12, 0, mat(0xe0b04a)); }
+    const bandeja = new T.Group(); bandeja.visible = false; bandeja.position.set(0, 0.93, -0.44); cu.add(bandeja);
+    const tazas = MESA[id] ? [] : [-0.13, 0, 0.13].map((x) => cil(bandeja, 0.05, 0.04, 0.1, x, 0.06, 0, mat(0xffffff)));
+    if (!MESA[id]) caj(bandeja, 0.5, 0.025, 0.3, 0, 0, 0, mat(0x8a6242));
     const pie = new T.Group(), sentado = new T.Group(); cu.add(pie, sentado);
     const piernas = [-1, 1].map((s) => { const h = new T.Group(); h.position.set(s * 0.11, 0.62, 0); caj(h, 0.14, 0.62, 0.16, 0, -0.31, 0, osc); pie.add(h); return h; });
     for (const s of [-1, 1]) { caj(sentado, 0.15, 0.15, 0.5, s * 0.12, 0.5, -0.2, osc); caj(sentado, 0.13, 0.5, 0.14, s * 0.12, 0.1, -0.42, osc); }
     const aro = new T.Mesh(new T.RingGeometry(0.42, 0.53, 40), new T.MeshBasicMaterial({ color: 0xf2a51f })); aro.rotation.x = -Math.PI / 2; aro.position.y = 0.035; aro.visible = false; g.add(aro);
-    return { id, i, g, cu, cabeza, brazos, taza, carpeta, escoba, pie, sentado, piernas, aro, ruta: [], lugar: null, pose: 'descansa', estado: 'libre', recado: null };
+    return { id, i, g, cu, cabeza, brazos, taza, carpeta, escoba, bandeja, tazas, cafes: 0, rondas: 0, turno: [], invitado: 0, pie, sentado, piernas, aro, ruta: [], lugar: null, pose: 'descansa', estado: 'libre', recado: null };
   }
 
   // --- edificio ---
@@ -143,14 +145,32 @@ export function crearOficina(caja, alPulsar) {
     if (tipo === 'mesa') return { clave: `mesa:${id}`, x: m.x, y: 0.18, z: m.z + 0.9, giro: 0, sentado: true, via: [[m.x + 1.3, m.z + 0.95]] };
     if (tipo === 'pie') return { clave: `pie:${id}`, x: m.x + 1.3, y: 0.03, z: m.z + 1.2, giro: CAMARA, via: [] };
     if (tipo === 'visita') return { clave: `visita:${id}`, x: m.x + 1.35, y: 0.03, z: m.z + 0.7, giro: Math.PI / 2, via: [] };
-    const r = REPOSO[id];
+    const r = REPOSO[id]; if (!r) return cafetera();
     return { clave: `reposo:${id}`, x: r.x, y: r.sentado ? 0.2 : 0.03, z: r.z, giro: r.giro, sentado: r.sentado, taza: r.taza, via: r.taza ? [[3.3, 2.35]] : [[r.x < 0 ? -0.7 : r.x, 2.8], [2.95, 2.8]] };
   }
+  // --- el café de Dora: tres tazas, tres visitas y vuelta a la cafetera ---
+  const cafetera = () => ({ clave: 'cafe:cafetera', x: 4.35, y: 0.03, z: 1.95, giro: 0, via: [[4.35, 2.8], [2.95, 2.8]] });
+  function llevarA(q) {
+    const l = q.lugar, m = MESA[q.id];
+    if (/^mesa/.test(l.clave)) return { clave: `cafe:${q.id}`, x: m.x + 1.35, y: 0.03, z: m.z + 0.7, giro: Math.PI / 2, via: [] };
+    const x = l.x < 0 ? -0.5 : l.x, z = 2.8; return { clave: `cafe:${q.id}`, x, y: 0.03, z, giro: Math.atan2(x - l.x, z - l.z), via: [[2.95, 2.8]] };
+  }
+  function repartir(p) {
+    const aqui = p.lugar?.clave;
+    if (p.cafes < 1 && aqui !== 'cafe:cafetera') return ir(p, cafetera());
+    if (p.cafes < 1) { p.cafes = 3; p.pausa = p.turno.length || !p.rondas ? 2 : 12; return; } // entre ronda y ronda descansa
+    if (!p.turno.length) { p.turno = Object.keys(MESA); p.rondas++; }
+    // A quien está de pie avisando o de camino no se le molesta.
+    while (p.turno.length) { const q = gente[p.turno.shift()]; if (q?.lugar && !q.ruta.length && /^(mesa|reposo)/.test(q.lugar.clave)) return ir(p, llevarA(q)); }
+    p.cafes = 0; if (aqui !== 'cafe:cafetera') ir(p, cafetera()); else p.pausa = 5;
+  }
+  function servir(p) { const q = gente[p.lugar.clave.slice(5)]; if (!q) return; p.cafes--; p.pausa = 2; q.invitado = tt + 25; }
   const salir = (l) => { const u = [[l.x, l.z], ...l.via].at(-1); return [...l.via, [u[0], 0]]; };
   function ir(p, l) {
     const misma = p.lugar && l.clave.split(':')[1] === p.lugar.clave.split(':')[1] && !/reposo/.test(l.clave + p.lugar.clave);
     p.destino = l;
-    p.ruta = misma ? [...p.lugar.via, ...[...l.via].reverse(), [l.x, l.z]] : [...salir(p.lugar), ...salir(l).reverse(), [l.x, l.z]];
+    const dentro = (y) => y.clave.startsWith('cafe') && y.via.length > 0; // de una taza a otra sin salir del descanso
+    p.ruta = dentro(l) && dentro(p.lugar) ? [[p.lugar.x, 2.8], [l.x, 2.8], [l.x, l.z]] : misma ? [...p.lugar.via, ...[...l.via].reverse(), [l.x, l.z]] : [...salir(p.lugar), ...salir(l).reverse(), [l.x, l.z]];
   }
   function plantar(p, l) { p.lugar = l; p.destino = null; p.ruta = []; p.g.position.set(l.x, l.y, l.z); p.g.rotation.y = l.giro; }
   const sitio = (p, ya) => lugar(p.id, !ya && !MESA[p.id] && p.estado === 'trabaja' && p.lugar?.clave.startsWith('mesa') ? 'vuelta' : ['trabaja', 'maquina', 'vigila'].includes(p.estado) ? 'mesa' : ['espera', 'problema'].includes(p.estado) ? 'pie' : 'reposo');
@@ -160,6 +180,7 @@ export function crearOficina(caja, alPulsar) {
     if (p.ruta.length || p.pausa > 0) return;
     if (p.recado && !ya) { const l = lugar(p.recado, 'visita'); p.recado = null; p.llevando = true; ir(p, l); return; }
     p.recado = null; p.llevando = false;
+    if (!MESA[p.id] && p.estado === 'libre' && p.lugar && !ya) { if (!quieto && !lento) repartir(p); return; }
     const l = sitio(p, ya);
     if (!p.lugar || ya) plantar(p, l); else if (l.clave !== p.lugar.clave) ir(p, l);
   }
@@ -189,10 +210,12 @@ export function crearOficina(caja, alPulsar) {
     const anda = p.ruta.length > 0, l = p.lugar, s = !anda && l?.sentado, e = p.estado, k = t * 7 + p.i * 2;
     p.pie.visible = !s; p.sentado.visible = !!s;
     const trabajando = s && l.clave.startsWith('mesa') && e === 'trabaja', esperando = !anda && l?.clave.startsWith('pie');
-    p.escoba.visible = !MESA[p.id] && e === 'trabaja' && !s; p.aro.visible = esperando; p.taza.visible = !anda && !!l?.taza; p.carpeta.visible = !!p.llevando;
+    p.escoba.visible = !MESA[p.id] && e === 'trabaja' && !s; p.aro.visible = esperando; p.taza.visible = !anda && (!!l?.taza || (p.invitado > t && !!l?.clave.startsWith('reposo')));
+    p.bandeja.visible = !MESA[p.id] && e === 'libre'; p.tazas.forEach((x, j) => { x.visible = j < p.cafes; }); p.carpeta.visible = !!p.llevando;
     const [bi, bd] = p.brazos; bi.rotation.set(0, 0, 0); bd.rotation.set(0, 0, 0); p.cabeza.rotation.set(0, 0, 0); p.cu.rotation.set(0, 0, 0);
     p.cu.position.y = Math.sin(t * 2 + p.i) * 0.012; p.piernas.forEach((h) => { h.rotation.x = 0; });
     if (anda) { const v = Math.sin(t * 10) * 0.55; p.piernas[0].rotation.x = v; p.piernas[1].rotation.x = -v; bi.rotation.x = p.llevando ? 1 : -v * 0.8; bd.rotation.x = v * 0.8; p.cu.position.y = Math.abs(Math.cos(t * 10)) * 0.04; }
+    if (p.bandeja.visible) { bi.rotation.set(1.05, 0, 0.12); bd.rotation.set(1.05, 0, -0.12); return; }
     if (p.escoba.visible) { const v = Math.sin(t * 5) * 0.3; bi.rotation.set(0.9, 0, 0.35); bd.rotation.set(1.05, 0, -0.35); p.escoba.rotation.x = v * 0.6; p.escoba.position.z = -0.42 - v * 0.2; return; }
     else if (trabajando) {
       if (p.accion === 'lee') { bi.rotation.x = 0.9; bd.rotation.set(2.1, 0, -0.35); p.cabeza.rotation.set(0.12 + Math.sin(t * 0.8) * 0.06, Math.sin(t * 0.7) * 0.18, 0); }
@@ -207,13 +230,13 @@ export function crearOficina(caja, alPulsar) {
   }
   function mover(p, dt) {
     if (p.pausa > 0) { p.pausa -= dt; if (p.pausa <= 0) decidir(p); return; }
-    if (!p.ruta.length) { if (!MESA[p.id] && p.estado === 'trabaja' && !quieto && !lento) decidir(p); return; } // Dora barre de un lado a otro
+    if (!p.ruta.length) { if (!MESA[p.id] && ['trabaja', 'libre'].includes(p.estado) && !quieto && !lento) decidir(p); return; } // Dora barre de un lado a otro o reparte café
     let paso = 3.3 * dt; const o = p.g.position; o.y = 0.03;
     while (paso > 0 && p.ruta.length) {
       const [x, z] = p.ruta[0], dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
       if (d <= paso) { o.x = x; o.z = z; paso -= d; p.ruta.shift(); } else { o.x += dx / d * paso; o.z += dz / d * paso; const g = Math.atan2(-dx, -dz), dif = Math.atan2(Math.sin(g - p.g.rotation.y), Math.cos(g - p.g.rotation.y)); p.g.rotation.y += dif * Math.min(1, dt * 12); paso = 0; }
     }
-    if (!p.ruta.length) { const v = p.destino.clave.startsWith('visita'); plantar(p, p.destino); if (v) p.pausa = 1; else decidir(p); }
+    if (!p.ruta.length) { const v = p.destino.clave.startsWith('visita'); plantar(p, p.destino); if (v) p.pausa = 1; else if (p.lugar.clave.startsWith('cafe') && p.estado === 'libre') servir(p); else decidir(p); }
   }
 
   // --- cámara, etiquetas y ratón ---
@@ -267,7 +290,7 @@ export function crearOficina(caja, alPulsar) {
     if (cerrada) return;
     requestAnimationFrame(cuadro);
     if (!foto) return;
-    const andan = Object.values(gente).some((p) => p.ruta.length || p.pausa > 0);
+    const andan = Object.values(gente).some((p) => p.ruta.length || (p.pausa > 0 && MESA[p.id]));
     const fps = lento ? 4 : quieto ? 4 : arr?.mov || andan || ocupada ? 30 : 12;
     if (ms - antesMs < 1000 / fps - 3) return;
     const dt = Math.min(0.1, (ms - antesMs) / 1000); antesMs = ms; if (!quieto) tt += lento ? Math.min(dt, 0.05) : dt;
