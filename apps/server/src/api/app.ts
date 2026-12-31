@@ -462,7 +462,7 @@ export function crearApp() {
     const d = detalleProyecto(c.req.param('id'));
     return d ? c.json(d) : c.json({ error: 'No existe el proyecto' }, 404);
   });
-  for (const [ruta, accion] of [['aprobar', motor.aprobar], ['reintentar', motor.reintentar], ['cancelar', motor.cancelar], ['repetir', motor.repetirLocal], ['subir-a-gemini', motor.permitirSubida]] as const) {
+  for (const [ruta, accion] of [['aprobar', motor.aprobar], ['reintentar', motor.reintentar], ['cancelar', motor.cancelar], ['repetir', motor.repetirLocal]] as const) {
     app.post(`/api/proyectos/:id/${ruta}`, (c) => {
       try { accion(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
     });

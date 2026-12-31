@@ -139,9 +139,8 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
   };
   const faltan = f.imagenes?.filter((x) => x.estado !== 'lista').length ?? 0;
   const problema = ['error', 'limite', 'interrumpida', 'sin_sesion'].includes(f.estado);
-  // Gemini no ha visto el vídeo: hace falta permiso para subirlo, o no pudo y la persona reintenta o sigue con otra IA.
-  const espera = esActual && f.nombre === 'analisis' && f.estado === 'esperando' ? f.etapa : null;
-  const permiso = espera === 'permiso', sinVer = permiso || espera === 'mirar';
+  // Gemini no pudo ver el vídeo: la persona reintenta o sigue con otra IA.
+  const sinVer = esActual && f.nombre === 'analisis' && f.estado === 'esperando' && f.etapa === 'mirar';
   const puedeCambios = esActual && !sinVer && f.nombre !== 'entrada' && (f.estado === 'esperando' || problema);
   // Mientras la fase trabaja, los vídeos pueden estar a medio escribir: se muestran al terminar.
   const videos = f.estado === 'en_curso' ? [] : f.entregables.filter((e) => e.existe && /\.(mp4|webm|mov)$/i.test(e.ruta));
@@ -184,9 +183,8 @@ function PanelFase({ d, f, esActual, recargar }: { d: DetalleProyecto; f: Fase; 
 
       {esActual && (
         <div className="acciones">
-          {permiso && <button disabled={ocupado || !!d.faltaGemini} title={d.faltaGemini ? 'Prepara antes Gemini' : ''} onClick={() => accion('subir-a-gemini')}>⬆ Que lo vea Gemini</button>}
-          {f.estado === 'esperando' && <button className={sinVer ? 'secundario' : ''} disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{permiso ? 'Seguir con otra IA, sin subirlo' : sinVer ? 'Seguir con otra IA' : !f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
-          {(problema || espera === 'mirar') && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar{espera === 'mirar' ? ' con Gemini' : ''}</button>}
+          {f.estado === 'esperando' && <button className={sinVer ? 'secundario' : ''} disabled={ocupado || faltan > 0} title={faltan ? 'Sube todas las imágenes para continuar' : ''} onClick={() => accion('aprobar')}>{sinVer ? 'Seguir con otra IA' : !f.imagenes ? '✔ Aprobar y seguir' : faltan ? `Continuar (faltan ${faltan})` : '✔ Continuar'}</button>}
+          {(problema || sinVer) && <button disabled={ocupado} onClick={() => accion('reintentar')}>↻ Reintentar{sinVer ? ' con Gemini' : ''}</button>}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && <SubirVideo id={id} desactivado={ocupado} recargar={recargar} />}
           {EN_PC && f.nombre === 'entrada' && d.puedeSubir && d.entrada !== 'medio' && <PegarTranscripcion d={d} desactivado={ocupado} recargar={recargar} />}
           {f.estado === 'en_curso' && <button className="peligro" disabled={ocupado} onClick={() => confirm('¿Cancelar lo que está haciendo esta fase?') && accion('cancelar')}>■ Cancelar</button>}

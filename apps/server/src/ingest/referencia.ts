@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { duracionVista } from '../tendencias/desmontaje.js';
 import { encolar } from '../jobs/cola.js';
-import { borrarVideo, mirarVideo, SinGemini, subirVideo } from '../tendencias/gemini.js';
+import { borrarVideo, mirarVideo, quedaUso, SinGemini, subirVideo } from '../tendencias/gemini.js';
 import type { AlLanzar } from '../tendencias/ia.js';
 import { fichaPublica } from '../tendencias/youtube.js';
 
@@ -102,12 +102,10 @@ interface Mirada { id: string; duracion: number; vertical: boolean; idioma: stri
 interface Mirar { /** Id de YouTube, o null si hay que subir la copia de la carpeta. */ id: string | null; carpeta: string; alLanzar: AlLanzar; seguir: () => void; aviso?: (texto: string) => void; proyectoId?: string; carpetaLogs?: string }
 /** Lo ya visto por Gemini, para no gastar otra vez si se corta a mitad. */
 const GUARDADA = 'mirada.json';
-/** Todo lo que vio, escrito para la IA y para la persona. Cuando existe, está completo. */
+/** Todo lo que vio, escrito para la IA y para la persona. Cuando existe, Gemini ya no tiene que mirar más. */
 export const MIRADA = 'mirada.md';
-/** La persona eligió seguir sin que Gemini lo viera. */
+/** Se siguió sin que Gemini lo viera. */
 export const SIN_MIRADA = 'sin_gemini.txt';
-/** La persona da permiso para subir este vídeo a Google. Vale solo para este. */
-export const PERMISO = 'subir_a_gemini.txt';
 /** Lo que está subido ahora mismo a la cuenta de la persona: se borra al acabar, y si Umbra se cerró a mitad, la próxima vez. */
 const SUBIDO = 'subido.json', COPIA = 'para_gemini.mp4', ARCHIVO = 'archivo', MAX_SUBIDA = 3 * 3600;
 const MINUTO = 60, LUPA = 15, LUPAS = 3;
@@ -120,6 +118,7 @@ function deCarpeta(carpeta: string): { video: string; duracion: number } {
 /** Copia ligera y subida. Lo que se manda es solo esa copia, sin los datos del archivo original. */
 async function subir(o: Mirar): Promise<string> {
   const { video, duracion } = deCarpeta(o.carpeta), copia = path.join(o.carpeta, COPIA);
+  quedaUso();
   if (duracion > MAX_SUBIDA) throw new SinGemini('dura más de 3 horas');
   try {
     o.aviso?.('Preparando una copia ligera para Gemini…');
@@ -178,26 +177,30 @@ export function tramosDe(duracion: number, momentos: { inicio: number; porque: s
  * Leo mira la referencia a fondo: el vídeo entero, el primer minuto con detalle y los momentos clave con lupa. Escribe mirada.md
  * y lo anuncia en RESUMEN.md. Si se corta, la próxima vez sigue por lo que falte. Lanza SinGemini si no puede.
  */
-export async function mirarAFondo(o: Mirar): Promise<{ escenas: number; tramos: number }> {
+export async function mirarAFondo(o: Mirar): Promise<{ escenas: number; tramos: number; faltan: number }> {
   if (o.id) return mirarPartes(o);
   await borrarSubido(o.carpeta); // de un intento que se cortó
   try { return await mirarPartes(o, await subir(o)); }
   finally { o.aviso?.((await borrarSubido(o.carpeta)) ? 'La copia ya no está en tu cuenta de Google.' : 'No se ha podido borrar la copia de tu cuenta de Google: Google la borra sola a las 48 horas.'); }
 }
-async function mirarPartes(o: Mirar, subido?: string): Promise<{ escenas: number; tramos: number }> {
+async function mirarPartes(o: Mirar, subido?: string): Promise<{ escenas: number; tramos: number; faltan: number }> {
   o.aviso?.('Gemini está viendo el vídeo entero…');
   const m = await mirarEntero(o, subido), pedidos = tramosDe(m.duracion, m.momentos);
   for (const [i, t] of pedidos.entries()) {
     if (m.tramos.some((x) => x.desde === t.desde)) continue;
     o.seguir();
     o.aviso?.(i ? `Gemini mira con lupa un momento clave (${i} de ${pedidos.length - 1}): ${reloj(t.desde)}…` : 'Gemini mira a fondo el primer minuto…');
-    const j = await mirarVideo(subido ?? o.id!, null, pedidoTramo(t.desde, t.hasta), ESQUEMA_TRAMO, o.alLanzar, o.seguir, { margen: 3, tramo: t });
+    const j = await mirarVideo(subido ?? o.id!, null, pedidoTramo(t.desde, t.hasta), ESQUEMA_TRAMO, o.alLanzar, o.seguir, { margen: 3, tramo: t })
+      .catch((x) => { if (x instanceof SinGemini && x.agotado) return null; throw x; });
+    // Se acabó el uso, pero el vídeo entero ya está visto: vale, y los trozos que faltan se miran en las imágenes.
+    if (!j) break;
     // A veces cuenta el tiempo desde el principio del trozo.
     const planos = objetos(j?.planos, Object.keys(PLANO)).filter((x) => x.seve).map((x) => { const s = segundosDe(x.inicio); return { ...x, inicio: reloj(s < t.desde ? s + t.desde : s) }; });
     if (!planos.length) throw new SinGemini('no ha contestado bien');
     m.tramos.push({ desde: t.desde, hasta: t.hasta, porque: t.porque, planos, claves: limpio(j.claves) });
     fs.writeFileSync(path.join(o.carpeta, GUARDADA), JSON.stringify(m));
   }
+  const faltan = pedidos.filter((t) => !m.tramos.some((x) => x.desde === t.desde));
   const NOMBRES: Record<string, string> = { seve: 'Se ve', camara: 'Cámara', luz: 'Luz y brillos', movimiento: 'Movimiento', suena: 'Suena', textos: 'Texto' };
   fs.writeFileSync(path.join(o.carpeta, MIRADA), `# Lo que vio Gemini en el vídeo de referencia
 
@@ -208,7 +211,7 @@ ${Object.entries(RASGOS).filter(([k]) => m.rasgos[k]).map(([k, [titulo]]) => `##
 ${m.tramos.map((t) => `## Con detalle, de ${reloj(t.desde)} a ${reloj(t.hasta)}: ${t.porque}\n${t.claves ? `Lo que no se puede perder: ${t.claves}\n` : ''}\n${t.planos.map((x) =>
     `### ${x.inicio}\n${Object.entries(NOMBRES).filter(([k]) => x[k]).map(([k, n]) => `- ${n}: ${x[k]}`).join('\n')}`).join('\n\n')}`).join('\n\n')}
 
-## Escena a escena, todo el vídeo
+${faltan.length ? `## Sin mirar con detalle\nA Gemini se le acabó el uso antes de mirar plano a plano: ${faltan.map((t) => `de ${reloj(t.desde)} a ${reloj(t.hasta)}`).join(', ')}. Compruébalo en las hojas de fotogramas.\n\n` : ''}## Escena a escena, todo el vídeo
 
 ${m.escenas.map((e) => `### ${e.inicio}\n- Se ve: ${e.seve || '—'}${e.textos ? `\n- Texto: ${e.textos}` : ''}${e.suena ? `\n- Suena: ${e.suena}` : ''}`).join('\n\n')}
 `);
@@ -216,13 +219,13 @@ ${m.escenas.map((e) => `### ${e.inicio}\n- Se ve: ${e.seve || '—'}${e.textos ?
   const voz = path.join(o.carpeta, 'transcripcion.txt'), dicho = m.escenas.filter((e) => e.dice);
   if (dicho.length && (!fs.existsSync(voz) || fs.readFileSync(voz, 'utf8').startsWith('(Sin transcripción'))) fs.writeFileSync(voz, `# Transcripción (escrita por Gemini al ver el vídeo)\n\n${dicho.map((e) => `[${e.inicio}] ${e.dice}`).join('\n')}\n`);
   anunciar(o.carpeta, `\n## Lo que vio Gemini\n\`${MIRADA}\`: el vídeo entero, su primer minuto plano a plano y sus momentos clave (personajes, voces, cámara, luz, brillos, color, movimiento, música y efectos).\nLéelo entero: manda sobre los fotogramas en lo que se mueve y lo que suena.\n`);
-  return { escenas: m.escenas.length, tramos: m.tramos.length };
+  return { escenas: m.escenas.length, tramos: m.tramos.length, faltan: faltan.length };
 }
 
-/** La persona prefiere seguir sin Gemini: queda escrito para que la IA no invente lo que nadie vio. */
+/** Se sigue sin Gemini, porque se agotó o porque la persona lo eligió: queda escrito para que la IA no invente lo que nadie vio. */
 export function seguirSinMirada(carpeta: string, motivo: string) {
   fs.writeFileSync(path.join(carpeta, SIN_MIRADA), `${motivo}\n`);
-  anunciar(carpeta, `\n## Nadie ha visto el vídeo en movimiento\nGemini no lo vio, porque no pudo o porque el usuario prefirió no subirlo. Abre con Read todas las hojas de fotogramas que haya. Movimiento, cámara, música, efectos y tono de la voz\nno se conocen: propón los que encajen y di en el documento que son una propuesta, no algo visto.\n`);
+  anunciar(carpeta, `\n## Nadie ha visto el vídeo en movimiento\nGemini no pudo verlo. Abre con Read todas las hojas de fotogramas que haya. Movimiento, cámara, música, efectos y tono de la voz\nno se conocen: propón los que encajen y di en el documento que son una propuesta, no algo visto.\n`);
 }
 function anunciar(carpeta: string, texto: string) {
   const f = path.join(carpeta, 'RESUMEN.md');

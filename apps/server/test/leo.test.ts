@@ -1,4 +1,4 @@
-// Leo mira la referencia a fondo antes del guion: vídeo entero, primer minuto y momentos clave. Si Gemini no puede, para y pregunta.
+// Leo mira la referencia a fondo antes del guion: vídeo entero, primer minuto y momentos clave. Si se le acaba el uso, sigue otra IA; si falla por otra cosa, pregunta.
 // Todo simulado: npx tsx test/leo.test.ts
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -33,7 +33,7 @@ let p = ''; for await (const d of process.stdin.setEncoding('utf8')) p += d;
 const b = JSON.parse(p), v = b.input[0], modo = fs.readFileSync(${JSON.stringify(en('modo'))}, 'utf8'), tramo = v.processing.start_offset;
 fs.appendFileSync(${JSON.stringify(en('gemini.log'))}, JSON.stringify({ ...v, pide: b.input[1].text, campos: Object.keys(b.response_format.schema.properties) }) + '\\n');
 if (modo === 'lento') await new Promise((r) => setTimeout(r, 30000));
-if (modo === 'agotado' || (modo === 'corte' && tramo && tramo !== '0s')) { process.stderr.write(JSON.stringify({ status_code: 429 })); process.exit(1); }
+if (modo === 'agotado' || (modo === 'corte' && tramo && tramo !== '0s') || modo === 'saturado' && tramo && tramo !== '0s') { process.stderr.write(JSON.stringify({ status_code: modo === 'saturado' ? 503 : 429 })); process.exit(1); }
 const plano = (inicio) => ({ inicio, seve: 'Una mano', camara: 'Travelling lento', luz: 'Contraluz con destello', movimiento: 'Gira', suena: 'Piano', textos: '' });
 const r = tramo ? { planos: [plano('0:02')], claves: 'El destello' } : { duracion: '5:00', vertical: false, idioma: 'es', estilo: 'Tinta', camara: 'Planos cortos', brillos: 'Halos', personajes: 'Un relojero',
   escenas: [{ inicio: '0:00', dice: 'Hola', seve: 'Un taller', suena: 'Piano', textos: '' }], momentos: [{ inicio: '1:30', porque: 'El giro' }, { inicio: '1:35', porque: 'Pisa al anterior' }, { inicio: '4:58', porque: 'El final' }, { inicio: '0:10', porque: 'Ya visto' }] };
@@ -69,9 +69,9 @@ for (const f of ['hoja_fotogramas.jpg', 'hoja_detalle_1.jpg', 'hoja_detalle_2.jp
 assert.match(leer(d, 'entrada/RESUMEN.md'), /hoja_inicio_1\.jpg`, `hoja_inicio_2\.jpg`/);
 
 // Con la clave se corta en la primera lupa: vuelve a preguntar. Al reintentar, no repite lo ya visto.
-poner('datos/claves.json', { gemini: 'clave-de-prueba' }); poner('modo', 'corte');
+poner('datos/claves.json', { gemini: 'clave-de-prueba' }); poner('modo', 'saturado');
 await pedir(`/${a}/reintentar`, {});
-d = await hasta(a, (x) => parado(x) && /uso gratis/.test(de(x).mensaje));
+d = await hasta(a, (x) => parado(x) && /saturado/.test(de(x).mensaje));
 assert.deepEqual([de(d).etapa, d.faltaGemini], ['mirar', null]);
 const v = vistas();
 assert.deepEqual([v[0].resolution, v[0].processing], ['low', { type: 'static', fps: 1 }]);
@@ -108,55 +108,55 @@ assert.deepEqual(vistas().slice(antes).map((x) => x.processing.start_offset), [u
 assert.match(leer(d, 'entrada/RESUMEN.md'), /No hay copia del vídeo[\s\S]*## Lo que vio Gemini/);
 poner('modo', 'ok');
 
-// Un archivo propio: no sale nada del ordenador sin permiso. Si la persona sigue sin subirlo, la IA sabe que nadie lo ha visto.
+// Un archivo propio: se sube sin preguntar una sola copia ligera, con las mismas miradas, y se borra. No gasta horas de YouTube.
 const subidas = () => (fs.existsSync(en('subidas.log')) ? fs.readFileSync(en('subidas.log'), 'utf8').trim().split('\n') : []);
-const b = await crear(en('v.mp4'));
-d = await hasta(b, parado);
-assert.deepEqual([de(d).estado, de(d).etapa, subidas().length], ['esperando', 'permiso', 0]);
-assert.match(de(d).mensaje, /subir una copia ligera[\s\S]*puede verlo una persona[\s\S]*no se sube nada/);
-await pedir(`/${b}/aprobar`, {});
-d = await hasta(b, (x) => parado(x) && de(x).etapa === 'aprobar');
-assert.match(leer(d, 'entrada/RESUMEN.md'), /Nadie ha visto el vídeo en movimiento/); assert.equal(de(d, 'guion').estado, 'pendiente');
-assert.equal(subidas().length, 0); assert.equal((await pedir(`/${b}/subir-a-gemini`, {})).estado, 400);
-
-// Con permiso: una sola subida de la copia ligera, las mismas miradas y se borra. No gasta horas de YouTube.
 const horas = () => (db.prepare('SELECT SUM(segundos) s FROM tendencias_gemini').get() as any).s, h0 = horas();
 let v0 = vistas().length;
-const s1 = await crear(en('v.mp4'));
-await hasta(s1, parado); await pedir(`/${s1}/subir-a-gemini`, {});
-d = await hasta(s1, (x) => parado(x) && de(x).etapa === 'aprobar');
+const listo = (x: any) => parado(x) && de(x).etapa === 'aprobar';
+const sueltos = () => fs.readdirSync(path.join(d.proyecto.carpeta, 'entrada')).filter((f) => /para_gemini|subido/.test(f));
+const dicho = (r: RegExp) => d.eventos.some((x: any) => r.test(x.datos.texto ?? ''));
+d = await hasta(await crear(en('v.mp4')), listo);
 assert.deepEqual(subidas(), ['sube para_gemini.mp4 h264 160x90 300', 'borra files/copia1']);
 assert.deepEqual(vistas().slice(v0).map((x) => [x.uri, x.mime_type, x.processing.start_offset]), [undefined, '0s', '87s', '285s'].map((t) => ['files/copia1', 'video/mp4', t]));
 assert.equal(horas(), h0);
-const sueltos = () => fs.readdirSync(path.join(d.proyecto.carpeta, 'entrada')).filter((f) => /para_gemini|subido/.test(f));
 assert.deepEqual([d.mirada, sueltos()], [true, []]);
 assert.match(leer(d, 'entrada/transcripcion.txt'), /El vídeo no tiene audio/);
 
-// Se corta a mitad: borra igual, y al reintentar no vuelve a pedir permiso ni repite lo visto.
-poner('modo', 'corte'); fs.rmSync(en('subidas.log')); v0 = vistas().length;
+// Un fallo a mitad que no es de uso: borra igual y pregunta. Al reintentar no repite lo visto.
+poner('modo', 'saturado'); fs.rmSync(en('subidas.log'));
 const s2 = await crear(en('v.mp4'));
-await hasta(s2, parado); await pedir(`/${s2}/subir-a-gemini`, {});
 d = await hasta(s2, (x) => parado(x) && de(x).etapa === 'mirar');
-assert.match(de(d).mensaje, /uso gratis/); assert.deepEqual([subidas().length, sueltos()], [2, []]);
+assert.match(de(d).mensaje, /saturado/); assert.deepEqual([subidas().length, sueltos()], [2, []]);
 poner('modo', 'ok'); v0 = vistas().length;
-await pedir(`/${s2}/reintentar`, {}); await hasta(s2, (x) => parado(x) && de(x).etapa === 'aprobar');
+await pedir(`/${s2}/reintentar`, {}); d = await hasta(s2, listo);
 assert.deepEqual([subidas().length, vistas().length - v0], [4, 2]);
 
+// Se acaba el uso con el vídeo ya visto: sigue solo y aprovecha lo que hay.
+poner('modo', 'corte'); fs.rmSync(en('subidas.log'));
+d = await hasta(await crear(en('v.mp4')), listo);
+assert.deepEqual([d.mirada, subidas().length, sueltos()], [true, 2, []]);
+assert.match(leer(d, 'entrada/mirada.md'), /## Sin mirar con detalle\n.*de 1:27 a 1:42, de 4:45 a 5:00/); assert.ok(dicho(/antes de mirar 2 más/));
+
+// Se sabe que no queda uso: sigue otra IA sin preguntar y sin subir nada. También con un enlace de YouTube.
+poner('modo', 'agotado'); fs.rmSync(en('subidas.log')); v0 = vistas().length;
+d = await hasta(await crear(en('v.mp4')), listo);
+assert.deepEqual([d.mirada, subidas().length, vistas().length - v0], [false, 0, 0]);
+assert.match(leer(d, 'entrada/RESUMEN.md'), /Nadie ha visto el vídeo en movimiento/); assert.ok(dicho(/Sigue otra IA/));
+d = await hasta(await crear(), listo);
+assert.equal(d.mirada, false); assert.equal(de(d, 'guion').estado, 'pendiente');
+poner('modo', 'ok'); await hasta(await crear(), listo); // vuelve a haber uso
+
 // No se puede borrar, o Umbra se cerró con la copia subida: queda apuntado y se borra en la siguiente.
-poner('modo', 'noborra'); fs.rmSync(en('subidas.log'));
-const s3 = await crear(en('v.mp4'));
-await hasta(s3, parado); await pedir(`/${s3}/subir-a-gemini`, {});
-d = await hasta(s3, (x) => parado(x) && de(x).etapa === 'aprobar');
-assert.deepEqual(sueltos(), ['subido.json']); assert.ok(d.eventos.some((x: any) => /Google la borra sola a las 48 horas/.test(x.datos.texto ?? '')));
+poner('modo', 'noborra'); 
+d = await hasta(await crear(en('v.mp4')), listo);
+assert.deepEqual(sueltos(), ['subido.json']); assert.ok(dicho(/Google la borra sola a las 48 horas/));
 poner('modo', 'ok');
 const { borrarSubido } = await import('../src/ingest/referencia.js');
 assert.equal(await borrarSubido(path.join(d.proyecto.carpeta, 'entrada')), true); assert.deepEqual(sueltos(), []);
 
 // Falla la subida: lo dice y no mira nada.
 poner('modo', 'nosube'); v0 = vistas().length;
-const s4 = await crear(en('v.mp4'));
-await hasta(s4, parado); await pedir(`/${s4}/subir-a-gemini`, {});
-d = await hasta(s4, (x) => parado(x) && de(x).etapa === 'mirar');
+d = await hasta(await crear(en('v.mp4')), (x) => parado(x) && de(x).etapa === 'mirar');
 assert.match(de(d).mensaje, /no se ha podido subir/); assert.equal(vistas().length, v0);
 poner('modo', 'ok');
 

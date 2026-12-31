@@ -16,7 +16,7 @@ import { esClon } from '../voces/clones.js';
 import { lanzarTurno, ordenesPermitidas } from '../motores/comun.js';
 import { motorDe, ordenMotores, siguienteMotor } from '../motores/index.js';
 import type { ResultadoIA } from '../motores/tipos.js';
-import { borrarSubido, MAX_PEGADA, MIRADA, mirarAFondo, ordenarPegado, PEGADA, PERMISO, seguirSinMirada, SIN_MIRADA, usarPegada, verReferencia } from '../ingest/referencia.js';
+import { borrarSubido, MAX_PEGADA, MIRADA, mirarAFondo, ordenarPegado, PEGADA, seguirSinMirada, SIN_MIRADA, usarPegada, verReferencia } from '../ingest/referencia.js';
 import { idDeVideo } from '../productos/leer.js';
 import { estadoGemini, SinGemini } from '../tendencias/gemini.js';
 import { encolar, cancelarTrabajos, matarArbol } from '../jobs/cola.js';
@@ -336,13 +336,14 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
   const elegidas = leerOpciones(p.opciones);
   escribirOpciones(rutas(p).trabajo, elegidas);
   const f = fase(id, nombre);
-  // Leo no empieza sin haber visto la referencia. Si Gemini no puede, decide la persona.
+  // Leo no empieza sin que Gemini haya visto la referencia. Si se le acabó el uso, sigue otra IA; si falla por otra cosa, decide la persona.
   if (nombre === 'analisis' && !f.sesion_id && !f.rondas && porMirar(p, e)) {
-    // Lo que no está en YouTube hay que subirlo a Google: solo si la persona lo permite para este vídeo.
-    if (!idDeVideo(p.origen) && !fs.existsSync(path.join(rutas(p).entrada, PERMISO))) return ponerFase(id, nombre, { estado: 'esperando', etapa: 'permiso', mensaje: PIDE_PERMISO });
     const r = await mirar(p);
     if (r === 'cancelado') return ponerFase(id, nombre, { estado: 'interrumpida', etapa: null, mensaje: 'Cancelado.' });
-    if (r) return ponerFase(id, nombre, { estado: 'esperando', etapa: 'mirar', mensaje: `Gemini no ha podido ver el vídeo: ${r}.\n\nPuedes reintentarlo cuando esté resuelto, o continuar con otra IA: leerá la transcripción y mirará muchas imágenes sueltas, pero no verá el movimiento ni oirá la música, los efectos o el tono de la voz.` });
+    if (r?.agotado) {
+      seguirSinMirada(rutas(p).entrada, r.motivo);
+      emitir(id, nombre, 'aviso', { texto: `Gemini no puede ver el vídeo: ${r.motivo}. Sigue otra IA con la transcripción y las imágenes, sin subir nada.` });
+    } else if (r) return ponerFase(id, nombre, { estado: 'esperando', etapa: 'mirar', mensaje: `Gemini no ha podido ver el vídeo: ${r.motivo}.\n\nPuedes reintentarlo cuando esté resuelto, o continuar con otra IA: leerá la transcripción y mirará muchas imágenes sueltas, pero no verá el movimiento ni oirá la música, los efectos o el tono de la voz.` });
   }
   // Un proyecto que aún no ha usado la IA empieza con la primera conectada.
   if (usaIA(cfg) && fases(id).every((x) => !x.sesion_id && !x.rondas)) {
@@ -350,7 +351,7 @@ async function ejecutarFase(id: string, nombre: string, opciones: { comentario?:
     if (m && m.id !== motorDe(p.motor).id) ponerMotor(p, m.id);
   }
   // «claude» es el nombre interno de la etapa de la IA, sea cual sea el motor (así siguen valiendo los proyectos guardados).
-  let etapa = f.etapa && !['mirar', 'permiso'].includes(f.etapa) ? f.etapa : 'claude';
+  let etapa = f.etapa && f.etapa !== 'mirar' ? f.etapa : 'claude';
   // Reintentar tras un fallo local sigue desde el comando que falló («local:N»); un comentario del usuario siempre vuelve a Claude.
   if (opciones.comentario || !opciones.continuar || etapa === 'claude') etapa = 'claude';
   // Fase solo local (sin «modelo»): nunca llama a Claude.
@@ -580,25 +581,9 @@ function porMirar(p: Proyecto, e: Estilo): boolean {
   return p.tipo_origen !== 'idea' && e.entrada !== 'medio' && ![MIRADA, SIN_MIRADA, PEGADA].some((f) => fs.existsSync(path.join(entrada, f)));
 }
 /** El análisis está parado hasta que la persona decida qué hacer sin Gemini. */
-export const faltaMirada = (id: string) => { const f = fase(id, 'analisis') as Fase | undefined; return f?.estado === 'esperando' && ['mirar', 'permiso'].includes(f.etapa ?? ''); };
-const PIDE_PERMISO = `Este vídeo no está en YouTube. Para que Gemini lo vea entero, Umbra tiene que subir una copia ligera a tu cuenta de Google. No se publica, y Umbra la borra al terminar.
-
-Con la clave gratis, Google puede usar lo que se le envía para mejorar sus productos y puede verlo una persona de su equipo; borrar la copia no lo deshace. No lo subas si es privado, familiar, de un cliente o confidencial.
-
-Si apruebas o sigues con otra IA, no se sube nada: leerá la transcripción y mirará muchas imágenes sueltas, sin movimiento ni sonido.`;
-/** La persona permite subir este vídeo a Google para que Gemini lo vea. */
-export function permitirSubida(id: string) {
-  const p = proyecto(id);
-  if (!p) throw new Error('No existe el proyecto');
-  if (!faltaMirada(id) || fase(id, 'analisis').etapa !== 'permiso') throw new Error('Este vídeo no espera permiso');
-  if (ocupados.has(id)) throw new Error('El proyecto está trabajando: espera un momento');
-  fs.writeFileSync(path.join(rutas(p).entrada, PERMISO), `${ahora()}\n`);
-  emitir(id, 'analisis', 'usuario', { texto: 'Que lo vea Gemini: subir una copia de este vídeo' });
-  lanzar(id, 'analisis');
-}
-
+export const faltaMirada = (id: string) => { const f = fase(id, 'analisis') as Fase | undefined; return f?.estado === 'esperando' && f.etapa === 'mirar'; };
 /** Gemini ve la referencia a fondo. Null si fue bien; si no, el motivo o «cancelado». */
-async function mirar(p: Proyecto): Promise<string | null> {
+async function mirar(p: Proyecto): Promise<{ motivo: string; agotado: boolean } | 'cancelado' | null> {
   const id = idDeVideo(p.origen);
   let cortado = false;
   pausas.set(p.id, () => { cortado = true; });
@@ -611,14 +596,14 @@ async function mirar(p: Proyecto): Promise<string | null> {
       seguir: () => { if (cortado) throw new Error('Cancelado.'); },
     });
     medido(true);
-    emitir(p.id, 'analisis', 'aviso', { texto: `Gemini ha visto el vídeo: ${r.escenas} escenas y ${r.tramos} ${r.tramos === 1 ? 'trozo' : 'trozos'} con detalle.` });
+    emitir(p.id, 'analisis', 'aviso', { texto: `Gemini ha visto el vídeo: ${r.escenas} escenas y ${r.tramos} ${r.tramos === 1 ? 'trozo' : 'trozos'} con detalle.${r.faltan ? ` Se le acabó el uso antes de mirar ${r.faltan} más: se completan con las imágenes.` : ''}` });
     emitir(p.id, 'analisis', 'documento', { ruta: `entrada/${MIRADA}` });
     return null;
   } catch (x) {
     medido(false);
     if (cortado) return 'cancelado';
     if (!(x instanceof SinGemini)) throw x;
-    return x.message;
+    return { motivo: x.message, agotado: x.agotado };
   } finally { pausas.delete(p.id); }
 }
 

@@ -82,6 +82,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       ) : <input id="origen" value={origen} disabled={!!archivo} placeholder={medio ? 'C:\\Imagenes\\fuente.jpg  ·  C:\\Videos\\bucle.mp4' : EN_PC ? 'https://www.youtube.com/watch?v=…  ·  C:\\Videos\\referencia.mp4' : 'https://www.youtube.com/watch?v=…'} inputMode={EN_PC ? undefined : 'url'} onChange={(e) => setOrigen(e.target.value)} />}
       {medio && esLink && <p className="error">Este estilo no usa links: sube la imagen o el clip.</p>}
       {!medio && aviso && <p className="aviso">{aviso}</p>}
+      {!medio && (archivo || (origen.trim() && !/youtu\.?be/i.test(origen) && (!idea || esLink))) && <p className="suave">Para analizarlo, Umbra sube una copia ligera a tu cuenta de Google y la borra al acabar. Con la clave gratis, Google puede usar lo que recibe y puede verlo una persona de su equipo: no uses vídeos privados o confidenciales.</p>}
       {EN_PC && <div
         className={`zona ${arrastrando ? 'activa' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setArrastrando(true); }}

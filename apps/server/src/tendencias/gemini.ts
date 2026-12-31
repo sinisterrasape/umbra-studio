@@ -1,4 +1,4 @@
-// Gemini ve un vídeo entero, con su movimiento y su sonido: uno público de YouTube, por su enlace, o una copia que se sube con permiso.
+// Gemini ve un vídeo entero, con su movimiento y su sonido: uno público de YouTube, por su enlace, o una copia que se sube y luego se borra.
 // Con el programa oficial de Google «gemini-api» y la clave de cada persona, que solo se le pasa a ese programa.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -36,7 +36,13 @@ export function instalarGemini(): ReturnType<typeof pasosGemini> | null {
 }
 
 /** Por qué no ha podido Gemini, para contarlo y seguir con otra IA. */
-export class SinGemini extends Error {}
+export class SinGemini extends Error {
+  /** «agotado»: se acabó el uso gratis; esperar a que la persona haga algo no sirve. */
+  constructor(mensaje: string, readonly agotado = false) { super(mensaje); }
+}
+/** Google dijo que no queda uso: durante una hora no se sube ningún vídeo para nada. */
+let sinUsoHasta = 0;
+const SIN_USO = 'se ha acabado el uso gratis por ahora';
 
 /** Cuantos menos fotogramas por segundo, menos gasta: así un vídeo largo cabe en el límite por minuto de la clave gratis. */
 export const fotogramas = (segundos: number) => (segundos <= 1200 ? 1 : segundos <= 3600 ? 0.25 : 0.1);
@@ -64,6 +70,8 @@ function listo() {
 const RECHAZADA = 'Google rechaza tu clave: ponla otra vez en Ajustes';
 const claveMala = (j: any) => j?.status_code === 401 || (j?.status_code === 400 && /api key/i.test(j?.message ?? ''));
 
+/** Lanza SinGemini si se sabe que no queda uso. Se mira antes de preparar la copia. */
+export function quedaUso() { if (Date.now() < sinUsoHasta) throw new SinGemini(SIN_USO, true); }
 /** Sube un vídeo a los archivos temporales de la cuenta de la persona (Google los borra a las 48 h). Devuelve «files/…». */
 export async function subirVideo(archivo: string, alLanzar: AlLanzar): Promise<string> {
   const { p, clave } = listo();
@@ -88,8 +96,8 @@ export async function mirarVideo(/** Id de YouTube, o «files/…» de lo subido
   const { p, clave } = listo(), subido = id.startsWith('files/');
   if (tramo) segundos = tramo.hasta - tramo.desde;
   // El tope de horas es solo de los vídeos de YouTube.
-  if (!subido && usados() + (segundos ?? 0) > TOPE_DIA) throw new SinGemini('con este vídeo se pasan las 8 horas diarias de la clave gratis');
-  let motivo = '';
+  if (!subido && usados() + (segundos ?? 0) > TOPE_DIA) throw new SinGemini('con este vídeo se pasan las 8 horas diarias de la clave gratis', true);
+  let motivo = '', agotado = false;
   for (const [model, espera] of MODELOS) {
     seguir();
     const cuerpo = { model, store: false, response_format: { type: 'text', mime_type: 'application/json', schema: esquema }, input: [
@@ -101,6 +109,7 @@ export async function mirarVideo(/** Id de YouTube, o «files/…» de lo subido
     // La respuesta va por la salida normal y los errores, por la otra.
     try { j = JSON.parse(r.codigo === 0 ? r.salida : r.error); } catch { /* cortado o sin respuesta */ }
     if (r.codigo === 0 && j?.status === 'completed') {
+      sinUsoHasta = 0;
       const texto = (j.steps ?? []).filter((s: any) => s.type === 'model_output').flatMap((s: any) => s.content ?? []).map((c: any) => c.text ?? '').join('');
       let dado: any = null;
       try { dado = JSON.parse(texto); } catch { motivo = 'contestó algo que no se entiende'; }
@@ -111,7 +120,9 @@ export async function mirarVideo(/** Id de YouTube, o «files/…» de lo subido
     }
     const estado = j?.status_code;
     if (claveMala(j)) throw new SinGemini(RECHAZADA);
-    motivo = estado === 429 ? 'se ha acabado el uso gratis por ahora' : estado === 403 ? (subido ? 'no puede abrir la copia subida' : 'no puede abrir este vídeo: solo ve los públicos') : estado >= 500 || r.codigo === null ? 'está saturado' : 'no ha contestado bien';
+    if (estado === 429) agotado = true;
+    motivo = estado === 429 ? SIN_USO : estado === 403 ? (subido ? 'no puede abrir la copia subida' : 'no puede abrir este vídeo: solo ve los públicos') : estado >= 500 || r.codigo === null ? 'está saturado' : 'no ha contestado bien';
   }
-  throw new SinGemini(motivo);
+  if (agotado) sinUsoHasta = Date.now() + 3600_000;
+  throw new SinGemini(agotado ? SIN_USO : motivo, agotado);
 }
