@@ -13,6 +13,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'arranque-'));
 Object.assign(process.env, { PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos') });
 const { argumentosClaude, claude } = await import('../src/motores/claude.js');
 const { ESTILOS_DIR } = await import('../src/config.js');
+const { estilo } = await import('../src/estilos/cargador.js');
 
 const tras = (a: string[], k: string) => a[a.indexOf(k) + 1];
 const base = { modelo: 'haiku', esfuerzo: 'low' };
@@ -20,7 +21,7 @@ let vistos = 0;
 for (const id of fs.readdirSync(ESTILOS_DIR)) {
   const f = path.join(ESTILOS_DIR, id, 'estilo.json');
   if (!fs.existsSync(f)) continue;
-  const h = JSON.parse(fs.readFileSync(f, 'utf8')).herramientas_permitidas as string[], a = argumentosClaude({ ...base, herramientas: h }), t = tras(a, '--tools').split(',');
+  const h = estilo(id)!.herramientas_permitidas!, a = argumentosClaude({ ...base, herramientas: h }), t = tras(a, '--tools').split(',');
   // Nada de lo que el estilo permite se queda fuera, y no entra nada más.
   for (const x of h.filter((y) => !y.startsWith('mcp__'))) assert.ok(t.includes(x.replace(/\(.*/, '')), `${id}: falta ${x}`);
   for (const x of t) assert.ok(h.some((y) => y.replace(/\(.*/, '') === x) || ['Glob', 'Grep'].includes(x), `${id}: sobra ${x}`);
@@ -74,7 +75,7 @@ if (process.argv.includes('--claude')) {
   const ahora = argumentosClaude({ ...base, herramientas: h }), t = ahora.indexOf('--tools');
   const antes = ahora.filter((x, i) => i !== t && i !== t + 1 && !['--strict-mcp-config', '--disable-slash-commands'].includes(x));
   const [v, n, nada, muchas] = [await probar(antes, {}), await probar(ahora, claude.entorno!()), await probar(argumentosClaude({ ...base, herramientas: [] }), claude.entorno!()),
-    await probar(argumentosClaude({ ...base, herramientas: JSON.parse(fs.readFileSync(path.join(ESTILOS_DIR, 'animatomia/estilo.json'), 'utf8')).herramientas_permitidas }), claude.entorno!())];
+    await probar(argumentosClaude({ ...base, herramientas: estilo('animatomia')!.herramientas_permitidas }), claude.entorno!())];
   for (const [k, x] of Object.entries({ antes: v, ahora: n, 'sin herramientas': nada, animatomia: muchas })) console.log(`${k}: ${Math.round(x.texto.length / 1000)} mil letras (unos ${Math.round(x.texto.length / 4000)} mil tokens) · skills ${x.ini.skills?.length} · conectores ${x.ini.mcp_servers?.length} · ${x.herramientas.join(' ')}`);
   assert.ok(v.texto.includes('ajena-1') && !n.texto.includes('ajena-'), 'las skills ajenas no entran');
   assert.equal(n.ini.mcp_servers.length, 0);

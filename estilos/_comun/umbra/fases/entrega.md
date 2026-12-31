@@ -1,6 +1,6 @@
-# Fase · Entrega (biblioteca de estilos)
+# Fase · Entrega ({{familia}})
 
-El usuario aprobó la prueba. Lee `ESTADO.md`, `umbra_opciones.json` y `guion.json`. Aplica en `escenas.js` las notas pendientes del usuario, si las
+El usuario aprobó la prueba. Lee `ESTADO.md`, `umbra_opciones.json` y `guion.json`. Aplica en `{{escenas}}` las notas pendientes del usuario, si las
 hay (y míralas con `python motor/motor.py hoja --formato … --t …`). No cambies nada más del vídeo ni del texto aprobado.
 
 1. `metadatos.json` en el idioma principal:

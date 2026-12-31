@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATOS_DIR, ESTILOS_DIR } from '../config.js';
+import { conProceso, erroresProceso } from './proceso.js';
 import type { CampoOpcion, EntregaEstilo, InfoOpciones } from '../proyectos/opciones.js';
 
 /**
@@ -79,6 +80,10 @@ export interface Estilo {
   opciones?: CampoOpcion[];
   /** Estilos que entregan el vídeo ya montado: cómo editarlo por encima (estilos/_comun/editor/externo.py). */
   editor?: { prueba: Partial<Record<'horizontal' | 'vertical', string>>; /** Carpetas con el código que la IA cambia al pedir retoques. */ codigo?: string[]; remotion?: unknown };
+  /** Proceso común que completa la ficha (estilos/_comun/<proceso>/proceso.json; ver proceso.ts). */
+  proceso?: string;
+  /** Lo que rellena los huecos {{…}} de las instrucciones comunes. */
+  textos?: Record<string, string>;
   /** Rutas absolutas resueltas por el cargador. */
   dir: string;
   errores: string[];
@@ -104,6 +109,7 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
   if (e.plantilla && !existe(e.plantilla)) err.push(`no existe la plantilla «${e.plantilla}»`);
   if (e.crear && (!Array.isArray(e.crear) || !e.crear.some((a) => a.includes('{trabajo}')))) err.push('«crear» debe ser una lista y contener {trabajo}');
   if (!e.fases || !Object.keys(e.fases).length) err.push('«fases» está vacío');
+  if (e.proceso) err.push(...erroresProceso(e, dir));
   for (const f of e.entrega?.formatos ?? []) if (!['horizontal', 'vertical'].includes(f)) err.push(`entrega.formatos: «${f}» no válido (horizontal, vertical)`);
   if (e.entrega?.bloquear_tras && !e.fases?.[e.entrega.bloquear_tras]) err.push(`entrega.bloquear_tras: no existe la fase «${e.entrega.bloquear_tras}»`);
   if (e.entrada && !['video', 'medio', 'idea'].includes(e.entrada)) err.push(`«entrada» debe ser video, medio o idea`);
@@ -172,10 +178,10 @@ export function cargarEstilos(): Estilo[] {
 function leer(carpeta: string): Estilo {
   const dir = path.join(ESTILOS_DIR, carpeta);
   try {
-    const e = JSON.parse(fs.readFileSync(path.join(dir, 'estilo.json'), 'utf8'));
+    const e = conProceso(JSON.parse(fs.readFileSync(path.join(dir, 'estilo.json'), 'utf8')));
     return { ...e, dir, errores: validarEstilo(e, dir) } as Estilo;
   } catch (x) {
-    return { id: carpeta, nombre: carpeta, descripcion: '', skill: '', fases: {}, dir, errores: [`estilo.json no es JSON válido: ${x}`] };
+    return { id: carpeta, nombre: carpeta, descripcion: '', skill: '', fases: {}, dir, errores: [x instanceof SyntaxError ? `estilo.json no es JSON válido: ${x}` : x instanceof Error ? x.message : String(x)] };
   }
 }
 

@@ -1,0 +1,15 @@
+{
+ "hereda": "umbra",
+ "textos": {
+  "familia": "Stickman",
+  "leer": "No leas la skill entera ni su `SKILL.md`.\nLa plataforma sustituye el flujo de la skill: no uses sus scripts de voz, su `autopilot` ni servicios de pago.",
+  "referencia": "no sus frases ni sus personajes.",
+  "dibujo": "posible con el kit del estilo. Nada de «aparece un icono».",
+  "escenas": "escenas.py"
+ },
+ "fases": {
+  "prueba": {
+   "instrucciones": "../_comun/stickman/fases/prueba.md"
+  }
+ }
+}

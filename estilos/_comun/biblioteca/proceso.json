@@ -1,0 +1,15 @@
+{
+ "hereda": "umbra",
+ "textos": {
+  "familia": "biblioteca de estilos",
+  "leer": "No abras `motor/` ni la skill de voz.",
+  "referencia": "no sus frases, sus personajes ni sus marcas.",
+  "dibujo": "posible con las funciones de `ESTILO.md`, que aproveche lo que hace único a este estilo. Nada de «aparece un\n   icono». Que el vídeo entero sea un viaje por un mismo sitio u objeto, no una lista de láminas sueltas.",
+  "escenas": "escenas.js"
+ },
+ "fases": {
+  "prueba": {
+   "instrucciones": "../_comun/biblioteca/fases/prueba.md"
+  }
+ }
+}

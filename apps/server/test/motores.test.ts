@@ -161,8 +161,8 @@ d = await esperar(d.proyecto.id);
 ok('sin su archivo: Reintentar vuelve a la IA y termina', d.fases[1].estado === 'esperando' && renders(d) === 1 && recibido(d).at(-1).prompt.includes('Todavía falta que escribas: analisis.md'), d.fases[1]);
 await pedir('/api/motores', 'PUT', { primera: null });
 const { sinEscribir } = await import('../src/proyectos/escritos.js');
-const hoja = path.join(dir, '../../../estilos/_comun/biblioteca/fases/entrega.md'), vacia = fs.mkdtempSync(path.join(tmp, 'hoja-'));
-const falta = (extras: object) => sinEscribir(hoja, vacia, { extras } as any).join('|');
+const hoja = path.join(dir, '../../../estilos/_comun/umbra/fases/entrega.md'), vacia = fs.mkdtempSync(path.join(tmp, 'hoja-'));
+const falta = (extras: object) => sinEscribir(fs.readFileSync(hoja, 'utf8'), vacia, { extras } as any).join('|');
 ok('un archivo por idioma adicional', falta({}) === 'metadatos.json' && falta({ en: {}, fr: {} }) === 'metadatos.json|traducciones/en.json|traducciones/fr.json', falta({ en: {} }));
 fs.writeFileSync(path.join(vacia, 'metadatos.json'), '{ roto');
 ok('un JSON roto cuenta como no escrito', falta({}) === 'metadatos.json (no es un JSON válido)');
@@ -174,7 +174,7 @@ const deEstilo = (estilo: string, fase: string, plantilla: string, o: object, es
   fs.cpSync(pl, t, { recursive: true, filter: (x) => !/node_modules|public/.test(path.relative(pl, x)) });
   for (const x of escritos) { fs.mkdirSync(path.dirname(path.join(t, x)), { recursive: true }); fs.writeFileSync(path.join(t, x), x.endsWith('.json') ? '{"title":"nuevo"}' : 'nuevo'); }
   const a = path.join(t, 'localization/fr.json'); if (fs.existsSync(a) && !escritos.includes('localization/fr.json')) fs.writeFileSync(a, cr(fs.readFileSync(a, 'utf8').replaceAll('\r\n', '\n')));
-  return sinEscribir(path.join(reales, estilo, `fases/${fase}.md`), t, { idioma: 'es', horizontal: true, vertical: false, extras: {}, ...o } as any, pl).join('|');
+  return sinEscribir(fs.readFileSync(path.join(reales, estilo, `fases/${fase}.md`), 'utf8'), t, { idioma: 'es', horizontal: true, vertical: false, extras: {}, ...o } as any, pl).join('|');
 };
 const P1 = 'skill/100vs100/template', P2 = 'skill/animatomia/template', deEjemplo = ' (sigue siendo el de la plantilla)';
 let q = [deEstilo('100vs100', 'guion', P1, {}), deEstilo('100vs100', 'guion', P1, { horizontal: false, vertical: true }), deEstilo('100vs100', 'guion', P1, {}, ['src/story/guion.ts'])];

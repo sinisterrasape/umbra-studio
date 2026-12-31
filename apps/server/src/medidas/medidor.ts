@@ -21,13 +21,12 @@ export interface Datos {
   proyectoId?: string | null; fase?: string | null; tipo: 'ia' | 'programa'; nombre: string; modelo?: string; esfuerzo?: string; espera?: number;
 }
 
-/** Familia (estilos que comparten instrucciones, p. ej. los 99 de la biblioteca) y duración pedida de un vídeo. */
+/** Familia (estilos con el mismo proceso, p. ej. los 99 de la biblioteca) y duración pedida de un vídeo. */
 export function deProyecto(p: { estilo: string; opciones: string | null } | undefined) {
   if (!p) return { estilo: null, familia: null, duracion: null };
   let familia = p.estilo, duracion: number | null = null;
   try {
-    const suya = Object.values(cargarEstilo(p.estilo)?.fases ?? {}).find((f) => f.instrucciones)?.instrucciones;
-    familia = suya?.match(/_comun\/([\w-]+)\//)?.[1] ?? p.estilo;
+    familia = cargarEstilo(p.estilo)?.proceso ?? p.estilo;
   } catch { /* estilo quitado o con errores */ }
   try {
     const o = JSON.parse(p.opciones ?? '{}'), e = o.estilo ?? {};

@@ -16,8 +16,8 @@ const extras: Plugin = {
       const f = path.join(estilos, d, 'estilo.json');
       if (!fs.existsSync(f)) continue;
       const e = JSON.parse(fs.readFileSync(f, 'utf8')) as { id: string; miniatura?: string };
-      const m = e.miniatura && path.join(estilos, d, e.miniatura);
-      if (m && fs.existsSync(m)) fs.copyFileSync(m, path.join(mini, `${e.id}.jpg`));
+      const m = path.join(estilos, d, e.miniatura ?? 'miniatura.jpg');
+      if (fs.existsSync(m)) fs.copyFileSync(m, path.join(mini, `${e.id}.jpg`));
     }
     for (const g of JSON.parse(fs.readFileSync(path.join(estilos, 'grupos.json'), 'utf8')) as { id: string; miniatura?: string }[]) {
       const m = g.miniatura && path.join(estilos, g.miniatura);

@@ -201,7 +201,7 @@
    "titulo": "Guion",
    "modelo": "opus",
    "esfuerzo": "medium",
-   "instrucciones": "../_comun/stickman/fases/guion.md",
+   "instrucciones": "../_comun/umbra/fases/guion.md",
    "local": [
     "python motor/motor.py voz"
    ],
@@ -261,7 +261,7 @@
    "titulo": "Entrega",
    "modelo": "sonnet",
    "esfuerzo": "medium",
-   "instrucciones": "../_comun/stickman/fases/entrega.md",
+   "instrucciones": "../_comun/umbra/fases/entrega.md",
    "local": [
     {
      "comando": "python motor/motor.py render --formato horizontal --calidad alta",
@@ -305,5 +305,12 @@
   "Bash(python motor/motor.py lista)",
   "Bash(python motor/motor.py muestrario)",
   "Bash(python -m json.tool *)"
- ]
+ ],
+ "textos": {
+  "familia": "Stickman",
+  "leer": "No leas la skill entera ni su `SKILL.md`.\nLa plataforma sustituye el flujo de la skill: no uses sus scripts de voz, su `autopilot` ni servicios de pago.",
+  "referencia": "no sus frases ni sus personajes.",
+  "dibujo": "posible con el kit del estilo. Nada de «aparece un icono».",
+  "escenas": "escenas.py"
+ }
 }

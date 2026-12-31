@@ -8,8 +8,9 @@ import { cumple, type OpcionesEntrega } from './opciones.js';
 
 const leer = (a: string): string | null => { try { return fs.readFileSync(a, 'utf8').replaceAll('\r\n', '\n'); } catch { return null; } };
 
+/** «instrucciones»: su texto, ya con los huecos rellenos. */
 export function sinEscribir(instrucciones: string, trabajo: string, o: OpcionesEntrega, plantilla?: string): string[] {
-  const pedidos = leer(instrucciones)?.match(/<!--\s*umbra escribe:\s*(.+?)\s*-->/)?.[1].split(/\s+/) ?? [];
+  const pedidos = instrucciones.replaceAll('\r\n', '\n').match(/<!--\s*umbra escribe:\s*(.+?)\s*-->/)?.[1].split(/\s+/) ?? [];
   return pedidos.flatMap((pedido) => {
     const [r, si] = pedido.split('?');
     if (!cumple(si, o)) return [];
