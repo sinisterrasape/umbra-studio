@@ -1,5 +1,6 @@
 // Sección «Oficina»: quién hace qué en Umbra, en 3D o en 2D. Solo enseña; se aprueba en la página de cada proyecto.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { postJson } from '../api';
 import { useFoto, type Agente, type EstadoAgente, type Foto, type Paso } from './datos';
 import { ASPECTO, SALAS, crearOficina, type Escena } from './escena.js';
 import './oficina.css';
@@ -11,7 +12,7 @@ const hace = (t: string) => { const s = Math.max(0, (Date.now() - Date.parse(t))
 const marcha = (f: Foto | null) => (!f ? '' : f.enMarcha ? `${f.enMarcha} ${f.enMarcha === 1 ? 'encargo' : 'encargos'} en marcha` : 'Sin trabajo en marcha');
 const maquinas = (f: Foto) => { const c = f.maquina.corriendo, t = c.find((x) => x.avance !== null); return !c.length ? 'Paradas' : t ? `Trabajando: ${Math.round(t.avance! * 100)} %` : 'Trabajando'; };
 
-const Cara = ({ a }: { a: Agente }) => <span className="of-cara" style={{ background: color(a.id) }} aria-hidden="true">{a.nombre[0]}</span>;
+const Cara = ({ a }: { a: Agente }) => <span className="of-cara" style={{ background: color(a.id) }} aria-hidden="true">{[...a.nombre][0].toUpperCase()}</span>;
 const Estado = ({ de }: { de: EstadoAgente }) => <span className={`of-estado es-${de}`}>{ESTADOS[de]}</span>;
 
 function Actividad({ f, lista }: { f: Foto; lista: Paso[] }) {
@@ -34,6 +35,23 @@ function General({ f, elegir }: { f: Foto; elegir: (id: string) => void }) {
     {f.actividad.length ? <Actividad f={f} lista={f.actividad.slice(0, 30)} /> : <p className="suave">Aquí verás cada paso cuando haya un vídeo en marcha.</p>}
   </>;
 }
+/** Lo único que se puede cambiar de un agente es su nombre. La foto nueva llega sola por el directo. */
+function Nombre({ a }: { a: Agente }) {
+  const [texto, setTexto] = useState<string | null>(null), [error, setError] = useState(''), [ocupado, setOcupado] = useState(false), lapiz = useRef<HTMLButtonElement>(null), editaba = useRef(false);
+  const cerrar = () => { setTexto(null); setError(''); };
+  useEffect(() => { if (texto === null && editaba.current) lapiz.current?.focus(); editaba.current = texto !== null; }, [texto]);
+  const guardar = async (nombre: string) => {
+    setOcupado(true); setError('');
+    try { await postJson('/api/oficina/nombre', { id: a.id, nombre }); cerrar(); } catch (e) { setError((e as Error).message); } finally { setOcupado(false); }
+  };
+  if (texto === null) return <h2>{a.nombre} <button type="button" ref={lapiz} className="secundario of-lapiz" title="Cambiar el nombre" aria-label={`Cambiar el nombre de ${a.nombre}`} onClick={() => setTexto(a.nombre)}>✎</button></h2>;
+  return <form className="of-nombre" onSubmit={(e) => { e.preventDefault(); void guardar(texto); }} onKeyDown={(e) => { if (e.key === 'Escape') cerrar(); }}>
+    <label>Nombre<input autoFocus value={texto} maxLength={20} disabled={ocupado} onFocus={(e) => e.target.select()} onChange={(e) => setTexto(e.target.value)} /></label>
+    {error && <p className="error" role="alert">{error}</p>}
+    <div><button disabled={ocupado || !texto.trim()}>Guardar</button><button type="button" className="secundario" disabled={ocupado} onClick={cerrar}>Cancelar</button>
+      {a.nombre !== a.original && <button type="button" className="secundario" disabled={ocupado} onClick={() => void guardar('')}>Volver a {a.original}</button>}</div>
+  </form>;
+}
 function Ficha({ f, id, cerrar }: { f: Foto; id: string; cerrar: () => void }) {
   const volver = useRef<HTMLButtonElement>(null);
   useEffect(() => volver.current?.focus({ preventScroll: true }), [id]);
@@ -43,7 +61,7 @@ function Ficha({ f, id, cerrar }: { f: Foto; id: string; cerrar: () => void }) {
   const a = f.agentes.find((x) => x.id === id)!, m = a.media, suyas = f.actividad.filter((x) => x.agente === id).slice(0, 12);
   return <>
     {boton}
-    <div className="of-quien"><Cara a={a} /><div><h2>{a.nombre}</h2><p className="suave">{a.oficio}</p></div><Estado de={a.estado} /></div>
+    <div className="of-quien"><Cara a={a} /><div><Nombre key={a.id} a={a} /><p className="suave">{a.oficio}</p></div><Estado de={a.estado} /></div>
     <p className="suave">{a.hace}</p>
     {id === 'limpieza' && !a.encargos.length && <a className="boton secundario" href="#/dora">Ver la limpieza</a>}
     {a.encargos.length > 0 && <h3>En su mesa</h3>}

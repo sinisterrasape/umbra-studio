@@ -10,6 +10,7 @@ import { db } from '../db.js';
 import { estilo } from '../estilos/cargador.js';
 import { estadoCola } from '../jobs/cola.js';
 import { carpetaSeguraDeProyecto, tamano } from '../proyectos/borrado.js';
+import { nombreDe } from '../oficina/equipo.js';
 import { algunoTrabajando, fases, proyectos, reservar, trabajando, type Proyecto } from '../proyectos/motor.js';
 import { subiendo } from '../publisher/subida.js';
 import { ahora } from '../util.js';
@@ -47,7 +48,7 @@ export function segura(ruta: string, raiz: string): string {
 /** Con un vídeo en marcha no hay ronda: ni borra ni mide. */
 const ocupado = () => algunoTrabajando() || Object.values(estadoCola().ocupados).some((n) => n > 0);
 const PROGRAMA_ABIERTO = 'Algún programa lo está usando. Ciérralo y vuelve a intentarlo';
-const quieto = (e: unknown) => (['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes((e as NodeJS.ErrnoException).code ?? '') ? new Error(PROGRAMA_ABIERTO) : (e as NodeJS.ErrnoException).code === 'EXDEV' ? new Error('Está en otro disco: Dora no puede guardarlo en su papelera') : e);
+const quieto = (e: unknown) => (['EPERM', 'EBUSY', 'EACCES', 'ENOTEMPTY'].includes((e as NodeJS.ErrnoException).code ?? '') ? new Error(PROGRAMA_ABIERTO) : (e as NodeJS.ErrnoException).code === 'EXDEV' ? new Error('Está en otro disco: no se puede guardar en la papelera') : e);
 const borrar = (ruta: string) => fs.promises.rm(ruta, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 });
 const nombres = (dir: string) => { try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 
@@ -112,7 +113,7 @@ export function papelera(): EnPapelera[] {
 }
 let haciendo: { texto: string; desde: string } | null = null;
 async function solo<T>(texto: string, f: () => Promise<T>): Promise<T> {
-  if (haciendo) throw new Error('Dora está ocupada. Espera un momento');
+  if (haciendo) throw new Error(`${nombreDe('limpieza')} ya está trabajando. Espera un momento`);
   haciendo = { texto, desde: ahora() };
   try { return await f(); } finally { haciendo = null; }
 }
@@ -121,7 +122,7 @@ function pesaDe(id: string | undefined, bytes: number) { const m = id && libreta
 /** La persona ha dicho que sí a una propuesta: pasa a la papelera, donde está 7 días. */
 export const quitar = (id: string, t = Date.now()) => solo('Guarda algo en la papelera', async () => {
   const c = candidatas(t).find((x) => x.id === id);
-  if (!c) throw new Error('Eso ya no está entre las propuestas de Dora');
+  if (!c) throw new Error('Eso ya no está entre las propuestas');
   if (c.proyecto) carpetaSeguraDeProyecto(proyectos().find((p) => p.id === c.proyecto)!); // la carpeta es la suya, y no un enlace
   const soltar = c.proyecto ? reservar(c.proyecto) : () => {};
   try {
@@ -197,12 +198,13 @@ async function pesar(t: number) {
 }
 /** Limpia lo seguro y vuelve a medir. La pide la persona o el reloj. */
 export const ronda = (t = Date.now()) => solo('Limpia y mide', async () => {
-  if (ocupado()) throw new Error('Hay un vídeo en marcha. Dora espera a que termine');
+  if (ocupado()) throw new Error(`Hay un vídeo en marcha. ${nombreDe('limpieza')} espera a que termine`);
   await limpiarSola(t); await pesar(t);
   libreta.ultima = new Date(t).toISOString(); guardar();
 });
 
 export const estado = (t = Date.now()) => ({
+  nombre: nombreDe('limpieza'),
   haciendo, disco: disco(), ultima: libreta.ultima, medido: libreta.medido, dias: DIAS, avisos: avisos(t), papelera: papelera(), historial: libreta.historial, medidas: libreta.medidas,
   propuestas: candidatas(t).map(({ ruta: _, raiz: __, proyecto: ___, ...c }): Propuesta => ({ ...c, bytes: libreta.pesos[c.id] ?? null })),
 });

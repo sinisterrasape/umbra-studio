@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 export type EstadoAgente = 'trabaja' | 'maquina' | 'vigila' | 'espera' | 'problema' | 'libre';
 export interface Encargo { estado: Exclude<EstadoAgente, 'vigila' | 'libre'>; proyecto: string; proyectoId: string; enlace: string; desde: string; novedad?: string; texto: string }
 export interface Agente {
-  id: string; nombre: string; oficio: string; hace: string; estado: EstadoAgente; texto: string; accion: string | null; encargos: Encargo[];
+  id: string; nombre: string; original: string; oficio: string; hace: string; estado: EstadoAgente; texto: string; accion: string | null; encargos: Encargo[];
   media: { encargos: number; coste: number; conCoste: number; ms: number; conTiempo: number; ia: string } | null;
 }
 export interface Espera { clave: string; agente: string; nombre: string; tipo: 'espera' | 'problema'; proyecto: string; enlace: string; texto: string; desde: string }

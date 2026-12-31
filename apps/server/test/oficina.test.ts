@@ -57,5 +57,21 @@ ok('al cerrar la página deja de calcular', bus.listenerCount('global') === ante
 const de = (origin: string) => app.fetch(new Request('http://localhost/api/oficina/esperan', { headers: { origin } })).then((x) => x.status);
 ok('otra página web no puede preguntar', (await de('https://otra.example')) === 403 && (await de('http://localhost:4317')) === 200);
 
+// Nombres: cada persona pone los suyos; nada más se puede cambiar.
+const llamar = (b: unknown) => app.fetch(new Request('http://localhost/api/oficina/nombre', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) })).then(async (x) => ({ s: x.status, e: ((await x.json()) as { error?: string }).error ?? '' }));
+const guardado = () => JSON.parse(fs.readFileSync(path.join(tmp, 'datos/oficina.json'), 'utf8')).nombres as Record<string, string>;
+const antesLeo = agente('investigador');
+ok('cambia el nombre, y solo el nombre', (await llamar({ id: 'investigador', nombre: '  Ana   María ', oficio: 'Jefa', hace: 'nada' })).s === 200 && agente('investigador').nombre === 'Ana María' && agente('investigador').oficio === antesLeo.oficio && agente('investigador').hace === antesLeo.hace && agente('investigador').original === 'Leo');
+ok('el nombre nuevo sale en los avisos y queda guardado', esperan().some((e) => e.agente === 'investigador' && e.nombre === 'Ana María') && guardado().investigador === 'Ana María');
+const malos = await Promise.all([{ id: 'investigador', nombre: 'dora' }, { id: 'investigador', nombre: 'x'.repeat(21) }, { id: 'investigador', nombre: '!!!' }, { id: 'investigador', nombre: 'Tú' }, { id: 'investigador', nombre: 7 }, { id: '__proto__', nombre: 'Eva' }, null].map(llamar));
+ok('rechaza repetidos, largos, sin letras, reservados y agentes que no existen', malos.every((x) => x.s === 400 && x.e) && agente('investigador').nombre === 'Ana María');
+await llamar({ id: 'limpieza', nombre: 'Rosa' });
+const { estado } = await import('../src/limpieza/dora.js');
+ok('la limpieza usa su nombre nuevo en su página', estado().nombre === 'Rosa' && agente('limpieza').id === 'limpieza');
+await llamar({ id: 'guionista', nombre: 'Leo' });
+ok('no recupera su nombre original si ya lo lleva otro', (await llamar({ id: 'investigador', nombre: '' })).s === 400);
+await llamar({ id: 'guionista', nombre: '' });
+ok('vacío: vuelve al original', (await llamar({ id: 'investigador', nombre: '' })).s === 200 && agente('investigador').nombre === 'Leo' && !('investigador' in guardado()));
+
 console.log(fallos ? `${fallos} fallos` : 'Todo bien');
 process.exit(fallos ? 1 : 0);

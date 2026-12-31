@@ -34,3 +34,6 @@
 .of-carta.es-espera { border-color: #d98200; } .of-carta.es-problema { border-color: var(--mal); } .of-carta.es-trabaja { border-color: #2a9d47; }
 @media (max-width: 900px) { .oficina { grid-template-columns: minmax(0, 1fr); } .of-lienzo { height: 60dvh; min-height: 380px; } .of-lado { height: auto; } .of-plano { grid-template-columns: 1fr 1fr; } .of-sala { min-height: 0; } }
 .of-medias { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; font-size: 14px; } .of-medias dt { color: var(--suave); } .of-medias dd { margin: 0; text-align: right; }
+.of-lapiz { min-height: 32px; min-width: 32px; padding: 2px 8px; font-size: 15px; vertical-align: middle; }
+.of-quien > div:has(.of-nombre) { flex: 1 1 200px; } .of-nombre label { margin: 0; } .of-nombre .error { font-size: 14px; }
+.of-nombre div { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; } .of-nombre button { min-height: 36px; padding: 6px 14px; font-size: 14px; }

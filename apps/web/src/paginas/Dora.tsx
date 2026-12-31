@@ -4,6 +4,7 @@ import { api, postJson } from '../api';
 import { legible } from '../componentes/BorrarProyecto';
 
 interface Estado {
+  nombre: string;
   haciendo: { texto: string } | null; disco: { libre: number; total: number; poco: boolean } | null; ultima: string | null; medido: string | null; dias: number;
   avisos: { texto: string; enlace?: string }[];
   propuestas: { id: string; nombre: string; que: string; enlace?: string; bytes: number | null }[];
@@ -28,16 +29,16 @@ export function Dora() {
     setOcupado(true); setError(''); setDicho('');
     try { setE(await postJson<Estado>(`/api/dora/${que}`, { id })); setDicho(bien); } catch (x) { setError((x as Error).message); } finally { setOcupado(false); }
   };
-  if (!e) return <section><h1>Dora</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">Cargando…</p>}</section>;
+  if (!e) return <section><h1>Limpieza</h1>{error ? <p className="error" role="alert">{error}</p> : <p className="suave">Cargando…</p>}</section>;
   const quedan = (f: string) => { const d = Math.max(0, Math.ceil(e.dias - (Date.now() - Date.parse(f)) / 86_400_000)); return d ? `Se borra en ${d} ${d === 1 ? 'día' : 'días'}` : 'Se borra en la próxima limpieza'; };
   return (
     <section>
-      <h1>Dora <small>Mantiene limpio Umbra</small></h1>
+      <h1>{e.nombre} <small>Mantiene limpio Umbra</small></h1>
       <div className="panel">
-        <h2>{trabaja ? 'Dora está trabajando…' : e.propuestas.length ? `Tiene ${e.propuestas.length === 1 ? 'una cosa' : `${e.propuestas.length} cosas`} que preguntarte` : 'Todo limpio'}</h2>
+        <h2>{trabaja ? `${e.nombre} está trabajando…` : e.propuestas.length ? `Tiene ${e.propuestas.length === 1 ? 'una cosa' : `${e.propuestas.length} cosas`} que preguntarte` : 'Todo limpio'}</h2>
         {e.disco && <><meter className="dora-disco" min={0} max={e.disco.total} value={e.disco.total - e.disco.libre} aria-label="Disco ocupado" />
           <p className={e.disco.poco ? 'error' : 'suave'}>{legible(e.disco.libre)} libres de {legible(e.disco.total)}{e.medido && <>. Umbra ocupa {legible(suma(e.medidas) + suma(e.propuestas.filter((x) => !x.id.startsWith('piezas:'))) + suma(e.papelera))}, medido el {fecha(e.medido)}</>}.</p></>}
-        <p className="suave">Una vez al día borra sola los restos temporales de Umbra que nadie toca desde hace {e.dias} días. Lo demás te lo pregunta. Nunca trabaja mientras se hace un vídeo ni gasta tu suscripción.</p>
+        <p className="suave">Una vez al día borra por su cuenta los restos temporales de Umbra que nadie toca desde hace {e.dias} días. Lo demás te lo pregunta. Nunca trabaja mientras se hace un vídeo ni gasta tu suscripción.</p>
         <button type="button" disabled={trabaja} onClick={() => void hacer('ronda', undefined, 'Limpieza terminada.')}>Limpiar y medir ahora</button>
         <div role="status">{dicho && <p>{dicho}</p>}</div>
         {error && <p className="error" role="alert">{error}</p>}
@@ -46,7 +47,7 @@ export function Dora() {
       {e.avisos.length > 0 && <div className="panel"><h2>Conviene mirar</h2><ul className="dora-lista">{e.avisos.map((a) => <li key={a.texto}><span>{a.texto}</span>{a.enlace && <a className="boton secundario" href={a.enlace}>Abrir</a>}</li>)}</ul></div>}
 
       {e.propuestas.length > 0 && <div className="panel"><h2>¿Lo quito?</h2>
-        <p className="suave">Va a la papelera de Dora y puedes recuperarlo durante {e.dias} días. El sitio se libera cuando se borra de ahí.</p>
+        <p className="suave">Va a su papelera y puedes recuperarlo durante {e.dias} días. El sitio se libera cuando se borra de ahí.</p>
         <ul className="dora-lista">{e.propuestas.map((x) => <li key={x.id}>
           <span><b>{x.nombre}</b>{x.bytes !== null && <> · {legible(x.bytes)}</>}<small>{x.que}</small></span>
           <button type="button" className="secundario" disabled={trabaja} aria-label={`A la papelera: ${x.nombre}`} onClick={() => void hacer('quitar', x.id, 'Está en la papelera.')}>A la papelera</button>
@@ -66,7 +67,7 @@ export function Dora() {
         })}
       </div>
 
-      {e.historial.length > 0 && <div className="panel"><h2>Lo que ha hecho</h2><ul className="dora-lista">{e.historial.map((h, i) => <li key={i}><span>{h.texto}{h.bytes > 0 && <> · {legible(h.bytes)}</>}<small>{fecha(h.fecha)} · {h.sola ? 'Sola' : 'Porque tú lo pediste'}</small></span></li>)}</ul></div>}
+      {e.historial.length > 0 && <div className="panel"><h2>Lo que ha hecho</h2><ul className="dora-lista">{e.historial.map((h, i) => <li key={i}><span>{h.texto}{h.bytes > 0 && <> · {legible(h.bytes)}</>}<small>{fecha(h.fecha)} · {h.sola ? 'Por su cuenta' : 'Porque tú lo pediste'}</small></span></li>)}</ul></div>}
     </section>
   );
 }

@@ -4,7 +4,7 @@ import { Hono, type Context, type Handler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { puerta, SIN_CODIGO } from './puerta.js';
 import * as medidas from '../medidas/informe.js';
-import { actualizar, desarrollo, estadoVersion } from '../actualizar.js';
+import { actualizar, estadoVersion } from '../actualizar.js';
 import { comprobarHerramientas } from '../herramientas.js';
 import { ESTILOS_DIR, PROYECTOS_DIR, WEB_DIST } from '../config.js';
 import { cargarEstilos, cargarGrupos, estilo } from '../estilos/cargador.js';
@@ -51,6 +51,7 @@ import * as typst from '../productos/typst.js';
 import { abrirCarpeta } from '../util.js';
 import * as dora from '../limpieza/dora.js';
 import * as oficina from '../oficina/foto.js';
+import { llamar } from '../oficina/equipo.js';
 import { guardarMiniatura, material, materialPublico, miniatura } from '../publisher/material.js';
 
 const MIME: Record<string, string> = {
@@ -530,9 +531,12 @@ export function crearApp() {
   app.get('/api/medidas/:id', (c) => c.json({ pasos: medidas.deVideo(c.req.param('id')) }));
 
   // Oficina: quién hace qué. Solo se mira; aprobar sigue estando en la página de cada proyecto.
-  // De momento, solo en el PC del dueño.
-  app.get('/api/oficina', (c) => c.json({ hay: desarrollo }));
-  app.use('/api/oficina/*', async (c, sigue) => (desarrollo ? sigue() : c.json({ error: 'No existe' }, 404)));
+  // Lo único que se cambia aquí es cómo se llama cada agente.
+  app.get('/api/oficina', (c) => c.json({ hay: true }));
+  app.post('/api/oficina/nombre', async (c) => {
+    const b = await c.req.json<{ id?: unknown; nombre?: unknown } | null>().catch(() => null);
+    try { llamar(b?.id, b?.nombre); oficina.avisar(); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
+  });
   app.get('/api/oficina/esperan', (c) => c.json(oficina.esperan()));
   app.get('/api/oficina/directo', (c) => streamSSE(c, async (s) => {
     let nueva: string | null = null, despertar: (() => void) | null = null;

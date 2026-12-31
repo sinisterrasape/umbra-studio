@@ -3,6 +3,7 @@ import path from 'node:path';
 import { db } from '../db.js';
 import { bus, type Evento } from '../eventos.js';
 import { enOficina } from '../limpieza/dora.js';
+import { EQUIPO, nombreDe } from './equipo.js';
 
 export type EstadoAgente = 'trabaja' | 'maquina' | 'vigila' | 'espera' | 'problema' | 'libre';
 type EstadoEncargo = 'trabaja' | 'maquina' | 'espera' | 'problema';
@@ -12,15 +13,6 @@ export interface Paso { id: number; hora: string; agente: string | null; proyect
 export interface Media { encargos: number; coste: number; conCoste: number; ms: number; conTiempo: number; ia: string }
 type Datos = Record<string, any>;
 
-export const EQUIPO = [
-  { id: 'director', nombre: 'Bruno', oficio: 'Director', hace: 'Reparte cada proyecto a quien le toca. Hoy es un programa, no una IA: no gasta suscripción.' },
-  { id: 'investigador', nombre: 'Leo', oficio: 'Investigador', hace: 'Analiza vídeos de referencia y busca canales e ideas en Tendencias.' },
-  { id: 'guionista', nombre: 'Vera', oficio: 'Guionista', hace: 'Escribe el guion y comprueba los datos.' },
-  { id: 'animador', nombre: 'Nico', oficio: 'Animador', hace: 'Prepara las escenas y revisa la prueba en baja calidad.' },
-  { id: 'editor', nombre: 'Marta', oficio: 'Editora', hace: 'Prepara la entrega: títulos, textos, subtítulos y vídeo final.' },
-  { id: 'autor', nombre: 'Teo', oficio: 'Autor', hace: 'Propone ideas, índices y textos para los libros de Productos.' },
-  { id: 'limpieza', nombre: 'Dora', oficio: 'Limpieza', hace: 'Quita restos temporales, mide lo que ocupa cada cosa y pregunta antes de tocar lo demás. Es un programa: no gasta suscripción.' },
-];
 const DE_FASE: Record<string, string> = { entrada: 'director', analisis: 'investigador', guion: 'guionista', prueba: 'animador', preparar: 'editor', entrega: 'editor' };
 const agenteDeFase = (f: string | null) => DE_FASE[f ?? ''] ?? 'director';
 
@@ -81,12 +73,11 @@ const textoEspera = (f: FilaFase, e: EstadoEncargo) => (e === 'espera' ? `Te esp
 
 /** Quién necesita a la persona. Es lo que se pregunta cada pocos segundos para el número de la barra y los avisos. */
 export function esperan(filas = activas.all() as FilaFase[]): Espera[] {
-  const poco: Espera[] = enOficina().poco ? [{ clave: `disco|${new Date().toDateString()}`, agente: 'limpieza', nombre: 'Dora', tipo: 'problema', proyecto: 'Limpieza', enlace: '#/dora', texto: 'Queda poco sitio en el disco', desde: new Date(new Date().toDateString()).toISOString() }] : [];
+  const poco: Espera[] = enOficina().poco ? [{ clave: `disco|${new Date().toDateString()}`, agente: 'limpieza', nombre: nombreDe('limpieza'), tipo: 'problema', proyecto: 'Limpieza', enlace: '#/dora', texto: 'Queda poco sitio en el disco', desde: new Date(new Date().toDateString()).toISOString() }] : [];
   return [...poco, ...filas.flatMap((f): Espera[] => {
     const e = estadoDe(f);
     if (e !== 'espera' && e !== 'problema') return [];
-    const a = EQUIPO.find((x) => x.id === agenteDeFase(f.nombre))!;
-    return [{ clave: `${f.proyecto_id}|${f.nombre}|${f.actualizado}`, agente: a.id, nombre: a.nombre, tipo: e, proyecto: f.titulo, enlace: `#/p/${f.proyecto_id}`, texto: textoEspera(f, e), desde: f.actualizado }];
+    return [{ clave: `${f.proyecto_id}|${f.nombre}|${f.actualizado}`, agente: agenteDeFase(f.nombre), nombre: nombreDe(agenteDeFase(f.nombre)), tipo: e, proyecto: f.titulo, enlace: `#/p/${f.proyecto_id}`, texto: textoEspera(f, e), desde: f.actualizado }];
   })];
 }
 
@@ -168,7 +159,7 @@ export function foto(ahora = Date.now()) {
       texto = reciente ? 'Reparte el siguiente paso' : `Vigila ${enMarcha === 1 ? 'un encargo' : `${enMarcha} encargos`}`;
     }
     if (a.id === 'limpieza' && !suyos.length) { if (dora.poco) estado = 'problema'; texto = dora.poco ? 'Queda poco sitio en el disco' : 'Reparte café'; }
-    return { ...a, estado, texto, accion: suyos[0]?.accion ?? null, encargos: suyos, media: medias![a.id] ?? null };
+    return { ...a, nombre: nombreDe(a.id), original: a.nombre, estado, texto, accion: suyos[0]?.accion ?? null, encargos: suyos, media: medias![a.id] ?? null };
   });
   return { agentes, esperan: esperan(filas), actividad, maquina: { corriendo, cola: ts.length - corriendo.length, gpu: corriendo.some((t) => t.recurso === 'gpu') }, enMarcha };
 }
@@ -184,7 +175,8 @@ function mirar() {
   try { texto = JSON.stringify(foto()); } catch (e) { console.error('Oficina:', e); return; } // la oficina nunca puede parar un vídeo
   if (texto !== ultimo) { ultimo = texto; for (const f of oyentes) f(texto); }
 }
-const avisar = () => { pronto ??= setTimeout(mirar, 250); };
+/** Rehace la foto enseguida. */
+export const avisar = () => { pronto ??= setTimeout(mirar, 250); };
 /** Llama a `oir` con cada foto nueva. Devuelve cómo dejar de mirar. */
 export function seguir(oir: (texto: string) => void) {
   oyentes.add(oir);

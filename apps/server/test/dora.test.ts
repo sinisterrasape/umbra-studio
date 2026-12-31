@@ -90,7 +90,7 @@ ok('otra página web no puede usarla', (await pide('vaciar', {}, 'https://otra.e
 const suya = () => foto().agentes.find((x) => x.id === 'limpieza')!;
 ok('Dora está en la Oficina, libre', suya().nombre === 'Dora' && suya().estado === 'libre' && suya().texto === 'Reparte café');
 const r = dora.ronda(); ok('mientras limpia se la ve trabajar, y no cuenta como vídeo en marcha', suya().estado === 'trabaja' && foto().enMarcha === 0);
-ok('no hace dos cosas a la vez', /ocupada/.test(await falla(() => dora.ronda()))); await r;
+ok('no hace dos cosas a la vez', /ya está trabajando/.test(await falla(() => dora.ronda()))); await r;
 process.env.PLATAFORMA_POCO_GB = '99999999';
 ok('con poco disco avisa en su ficha, en la Oficina y en la barra', dora.estado().avisos.some((x) => /poco sitio/.test(x.texto)) && suya().estado === 'problema' && esperan().some((x) => x.enlace === '#/dora'));
 

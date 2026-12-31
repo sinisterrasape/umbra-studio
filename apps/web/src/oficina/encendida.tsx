@@ -1,10 +1,11 @@
-// Interruptor de la Oficina (apagada de serie), el número de la barra y los avisos de Windows. No carga el 3D.
+// Interruptor de la Oficina (encendida de serie; apagada no carga el 3D ni pregunta nada), el número de la barra y los avisos de Windows.
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '../api';
 import type { Espera } from './datos';
 
 const CLAVE = 'umbra-oficina', AVISOS = 'umbra-oficina-avisos';
-const leer = (k: string) => { try { return localStorage.getItem(k) === 'si'; } catch { return false; } };
+/** Los avisos hay que pedirlos; la Oficina está encendida mientras nadie la apague. */
+const leer = (k: string) => { try { return (localStorage.getItem(k) ?? (k === CLAVE ? 'si' : 'no')) === 'si'; } catch { return k === CLAVE; } };
 const guardar = (k: string, v: boolean) => { try { localStorage.setItem(k, v ? 'si' : 'no'); } catch { /* sin almacenamiento */ } window.dispatchEvent(new Event('oficina')); };
 const permitidos = () => 'Notification' in window && Notification.permission === 'granted';
 
@@ -17,7 +18,7 @@ function useOpcion(k: string) {
   }, [k]);
   return v;
 }
-/** De momento, solo existe en el PC del dueño: lo dice el servidor. */
+/** Solo en el PC: lo dice su servidor. En la web del celular no existe. */
 let hay: Promise<boolean> | undefined;
 function useHay() {
   const [v, setV] = useState(false);
@@ -62,7 +63,7 @@ export function AjustesOficina() {
   };
   if (!hayOficina) return null;
   return <>
-    <label className="fila-ajuste">Oficina (en pruebas)<input type="checkbox" checked={encendida} onChange={() => guardar(CLAVE, !encendida)} /></label>
+    <label className="fila-ajuste"><span>Oficina<small className="of-nota">Apágala si tu PC va lento: deja de usar el 3D y tus vídeos siguen igual.</small></span><input type="checkbox" checked={encendida} onChange={() => guardar(CLAVE, !encendida)} /></label>
     {encendida && <label className="fila-ajuste">Avisar cuando un vídeo te espere<input type="checkbox" checked={avisos && permitidos()} onChange={() => void cambiarAvisos()} /></label>}
     {nota && <p className="aviso" role="status">{nota}</p>}
   </>;
