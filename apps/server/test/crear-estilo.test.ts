@@ -14,7 +14,7 @@ Object.assign(process.env, {
 const { crearApp } = await import('../src/api/app.js');
 const { ejecutar } = await import('../src/util.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => (await app.fetch(new Request(`http://x${ruta}`, init))).json() as Promise<any>;
+const pedir = async (ruta: string, init?: RequestInit) => (await app.fetch(new Request(`http://localhost${ruta}`, init))).json() as Promise<any>;
 const video = path.join(tmp, 'ref.mp4');
 await ejecutar('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=25', '-t', '4', '-pix_fmt', 'yuv420p', video]);
 const p = await pedir('/api/proyectos', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ estilo: process.argv[2] ?? '100vs100', origen: video }) });

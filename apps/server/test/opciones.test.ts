@@ -34,7 +34,7 @@ const { validarEstilo } = await import('../src/estilos/cargador.js');
 const { ejecutar } = await import('../src/util.js');
 const app = crearApp();
 const llamar = async (ruta: string, metodo = 'GET', b?: unknown) => {
-  const r = await app.fetch(new Request(`http://x${ruta}`, b === undefined ? { method: metodo } : { method: metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }));
+  const r = await app.fetch(new Request(`http://localhost${ruta}`, b === undefined ? { method: metodo } : { method: metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) }));
   return { status: r.status, datos: await r.json() as any };
 };
 let fallos = 0;

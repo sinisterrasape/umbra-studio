@@ -7,6 +7,7 @@ import { ESTILOS_DIR } from '../config.js';
 import { estilo as cargarEstilo } from '../estilos/cargador.js';
 import { encolar } from '../jobs/cola.js';
 import { emitir } from '../eventos.js';
+import { rutaDeRed } from '../util.js';
 import { recibirImagen } from './imagenes.js';
 import { leerOpciones } from './opciones.js';
 import * as motor from './motor.js';
@@ -55,7 +56,7 @@ function sitio(id: string) {
 type Sitio = ReturnType<typeof sitio>;
 const baseDe = (s: Sitio, f: string) => leerJson<Base | null>(path.join(s.out(f), 'base.json'), null);
 const montajes = (s: Sitio) => leerJson<{ rev?: number } & Partial<Record<Formato, Montaje>>>(path.join(s.d, 'montaje.json'), {});
-const notasDe = (s: Sitio) => leerJson<Nota[]>(path.join(s.d, 'notas.json'), []);
+const notasDe = (s: Sitio) => leerJson<Nota[]>(path.join(s.d, 'notas.json'), []).filter((n) => /^[0-9a-f]{8}$/.test(n?.id)); // la IA puede escribir ese archivo
 const guardarNotas = (s: Sitio, n: Nota[]) => escribirJson(path.join(s.d, 'notas.json'), n);
 const mtime = (f: string) => { try { return Math.round(fs.statSync(f).mtimeMs); } catch { return 0; } };
 
@@ -208,11 +209,13 @@ export async function paginaDeCapa(id: string, f: string, remota = false): Promi
     const css = path.join(s.t, 'motor/web/estilo.css'), suyo = fs.existsSync(css) ? fs.readFileSync(css, 'utf8').replaceAll('<', '') : '';
     return `${paginaCapa(formatoDe(s, f), path.join(s.t, 'motor/web/fuentes'), '/capa').replace('<link rel="stylesheet" href="/capa/estilo.css">', () => `<style>${suyo}</style>`)}<meta name="color-scheme" content="light"><script type="module" src="/capa/editor.js"></script>`;
   }
-  return `${paginaCapa(formatoDe(s, f), path.join(s.t, 'motor/web/fuentes'), web)}<meta name="color-scheme" content="light"><script type="module">import * as capa from '${web}/capa.js';window.capa=capa;document.fonts.ready.then(()=>parent.postMessage('capa-lista',location.origin))</script>`;
+  return `${paginaCapa(formatoDe(s, f), path.join(s.t, 'motor/web/fuentes'), web)}<meta name="color-scheme" content="light"><script type="module" src="${web}/editor.js"></script>`;
 }
+/** El código sale de la biblioteca de Umbra, nunca del proyecto: ahí escribe la IA. Del proyecto, solo su aspecto y sus fuentes. */
 export function archivoWeb(id: string, rel: string): string | null {
+  if (rel === 'capa.js' || rel === 'editor.js') return path.join(ESTILOS_DIR, '_comun/biblioteca/web', rel);
   const base = path.join(sitio(id).t, 'motor/web'), f = path.resolve(base, rel);
-  return f.startsWith(base + path.sep) && /\.(js|css|woff2)$/.test(f) && fs.existsSync(f) ? f : null;
+  return f.startsWith(base + path.sep) && /\.(css|woff2)$/.test(f) && fs.existsSync(f) ? f : null;
 }
 
 // ---------- sonidos e imágenes ----------
@@ -226,8 +229,11 @@ export function sonidos(id: string): Omit<Sonido, 'ruta'>[] {
 }
 function rutaSonido(s: Sitio, id: string): string | null {
   if (id.startsWith('propio:')) { const f = path.join(s.d, 'sonidos', path.basename(id.slice(7))); return EXT_SONIDO.test(path.extname(f)) && fs.existsSync(f) ? f : null; }
-  const c = catalogo(s).find((x) => x.id === id)?.ruta, f = c && path.resolve(s.t, c);
-  return f && fs.existsSync(f) ? f : null;
+  // El catálogo está en la carpeta de la IA: solo sonidos, y de este PC.
+  const c = catalogo(s).find((x) => x.id === id)?.ruta;
+  if (typeof c !== 'string' || !EXT_SONIDO.test(path.extname(c)) || rutaDeRed(c)) return null;
+  const f = path.resolve(s.t, c);
+  return fs.existsSync(f) ? f : null;
 }
 export const archivoSonido = (id: string, sonido: string) => rutaSonido(sitio(id), sonido);
 

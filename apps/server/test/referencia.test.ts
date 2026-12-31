@@ -39,8 +39,8 @@ const { crearApp } = await import('../src/api/app.js');
 const { ejecutar } = await import('../src/util.js');
 const { db } = await import('../src/db.js');
 const app = crearApp();
-const pedir = async (ruta: string, metodo = 'GET', cuerpo?: unknown) => { const r = await app.fetch(new Request(`http://x/api/proyectos${ruta}`, { method: metodo, ...(cuerpo ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}) })); return { estado: r.status, j: await r.json() as any }; };
-const subir = (id: string, f: string) => app.fetch(new Request(`http://x/api/proyectos/${id}/archivo`, { method: 'PUT', headers: { 'x-nombre': encodeURIComponent('Mi vídeo.mp4') }, body: fs.readFileSync(f) }));
+const pedir = async (ruta: string, metodo = 'GET', cuerpo?: unknown) => { const r = await app.fetch(new Request(`http://localhost/api/proyectos${ruta}`, { method: metodo, ...(cuerpo ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo) } : {}) })); return { estado: r.status, j: await r.json() as any }; };
+const subir = (id: string, f: string) => app.fetch(new Request(`http://localhost/api/proyectos/${id}/archivo`, { method: 'PUT', headers: { 'x-nombre': encodeURIComponent('Mi vídeo.mp4') }, body: fs.readFileSync(f) }));
 const entrada = (d: any) => d.fases.find((f: any) => f.nombre === 'entrada');
 async function hasta(id: string, que: (d: any) => boolean) {
   for (const t = Date.now(); Date.now() - t < 30000;) { const { j } = await pedir(`/${id}`); if (que(j)) return j; await new Promise((r) => setTimeout(r, 100)); }

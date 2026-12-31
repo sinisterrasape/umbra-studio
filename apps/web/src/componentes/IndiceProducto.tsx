@@ -47,7 +47,7 @@ export function EditarIndice({ indice: i, fijo, onCambio }: { indice: Indice; fi
       {!!i.fuentes.length && <div className="panel">
         <h2>Fuentes</h2>
         <p className="suave">Webs que la IA dice haber consultado. Ábrelas antes de fiarte de un dato.</p>
-        <ul className="lista-corta">{i.fuentes.map((f) => <li key={f.url}><a href={f.url} target="_blank" rel="noreferrer">{f.titulo || f.url}</a><span className="suave">{new URL(f.url).hostname}</span></li>)}</ul>
+        <ul className="lista-corta">{i.fuentes.map((f) => <li key={f.url}><a href={f.url} target="_blank" rel="noreferrer">{f.titulo || f.url}</a><span className="suave">{URL.canParse(f.url) ? new URL(f.url).hostname : ''}</span></li>)}</ul>
       </div>}
     </fieldset>
   );

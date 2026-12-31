@@ -23,7 +23,7 @@ Object.assign(process.env, {
 const { crearApp } = await import('../src/api/app.js');
 const { validarEstilo } = await import('../src/estilos/cargador.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://x${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
+const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://localhost${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
 const post = (ruta: string, b?: unknown) => pedir(ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) });
 let fallos = 0;
 const ok = (n: string, c: boolean) => { console.log(c ? '✔' : '✘', n); if (!c) fallos++; };
@@ -35,7 +35,7 @@ let es = await enGrupo();
 ok('hay cinco estilos en el grupo (y el de pruebas)', JSON.stringify(es.map((e) => e.id).sort()) === JSON.stringify(ids));
 ok('sin la skill: el error dice cómo instalarla', es.every((e) => e.errores.length === 1 && e.errores[0].includes('instalar_stickman.py')));
 const g = (await pedir('/api/grupos')).json;
-ok('grupo stickman con miniatura', g[0].id === 'stickman' && (await app.fetch(new Request('http://x/api/grupos/stickman/miniatura'))).status === 200);
+ok('grupo stickman con miniatura', g[0].id === 'stickman' && (await app.fetch(new Request('http://localhost/api/grupos/stickman/miniatura'))).status === 200);
 ok('miniatura de un grupo que no existe → 404', (await pedir('/api/grupos/nada/miniatura')).status === 404);
 ok('grupo no válido → error', validarEstilo({ ...es[0], grupo: 'a b' }, path.join(raiz, 'estilos', es[0].id)).some((e) => e.includes('grupo')));
 
@@ -96,7 +96,7 @@ await post(`${url}/aprobar`);
 d = await enQ((d) => fase(d, 'imagenes').estado === 'esperando');
 let im = fase(d, 'imagenes').imagenes;
 ok('pide tres imágenes con su prompt completo', im.length === 3 && im.every((x: any) => x.estado === 'falta') && im[2].prompt.includes('#FF00FF') && im[2].prompt.includes('exactly three'));
-ok('las referencias se pueden descargar', (await app.fetch(new Request(`http://x${url}/archivo?ruta=${encodeURIComponent(im[2].referencias[0].archivo)}`))).status === 200);
+ok('las referencias se pueden descargar', (await app.fetch(new Request(`http://localhost${url}/archivo?ruta=${encodeURIComponent(im[2].referencias[0].archivo)}`))).status === 200);
 ok('tras aprobar el guion ya no se cambian las opciones', d.opcionesEditables === false);
 ok('sin las imágenes no se puede continuar', (await post(`${url}/aprobar`)).json.error?.startsWith('Faltan imágenes'));
 const b8 = path.join(skills, 'stickman/directing-stickman-videos/assets/b8'), patio = path.join(b8, 'midas-replay-v1/backgrounds/court.png'), lamina = path.join(b8, 'olympian-pantheon-v1/zeus-action-sheet.jpg');

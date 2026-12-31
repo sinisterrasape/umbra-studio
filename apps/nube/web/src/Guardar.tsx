@@ -15,7 +15,7 @@ export function Guardar({ archivo: a }: { archivo: Archivo }) {
   const [error, setError] = useState('');
   const corte = useRef<AbortController>(null);
   useEffect(() => () => corte.current?.abort(), []);
-  const ruta = `/api/archivos/${a.id}?descargar=1`;
+  const ruta = `/api/archivos/${encodeURIComponent(a.id)}?descargar=1`;
   const fotos = iphone && a.tam <= MAX && a.tipo.startsWith('video/') && !!navigator.canShare?.({ files: [new File([''], 'a.mp4', { type: 'video/mp4' })] });
   const preparar = async () => {
     setError(''); setParte(0);

@@ -40,7 +40,7 @@ const { ejecutar } = await import('../src/util.js');
 const { validarEstilo } = await import('../src/estilos/cargador.js');
 const { cumple, normalizarOpciones, resumenOpciones } = await import('../src/proyectos/opciones.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://x${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
+const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://localhost${ruta}`, init)); return { status: r.status, json: await r.json().catch(() => null) as any }; };
 const post = (ruta: string, b?: unknown) => pedir(ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) });
 let fallos = 0;
 const ok = (n: string, c: boolean) => { console.log(c ? '✔' : '✘', n); if (!c) fallos++; };
@@ -124,9 +124,9 @@ ok('opciones bloqueadas tras aprobar la prueba', d.opcionesEditables === false);
 
 // Subida desde el navegador de una imagen
 const p2 = (await post('/api/proyectos', { estilo: 'bucle', subida: true })).json;
-const rTxt = await app.fetch(new Request(`http://x/api/proyectos/${p2.id}/archivo`, { method: 'PUT', body: 'hola', headers: { 'x-nombre': 'notas.txt' } }));
+const rTxt = await app.fetch(new Request(`http://localhost/api/proyectos/${p2.id}/archivo`, { method: 'PUT', body: 'hola', headers: { 'x-nombre': 'notas.txt' } }));
 ok('subida .txt → 400', rTxt.status === 400);
-const rImg = await app.fetch(new Request(`http://x/api/proyectos/${p2.id}/archivo`, { method: 'PUT', body: fs.readFileSync(imagen), headers: { 'x-nombre': 'fuente.png' } }));
+const rImg = await app.fetch(new Request(`http://localhost/api/proyectos/${p2.id}/archivo`, { method: 'PUT', body: fs.readFileSync(imagen), headers: { 'x-nombre': 'fuente.png' } }));
 ok('subida .png → 200', rImg.status === 200);
 d = await esperar(p2.id, (d) => faseDe(d, 'entrada').estado !== 'pendiente' && faseDe(d, 'entrada').estado !== 'en_curso');
 ok('entrada de la subida hecha', faseDe(d, 'entrada').estado === 'hecha');

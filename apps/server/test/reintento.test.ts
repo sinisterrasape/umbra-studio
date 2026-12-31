@@ -29,7 +29,7 @@ Object.assign(process.env, {
 const { crearApp } = await import('../src/api/app.js');
 const { ejecutar } = await import('../src/util.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => (await app.fetch(new Request(`http://x${ruta}`, init))).json() as Promise<any>;
+const pedir = async (ruta: string, init?: RequestInit) => (await app.fetch(new Request(`http://localhost${ruta}`, init))).json() as Promise<any>;
 const post = (ruta: string, b?: unknown) => pedir(ruta, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b ?? {}) });
 let fallos = 0;
 const ok = (n: string, c: boolean) => { console.log(c ? '✔' : '✘', n); if (!c) fallos++; };

@@ -80,7 +80,7 @@ Object.assign(process.env, {
 });
 const { crearApp } = await import('../src/api/app.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://x${ruta}`, init)); const texto = await r.text(); return { status: r.status, texto, json: (() => { try { return JSON.parse(texto); } catch { return null; } })() as any }; };
+const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://localhost${ruta}`, init)); const texto = await r.text(); return { status: r.status, texto, json: (() => { try { return JSON.parse(texto); } catch { return null; } })() as any }; };
 const json = (metodo: string, b: unknown) => ({ method: metodo, headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
 async function terminar() {
   const t = Date.now();

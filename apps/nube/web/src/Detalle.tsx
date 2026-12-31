@@ -60,7 +60,7 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
   const zip = finales || v.archivos.some((a) => a.tipo === 'application/zip');
   // El ZIP, que es la entrega, va primero.
   const archivos = [...v.archivos].sort((a, b) => Number(b.tipo === 'application/zip') - Number(a.tipo === 'application/zip'));
-  const borrar = (a: Archivo) => { if (confirm(`¿Borrar «${a.nombre}» de la web? El original sigue en el PC.`)) void hacer(() => api(`/archivos/${a.id}`, 'DELETE')); };
+  const borrar = (a: Archivo) => { if (confirm(`¿Borrar «${a.nombre}» de la web? El original sigue en el PC.`)) void hacer(() => api(`/archivos/${encodeURIComponent(a.id)}`, 'DELETE')); };
 
   const deOtra = vista && vista !== v.documento?.fase && vista !== d?.fase ? vivo?.fases.find((f) => f.nombre === vista && f.estado !== 'pendiente') : undefined;
 
@@ -84,9 +84,9 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
           <figure key={a.id} className={a.tipo === 'application/zip' ? 'n-zip' : ''}>
             {a.tipo === 'application/zip' && <p>Todo en un ZIP: vídeo en alta definición, subtítulos, título, descripción y etiquetas de cada idioma.</p>}
             {zip && a.tipo.startsWith('video/') && !d?.enPc?.some((x) => x.ruta === a.ruta) && <p className="suave">Vista previa, no es la versión final.</p>}
-            {a.tipo.startsWith('video/') ? <video controls playsInline preload="metadata" src={`/api/archivos/${a.id}`} />
-              : a.tipo.startsWith('audio/') ? <audio controls preload="metadata" src={`/api/archivos/${a.id}`} />
-              : a.tipo.startsWith('image/') ? <img src={`/api/archivos/${a.id}`} alt={a.nombre} /> : null}
+            {a.tipo.startsWith('video/') ? <video controls playsInline preload="metadata" src={`/api/archivos/${encodeURIComponent(a.id)}`} />
+              : a.tipo.startsWith('audio/') ? <audio controls preload="metadata" src={`/api/archivos/${encodeURIComponent(a.id)}`} />
+              : a.tipo.startsWith('image/') ? <img src={`/api/archivos/${encodeURIComponent(a.id)}`} alt={a.nombre} /> : null}
             <figcaption><b>{a.nombre}</b> <span className="suave">{tamano(a.tam)}, {quedan(a.caduca)}</span></figcaption>
             <div className="acciones">
               <Guardar archivo={a} />

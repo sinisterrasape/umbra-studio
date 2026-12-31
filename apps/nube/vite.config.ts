@@ -28,7 +28,7 @@ const extras: Plugin = {
     fs.mkdirSync(capa, { recursive: true });
     fs.copyFileSync(path.join(web, 'capa.js'), path.join(capa, 'capa.js'));
     fs.cpSync(path.join(web, 'fuentes'), path.join(capa, 'fuentes'), { recursive: true });
-    fs.writeFileSync(path.join(capa, 'editor.js'), "import * as capa from './capa.js';\nwindow.capa = capa;\ndocument.fonts.ready.then(() => parent.postMessage('capa-lista', location.origin));\n");
+    fs.copyFileSync(path.join(web, 'editor.js'), path.join(capa, 'editor.js'));
     fs.writeFileSync(path.join(dist, '_headers'), `/*
   Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://i.ytimg.com; media-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff

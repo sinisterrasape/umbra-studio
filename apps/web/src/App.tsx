@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { esCanal, esVideo } from './ids';
 import { sonar } from './sonido';
 import { Barra, Icono } from './componentes/Barra';
 import { Compas } from './componentes/Logo';
@@ -78,8 +79,8 @@ export function App() {
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
-  else if (seccion === 'tendencias' && param === 'canal' && resto[0]) pagina = <EstudioCanal key={resto[0]} id={resto[0]} />;
-  else if (seccion === 'tendencias' && param === 'video' && resto[0]) pagina = <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
+  else if (seccion === 'tendencias' && param === 'canal' && esCanal(resto[0])) pagina = <EstudioCanal key={resto[0]} id={resto[0]} />;
+  else if (seccion === 'tendencias' && param === 'video' && esVideo(resto[0]) && (!resto[1] || esCanal(resto[1]))) pagina = <RehacerVideo key={ruta} id={resto[0]} canal={resto[1]} idea={resto[2]} />;
   else if (seccion === 'tendencias') pagina = <Tendencias pestana={param} />;
   else if (seccion === 'productos' && param === 'p' && resto[0] && resto[1] === 'editor') pagina = <EditorLibro key={`l${resto[0]}`} id={resto[0]} />;
   else if (seccion === 'productos' && param === 'p' && resto[0] && resto[1] === 'diseno') pagina = <DisenoLibro key={`d${resto[0]}`} id={resto[0]} />;

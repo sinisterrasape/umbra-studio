@@ -32,3 +32,6 @@ export function abrirCarpeta(dir: string) {
 }
 
 export const ahora = () => new Date().toISOString();
+
+/** «\\equipo\carpeta» y parecidas: abrirlas ya manda datos a otro ordenador. */
+export const rutaDeRed = (r: string) => /^[\\/]{2}/.test(r.trim());

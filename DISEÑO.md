@@ -672,3 +672,11 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 6. Escritura: capítulo de muestra (pausa 2), el resto (pausa 3) y lo gastado.
 7. Imágenes: código, Flow, Openverse, Pexels y propias.
 8. Revisión automática del archivo y prueba real con la guía de Umbra.
+
+## Seguridad
+
+- **La puerta** (`apps/server/src/api/puerta.ts`): se aplica a todas las rutas, también a las nuevas. Solo se atiende a `localhost` y `127.0.0.1`, sin peticiones de otras webs. Excepción: las dos páginas de vuelta al dar permiso (Google, NexLev y vidIQ).
+- **La interfaz no ejecuta código escrito dentro de la página** (CSP). Una pantalla que cargue algo de otra web nueva (imágenes, por ejemplo) tiene que añadirla ahí.
+- **Textos de la IA o de internet:** siempre con `aHtml` (`lugar.ts`), que los limpia. Nunca `marked` directo.
+- **Archivos de un proyecto:** los puede haber escrito la IA. HTML y SVG se sirven sin poder ejecutar nada; la vista previa del editor usa el código de `estilos/_comun/biblioteca/web`, no el del proyecto; los identificadores que vengan de un archivo se comprueban.
+- **Carpetas de red** (`\\equipo\carpeta`): no se admiten como origen de un vídeo.

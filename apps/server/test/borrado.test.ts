@@ -21,7 +21,7 @@ const { carpetaSeguraDeProyecto } = await import('../src/proyectos/borrado.js');
 const { db } = await import('../src/db.js');
 const { ejecutar } = await import('../src/util.js');
 const app = crearApp();
-const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://x${ruta}`, init)); return { status: r.status, json: await r.json() as any }; };
+const pedir = async (ruta: string, init?: RequestInit) => { const r = await app.fetch(new Request(`http://localhost${ruta}`, init)); return { status: r.status, json: await r.json() as any }; };
 let fallos = 0;
 const ok = (n: string, c: boolean) => { console.log(c ? '✔' : '✘', n); if (!c) fallos++; };
 const filas = (id: string) => ['proyectos', 'fases', 'eventos', 'trabajos'].reduce((n, t) => n + (db.prepare(`SELECT COUNT(*) n FROM ${t} WHERE ${t === 'proyectos' ? 'id' : 'proyecto_id'} = ?`).get(id) as { n: number }).n, 0);
