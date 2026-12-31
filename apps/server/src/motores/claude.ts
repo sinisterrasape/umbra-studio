@@ -2,11 +2,22 @@ import path from 'node:path';
 import { buscarPrograma, CASA, consultar, detalleDe } from './comun.js';
 import type { Motor, OpcionesTurno } from './tipos.js';
 
+/** Herramientas propias de Claude Code que nombran los permisos: «Bash(npm run *)» → Bash. Con leer van buscar por nombre y por texto. */
+export function integradas(herramientas: string[]): string[] {
+  const n = herramientas.filter((h) => !h.startsWith('mcp__')).map((h) => h.replace(/\(.*$/s, ''));
+  return [...new Set([...n, ...(n.includes('Read') ? ['Glob', 'Grep'] : [])])];
+}
+
 export function argumentosClaude(o: Omit<OpcionesTurno, 'prompt' | 'cwd'>): string[] {
   const a = ['-p', '--output-format', 'stream-json', '--verbose', '--model', o.modelo, '--effort', o.esfuerzo,
     '--permission-mode', 'acceptEdits',
     // Solo los ajustes del usuario: así el CLAUDE.md de la plataforma (carpeta padre de proyectos/) no entra en las fases.
     '--setting-sources', 'user'];
+  // Solo lo que usa el paso: las skills, complementos y conectores de la persona se releerían en cada llamada.
+  a.push('--disable-slash-commands');
+  if (o.herramientas) a.push('--tools', integradas(o.herramientas).join(','));
+  // Un estilo que pide un conector suyo (Animatomía, Blender) los carga todos: Claude no deja elegir uno sin leer su configuración.
+  if (!o.herramientas?.some((h) => h.startsWith('mcp__'))) a.push('--strict-mcp-config');
   if (o.herramientas?.length) a.push('--allowedTools', ...o.herramientas);
   if (o.carpetasExtra?.length) a.push('--add-dir', ...o.carpetasExtra);
   if (o.resume) a.push('--resume', o.resume);
@@ -24,6 +35,8 @@ export const claude: Motor = {
   id: 'claude', nombre: 'Claude', cuenta: 'Cuenta de Claude', coste: 'Suscripción de pago (Pro o superior)', mcp: true,
   programa: () => buscarPrograma('claude', 'claude', [path.join(CASA, '.local', 'bin')]),
   argumentos: argumentosClaude,
+  // Sus notas de otros trabajos tampoco entran en el vídeo.
+  entorno: () => ({ CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }),
   lector: (l) => { const cuenta = new Map<string, any>(); return (m) => {
     if (m.type === 'system' && m.subtype === 'init') {
       l.res.sesionId = m.session_id;

@@ -8,4 +8,5 @@ Cada turno de IA y cada programa dejan una fila en la tabla `medidas`. Solo apun
 - **Estimación** (`informe.ts`): mediana de los vídeos medidos de la misma familia, en proporción a la duración. Avisa si ninguno dura parecido.
 - **Verlo:** desde `apps/server`, `npx tsx scripts/medidas.ts [--desde <Umbra>] [--estimar <estilo> <segundos>]`, o `GET /api/medidas`, `/api/medidas/:id` y `/api/medidas/estimar`. Todavía sin pantalla.
 - **Las filas se conservan** al borrar un vídeo, sin título ni contenido: sirven para estimar.
+- **Arranque de Claude** (`motores/claude.ts`): cada paso carga solo las herramientas de sus permisos, sin skills, conectores ni notas de la persona. Animatomía conserva los conectores (usa Blender). `test/arranque.test.ts --claude` lo compara con el programa real sin gastar cuenta: de unos 18 mil a 6 mil tokens con 40 skills de ejemplo.
 - **Sin probar:** en un Mac, ni con un turno real de ChatGPT o Gemini (sus cuentas salen de su formato conocido).
