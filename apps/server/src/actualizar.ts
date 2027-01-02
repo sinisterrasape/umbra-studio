@@ -61,7 +61,7 @@ async function mirar() {
   if (desarrollo) { nueva = cambios() !== alAbrir ? leer(ROOT) ?? actual : null; return; }
   try {
     const r = await pedirWeb('version', 10_000);
-    if (!r) { nueva = null; return; }
+    if (!r) { nueva = null; mirado = 0; return; }
     if (!r.ok) throw new Error(String(r.status));
     const v = validar(await r.json());
     nueva = mayor(v.version, actual.version) ? v : null;
