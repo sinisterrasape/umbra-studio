@@ -773,3 +773,12 @@ Nadie usa Umbra sin que el administrador acepte su correo.
 - **Panel:** el PC manda cuántos vídeos tiene en marcha, este mes y en total (`videos_hechos`), nunca cuáles. Se bloquea desde la web o el celular; el PC abre la web.
 - **Límite:** protege el uso normal. Quien sepa programar puede modificar su copia, porque el código está en su ordenador.
 - **Pruebas:** `acceso.test.ts` (usa `usarClave`) y `apps/nube/test/nube.test.ts`.
+
+### Descargas privadas (2027-01-02, versión 1.14)
+
+- **Solo desde la web:** el paquete está en R2 (`umbra/<versión>.zip` y `.tgz`), sin dirección pública. `apps/nube/src/paquete.ts` lo da a cuentas activas: `/api/umbra/windows`,
+  `/api/umbra/mac` y, para actualizar, `/api/nodo/umbra/version` y `/paquete`. Hasta la 1.13 las Umbra se actualizaban desde GitHub.
+- **Publicar una versión, en este orden:** cambiar `version.json`, commit, `node publicar.mjs` (en `apps/nube`; sube el paquete de git y se niega si hay archivos privados),
+  `npm run build`, migraciones si hay y `npx wrangler deploy`. La web ofrece la versión con la que se desplegó.
+- **Mac:** se descarga con el navegador y una línea de Terminal saca de ahí el instalador. `.github/workflows/mac.yml` lo prueba con el mismo paquete y la misma línea.
+- **Código fuente:** `umbra-studio` pasa a privado cuando las Umbra antiguas tengan la 1.14. Lo que alguien ya descargó no se puede retirar.

@@ -32,10 +32,10 @@ En `apps/server`: `npx tsx test/nube.test.ts`.
 
 ## Publicada
 
-`https://umbra-studio.shadowyield.workers.dev`. Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).
+`https://umbra-studio.shadowyield.workers.dev`. Con versión nueva, primero `node publicar.mjs` (sube el paquete de Umbra a R2). Tras un cambio: `npm run build` y `npx wrangler deploy` (con migraciones nuevas, antes `npx wrangler d1 migrations apply umbra --remote`).
 
 - **Dar o quitar entrada a alguien:** en la web, Cuenta → Usuarios. Las solicitudes también se contestan en el Umbra del PC del dueño, en «Personas» (`/api/nodo/personas`): ese PC no pide código, así que desde ahí solo se ve y se responde a quien espera; quitar, eliminar o desconectar, solo en la web. En Access, «Umbra: personas» admite cualquier correo; el plan gratuito tiene 50 plazas y cada correo que entra, aunque no se le acepte, ocupa una (se libera sola a los 2 meses sin entrar).
 - **Conectar este PC (o renovar su credencial):** crear un token de servicio en Zero Trust → Credenciales de servicio, permitirlo con una política «Autenticación de servicio» en la web y ejecutar `node conectar.mjs <carpeta datos>`. Crea `datos/nube.json`.
 - **PC de los conocidos:** un segundo token de servicio en la misma política y `node conectar.mjs conocidos`. Cada persona crea su código en «Mi PC» y lo pega en Umbra → Ajustes. Para echar a alguien: Cuenta → Usuarios → «Quitar acceso».
 - **Desconectar este PC:** borrar `datos/nube.json` y el token de servicio.
-- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID`, `CONOCIDOS_ACCESO_SECRETO`, `YOUTUBE_APP` (`npx wrangler secret put YOUTUBE_APP < ../../datos/youtube-app.json`) y `AVISOS_CLAVE` (se crea sin mostrarla con `node clave-avisos.mjs`).
+- Secretos en la web: `ADMIN_CORREO`, `NODO_CLAVE`, `NODO_ACCESO_ID`, `ACCESO_EQUIPO`, `ACCESO_AUD`, `CONOCIDOS_ACCESO_ID`, `CONOCIDOS_ACCESO_SECRETO`, `YOUTUBE_APP` (`npx wrangler secret put YOUTUBE_APP < ../../datos/youtube-app.json`) `AVISOS_CLAVE` y `PERMISO_CLAVE` (se crean sin mostrarlas con `node clave-avisos.mjs` y `node clave-permiso.mjs`; la segunda escribe además la clave pública que va en Umbra).
