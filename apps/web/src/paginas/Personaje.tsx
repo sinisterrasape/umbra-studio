@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { CARACTERES, COLORES, COMPLEMENTOS, GESTOS, PEINADOS, type Color, type Ficha, type Gesto } from '../../../server/src/casting/rasgos';
 import { api, postJson } from '../api';
 import { alAzar, FICHA_NUEVA, PROPUESTAS, type Vista } from '../casting/boceto';
+import { avisarRecorte, olvidarPlantillas, Plantillas, type Recorte } from '../casting/Plantillas';
 import { Retrato, type Personaje } from '../casting/Retrato';
 import { Marcha, SelectorIA, useSeguir } from '../componentes/ComunTendencias';
 import { Dialogo } from '../componentes/Dialogo';
@@ -74,15 +75,22 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
       await accion(nuevo.id).catch((e: Error) => sessionStorage.setItem('casting-fallo', e.message));
       location.hash = `#/casting/p/${nuevo.id}`;
       return true;
-    } catch (e) { setError((e as Error).message); setOcupado(''); return false; }
+    } catch (e) { setError((e as Error).message); setOcupado(''); window.scrollTo({ top: 0 }); return false; }
   };
   useEffect(() => { const e = id && sessionStorage.getItem('casting-fallo'); if (e) { setError(e); sessionStorage.removeItem('casting-fallo'); } }, [id]);
   const subir = (xs: File[]) => { if (xs.length && !parado) void hacer('Guardando tus imágenes', async (suyo) => { let x: Personaje | undefined; const mal: string[] = []; for (const a of xs) try { x = await subirA(suyo, a); } catch (e) { mal.push((e as Error).message); } if (x && id) recibir(x); if (mal.length) throw new Error(mal.join('\n')); }, true); };
+  const subirLamina = (lamina: string, casilla: string | undefined, a: File) => void hacer('Recortando las poses', async (suyo) => {
+    const x = await api<Personaje & { recorte: Recorte }>(`/api/casting/${suyo}/laminas/${lamina}${casilla ? `?casilla=${casilla}` : ''}`, { method: 'POST', headers: { 'x-nombre': encodeURIComponent(a.name) }, body: a });
+    avisarRecorte(suyo, x.recorte); return x;
+  }, true);
   const dibujar = (pide?: string) => hacer('Preparando el dibujo', (suyo) => postJson<Personaje>(`/api/casting/${suyo}/dibujar`, { ia, cambio: pide }));
   const eliminar = async () => {
     setOcupado('Borrando');
     try { await fila.current.catch(() => {}); await api(ruta, { method: 'DELETE' }); escrito.current = null; location.hash = '#/casting'; } catch (e) { setError((e as Error).message); setBorrar(false); setOcupado(''); }
   };
+
+  // Las plantillas empiezan de cero en cada personaje, menos en el que se acaba de crear desde ellas.
+  useEffect(() => { if (!id) olvidarPlantillas(); }, [id]);
 
   if (!f) return error ? <><Fallo texto={error} /><p><a href="#/casting">Volver a Casting</a></p></> : <p>Cargando…</p>;
   const opciones = <K extends 'peinado' | 'complemento' | 'caracter'>(k: K, titulo: string, xs: readonly (readonly [Ficha[K], string])[]) => (
@@ -118,9 +126,12 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
             <input ref={input} type="file" multiple hidden accept=".jpg,.jpeg,.png,.webp" aria-label="Imágenes" onChange={(e) => { const xs = [...e.target.files ?? []]; e.target.value = ''; subir(xs); }} />
             {!!imagenes.length && <>
               <ul className="c-imagenes">{imagenes.map((i) => <li key={i.id}><img src={`${ruta}/imagenes/${i.id}`} alt={i.nombre} loading="lazy" /><button type="button" className="borrar" aria-label={`Quitar ${i.nombre}`} onClick={() => void hacer('Quitando la imagen', () => api<Personaje>(`${ruta}/imagenes/${i.id}`, { method: 'DELETE' }))}>Quitar</button></li>)}</ul>
+            </>}
+            {(!!imagenes.length || p?.poses.some((x) => /^(angulos|gestos)-/.test(x.id))) && <>
               <div className="acciones"><button type="button" onClick={() => void hacer('Preparando tus imágenes', () => postJson<Personaje>(`${ruta}/entender`, { ia }))}>Rellenar la ficha con mis imágenes</button></div>
               <p className="suave">Gasta un poco de tu IA y cambia lo que haya en la ficha, menos el nombre.</p>
             </>}
+            <Plantillas f={f} p={p} parado={parado} subir={subirLamina} quitar={(x) => void hacer('Quitando la pose', () => api<Personaje>(`${ruta}/poses/${x}`, { method: 'DELETE' }))} />
           </div>
           <div className="panel">
             <div className="c-bloque"><h2>Quién es</h2>
@@ -142,7 +153,7 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
             <div className="c-lienzo"><Retrato f={f} p={p} vista={vista} gesto={vista === 'frente' ? gesto : 'normal'} /></div>
             <div className="segmentos" role="group" aria-label="Ver">{VISTAS.map(([v, n]) => <button type="button" key={v} aria-pressed={vista === v} onClick={() => setVista(v)}>{n}</button>)}</div>
             <div className="c-gestos" role="group" aria-label="Gestos">{GESTOS.map(([g, n]) => <button type="button" key={g} aria-pressed={vista === 'frente' && gesto === g} onClick={() => { setVista('frente'); setGesto(g); }}><Retrato f={f} p={p} gesto={g} busto /><span>{n}</span></button>)}</div>
-            {p?.dibujo ? <p className={p.dibujo.viejo ? 'aviso' : 'suave'}>{p.dibujo.viejo ? 'Has cambiado la ficha: este dibujo es de antes. Vuelve a dibujarlo para verlo al día.' : `Dibujado por ${p.dibujo.por}. Los colores puedes cambiarlos sin gastar IA.`}</p> : <p className="suave">Esto es un boceto, hecho al momento y sin IA. Ya puedes guardarlo así.</p>}
+            {p?.dibujo ? <p className={p.dibujo.viejo ? 'aviso' : 'suave'}>{p.dibujo.viejo ? 'Has cambiado la ficha: este dibujo es de antes. Vuelve a dibujarlo para verlo al día.' : `Dibujado por ${p.dibujo.por}. Los colores puedes cambiarlos sin gastar IA.`}</p> : p?.poses.some((x) => /^(angulos|gestos)-/.test(x.id)) ? <p className="suave">Lo que tienes en tus láminas se ve tal cual; lo demás es un boceto. Cambiar los colores no cambia tus láminas.</p> : <p className="suave">Esto es un boceto, hecho al momento y sin IA. Ya puedes guardarlo así.</p>}
           </div>
           {ocupado && <p role="status"><b>{ocupado}…</b></p>}
           {p?.tarea && <Marcha t={p.tarea} cancelada="Cancelado. Tu personaje sigue como estaba." cancelar="/api/casting/cancelar" repetir={p.tarea.que === 'dibujar' ? () => void dibujar() : undefined} />}
@@ -163,7 +174,7 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
       {borrar && p && (
         <Dialogo titulo="¿Borrar este personaje?" peligro ocupado={!!ocupado} onCerrar={() => setBorrar(false)}>
           <p><b>{p.nombre}</b></p>
-          <p>Se borra <b>para siempre</b>, con su dibujo{!!imagenes.length && ' y las copias de tus imágenes'}. No se puede deshacer.</p>
+          <p>Se borra <b>para siempre</b>, con su dibujo{!!imagenes.length && ' y las copias de tus imágenes'}{!!p.poses.length && ' y tus poses recortadas'}. No se puede deshacer.</p>
           <div className="acciones"><button className="secundario" disabled={!!ocupado} onClick={() => setBorrar(false)} autoFocus>Cancelar</button><button className="peligro" disabled={!!ocupado} onClick={() => void eliminar()}>{ocupado ? 'Borrando…' : 'Borrar definitivamente'}</button></div>
         </Dialogo>
       )}

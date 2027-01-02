@@ -260,6 +260,17 @@ export function crearApp() {
   app.post(`${cs}/imagenes`, conPersonaje(async (id, c) => { dibujante.parado(id); if (!c.req.raw.body) throw new Error('No ha llegado la imagen'); await casting.subir(id, decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body); }));
   app.delete(`${cs}/imagenes/:cual`, conPersonaje((id, c) => { dibujante.parado(id); casting.quitar(id, c.req.param('cual')!); }));
   app.get(`${cs}/imagenes/:cual`, (c) => { try { return servirArchivo(casting.vista(c.req.param('id'), c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
+  // Las láminas que devuelve Flow: se recortan y cada pose queda con su nombre.
+  app.post(`${cs}/laminas/:lamina`, async (c) => {
+    try {
+      const id = c.req.param('id'); dibujante.parado(id);
+      if (!c.req.raw.body) throw new Error('No ha llegado la imagen');
+      const recorte = await casting.subirLamina(id, c.req.param('lamina'), c.req.query('casilla'), decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body);
+      return c.json({ ...dibujante.detalle(id), recorte });
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete(`${cs}/poses/:cual`, conPersonaje((id, c) => { dibujante.parado(id); casting.quitarPose(id, c.req.param('cual')!); }));
+  app.get(`${cs}/poses/:cual`, (c) => { try { return servirArchivo(casting.pose(c.req.param('id'), c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
 
   // Productos digitales: fichas, material, índice y versiones.
   const pr = '/api/productos/:id';

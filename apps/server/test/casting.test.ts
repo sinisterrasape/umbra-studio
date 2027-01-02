@@ -112,7 +112,40 @@ assert.equal(x.tarea.estado, 'error'); assert.match(x.tarea.paso, /sin un dibujo
 cola('ESPERA'); await pedir('POST', `/${id}/dibujar`, {}); await new Promise((s) => setTimeout(s, 800)); await pedir('POST', '/cancelar'); x = await acabar(id);
 assert.equal(x.tarea.estado, 'cancelada'); assert.ok(x.dibujo);
 
+// ---- Las láminas de Flow: se recortan, se sabe cuál falta y se repite una sola
+const { LAMINAS, FONDOS, laminaDe, fondoPara, peticion } = await import('../src/casting/laminas.js'), { plantilla } = await import('../../web/src/casting/maniqui.js'), { chromium } = await import('playwright-core');
+const nav = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' })), pag = await nav.newPage({ viewport: { width: 1920, height: 1080 } });
+const foto = async (svg: string) => { await pag.setContent(`<body style="margin:0">${svg}`); return new Uint8Array(await pag.screenshot({ type: 'jpeg', quality: 80 })); };
+const lam = (cual: string, b: Uint8Array, mas = '') => pedir('POST', `/${id}/laminas/${cual}${mas}`, b, { 'x-nombre': 'flow.jpg' });
+/** Alfa de un recorte en un punto, en tanto por uno, y su color. */
+const punto = async (cual: string, x: number, y: number) => { const ps = (await pedir('GET', `/${id}`)).x.poses.find((z: any) => z.id === cual), f = path.join(carpeta, 'poses', `${cual}-${ps.v}.png`); await ejecutar('ffmpeg', ['-v', 'error', '-y', '-i', f, '-vf', `format=rgba,crop=1:1:${Math.floor(x * (ps.ancho - 1))}:${Math.floor(y * (ps.alto - 1))}`, '-f', 'rawvideo', en('p')]); return [...fs.readFileSync(en('p'))]; };
+for (const [n, l] of LAMINAS.entries()) for (const fondo of n === 2 ? FONDOS : [FONDOS[n % 3]]) {
+  const y = await lam(l.id, await foto(plantilla(l, fondo[2]))); assert.equal(y.s, 200, `${l.id}: ${y.t}`);
+  assert.deepEqual([y.x.recorte.puestas, y.x.recorte.faltan, y.x.recorte.limpio], [l.casillas.length, [], true], `${l.id} ${fondo[0]}`);
+}
+x = (await pedir('GET', `/${id}`)).x; assert.equal(x.poses.length, LAMINAS.reduce((s, l) => s + l.casillas.length, 0)); assert.equal(fs.readdirSync(path.join(carpeta, 'poses')).length, x.poses.length, 'los recortes viejos se borran');
+assert.equal((await punto('poses-celebra', 0.5, 0.02))[3], 0, 'entre los brazos no queda fondo'); const pecho = await punto('poses-saluda', 0.4, 0.35); assert.equal(pecho[3], 255); assert.ok(Math.max(...pecho.slice(0, 3)) - Math.min(...pecho.slice(0, 3)) < 25, 'sin tinte del fondo');
+assert.equal((await pedir('GET', `/${id}/poses/gestos-alegre`)).h.get('content-type'), 'image/png');
+// Una casilla vacía no borra la que había; la mano que se mete en la de al lado sigue siendo suya; sobre blanco también se puede.
+const gestos = laminaDe('gestos'), vieja = x.poses.find((z: any) => z.id === 'gestos-miedo').v, sinMiedo = plantilla(gestos, '#ffffff').replace('</svg>', '<rect x="964" y="544" width="470" height="530" fill="#fff"/></svg>').replace(/<path d="M480[^>]*>/, '');
+let y = await lam('gestos', await foto(sinMiedo)); assert.deepEqual([y.x.recorte.puestas, y.x.recorte.faltan, y.x.recorte.limpio], [7, ['Miedo'], false], y.t.slice(0, 300)); assert.equal(y.x.poses.find((z: any) => z.id === 'gestos-miedo').v, vieja); assert.equal((await punto('gestos-sorpresa', 0.5, 0.3))[3], 255, 'no se vacía por dentro');
+const bola = (cx: number, mas = '') => `<svg width="1920" height="1080" style="display:block"><rect width="1920" height="1080" fill="#00b140"/>${[240, 720, 1200, 1680].map((c) => `<rect x="${c - 80}" y="200" width="160" height="700" fill="#c33"/>`).join('')}<rect x="${cx}" y="300" width="260" height="40" fill="#c33"/>${mas}</svg>`;
+y = await lam('angulos', await foto(bola(300))); const [fr, tr] = ['angulos-frente', 'angulos-tres'].map((c) => y.x.poses.find((z: any) => z.id === c)); assert.ok(fr.ancho > 380 && fr.ancho < 430 && tr.ancho < 190, `${fr.ancho} ${tr.ancho}`);
+y = await lam('angulos', await foto(plantilla(laminaDe('angulos', 'lado'), FONDOS[1][2])), '?casilla=lado'); assert.deepEqual([y.x.recorte.puestas, y.x.poses.find((z: any) => z.id === 'angulos-frente').v], [1, fr.v], 'solo cambia esa');
+// Lo que no se puede usar no toca nada.
+const cuantas = y.x.poses.length; for (const [b, c, dice] of [[await foto('<div style="width:1920px;height:1080px;background:repeating-linear-gradient(45deg,red 0 90px,blue 90px 180px,white 180px 270px)">'), 'poses', /fondo/], [await foto('<div style="width:1920px;height:1080px;background:#00b140">'), 'poses', /ninguna figura/], [new Uint8Array([1, 2]), 'poses', /abrir/], [png, 'nada', /plantilla no existe/]] as const) assert.match((await lam(c, b)).x.error, dice);
+assert.equal((await pedir('GET', `/${id}`)).x.poses.length, cuantas); assert.ok(!fs.readdirSync(carpeta).some((f) => f.startsWith('recorte-')), 'sin restos');
+await nav.close();
+// El prompt
+assert.equal(fondoPara({ ...colores, ropa: '#00b140' }) === 'verde', false);
+const nuevo = peticion(laminaDe('angulos'), nora as any, { nuevo: true, fondo: 'verde' }), con2 = peticion(laminaDe('gestos'), nora as any, { nuevo: false, fondo: 'azul' });
+assert.match(nuevo, /Te adjunto una plantilla[\s\S]*Exploradora[\s\S]*La bufanda roja/); assert.match(con2, /La primera es mi personaje[\s\S]*8\. Pensativo[\s\S]*#0a3cff/); assert.doesNotMatch(con2, /Exploradora/);
+if (process.env.VER) { fs.writeFileSync(process.env.VER, `${nuevo}\n\n======\n\n${con2}`); }
+// La IA recibe las poses que mejor lo enseñan.
+cola('{"oficio":"Maga"}'); await pedir('POST', `/${id}/entender`, {}); await acabar(id); assert.equal(recibido()[0].archivos.filter((f) => f.startsWith('imagen-')).length, 7);
+assert.equal((await pedir('DELETE', `/${id}/poses/gestos-alegre`)).x.poses.length, cuantas - 1); assert.equal((await pedir('GET', `/${id}/poses/gestos-alegre`)).s, 404);
+
 // ---- Quitar y borrar
-assert.equal((await pedir('DELETE', `/${id}/imagenes/${im}`)).x.imagenes.length, 0); assert.equal(fs.readdirSync(carpeta).length, 0);
+assert.equal((await pedir('DELETE', `/${id}/imagenes/${im}`)).x.imagenes.length, 0); assert.deepEqual(fs.readdirSync(carpeta), ['poses']);
 assert.equal((await pedir('GET', '')).x.length, 1); assert.equal((await pedir('DELETE', `/${id}`)).s, 200); assert.equal((await pedir('GET', '')).x.length, 0); assert.ok(!fs.existsSync(carpeta));
 console.log('Casting: todo bien'); process.exit(0);

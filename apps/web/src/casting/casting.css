@@ -36,3 +36,19 @@ button.c-color[aria-pressed=true] { box-shadow: 0 0 0 3px var(--foco); }
 .c-imagenes li { display: grid; gap: 6px; justify-items: center; }
 .c-imagenes img { width: 100%; height: 120px; object-fit: contain; border-radius: 12px; background: #fff; }
 @media (max-width: 800px) { .c-taller { grid-template-columns: minmax(0, 1fr); } .c-fija { position: static; order: -1; } }
+
+/* Plantillas para Google Flow */
+.c-plantillas { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--linea); }
+.c-plantillas summary { font-size: 16px; }
+.c-laminas { margin-top: 12px; }
+.c-laminas small { opacity: .75; }
+.c-plantilla { border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+.c-plantilla svg { display: block; width: 100%; height: auto; }
+.c-pasos { display: grid; gap: 16px; margin: 16px 0; padding-left: 22px; }
+.c-pasos textarea { margin-top: 8px; font-size: 14px; }
+.c-poses { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; margin: 12px 0; padding: 0; list-style: none; }
+.c-poses li { display: grid; gap: 6px; justify-items: center; align-content: start; }
+.c-poses li > button:first-child { display: grid; gap: 4px; width: 100%; padding: 8px 4px; border: 2px solid transparent; border-radius: 14px; background: #eceaf1; color: #0b0b0e; box-shadow: none; font-size: 13px; }
+.c-poses li > button[aria-pressed=true] { border-color: var(--foco); }
+.c-poses img, .c-falta { width: 100%; height: 96px; object-fit: contain; }
+.c-falta { display: grid; place-items: center; color: #6a6a75; }

@@ -86,7 +86,7 @@ async function conCarpeta(id: string, hacer: (dir: string) => Promise<void>) {
 }
 /** Copia las imágenes de la persona donde la IA puede verlas, y solo ahí. */
 function dejarImagenes(p: casting.Personaje, dir: string): string[] {
-  return p.imagenes.map((i, n) => { const f = `imagen-${n + 1}.jpg`; fs.copyFileSync(casting.rutaVista(p.id, i), path.join(dir, f)); return f; });
+  return [...p.imagenes.map((i) => casting.rutaVista(p.id, i)), ...casting.posesClave(p)].map((r, n) => { const f = `imagen-${n + 1}${path.extname(r)}`; fs.copyFileSync(r, path.join(dir, f)); return f; });
 }
 function empezar(id: string, que: Encargo['que'], paso: string, hacer: (t: Encargo, tarea: Tarea, dir: string, pedir: (prompt: string, q: { leer?: (x: string) => any; herramientas?: string[] }) => Promise<any>, a: (que: string, avance: number) => void, usadas: Set<string>) => Promise<void>, ia: string | null) {
   turno.libre();
@@ -106,7 +106,7 @@ const lista = (xs: readonly (readonly [string, string])[]) => xs.map(([id, n]) =
 /** Mira las imágenes y rellena la ficha. El nombre no lo toca. */
 export function entender(id: string, q: { ia?: unknown }) {
   const p = casting.personaje(id), ia = elegida(q.ia);
-  if (!p.imagenes.length) throw new Error('Añade alguna imagen del personaje');
+  if (!p.imagenes.length && !casting.posesClave(p).length) throw new Error('Añade alguna imagen del personaje');
   empezar(id, 'entender', 'Mirando tus imágenes', async (_, __, dir, pedir) => {
     const fs_ = dejarImagenes(p, dir);
     const j = await pedir([
