@@ -1,4 +1,4 @@
-# Instala Umbra en un Mac limpio con la misma línea que usa una persona y dibuja vídeos reales (Claude simulado).
+# Instala Umbra en un Mac limpio con el paquete y la línea que da la web, y dibuja vídeos reales (Claude simulado).
 name: Mac
 on:
   workflow_dispatch:
@@ -14,20 +14,29 @@ jobs:
     runs-on: ${{ matrix.mac }}
     timeout-minutes: 60
     env:
-      UMBRA_RAMA: ${{ github.ref_name }}
       UMBRA_ABRIR: '0'
       PLATAFORMA_DATOS_REAL: /Users/runner/Umbra/datos
     steps:
+      - uses: actions/checkout@v4
+        with: { path: codigo }
       - name: Quitar lo que un Mac recién comprado no tiene
         run: |
           sudo rm -rf '/Applications/Google Chrome.app' '/Applications/Microsoft Edge.app'
           sw_vers; sysctl -n machdep.cpu.brand_string; df -h ~ | tail -1
       - name: Instalar
-        run: curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/instalar_mac.sh" | env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin UMBRA_RAMA="$UMBRA_RAMA" UMBRA_ABRIR=0 bash
+        run: |
+          # El mismo paquete que hace apps/nube/publicar.mjs y la misma línea que enseña la web (apps/nube/web/src/api.ts).
+          mkdir -p ~/Downloads; git -C codigo archive --format=tar.gz --prefix=Umbra-Studio/ -o ~/Downloads/Umbra-Studio-Mac-1.tgz HEAD
+          sed -n "s/^export const LINEA_MAC = '\\(.*\\)';$/\\1/p" codigo/apps/nube/web/src/api.ts > linea.sh; cat linea.sh; test -s linea.sh
+          env -i HOME="$HOME" USER="$USER" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin UMBRA_ABRIR=0 /bin/zsh linea.sh
+          # Las pruebas siguientes usan Umbra sin cuenta; el permiso tiene la suya (acceso.test.ts).
+          echo '{"x":null}' > ~/Umbra/apps/server/src/permiso-clave.json
       - name: Repetir la instalación conserva los datos
         run: |
           echo hola > ~/Umbra/datos/prueba.txt
-          curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/$GITHUB_SHA/scripts/instalar_mac.sh" | bash > repetir.txt 2>&1 || { cat repetir.txt; exit 1; }
+          gunzip ~/Downloads/Umbra-Studio-Mac-1.tgz # como lo deja Safari: .tar
+          /bin/zsh linea.sh > repetir.txt 2>&1 || { cat repetir.txt; exit 1; }
+          echo '{"x":null}' > ~/Umbra/apps/server/src/permiso-clave.json
           tail -3 repetir.txt; grep hola ~/Umbra/datos/prueba.txt; du -sh ~/Umbra
       - name: Abrir con el acceso del escritorio
         run: |
@@ -43,7 +52,7 @@ jobs:
         run: |
           mkdir -p /tmp/v
           version() {
-            rm -rf /tmp/u && mkdir -p /tmp/u && curl -fsSL "https://codeload.github.com/$GITHUB_REPOSITORY/tar.gz/$GITHUB_SHA" | tar -xzf - -C /tmp/u; r="$(ls -d /tmp/u/*)"
+            rm -rf /tmp/u && mkdir -p /tmp/u && git -C codigo archive --prefix=Umbra-Studio/ HEAD | tar -xf - -C /tmp/u; r="$(ls -d /tmp/u/*)"
             sed -i '' "s/\"version\": \"[0-9.]*\"/\"version\": \"$1\"/" "$r/version.json"; sed -i '' "s/\"private\": true,/\"private\": true, \"prueba\": \"$1\",/" "$r/package.json"; echo "# $1" >> "$r/iniciar.command"
             if [ "${2:-}" = rota ]; then echo 'throw new Error("rota");' > "$r/apps/server/src/config.ts"; fi
             tar -czf /tmp/v/umbra.tgz -C /tmp/u "$(basename "$r")"; cp "$r/version.json" /tmp/v/
@@ -65,7 +74,7 @@ jobs:
         if: '!cancelled()'
         run: |
           cd ~/Umbra && . scripts/entorno_mac.sh && cd apps/server
-          pruebas='cola motor motores nube entrada herramientas lanzador borrado actualizar publisher subida dora oficina leo proceso musica soluciones'
+          pruebas='acceso cola motor motores nube entrada herramientas lanzador borrado actualizar publisher subida dora oficina leo proceso musica soluciones'
           for t in $pruebas; do (npx tsx test/$t.test.ts > /tmp/$t.txt 2>&1; echo $? > /tmp/$t.cod) & done; wait
           mal=0; for t in $pruebas; do c=$(cat /tmp/$t.cod); echo "$t: $c"; [ $c = 0 ] || { mal=1; tail -30 /tmp/$t.txt; }; done; exit $mal
       - name: Vídeo real dibujado en el navegador

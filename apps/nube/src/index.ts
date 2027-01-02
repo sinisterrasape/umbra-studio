@@ -8,6 +8,8 @@ import { nodo } from './nodo';
 import { catalogoDe, pantallas, seguir } from './pantallas';
 import { limpiarPublisher, mirar, olvidar, publisher } from './publisher';
 import { cuenta, exigirActivo, usuarios } from './usuarios';
+import ultima from '../../../version.json';
+import { servirPaquete } from './paquete';
 import { umbraDe } from './version';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
 
@@ -44,6 +46,8 @@ app.use('*', async (c, next) => {
 // Quien no tiene la cuenta activa solo llega a /cuenta. Todo lo que se registre debajo queda cerrado.
 app.route('/cuenta', cuenta);
 app.use('*', async (c, next) => { await exigirActivo(c); await next(); });
+app.get('/umbra/windows', (c) => servirPaquete(c, 'zip', `Umbra-Studio-${ultima.version}.zip`));
+app.get('/umbra/mac', (c) => servirPaquete(c, 'tgz', `Umbra-Studio-Mac-${ultima.version}.tgz`));
 app.route('/usuarios', usuarios);
 app.route('/publisher', publisher);
 app.route('/', pantallas);

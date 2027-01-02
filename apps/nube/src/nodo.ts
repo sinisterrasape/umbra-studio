@@ -8,6 +8,8 @@ import { firmarPermiso, limpiarCuentas } from './permiso';
 import { guardarFoto, sincronizar, type DePc } from './publisher';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Orden, type Solicitud } from './tipos';
 import { listaDe } from './usuarios';
+import ultima from '../../../version.json';
+import { servirPaquete } from './paquete';
 import { alDia, atendida, limpiarVersion } from './version';
 
 export const nodo = new Hono<{ Bindings: Entorno; Variables: { correo: string } }>();
@@ -119,6 +121,10 @@ nodo.post('/espera', async (c) => {
   }
   return c.json({ hay: false });
 });
+
+/** Las versiones nuevas: «exigirNodo» ya ha comprobado que la cuenta sigue activa. */
+nodo.get('/umbra/version', (c) => c.json(ultima));
+nodo.get('/umbra/paquete', (c) => servirPaquete(c, 'tgz', 'umbra.tgz'));
 
 nodo.put('/catalogo', async (c) => {
   const b = await c.req.json<{ huella: string; catalogo: unknown }>();

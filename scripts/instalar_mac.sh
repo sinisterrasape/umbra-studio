@@ -1,6 +1,7 @@
 #!/bin/bash
 # Instala o actualiza Umbra Studio en un Mac con chip de Apple. En Terminal:
-#   curl -fsSL https://raw.githubusercontent.com/sinisterrasape/umbra-studio/master/scripts/instalar_mac.sh | bash
+#   tar -xOf "$(ls -t ~/Downloads/Umbra-Studio-Mac*.t* | head -1)" Umbra-Studio/scripts/instalar_mac.sh | bash
+# Usa el paquete que la persona acaba de descargar de la web de Umbra (solo para cuentas aceptadas). Otro sitio: UMBRA_PAQUETE.
 # Todo queda en ~/Umbra (salvo Claude Code, que usa su instalador oficial, y el acceso directo del escritorio).
 # No pide la contraseña del Mac. Se puede repetir: actualiza Umbra, hace lo que falte y conserva proyectos y datos.
 # No toca credenciales: la IA se elige y se conecta después, en Umbra > Ajustes.
@@ -13,7 +14,7 @@ huella() { shasum -a 256 "$1" | cut -d' ' -f1; }
 # Todo va en una función: si la descarga de este archivo se corta, no se ejecuta nada a medias.
 principal() {
   set -uo pipefail
-  local rama="${UMBRA_RAMA:-master}" destino="${UMBRA_CARPETA:-$HOME/Umbra}" blender=5.3.1 avisos=()
+  local paquete="${UMBRA_PAQUETE:-}" destino="${UMBRA_CARPETA:-$HOME/Umbra}" blender=5.3.1 avisos=()
   [ "$(uname -s)" = Darwin ] || fin 'Este instalador es para Mac. En Windows, abre iniciar.cmd.'
   [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] || fin 'Este Mac tiene procesador Intel y Umbra necesita un chip de Apple (M1 o posterior).'
   [ "$(sw_vers -productVersion | cut -d. -f1)" -ge 14 ] || fin 'Hace falta macOS 14 o posterior: actualízalo en Ajustes del Sistema → General → Actualización de software.'
@@ -26,9 +27,11 @@ principal() {
   echo "Umbra Studio by ShadowYield Networks: se instala en $destino"
   echo 'La primera vez descarga unos 3 GB. Deja esta ventana abierta hasta que ponga «Listo».'
 
-  paso 'Descargando Umbra…'
-  bajar "https://codeload.github.com/sinisterrasape/umbra-studio/tar.gz/refs/heads/$rama" "$tmp/umbra.tgz" || fin 'No se pudo descargar Umbra. Comprueba la conexión y repite.'
-  mkdir -p "$tmp/umbra" "$destino" && tar -xzf "$tmp/umbra.tgz" -C "$tmp/umbra" --strip-components 1 || fin 'La descarga de Umbra está incompleta. Repite.'
+  paso 'Preparando Umbra…'
+  [ -n "$paquete" ] || paquete="$(ls -t "$HOME"/Downloads/Umbra-Studio-Mac*.t* 2>/dev/null | head -1)"
+  [ -f "$paquete" ] || fin 'No se encuentra Umbra en Descargas. Descárgala otra vez desde la web, en «Mi PC», y repite.'
+  # Safari puede haberla dejado en .tar: «tar» reconoce los dos.
+  mkdir -p "$tmp/umbra" "$destino" && tar -xf "$paquete" -C "$tmp/umbra" --strip-components 1 || fin 'La descarga de Umbra está incompleta. Descárgala otra vez desde la web y repite.'
   [ -e "$destino/.git" ] && fin "$destino es una copia de desarrollo (tiene .git): no la toco."
   if [ -n "$(ls -A "$destino")" ] && [ ! -f "$destino/scripts/instalar_mac.sh" ]; then fin "Ya existe la carpeta $destino con otras cosas: cámbiale el nombre y repite."; fi
   rsync -a --delete --exclude=/datos --exclude=/proyectos --exclude=/.herramientas --exclude=node_modules --exclude=dist "$tmp/umbra/" "$destino/" || fin 'No se pudo copiar Umbra.'

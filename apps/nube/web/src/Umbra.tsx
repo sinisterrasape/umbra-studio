@@ -33,9 +33,9 @@ export function TuUmbra({ umbra: u, alCambiar }: { umbra: Umbra | null; alCambia
       </>}
       {u.estado === 'manual' && <>
         <p className="aviso"><b>Hay una versión nueva ({u.ultima}).</b> Esta vez hay que ponerla a mano; las siguientes serán con un botón.</p>
-        <p><b>En Mac:</b> cierra Umbra, abre Terminal, pega esta línea y pulsa Intro.</p>
+        <p><b>En Mac:</b> cierra Umbra, <a href="/api/umbra/mac" download>descarga la versión nueva</a>, abre Terminal, pega esta línea y pulsa Intro.</p>
         <textarea readOnly rows={3} value={LINEA_MAC} aria-label="Línea para actualizar Umbra en Mac" onFocus={(x) => x.target.select()} />
-        <p><b>En Windows:</b> cierra Umbra, <a href="https://github.com/sinisterrasape/umbra-studio/archive/refs/heads/master.zip">descarga la versión nueva</a>, copia su contenido encima de tu carpeta de Umbra, acepta reemplazar y abre <code>iniciar.cmd</code>.</p>
+        <p><b>En Windows:</b> cierra Umbra, <a href="/api/umbra/windows" download>descarga la versión nueva</a>, copia su contenido encima de tu carpeta de Umbra, acepta reemplazar y abre <code>iniciar.cmd</code>.</p>
         <p className="suave">Tus vídeos y ajustes se conservan.</p>
       </>}
       {error && <p className="error" role="alert">{error}</p>}

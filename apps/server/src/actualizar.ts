@@ -8,17 +8,23 @@ import { DATOS_DIR, ROOT } from './config.js';
 import { db } from './db.js';
 import { estadoCola } from './jobs/cola.js';
 import { algunoTrabajando } from './proyectos/motor.js';
+import { cabeceras, leerConfig, type ConfigNube } from './nube/conexion.js';
 import { ejecutar } from './util.js';
 import { hablando } from './voces/motor.js';
 
 export interface Version { version: string; fecha: string; novedades: string[] }
 type Estado = 'quieta' | 'descargando' | 'esperando' | 'reiniciando' | 'error';
 
-const REPO = 'sinisterrasape/umbra-studio';
 /** Solo pruebas: una dirección con version.json y umbra.tgz. */
 const PRUEBA = process.env.UMBRA_VERSIONES;
-const VERSION_URL = PRUEBA ? `${PRUEBA}/version.json` : `https://raw.githubusercontent.com/${REPO}/master/version.json`;
-const PAQUETE_URL = PRUEBA ? `${PRUEBA}/umbra.tgz` : `https://codeload.github.com/${REPO}/tar.gz/refs/heads/master`;
+/** Las versiones nuevas solo están en la web de Umbra, y solo para los PC de personas con acceso. Sin conectar, no hay dónde mirar. */
+function pedirWeb(que: 'version' | 'paquete', ms: number): Promise<Response> | null {
+  const signal = AbortSignal.timeout(ms);
+  if (PRUEBA) return fetch(`${PRUEBA}/${que === 'version' ? 'version.json' : 'umbra.tgz'}`, { signal, cache: 'no-store' });
+  let c: ConfigNube | null = null;
+  try { c = leerConfig(); } catch { /* archivo roto: como sin conectar */ }
+  return c && fetch(`${c.url}/api/nodo/umbra/${que}`, { signal, cache: 'no-store', redirect: 'manual', headers: cabeceras(c) });
+}
 const DIR = path.join(DATOS_DIR, 'actualizacion');
 const de = (n: string) => path.join(DIR, n);
 
@@ -54,7 +60,8 @@ async function mirar() {
   mirado = Date.now();
   if (desarrollo) { nueva = cambios() !== alAbrir ? leer(ROOT) ?? actual : null; return; }
   try {
-    const r = await fetch(VERSION_URL, { signal: AbortSignal.timeout(10_000), cache: 'no-store' });
+    const r = await pedirWeb('version', 10_000);
+    if (!r) { nueva = null; return; }
     if (!r.ok) throw new Error(String(r.status));
     const v = validar(await r.json());
     nueva = mayor(v.version, actual.version) ? v : null;
@@ -72,7 +79,7 @@ export const resumenVersion = () => ({ version: actual.version, estado, mensaje,
 async function descargar() {
   for (const n of ['nueva', 'umbra.tgz', 'pedida.json', 'fallo.json']) fs.rmSync(de(n), { recursive: true, force: true });
   fs.mkdirSync(de('nueva'), { recursive: true });
-  const r = await fetch(PAQUETE_URL, { signal: AbortSignal.timeout(10 * 60_000) }).catch(() => null);
+  const r = await pedirWeb('paquete', 10 * 60_000)?.catch(() => null);
   if (!r?.ok) throw new Error('No se pudo descargar la versión nueva. Comprueba la conexión y vuelve a intentarlo.');
   fs.writeFileSync(de('umbra.tgz'), Buffer.from(await r.arrayBuffer()));
   // El tar de Windows, no el de Git, que confunde «C:» con otro ordenador.

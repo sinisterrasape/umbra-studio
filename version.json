@@ -1,10 +1,10 @@
 {
-  "version": "1.13",
+  "version": "1.14",
   "fecha": "2027-01-02",
   "novedades": [
-    "Tus personajes de Casting ya pueden salir en los vídeos: al crear uno, elige cuáles, su papel y si los dibuja el estilo o van tal cual.",
-    "La IA lee el personaje entero en tus imágenes (cuerpo, pelo, ropa, complementos y colores) y rellena la ficha. Después se respeta en todos los estilos.",
-    "En la ficha puedes verlo andar, correr, saltar y celebrar.",
-    "Positive Music es el único estilo sin personajes."
+    "Umbra es privada: se entra con tu correo y solo la usa quien tiene acceso. Si este ordenador ya está conectado a la web, se abre sola.",
+    "Todo Umbra en el celular: clona tu voz, borra proyectos y usa Casting, Productos, Oficina y Limpieza, con tu ordenador encendido.",
+    "El celular enseña siempre los mismos vídeos que tu ordenador.",
+    "Umbra se descarga y se actualiza desde su propia web."
   ]
 }

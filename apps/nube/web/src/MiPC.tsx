@@ -32,13 +32,15 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
         </div>
         <ol className="n-pasos">
           {mac ? <>
-            <li><b>Abre Terminal.</b> Pulsa ⌘ y la barra espaciadora, escribe «Terminal» y pulsa Intro. Necesitas un Mac con chip de Apple (M1 o posterior), macOS 14 y 12 GB libres.</li>
-            <li><b>Pega esta línea y pulsa Intro.</b> Instala Umbra y los estilos: descarga unos 3 GB, una sola vez. No pide tu contraseña. Si macOS pregunta si Terminal puede usar el escritorio, acepta.
+            <li><b>Descarga Umbra.</b> Necesitas un Mac con chip de Apple (M1 o posterior), macOS 14 y 12 GB libres. Déjala en Descargas, sin abrirla.<br /><a className="boton" href="/api/umbra/mac" download>Descargar Umbra para Mac</a></li>
+            <li><b>Abre Terminal.</b> Pulsa ⌘ y la barra espaciadora, escribe «Terminal» y pulsa Intro.</li>
+            <li><b>Pega esta línea y pulsa Intro.</b> Instala Umbra, los programas y los estilos: descarga unos 3 GB, una sola vez. No pide tu contraseña. Si macOS pregunta si Terminal puede usar Descargas o el escritorio, acepta.
               <textarea readOnly rows={3} value={LINEA_MAC} aria-label="Línea para instalar Umbra en Mac" onFocus={(x) => x.target.select()} />
               <button className="secundario" onClick={() => navigator.clipboard.writeText(LINEA_MAC).then(() => setLinea(true), () => setError('No se pudo copiar: selecciona la línea y pulsa ⌘+C'))}>{linea ? 'Copiada' : 'Copiar la línea'}</button></li>
             <li><b>Espera a que ponga «Listo».</b> Umbra se abre sola. Otro día, ábrela con «Umbra Studio», en tu escritorio.</li>
           </> : <>
-            <li><b>Instala Umbra.</b> <a href="https://github.com/sinisterrasape/umbra-studio" target="_blank" rel="noreferrer">Descárgala de GitHub</a> (botón «Code», «Download ZIP»), descomprímela y abre <code>iniciar.cmd</code>. La primera vez instala lo que falta y tarda unos minutos.</li>
+            <li><b>Descarga Umbra.</b><br /><a className="boton" href="/api/umbra/windows" download>Descargar Umbra para Windows</a></li>
+            <li><b>Ábrela.</b> Pulsa el archivo con el botón derecho, «Extraer todo», y dentro de la carpeta abre <code>iniciar.cmd</code>. Si Windows avisa de que no la conoce, pulsa «Más información» y «Ejecutar de todas formas». La primera vez instala lo que falta y tarda unos minutos.</li>
             <li><b>Instala los estilos.</b> En la misma carpeta, abre <code>instalar-estilos.cmd</code>. Descarga unos 900 MB, una sola vez.</li>
           </>}
           <li><b>Entra con tu correo</b> cuando Umbra te lo pida, y pulsa «Conectar este ordenador».</li>

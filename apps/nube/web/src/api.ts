@@ -18,7 +18,8 @@ export interface Archivo { id: string; solicitud: string; ruta: string; nombre: 
 /** Un proyecto del ordenador de esta persona, según lo último que contó. */
 export interface ProyectoPC { id: string; titulo: string; estilo: string; estado: string; fase: string | null; creado: string; fases: EstadoFase[]; solicitud: string | null }
 export interface Espacio { total: number; usado: number; libre: number; lleno: boolean; dias: number }
-export const LINEA_MAC = 'curl -fsSL https://raw.githubusercontent.com/sinisterrasape/umbra-studio/master/scripts/instalar_mac.sh | bash';
+/** Saca el instalador del paquete recién descargado. Por Terminal, macOS no pide permisos extra para abrirlo. Safari puede dejarlo en .tar. */
+export const LINEA_MAC = 'tar -xOf "$(ls -t ~/Downloads/Umbra-Studio-Mac*.t* | head -1)" Umbra-Studio/scripts/instalar_mac.sh | bash';
 /** Versión de la Umbra de un PC. «manual»: es anterior al botón de actualizar. */
 export interface Umbra { version: string | null; ultima: string; novedades: string[]; estado: 'al_dia' | 'vieja' | 'pedida' | 'en_marcha' | 'error' | 'manual'; mensaje: string | null; encendido: boolean }
 export interface Estado {

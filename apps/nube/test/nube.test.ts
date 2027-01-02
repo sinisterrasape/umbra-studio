@@ -474,6 +474,19 @@ try {
     await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'activo' });
     assert.equal((await luis('GET', '/estado')).d.solicitudes.length, antes); assert.equal((await vuelta()).s, 200);
   });
+  await prueba('Umbra solo se descarga con la cuenta aceptada', async () => {
+    const ver = JSON.parse(fs.readFileSync(path.join(raiz, '../../version.json'), 'utf8')).version as string, bytes = crypto.randomBytes(300_000), f = path.join(tmp, 'umbra.bin'); fs.writeFileSync(f, bytes);
+    const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString()), pcLuis = como(null, { authorization: `Bearer ${d.clave}` });
+    assert.equal((await luis('GET', '/umbra/windows')).s, 503, 'sin paquete lo dice');
+    for (const ext of ['zip', 'tgz']) execFileSync(process.execPath, [wrangler, 'r2', 'object', 'put', `umbra-videos/umbra/${ver}.${ext}`, '--file', f, '--local', '--persist-to', tmp], { cwd: raiz, stdio: 'pipe' });
+    for (const r of ['/umbra/windows', '/umbra/mac', '/nodo/umbra/version', '/nodo/umbra/paquete']) {
+      assert.ok([401, 403].includes((await como(null)('GET', r)).s), r); assert.equal((await como('nadie@ejemplo.test')('GET', r)).s, 403, `${r} sin aceptar`);
+    }
+    assert.equal((await pcLuis('GET', '/nodo/umbra/version')).d.version, ver);
+    for (const [r, h] of [['/umbra/windows', { 'x-umbra-local': LUIS }], ['/umbra/mac', { 'x-umbra-local': LUIS }], ['/nodo/umbra/paquete', { authorization: `Bearer ${d.clave}` }]] as const) {
+      const x = await fetch(`${URL_}/api${r}`, { headers: h as unknown as Record<string, string> }); assert.equal(x.status, 200, r); assert.ok(Buffer.from(await x.arrayBuffer()).equals(bytes), r); assert.match(x.headers.get('content-disposition')!, /attachment/);
+    }
+  });
   await prueba('cada PC recibe su permiso firmado, y al bloquearlo lo sabe al momento y por qué', async () => {
     const clave = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString()).clave as string, pcLuis = como(null, { authorization: `Bearer ${clave}` });
     const vuelta = (x: object = {}) => pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [], ...x });
@@ -486,6 +499,7 @@ try {
     await vuelta({ cuentas: { marcha: -1, mes: 'x', total: 1e9 } }); assert.equal((await suyo()).cuentas.total, 9, 'unas cuentas rotas no se guardan');
     const t = Date.now(), escucha = pcLuis('POST', '/nodo/espera', { segundos: 15 }); await new Promise((r) => setTimeout(r, 700));
     await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'bloqueado' }); assert.equal((await escucha).d.hay, true); assert.ok(Date.now() - t < 6000, 'no espera al final');
+    for (const r of ['version', 'paquete']) assert.equal((await pcLuis('GET', `/nodo/umbra/${r}`)).s, 403, 'bloqueado no actualiza'); assert.equal((await luis('GET', '/umbra/windows')).s, 403);
     assert.deepEqual([(await suyo()).cuentas.marcha, (await suyo()).encendido], [0, false]);
     const no = await vuelta(); assert.deepEqual([no.s, no.d.motivo, no.d.permiso], [403, 'bloqueado', undefined]);
     await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'activo' }); assert.ok((await vuelta()).d.permiso);

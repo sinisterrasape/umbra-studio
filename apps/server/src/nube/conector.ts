@@ -18,10 +18,11 @@ import * as motor from '../proyectos/motor.js';
 import { paginaDeCapa } from '../proyectos/edicion.js';
 import { medio, muestra, trozo, type Envio } from './editor.js';
 import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
+import { ARCHIVO, cabeceras, leerCodigo, leerConfig, type ConfigNube } from './conexion.js';
 import { empezar, enPequeno, IMAGEN, imagenLigera, mirarTarea, reunir, trozoDeBajada } from './tareas.js';
 import { audioDe, clones, decir, esClon, grabar } from '../voces/clones.js';
 
-export interface ConfigNube { url: string; clave: string; accesoId?: string; accesoSecreto?: string }
+export type { ConfigNube };
 interface Orden { id: number; solicitud: string; tipo: string; datos: { estilo?: string; titulo?: string; origen?: string; opciones?: Partial<OpcionesEntrega>; plan?: string; fase?: string; texto?: string; ruta?: string } }
 
 db.exec(`
@@ -38,23 +39,7 @@ const SUBIBLE = /\.(mp4|webm|mov|mp3|jpg|png|webp|txt|srt|zip)$/i;
 const ZIP = /\.zip$/i;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
 
-const ARCHIVO = path.join(DATOS_DIR, 'nube.json');
-
-function validar(c: ConfigNube): ConfigNube {
-  const u = new URL(c.url);
-  if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('La dirección de la web debe empezar por https://');
-  if (typeof c.clave !== 'string' || !c.clave) throw new Error('Falta la clave');
-  return { url: u.origin, clave: c.clave, accesoId: c.accesoId, accesoSecreto: c.accesoSecreto };
-}
-export function leerConfig(): ConfigNube | null {
-  return fs.existsSync(ARCHIVO) ? validar(JSON.parse(fs.readFileSync(ARCHIVO, 'utf8')) as ConfigNube) : null;
-}
-/** El código que da la web en «Mi PC». */
-export function leerCodigo(codigo: string): ConfigNube {
-  const m = codigo.trim().match(/^UMBRA-([\w+/=-]+)$/);
-  try { if (m) return validar(JSON.parse(Buffer.from(m[1], 'base64').toString('utf8')) as ConfigNube); } catch { /* código roto */ }
-  throw new Error('El código no es válido. Cópialo entero desde la página «Mi PC» de la web.');
-}
+export { leerCodigo, leerConfig };
 
 /**
  * Lo que llega de la web nunca puede señalar un archivo de este PC ni una dirección cualquiera: en local eso está
@@ -387,8 +372,7 @@ export class Conector {
     const r = await fetch(`${this.c.url}/api/nodo${ruta}`, {
       method: metodo, redirect: 'manual', signal: AbortSignal.any([AbortSignal.timeout(blob ? 30 * 60_000 : 30_000), ...(corte ? [corte] : [])]),
       headers: {
-        authorization: `Bearer ${this.c.clave}`, 'user-agent': 'UmbraStudio/1',
-        ...(this.c.accesoId && this.c.accesoSecreto ? { 'cf-access-client-id': this.c.accesoId, 'cf-access-client-secret': this.c.accesoSecreto } : {}),
+        ...cabeceras(this.c),
         ...(cuerpo && !blob ? { 'content-type': 'application/json' } : {}),
       },
       body: cuerpo === undefined ? undefined : blob ? cuerpo : JSON.stringify(cuerpo),
