@@ -4,7 +4,7 @@ export type Aspecto = 'esquema' | 'plano' | 'mano';
 export const ASPECTOS: Aspecto[] = ['esquema', 'plano', 'mano'];
 export const COLORES = ['principal', 'oscuro', 'claro', 'acento', 'texto', 'gris', 'blanco'] as const;
 export const ANCHO = 800;
-interface Nodo { n: string; a: Record<string, string>; d: Nodo[]; t: string }
+export interface Nodo { n: string; a: Record<string, string>; d: Nodo[]; t: string }
 
 const COMUNES = ['fill', 'stroke', 'stroke-width', 'stroke-linecap', 'stroke-linejoin', 'stroke-dasharray', 'opacity', 'fill-opacity', 'stroke-opacity', 'fill-rule'];
 const SUYOS: Record<string, string[]> = {
@@ -12,8 +12,8 @@ const SUYOS: Record<string, string[]> = {
   polyline: ['points', 'transform'], polygon: ['points', 'transform'], path: ['d', 'transform'], text: ['x', 'y', 'font-size', 'font-weight', 'font-style', 'text-anchor'],
 };
 const NUM = /^-?\d*\.?\d+$/;
-function vale(k: string, v: string): boolean {
-  if (k === 'fill' || k === 'stroke') return v === 'none' || (COLORES as readonly string[]).includes(v) || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+function vale(k: string, v: string, colores: readonly string[] = COLORES): boolean {
+  if (k === 'fill' || k === 'stroke') return v === 'none' || colores.includes(v) || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
   if (k === 'd') return v.length < 20_000 && /^[MmLlHhVvCcSsQqTtAaZz\d\s,.eE+-]+$/.test(v);
   if (k === 'points' || k === 'stroke-dasharray') return /^[\d\s,.eE+-]+$/.test(v);
   if (k === 'transform') return /^(?:(?:rotate|translate|scale)\([\d\s,.-]+\)\s*)+$/.test(v);
@@ -23,15 +23,15 @@ function vale(k: string, v: string): boolean {
   return NUM.test(v);
 }
 const des = (t: string) => t.replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Math.min(Number(n), 0x10ffff))).replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(Math.min(parseInt(n, 16), 0x10ffff))).replace(/&(lt|gt|quot|apos|nbsp);/g, (_, n) => ({ lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' })[n as 'lt']!).replaceAll('&amp;', '&');
-const esc = (t: string) => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+export const esc = (t: string) => t.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 
 export interface Dibujo { alto: number; nodos: Nodo[] }
 /** Lee lo que contesta la IA. Lo que no se admite se quita, y se anota en «quejas» si cambia el dibujo. Null si no hay dibujo. */
-export function leerSvg(texto: string, quejas: string[] = []): Dibujo | null {
+export function leerSvg(texto: string, quejas: string[] = [], { ancho = ANCHO, colores = COLORES as readonly string[], grupos = [] as string[] } = {}): Dibujo | null {
   const m = /<svg\b[^>]*>([\s\S]*?)<\/svg>/i.exec(texto);
   if (!m || m[0].length > 200_000) return null;
   const vista = /viewBox\s*=\s*["']\s*0[\s,]+0[\s,]+([\d.]+)[\s,]+([\d.]+)/i.exec(m[0]);
-  if (!vista || Number(vista[1]) !== ANCHO) { quejas.push(`El viewBox tiene que ser «0 0 ${ANCHO} ALTO»`); return null; }
+  if (!vista || Number(vista[1]) !== ancho) { quejas.push(`El viewBox tiene que ser «0 0 ${ancho} ALTO»`); return null; }
   const raiz: Nodo = { n: 'g', a: {}, d: [], t: '' }, pila = [raiz]; let fuera = 0;
   for (const x of m[1].replace(/<!--[\s\S]*?-->/g, '').matchAll(/<(\/?)([\w:-]+)((?:\s+[\w:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>|([^<]+)/g)) {
     const [, cierra, nombre, atributos, sola, suelto] = x, aqui = pila.at(-1)!;
@@ -42,7 +42,8 @@ export function leerSvg(texto: string, quejas: string[] = []): Dibujo | null {
     const a: Record<string, string> = {};
     for (const [, k, v1, v2] of atributos.matchAll(/([\w:-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
       const v = (v1 ?? v2).trim().replace(/^(-?[\d.]+)px$/, '$1');
-      if ([...COMUNES, ...SUYOS[n]].includes(k) && vale(k, v)) a[k] = v;
+      if ([...COMUNES, ...SUYOS[n]].includes(k) && vale(k, v, colores)) a[k] = v;
+      else if (k === 'id' && n === 'g' && grupos.includes(v)) a.id = v;
       else if (k === 'transform' || k === 'd' || k === 'points') quejas.push(`<${n}> no admite ese «${k}»`);
       else if (k === 'fill' || k === 'stroke') quejas.push(`El color «${v.slice(0, 40)}» no se admite`);
     }

@@ -1,0 +1,38 @@
+/* Casting. Todo lleva «c-» para no chocar con el resto de Umbra. */
+.c-cab { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 18px; }
+.c-cab h1 { margin: 0; }
+.c-cab p { margin: 4px 0 0; }
+.retrato { display: block; width: 100%; height: 100%; object-fit: contain; }
+.retrato svg { display: block; width: 100%; height: 100%; }
+.c-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; }
+.c-tarjeta { display: grid; align-content: start; border: 1px solid var(--borde); border-radius: 24px; overflow: hidden; background: var(--panel); color: var(--texto); box-shadow: var(--sombra-suave); }
+.c-tarjeta:hover { text-decoration: none; box-shadow: var(--sombra); }
+.c-foto { display: block; height: 260px; padding: 16px 12px 0; background: color-mix(in srgb, var(--c, #888) 28%, var(--fondo)); }
+.c-claqueta { display: grid; place-items: center; padding: 0; background: var(--relleno); color: var(--suave); }
+.c-claqueta .icono-barra { width: 88px; height: 88px; stroke-width: 1.2; }
+.c-pie { display: grid; gap: 2px; padding: 13px 17px 16px; overflow-wrap: anywhere; }
+.c-pie b { font-size: 18px; }
+.c-pie small { margin-top: 4px; font-size: 13px; }
+.c-nota { max-width: 75ch; margin-top: 20px; font-size: 14px; }
+
+.c-taller { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.c-fija { position: sticky; top: 12px; }
+.c-lienzo { height: clamp(220px, 34vh, 400px); margin-bottom: 12px; padding: 12px; border-radius: 16px; background: #eceaf1; }
+.c-gestos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0; }
+.c-gestos button { display: grid; gap: 2px; padding: 6px 4px; border: 2px solid transparent; border-radius: 14px; background: #eceaf1; color: #0b0b0e; box-shadow: none; font-size: 13px; }
+.c-gestos button[aria-pressed=true] { border-color: var(--foco); }
+.c-gestos .retrato { height: 62px; }
+.c-bloque + .c-bloque { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--linea); }
+.c-bloque h2 { margin: 0; }
+.c-campo { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
+.c-campo legend { padding: 0; margin-bottom: 8px; font-size: 14px; font-weight: 600; }
+.c-opciones, .c-muestras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.c-opciones button { background: var(--campo); color: var(--texto); border-color: var(--campo-borde); box-shadow: none; }
+.c-opciones button[aria-pressed=true] { background: var(--azul); color: #fff; border-color: transparent; }
+button.c-color { width: 42px; height: 42px; min-height: 0; padding: 0; background: var(--c); border: 3px solid var(--fondo); box-shadow: 0 0 0 1px var(--campo-borde); }
+button.c-color[aria-pressed=true] { box-shadow: 0 0 0 3px var(--foco); }
+.c-muestras input[type=color] { width: 58px; height: 42px; min-height: 0; padding: 4px; cursor: pointer; }
+.c-imagenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.c-imagenes li { display: grid; gap: 6px; justify-items: center; }
+.c-imagenes img { width: 100%; height: 120px; object-fit: contain; border-radius: 12px; background: #fff; }
+@media (max-width: 800px) { .c-taller { grid-template-columns: minmax(0, 1fr); } .c-fija { position: static; order: -1; } }
