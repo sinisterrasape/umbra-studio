@@ -143,6 +143,9 @@ assert.match(nuevo, /Te adjunto una plantilla[\s\S]*Exploradora[\s\S]*La bufanda
 if (process.env.VER) { fs.writeFileSync(process.env.VER, `${nuevo}\n\n======\n\n${con2}`); }
 // La IA recibe las poses que mejor lo enseñan.
 cola('{"oficio":"Maga"}'); await pedir('POST', `/${id}/entender`, {}); await acabar(id); assert.equal(recibido()[0].archivos.filter((f) => f.startsWith('imagen-')).length, 7);
+// Las poses van a un vídeo: al doble, con su nombre y sin pisar lo que ya hubiera.
+{ const { llevarAlVideo, apodo } = await import('../src/casting/material.js'), v = en('video'); fs.mkdirSync(path.join(v, 'material'), { recursive: true }); fs.writeFileSync(path.join(v, 'material/fuentes.json'), '{"puerto":{"tipo":"foto"}}'); const r = await llevarAlVideo(id, v), q = JSON.parse(fs.readFileSync(path.join(v, 'material/fuentes.json'), 'utf8')), p = (await pedir('GET', `/${id}`)).x.poses[0], k = q[`${r.apodo}/${p.id}`];
+  assert.equal(r.poses.length, cuantas); assert.ok(q.puerto); assert.deepEqual([k.w, k.h], [p.ancho * 2, p.alto * 2]); assert.ok(fs.existsSync(path.join(v, 'material', k.archivo))); assert.equal(apodo('Ñandú  Azul!'), 'nandu-azul'); }
 assert.equal((await pedir('DELETE', `/${id}/poses/gestos-alegre`)).x.poses.length, cuantas - 1); assert.equal((await pedir('GET', `/${id}/poses/gestos-alegre`)).s, 404);
 
 // ---- Quitar y borrar
