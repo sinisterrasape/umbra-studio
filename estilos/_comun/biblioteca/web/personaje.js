@@ -12,6 +12,12 @@ const RUEDA = Array.from({ length: 12 }, (_, i) => [Math.cos(i * TAU / 12), Math
 /** rasgos: { piel, pelo, ropa, venda, cinta (colores), musculo, hombros, caderas, pierna, cabeza, peinado: 'coleta' | 'cresta' | 'rapado', top, ancho } */
 export const RASGOS = { piel: '#f2cdb4', pelo: '#efe6d2', ropa: '#6d3f8c', venda: '#efe9dc', cinta: null, ojos: '#5a4a7a', musculo: 1, hombros: 1, caderas: 1, pierna: 1, cabeza: 1, peinado: 'coleta', top: true };
 
+/**
+ * LEY: lo que identifica al personaje (prendas, color de la ropa, pelo y complementos) se respeta en TODOS los estilos, también en los de blanco y negro.
+ * El estilo decide cómo se pinta, no de qué color va vestido: solo puede poner su propia piel y sus vendas (neutros) y apagar un poco los tonos (apaga, hasta .35).
+ */
+const SENAS = ['ropa', 'pelo', 'cinta', 'top', 'peinado'], APAGA = .35;
+
 /** Mechones en la cabeza: [raíz, punta, ancho, detrás, cuánto se mueve]. Cabeza de radio 1 centrada en el cráneo. */
 const MECHONES = { coleta: [
   [[-.1, 1.02, .5], [-.52, .12, 1.14], .34, 0, .3], [[.12, 1.02, .5], [.04, -.04, 1.2], .36, 0, .3], [[.3, 1, .5], [.5, .16, 1.1], .32, 0, .3], [[-.3, .98, .46], [-.16, -.02, 1.2], .3, 0, .3], [[-.5, .9, .4], [-.9, .0, .8], .32, 0, .4], [[.5, .9, .4], [.88, -.02, .8], .32, 0, .4],
@@ -37,9 +43,9 @@ const sobre = (niv, n, a) => { const i = Math.min(niv.length - 2, Math.floor(n))
 const CARAS = { serio: { ojo: .8, ceja: 13, boca: 'recta' }, enfado: { ojo: .78, ceja: 22, boca: 'dientes' }, decidida: { ojo: .86, ceja: 15, boca: 'media' }, normal: { ojo: 1, ceja: 2, boca: 'media' }, sorpresa: { ojo: 1.25, ceja: -12, boca: 'o' }, dolor: { ojo: .06, ceja: 16, boca: 'dientes' }, dormida: { ojo: 0, ceja: -5, boca: 'recta' }, triste: { ojo: .7, ceja: -16, boca: 'triste' }, alegre: { ojo: 0, ceja: -8, boca: 'risa', feliz: true } };
 
 export function personaje(K, rasgos, o = {}) {
-  const r = { ...RASGOS, ...rasgos }, R0 = .066 * r.cabeza, me = { hombros: r.hombros, caderas: r.caderas, pierna: r.pierna, cabeza: r.cabeza };
+  const suyos = { ...RASGOS, ...rasgos }, r = { ...suyos, ...Object.fromEntries(Object.entries(o.neutros ?? {}).filter(([k]) => !SENAS.includes(k))) }, R0 = .066 * r.cabeza, me = { hombros: r.hombros, caderas: r.caderas, pierna: r.pierna, cabeza: r.cabeza };
   const tono = new Map(), hex = (c) => { const v = K.color(c).replace('#', ''); return [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)); }, une = (a, b, u) => { const A = hex(a), B = hex(b); return `#${A.map((x, i) => Math.round(lerp(x, B[i], u)).toString(16).padStart(2, '0')).join('')}`; };
-  const col = (c) => { let v = tono.get(c); if (!v) { const luz = o.tinte ? une(c, o.tinte, o.cuanto ?? .3) : K.color(c); tono.set(c, v = { luz, sombra: une(luz, o.sombra ?? '#2a1a50', o.fuerza ?? .45), filo: une(c, o.contra ?? '#ffffff', .75) }); } return v; };
+  const col = (c) => { let v = tono.get(c); if (!v) { const base = o.apaga && [r.ropa, r.pelo, r.cinta].includes(c) ? une(c, o.neutro ?? '#8d8a82', Math.min(APAGA, o.apaga)) : c, luz = o.tinte ? une(base, o.tinte, o.cuanto ?? .3) : K.color(base); tono.set(c, v = { luz, sombra: une(luz, o.sombra ?? '#2a1a50', o.fuerza ?? .45), filo: une(c, o.contra ?? '#ffffff', .75) }); } return v; };
   /** Datos comunes de un momento: huesos, proyección, cabeza y pelo con su retraso. */
   function estado(fn, t, viento = [0, 0, 0]) {
     const q = fn(t), E = huesos(q.pose, me), g = (q.g ?? 0) * G, cg = Math.cos(g), sg = Math.sin(g), plano = !('z' in q), alto = q.alto;
