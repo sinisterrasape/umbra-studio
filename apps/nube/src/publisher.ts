@@ -79,7 +79,7 @@ export async function pedir<T = { ok: true }>(env: Entorno, correo: string, tipo
   await db.prepare(`DELETE FROM pedidos_pc WHERE correo = ?1 AND (estado IN ('hecho', 'error', 'anulado') OR creado <= ?2)
     AND id NOT IN (SELECT id FROM pedidos_pc WHERE correo = ?1 ORDER BY creado DESC LIMIT ?3)`).bind(correo, reciente, MAX_GUARDADAS).run();
   const r = await db.prepare(`INSERT INTO pedidos_pc (id, correo, tipo, datos, creado) SELECT ?1, ?2, ?3, ?4, ?5
-    WHERE (SELECT COUNT(*) FROM pedidos_pc WHERE correo = ?2 AND estado IN ('pendiente', 'entregado') AND creado > ?6) < 20`).bind(id, correo, tipo, JSON.stringify(datos), ahora(), reciente).run();
+    WHERE (SELECT COUNT(*) FROM pedidos_pc WHERE correo = ?2 AND estado IN ('pendiente', 'entregado') AND creado > ?6) < ?7`).bind(id, correo, tipo, JSON.stringify(datos), ahora(), reciente, tipo === 'umbra' ? 60 : 20).run();
   if (!r.meta.changes) throw new Fallo(409, 'Tu ordenador tiene varias órdenes en camino. Espera un momento');
   // El plan gratuito permite 50 consultas por petición.
   for (let i = 0; i < 34; i++) {

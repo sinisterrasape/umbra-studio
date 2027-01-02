@@ -1,6 +1,7 @@
 // El diseño de un libro: plantilla, portada, color y tamaño, con la página real al lado, y la descarga en PDF, EPUB o todo junto.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, postJson } from '../api';
+import { descargar } from '../lugar';
 import { graves } from '../componentes/Revision';
 import { useSeguir } from '../componentes/ComunTendencias';
 import { Dialogo } from '../componentes/Dialogo';
@@ -167,7 +168,7 @@ function Descargar({ libro, ruta, antes, revision, onCerrar }: { libro: Libro; r
     try {
       await antes();
       const r = await postJson<{ url: string; tam: number }>(`${ruta}/exportar/${que}`, {});
-      const a = document.createElement('a'); a.href = r.url; a.download = ''; document.body.append(a); a.click(); a.remove();
+      await descargar(r.url);
       setHecho((h) => ({ ...h, [que]: r.tam < 1e6 ? `${Math.max(1, Math.round(r.tam / 1e3))} KB` : `${(r.tam / 1e6).toLocaleString('es', { maximumFractionDigits: 1 })} MB` }));
     } catch (e) { setError((e as Error).message); } finally { setHaciendo(''); }
   };

@@ -1,5 +1,6 @@
 // Lo que la oficina recibe del servidor (apps/server/src/oficina/foto.ts).
 import { useEffect, useState } from 'react';
+import { seguirOficina } from '../lugar';
 
 export type EstadoAgente = 'trabaja' | 'maquina' | 'vigila' | 'espera' | 'problema' | 'libre';
 export interface Encargo { estado: Exclude<EstadoAgente, 'vigila' | 'libre'>; proyecto: string; proyectoId: string; enlace: string; desde: string; novedad?: string; texto: string }
@@ -18,21 +19,19 @@ export interface Foto {
 export function useFoto(): [Foto | null, boolean] {
   const [foto, setFoto] = useState<Foto | null>(null), [cortado, setCortado] = useState(false);
   useEffect(() => {
-    let sse: EventSource | null = null;
+    let dejar: (() => void) | null = null;
     const mirar = () => {
-      if (document.hidden) { sse?.close(); sse = null; return; }
-      if (sse) return;
-      sse = new EventSource('/api/oficina/directo');
-      sse.onmessage = (m) => {
-        const f = JSON.parse(m.data) as Foto;
+      if (document.hidden) { dejar?.(); dejar = null; return; }
+      if (dejar) return;
+      dejar = seguirOficina((t) => {
+        const f = JSON.parse(t) as Foto;
         setFoto(f); setCortado(false);
         window.dispatchEvent(new CustomEvent('oficina-esperan', { detail: f.esperan.length })); // el número de la barra, a la vez
-      };
-      sse.onerror = () => setCortado(true);
+      }, () => setCortado(true));
     };
     mirar();
     document.addEventListener('visibilitychange', mirar);
-    return () => { document.removeEventListener('visibilitychange', mirar); sse?.close(); };
+    return () => { document.removeEventListener('visibilitychange', mirar); dejar?.(); };
   }, []);
   return [foto, cortado];
 }

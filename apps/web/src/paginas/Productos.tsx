@@ -1,6 +1,7 @@
 // Productos digitales de este equipo: ebooks y guías.
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC } from '../lugar';
 import { CamposFicha, ElegirCanal, EXTENSIONES, FICHA_VACIA, Punto } from '../componentes/FichaProducto';
 import { Ideas } from '../componentes/IdeasProducto';
 import type { Producto } from '../tipos';
@@ -41,7 +42,7 @@ function Lista() {
         ))}
         {!archivados && <a className="producto nuevo-producto" href="#/productos/crear">+ Crear producto</a>}
       </div>
-      <p className="suave">Todo se guarda en este ordenador. Nadie más ve tus productos.</p>
+      <p className="suave">Todo se guarda en {EN_PC ? 'este' : 'tu'} ordenador. Nadie más ve tus productos.</p>
     </>
   );
 }

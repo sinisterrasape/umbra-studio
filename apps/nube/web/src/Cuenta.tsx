@@ -69,6 +69,7 @@ export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; est
       <nav className="n-menu" aria-label="Ajustes">
         <a href="#/pc">{c.admin ? 'Los PC' : 'Mi PC'}</a>
         <a href="#/app">App y avisos</a>
+        <a href="#/dora">Limpieza</a>
       </nav>
 
       <TuUmbra umbra={e.pc.umbra} alCambiar={alCambiar} />

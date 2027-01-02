@@ -578,6 +578,7 @@ export function crearApp() {
     const b = await c.req.json<{ id?: unknown; nombre?: unknown } | null>().catch(() => null);
     try { llamar(b?.id, b?.nombre); oficina.avisar(); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
+  app.get('/api/oficina/foto', (c) => c.json(oficina.foto()));
   app.get('/api/oficina/esperan', (c) => c.json(oficina.esperan()));
   app.get('/api/oficina/directo', (c) => streamSSE(c, async (s) => {
     let nueva: string | null = null, despertar: (() => void) | null = null;

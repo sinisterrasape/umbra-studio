@@ -175,6 +175,21 @@ assert.equal((await pide('DELETE', `/api/clones/${grabada.id}`)).estado, 200); a
 assert.ok((await di('GET', `/api/proyectos/${propio.id}/tamano`)).archivos >= 0);
 assert.equal((await pide('DELETE', `/api/proyectos/${propio.id}`)).estado, 200); assert.equal(motor.proyecto(propio.id), undefined); assert.ok(!fs.existsSync(propio.carpeta));
 const nada = await pide('DELETE', '/api/proyectos/no-existe'); assert.equal(nada.estado, 400); assert.ok(!nada.texto!.includes(JSON.stringify(tmp).slice(1, -1)));
+// Casting y Productos desde el celular: crear, subir una imagen grande, verla en pequeño y borrar. Nada de claves ni de instalar.
+for (const [m, r] of [['PUT', '/api/productos/fotos/pexels'], ['DELETE', '/api/productos/fotos/pexels'], ['POST', '/api/productos/typst'], ['GET', '/api/productos/x/descarga/h/pdf'], ['POST', '/api/casting/x/imagenes'], ['GET', '/api/oficina/directo'], ['GET', '/api/casting/x/../../nube'], ['POST', '/api/dora/otra']] as const) await assert.rejects(pide(m, r), /ordenador/, `${m} ${r}`);
+const { execFileSync } = await import('node:child_process'), grande = path.join(tmp, 'grande.png');
+execFileSync('ffmpeg', ['-v', 'error', '-y', '-f', 'lavfi', '-i', 'nullsrc=s=1400x1000,geq=random(1)*255:128:128', '-frames:v', '1', grande]);
+const libro = await di('POST', '/api/productos', { titulo: 'Guía', idea: 'Una idea' }), png = fs.readFileSync(grande); assert.ok(libro.id, JSON.stringify(libro)); assert.ok(png.length > 900_000);
+const manda = async (ruta: string, b: Buffer, nombre: string) => { const subida = crypto.randomUUID(); for (let n = 0; ; n++) { const ultimo = (n + 1) * 600_000 >= b.length, r = await di('POST', '/api/subir', { ruta, nombre, subida, n, ultimo, b64: b.subarray(n * 600_000, (n + 1) * 600_000).toString('base64') }); if (ultimo) return fin(r); } };
+const con = await manda(`/api/productos/${libro.id}/material`, png, 'Foto ñ.png'); assert.equal(con.material[0].nombre, 'Foto ñ.png');
+const foto = await pide('GET', `/api/productos/${libro.id}/material/${con.material[0].id}`); assert.match(foto.tipo, /^image\//); assert.ok(foto.b64!.length < 1_800_000);
+await assert.rejects(manda('/api/nube', png, 'x.png'), /ordenador/); await assert.rejects(manda(`/api/productos/${libro.id}/material`, Buffer.from('x'), 'malo.exe'));
+assert.equal((await pide('DELETE', `/api/productos/${libro.id}`)).estado, 200);
+// Descargar: a trozos, igual que el original.
+const { trozoDeBajada } = await import('../src/nube/tareas.js'), pdf = Buffer.alloc(2_000_000, 7); let pedidas = 0;
+const baja = (n: number) => trozoDeBajada('/x', n, async () => { pedidas++; return new Response(pdf, { headers: { 'content-disposition': "attachment; filename*=UTF-8''Gu%C3%ADa.pdf" } }); }) as Promise<{ b64: string; partes: number; nombre: string }>;
+const trozos = [await baja(0), await baja(1), await baja(2)]; assert.equal(trozos[0].partes, 3); assert.equal(trozos[0].nombre, 'Guía.pdf'); assert.equal(pedidas, 1); assert.ok(Buffer.concat(trozos.map((x) => Buffer.from(x.b64, 'base64'))).equals(pdf)); await assert.rejects(baja(3), /no válido/);
+await assert.rejects(pide('POST', '/api/bajar', { ruta: '/api/nube', n: 0 }), /ordenador/);
 nube.close();
 console.log('OK: conector con la web');
 process.exit(0);

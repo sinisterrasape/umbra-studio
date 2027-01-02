@@ -421,9 +421,12 @@ El celular sirve para seguir creando vídeos: tiene los mismos apartados y las m
 - **Preguntando al PC** (Tendencias, muestras de voz, documentos): `src/pantallas.ts` deja un pedido `umbra` y el PC lo contesta. El PC escucha en
   `/api/nodo/espera`, así que suele tardar menos de un segundo. La respuesta se borra al leerla. Con el PC apagado se ve lo guardado y se avisa.
 - **Lista cerrada:** `atenderPantalla` (`conector.ts`) solo acepta las rutas de `PERMITIDO` y quita las carpetas del PC de las respuestas. Conectar cuentas,
-  claves, instalar programas, actualizar y borrar proyectos no están: se hacen en el PC.
+  claves e instalar programas no están: se hacen en el PC.
+- **Todo Umbra (2027-01-02):** también Casting, Productos, Oficina, Limpieza, clonar la voz y borrar proyectos. Los archivos viajan a trozos
+  (`/api/subir`, `/api/bajar`) y lo que tarda se empieza y se pregunta por su número (`/api/tareas/<id>`): `apps/server/src/nube/tareas.ts`.
+- **Manda el PC:** en cada vuelta cuenta todos los vídeos que sigue (`enlazadas`) y la web borra los que ya no existen en él.
 - **Proyectos empezados en el PC:** al abrir uno en el celular se enlaza (`seguir`, `adoptar`) y se sigue desde ahí. Es privado: el administrador no lo ve.
-- **Solo en el PC:** los estilos que piden imágenes o clips propios y grabar la voz.
+- **Solo en el PC:** los estilos que piden imágenes o clips propios.
 
 ## Tendencias: buscar canales de referencia (diseño aprobado 2026-12-27)
 

@@ -13,6 +13,14 @@ import { Compas } from '../../../web/src/componentes/Logo';
 import { Bienvenida } from '../../../web/src/paginas/Bienvenida';
 import { PaginaEditor } from '../../../web/src/paginas/Editor';
 import { EstudioCanal } from '../../../web/src/paginas/EstudioCanal';
+import { Casting } from '../../../web/src/paginas/Casting';
+import { DisenoLibro } from '../../../web/src/paginas/DisenoLibro';
+import { Dora } from '../../../web/src/paginas/Dora';
+import { EditorLibro } from '../../../web/src/paginas/EditorLibro';
+import { PaginaPersonaje } from '../../../web/src/paginas/Personaje';
+import { PaginaProducto } from '../../../web/src/paginas/Producto';
+import { Productos } from '../../../web/src/paginas/Productos';
+import { PaginaOficina } from '../../../web/src/oficina/encendida';
 import { Inicio } from '../../../web/src/paginas/Inicio';
 import { Nuevo } from '../../../web/src/paginas/Nuevo';
 import { RehacerVideo } from '../../../web/src/paginas/RehacerVideo';
@@ -24,6 +32,7 @@ const leer = () => location.hash.replace(/^#/, '') || '/';
 const Logo = () => (
   <a className="logo" href="#/" aria-label="Umbra Studio by ShadowYield Networks"><Compas className="logo-simbolo" /><span className="logo-nombre">Umbra Studio</span></a>
 );
+const NOMBRE: Record<string, string> = { casting: 'Casting', productos: 'Productos', dora: 'Limpieza', oficina: 'Oficina' }, EN_VIVO = Object.keys(NOMBRE);
 const Fallo = ({ error }: { error: string }) => (error ? <><p className="error" role="alert">{error}</p>{error === CADUCADA && <button onClick={() => location.reload()}>Volver a entrar</button>}</> : null);
 
 /** Primero, quién es: sin la cuenta activa no se pide nada más. */
@@ -58,6 +67,14 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
     if (seccion === 'tendencias') return <Tendencias pestana={param} />;
     if (seccion === 'publisher') return <RutaPublisher partes={[param, ...resto]} />;
     if (seccion === 'voces') return <Voces key={param} mias={param === 'mias'} />;
+    if (EN_VIVO.includes(seccion)) {
+      // Estas secciones viven en el ordenador: aquí se manejan, pero no hay copia que enseñar sin él.
+      if (!e.pc.encendido) return <section><h1>{NOMBRE[seccion]}</h1><p className="aviso">Para usar esta sección, tu ordenador tiene que estar encendido con Umbra abierta. <a href="#/pc">Ver mi PC</a></p></section>;
+      const suyo = param === 'p' && resto[0] ? resto[0] : '';
+      if (seccion === 'casting') return suyo ? <PaginaPersonaje key={suyo} id={suyo} /> : ['nuevo', 'azar'].includes(param) ? <PaginaPersonaje key={param} azar={param === 'azar'} /> : <Casting />;
+      if (seccion === 'productos') return !suyo ? <Productos pestana={param} /> : resto[1] === 'editor' ? <EditorLibro key={`l${suyo}`} id={suyo} capitulo={resto[2]} bloque={resto[3]} /> : resto[1] === 'diseno' ? <DisenoLibro key={`d${suyo}`} id={suyo} /> : <PaginaProducto key={suyo} id={suyo} abrir={resto[1]} />;
+      return seccion === 'dora' ? <Dora /> : <PaginaOficina />;
+    }
     if (seccion === 'usuarios' && c.admin) return <Usuarios alCambiar={alCambiar} />;
     if (seccion === 'cuenta' || seccion === 'ajustes') return <Cuenta cuenta={c} estado={e} alCambiar={() => Promise.all([alCambiar(), pedir()]).then(() => {})} />;
     if (seccion === 'pc') return <MiPC estado={e} alCambiar={pedir} />;
@@ -84,13 +101,16 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
       </main>
       {e && <Barra destinos={[
         { ruta: '/', nombre: 'Inicio', icono: <Icono de="inicio" />, aqui: !seccion },
+        { ruta: '/oficina', nombre: 'Oficina', icono: <Icono de="oficina" />, aqui: seccion === 'oficina' },
         { ruta: '/proyectos', nombre: 'Proyectos', icono: <Icono de="proyectos" />, aqui: ['proyectos', 'v', 'p'].includes(seccion) },
         { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo'].includes(seccion) },
+        { ruta: '/casting', nombre: 'Casting', icono: <Icono de="casting" />, aqui: seccion === 'casting' },
+        { ruta: '/productos', nombre: 'Productos', icono: <Icono de="productos" />, aqui: seccion === 'productos' },
         { ruta: '/tendencias', nombre: 'Tendencias', icono: <Icono de="tendencias" />, aqui: seccion === 'tendencias' },
         { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },
         { ruta: '/voces', nombre: 'Voces', icono: <Icono de="voces" />, aqui: seccion === 'voces' },
         ...(c.admin ? [{ ruta: '/usuarios', nombre: 'Personas', icono: <Icono de="personas" />, aqui: seccion === 'usuarios', extra: pendientes }] : []),
-        { ruta: '/cuenta', nombre: 'Ajustes', icono: <Icono de="ajustes" />, aqui: ['cuenta', 'ajustes', 'pc', 'app'].includes(seccion), extra: vieja && <b className="cuantos" title="Hay una versión nueva de Umbra">1</b> },
+        { ruta: '/cuenta', nombre: 'Ajustes', icono: <Icono de="ajustes" />, aqui: ['cuenta', 'ajustes', 'pc', 'app', 'dora'].includes(seccion), extra: vieja && <b className="cuantos" title="Hay una versión nueva de Umbra">1</b> },
       ]} />}
     </>
   );

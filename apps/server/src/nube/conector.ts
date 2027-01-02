@@ -16,7 +16,7 @@ import * as motor from '../proyectos/motor.js';
 import { paginaDeCapa } from '../proyectos/edicion.js';
 import { medio, muestra, trozo, type Envio } from './editor.js';
 import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
-import { empezar, enPequeno, mirarTarea, reunir } from './tareas.js';
+import { empezar, enPequeno, IMAGEN, imagenLigera, mirarTarea, reunir, trozoDeBajada } from './tareas.js';
 import { audioDe, clones, decir, esClon, grabar } from '../voces/clones.js';
 
 export interface ConfigNube { url: string; clave: string; accesoId?: string; accesoSecreto?: string }
@@ -222,10 +222,10 @@ export function fotoProyectos() {
 
 // ---- Las demás pantallas desde el celular
 interface Peticion { metodo?: unknown; ruta?: unknown; cuerpo?: unknown }
-const ID = '[\\w-]{1,120}';
+const ID = '[\\w-]{1,120}', COSA = '[\\w.-]{1,120}';
 /**
  * Lista cerrada de lo que el celular puede hacer con las pantallas del PC. Lo que no está aquí se rechaza: instalar programas,
- * iniciar sesión, claves, conectar servicios, abrir ventanas y crear vídeos (eso va con «crear», que revisa el origen).
+ * iniciar sesión, claves (también la de Pexels), conectar servicios, abrir ventanas y crear vídeos (eso va con «crear», que revisa el origen).
  */
 const PERMITIDO: [string, RegExp][] = [
   ['GET', new RegExp(`^/api/(tendencias|tendencias/cuotas|tendencias/(busquedas|estudios|videos)/${ID}|motores|voces/${ID}/muestra|proyectos/${ID}|proyectos/${ID}/archivo|proyectos/${ID}/edicion(/sonidos?|/capa/(horizontal|vertical))?)$`)],
@@ -235,11 +235,36 @@ const PERMITIDO: [string, RegExp][] = [
   ['DELETE', new RegExp(`^/api/tendencias/(busquedas|guardados|estudios|videos)/${ID}$`)],
   ['DELETE', new RegExp(`^/api/proyectos/${ID}(/edicion/notas/${ID})?$`)],
   ['GET', new RegExp(`^/api/(proyectos/${ID}/tamano|tareas/${ID}|clones|clones/${ID}/audio/[\\w.]+)$`)],
+  // Casting, Productos, Limpieza y Oficina: todo menos instalar programas y poner claves.
+  ['GET', new RegExp(`^/api/(casting|casting/${ID}|casting/${ID}/(dibujo|imagenes|poses)/${COSA}|dora/estado|oficina|oficina/foto)$`)],
+  ['POST', new RegExp(`^/api/(casting|casting/cancelar|casting/${ID}/(entender|dibujar|volver)|dora/(ronda|quitar|devolver|vaciar)|oficina/nombre)$`)],
+  ['PUT', new RegExp(`^/api/casting/${ID}$`)],
+  ['DELETE', new RegExp(`^/api/casting/${ID}(/(imagenes|poses)/${COSA})?$`)],
+  ['GET', new RegExp(`^/api/productos(/(ideas|typst|plantillas|plantillas/catalogo|plantillas/${ID}/muestra|${ID}|${ID}/(imagenes|imagenes/dibujo\\.png|libro|vista|vista/${ID}/\\d+|material/${COSA})))?$`)],
+  ['POST', new RegExp(`^/api/productos(/(ideas|cancelar|fotos/buscar|plantillas|plantillas/${ID}/(cambio|volver)|${ID}/(duplicar|versiones|versiones/\\d+/recuperar|indice|material/(nota|video)|escritura/(muestra|seguir|cambio|terminar)|imagenes/(proponer|dibujo|dibujo/usar|foto|${ID}/poner)|libro/(capitulos|versiones|versiones/\\d+/recuperar|propuesta)|revision|revision/${ID}|exportar/(pdf|epub|zip))))?$`)],
+  ['PUT', new RegExp(`^/api/productos/${ID}(/(archivado|imagenes/aspecto|libro/diseno|libro/capitulos/${ID}))?$`)],
+  ['DELETE', new RegExp(`^/api/productos/(plantillas/${ID}|${ID}|${ID}/(material/${COSA}|imagenes/${ID}|libro/propuesta))$`)],
   ['POST', new RegExp(`^/api/clones/(trozo|${ID}/decir)$`)],
+  ['POST', /^\/api\/(subir|bajar)$/],
   ['PUT', new RegExp(`^/api/clones/${ID}$`)],
   ['DELETE', new RegExp(`^/api/clones/${ID}$`)],
 ];
+/** Dónde se puede dejar un archivo del celular, y qué se puede descargar en él. */
+const SUBIR = new RegExp(`^/api/(casting/${ID}/(imagenes|laminas/${ID})|productos/${ID}/(material|imagenes/subida))$`), BAJAR = new RegExp(`^/api/productos/${ID}/descarga/${ID}/(pdf|epub|zip)$`);
 const MAX_RESPUESTA = 1_200_000;
+const dentro = (ruta: unknown, lista: RegExp) => { const u = new URL(String(ruta).slice(0, 1000), 'http://127.0.0.1'); if (u.origin !== 'http://127.0.0.1' || !lista.test(u.pathname)) throw new Error('Eso solo se puede hacer en tu ordenador'); return u.pathname + u.search; };
+const aUmbra = async (ruta: string, init: RequestInit) => (app ??= (await import('../api/app.js')).crearApp()).request(ruta, init);
+/** Un archivo elegido en el celular llega a trozos y se sube aquí como si se hubiera elegido en este PC. */
+async function subirDesdeCelular(d: Record<string, unknown>): Promise<object> {
+  const ruta = dentro(d.ruta, SUBIR), b = reunir('subir', d);
+  if (!b) return { ok: true };
+  const cab = (x: unknown) => encodeURIComponent(String(x ?? '').slice(0, 300));
+  return empezar(async () => {
+    const r = await aUmbra(ruta, { method: 'POST', headers: { 'x-nombre': cab(d.nombre), 'x-origen': d.origen === 'flow' ? 'flow' : '' }, body: await b.arrayBuffer() }), x = JSON.parse(sinRutas(await r.json())) as { error?: string };
+    if (!r.ok) throw new Error(x.error ?? 'No se pudo guardar el archivo');
+    return x;
+  });
+}
 export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promise<{ estado: number; tipo: string; texto?: string; b64?: string }> {
   if (typeof metodo !== 'string' || typeof ruta !== 'string' || ruta.length > 2000) throw new Error('Petición no válida');
   const u = new URL(ruta, 'http://127.0.0.1');
@@ -264,13 +289,15 @@ export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promi
     return json(empezar(async () => { const { archivo, duracion } = await decir(voz[1], String(d.texto ?? ''), String(d.idioma)); return { archivo, duracion }; }));
   }
   if (voz) { const f = esClon(voz[1]) && audioDe(voz[1], voz[3]); if (!f) throw new Error('No existe el audio'); return { estado: 200, tipo: 'audio/mpeg', b64: (await enPequeno(f, '80k')).toString('base64') }; }
-  const { crearApp } = await import('../api/app.js');
-  const r = await (app ??= crearApp()).request(u.pathname + u.search, { method: metodo, ...(metodo === 'GET' || metodo === 'DELETE' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }) });
+  if (u.pathname === '/api/subir') return json(await subirDesdeCelular(d));
+  if (u.pathname === '/api/bajar') return json(await trozoDeBajada(dentro(d.ruta, BAJAR), Number(d.n), (r) => aUmbra(r, { method: 'GET' })));
+  const r = await aUmbra(u.pathname + u.search, { method: metodo, ...(metodo === 'GET' || metodo === 'DELETE' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }) });
   const tipo = (r.headers.get('content-type') ?? '').split(';')[0], datos = Buffer.from(await r.arrayBuffer());
+  if (r.ok && IMAGEN.test(tipo) && tipo !== 'image/svg+xml') { const x = await imagenLigera(datos, tipo); return { estado: 200, tipo: x.tipo, b64: x.datos.toString('base64') }; }
   if (datos.length > MAX_RESPUESTA) throw new Error('Es demasiado grande para verlo desde el celular');
   if (tipo.startsWith('audio/')) return { estado: r.status, tipo, b64: datos.toString('base64') };
   let texto = datos.toString('utf8');
-  if (texto && tipo === 'application/json' && (proyecto || !r.ok || metodo === 'DELETE')) texto = sinRutas(JSON.parse(texto));
+  if (texto && tipo === 'application/json') texto = sinRutas(JSON.parse(texto));
   // La voz nueva tiene que poder elegirse enseguida.
   if (r.ok && metodo !== 'GET' && u.pathname.startsWith('/api/clones/')) actual?.releer();
   if (r.ok && u.pathname === '/api/motores') texto = JSON.stringify({ motores: (JSON.parse(texto) as { motores: { id: string; nombre: string; sesion: boolean }[] }).motores.map(({ id, nombre, sesion }) => ({ id, nombre, sesion })) });

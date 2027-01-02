@@ -16,6 +16,8 @@ const VA: Record<string, [ruta: string, titulo: string, texto: string]> = {
   publisher: ['#/publisher', 'Abrir Publisher', 'Conecta el canal otra vez.'],
   voces: ['#/voces', 'Mirar mis voces', 'Abre Voces para probar o repetir tu voz clonada.'],
 };
+/** Lo que también se puede hacer desde el celular. */
+const AQUI = new Set(['dora', 'voces']);
 const veces = (n: number) => (n === 1 ? 'una vez' : `${n} veces`);
 
 function Copiar({ texto }: { texto: string }) {
@@ -45,7 +47,7 @@ function Opcion({ titulo, texto, gasta, hecha = 0, boton, children }: { titulo: 
 }
 /** Una solución que está en otra pantalla. Desde el celular, algunas solo se pueden hacer en el ordenador. */
 const Ir = ({ que, primera }: { que: string; primera: boolean }) => (
-  <Opcion titulo={VA[que][1]} texto={EN_PC ? VA[que][2] : `${VA[que][2]} Hazlo en tu ordenador.`} boton={EN_PC && <a className={`boton ${primera ? '' : 'secundario'}`} href={VA[que][0]}>Abrir</a>} />
+  <Opcion titulo={VA[que][1]} texto={EN_PC || AQUI.has(que) ? VA[que][2] : `${VA[que][2]} Hazlo en tu ordenador.`} boton={(EN_PC || AQUI.has(que)) && <a className={`boton ${primera ? '' : 'secundario'}`} href={VA[que][0]}>Abrir</a>} />
 );
 
 /** Cuántas veces se ha repetido cada fallo en esta pantalla: al repetir, el aviso desaparece y vuelve si sigue igual. */

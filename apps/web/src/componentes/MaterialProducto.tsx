@@ -1,6 +1,7 @@
 // El material de un producto: documentos, imágenes, texto pegado y vídeos de YouTube. Umbra saca el texto en este PC.
 import { useRef, useState, type FormEvent } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC } from '../lugar';
 import type { DetalleProducto, MaterialProducto } from '../tipos';
 import { Dialogo } from './Dialogo';
 
@@ -32,7 +33,7 @@ export function Material({ ruta, v, material, bloqueado, onCambio }: { ruta: str
   return (
     <div className="panel">
       <h2>Tu material</h2>
-      <p className="suave">Lo que ya tienes sobre el tema. La IA se basa en ello para el índice. Se guarda en este ordenador; el texto y las imágenes se envían a tu IA cuando le pides algo.</p>
+      <p className="suave">Lo que ya tienes sobre el tema. La IA se basa en ello para el índice. Se guarda en {EN_PC ? 'este' : 'tu'} ordenador; el texto y las imágenes se envían a tu IA cuando le pides algo.</p>
       <button type="button" className={`zona soltar ${encima ? 'activa' : ''}`} disabled={parado} onClick={() => input.current?.click()}
         onDragOver={(e) => { e.preventDefault(); setEncima(true); }} onDragLeave={() => setEncima(false)} onDrop={(e) => { e.preventDefault(); setEncima(false); void subir([...e.dataTransfer.files]); }}>
         <span><b>Suelta aquí archivos o elígelos</b><small>PDF, Word, texto e imágenes</small></span>

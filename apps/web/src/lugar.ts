@@ -20,6 +20,15 @@ export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, {
 /** Crea el vídeo y devuelve la página donde se sigue. */
 export const crearVideo = async (datos: object) => `#/p/${(await postJson<{ id: string }>('/api/proyectos', datos)).id}`;
 
+/** Guarda un archivo de Umbra en este aparato. */
+export const descargar = async (ruta: string) => { const a = document.createElement('a'); a.href = ruta; a.download = ''; document.body.append(a); a.click(); a.remove(); };
+/** La Oficina en directo. Devuelve cómo dejar de mirar. */
+export function seguirOficina(oir: (texto: string) => void, corte: () => void) {
+  const sse = new EventSource('/api/oficina/directo');
+  sse.onmessage = (m) => oir(m.data as string); sse.onerror = corte;
+  return () => sse.close();
+}
+
 // ---- Voces clonadas
 export const clonarVoz = (b: Blob) => api<Clon>('/api/clones/grabacion', { method: 'POST', body: b });
 export const decirVoz = (id: string, d: { texto: string; idioma: string }) => postJson<{ archivo: string }>(`/api/clones/${id}/decir`, d);

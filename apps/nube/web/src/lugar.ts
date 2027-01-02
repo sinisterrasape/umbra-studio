@@ -39,6 +39,11 @@ export function copiasDe(correo: string) {
 }
 
 export async function api<T>(ruta: string, init?: RequestInit): Promise<T> {
+  // Un archivo viaja hasta el PC a trozos, y él lo guarda como si se hubiera elegido allí.
+  if (init?.body instanceof Blob) {
+    const cab = new Headers(init.headers);
+    return alTerminar<T>(await aTrozos('/api/subir', init.body, { ruta, nombre: decodeURIComponent(cab.get('x-nombre') ?? ''), origen: cab.get('x-origen') ?? '' }));
+  }
   let r: Response;
   try { r = await fetch(ruta, { ...init, redirect: 'manual' }); } catch { throw new Error(SIN_SERVIDOR); }
   if (r.type === 'opaqueredirect') throw new Error(CADUCADA);
@@ -121,6 +126,25 @@ async function aTrozos<T>(ruta: string, b: Blob, datos: object): Promise<T> {
   }
 }
 const subir = <T,>(id: string, tipo: 'sonidos' | 'imagenes', nombre: string, b: Blob) => aTrozos<T>(`${deProyecto(id)}/edicion/trozo`, b, { tipo, nombre });
+
+/** Trae un archivo del PC y lo guarda en el celular. */
+export async function descargar(ruta: string) {
+  const datos: Uint8Array<ArrayBuffer>[] = []; let nombre = '';
+  for (let n = 0, partes = 1; n < partes; n++) {
+    const r = await postJson<{ b64: string; partes: number; nombre: string }>('/api/bajar', { ruta, n });
+    datos.push(Uint8Array.from(atob(r.b64), (x) => x.charCodeAt(0))); partes = r.partes; nombre = r.nombre;
+  }
+  const tipo = { pdf: 'application/pdf', epub: 'application/epub+zip', zip: 'application/zip' }[nombre.split('.').pop() ?? ''] ?? 'application/octet-stream', f = new File(datos, nombre, { type: tipo });
+  // En el iPhone, la app instalada guarda con el menú de compartir; si no deja, se descarga como siempre.
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) && navigator.canShare?.({ files: [f] })) try { await navigator.share({ files: [f] }); return; } catch (e) { if ((e as Error).name === 'AbortError') return; }
+  const a = document.createElement('a'), url = URL.createObjectURL(f); a.href = url; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+/** Aquí no hay directo: se pregunta cada pocos segundos mientras se mira. */
+export function seguirOficina(oir: (texto: string) => void, corte: () => void) {
+  let vale = true;
+  void (async () => { while (vale) { await api('/api/oficina/foto').then((f) => { if (vale) oir(JSON.stringify(f)); }, () => { if (vale) corte(); }); await pausa(4000); } })();
+  return () => { vale = false; };
+}
 
 // ---- Voces clonadas: el PC escucha, clona y habla. Como tarda, se le pregunta hasta que termina.
 async function alTerminar<T>({ tarea }: { tarea: string }): Promise<T> {

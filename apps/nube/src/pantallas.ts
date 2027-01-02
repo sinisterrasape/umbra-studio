@@ -59,12 +59,14 @@ pantallas.post('/proyectos/:id/edicion/medio', async (c) => {
 });
 
 /** Por aquí viajan archivos a trozos. */
-const GRANDE = /^\/api\/(proyectos\/[^/]+\/edicion(\/|$)|clones\/trozo$)/;
+const GRANDE = /^\/api\/(proyectos\/[^/]+\/edicion(\/|$)|clones\/trozo$|subir$)/;
 /** La página que pinta los subtítulos llega del PC, pero solo puede usar el código y las fuentes de esta web. */
 const cabecerasCapa = (origen: string) => ({ 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
   'content-security-policy': `default-src 'none'; script-src ${origen}/capa/; style-src 'unsafe-inline'; font-src ${origen}/capa/; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` });
-const TIPOS = /^(application\/json|text\/markdown|text\/plain|audio\/(mpeg|wav))$/;
-pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', '/motores', '/voces/:id/muestra', '/clones', '/clones/*', '/tareas/:id', '/proyectos/:id', '/proyectos/:id/:que', '/proyectos/:id/edicion/*'], async (c) => {
+const TIPOS = /^(application\/json|text\/markdown|text\/plain|audio\/(mpeg|wav)|image\/(svg\+xml|png|jpeg|webp))$/;
+/** Una imagen puede llevar código (las dibuja la IA): se enseña sin ejecutar nada. */
+const SIN_CODIGO = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:";
+pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', '/motores', '/voces/:id/muestra', '/clones', '/clones/*', '/tareas/:id', '/subir', '/bajar', '/casting', '/casting/*', '/productos', '/productos/*', '/dora/*', '/oficina', '/oficina/*', '/proyectos/:id', '/proyectos/:id/:que', '/proyectos/:id/edicion/*'], async (c) => {
   const u = c.get('usuario'), url = new URL(c.req.url), metodo = c.req.method;
   const texto = metodo === 'POST' || metodo === 'PUT' ? await c.req.text() : '';
   if (texto.length > (GRANDE.test(url.pathname) ? 1_200_000 : 60_000)) throw new Fallo(413, 'La petición es demasiado grande');
@@ -76,8 +78,8 @@ pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', 
   if (!TIPOS.test(r.tipo)) throw new Fallo(409, 'Eso solo se puede ver en tu ordenador');
   const cuerpo = r.b64 === undefined ? r.texto ?? '' : Uint8Array.from(atob(r.b64), (x) => x.charCodeAt(0));
   return new Response(cuerpo, { status: r.estado >= 200 && r.estado < 600 ? r.estado : 502, headers: {
-    'content-type': r.tipo === 'application/json' ? 'application/json; charset=utf-8' : r.b64 === undefined ? 'text/plain; charset=utf-8' : r.tipo, 'x-content-type-options': 'nosniff',
-    'cache-control': r.b64 !== undefined && r.estado === 200 ? 'private, max-age=86400' : 'no-store',
+    'content-type': r.tipo === 'application/json' ? 'application/json; charset=utf-8' : r.b64 === undefined ? 'text/plain; charset=utf-8' : r.tipo, 'x-content-type-options': 'nosniff', ...(r.tipo.startsWith('image/') ? { 'content-security-policy': SIN_CODIGO } : {}),
+    'cache-control': (r.b64 !== undefined || r.tipo === 'image/svg+xml') && r.estado === 200 ? 'private, max-age=86400' : 'no-store',
   } });
 });
 

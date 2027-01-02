@@ -1,6 +1,7 @@
 // La página real del libro, al lado del texto.
 import { useEffect, useRef, useState } from 'react';
 import { postJson } from '../api';
+import { EN_PC } from '../lugar';
 import type { EstadoTypst } from '../tipos';
 import type { Vista } from './usarLibro';
 import { Fallo } from '../componentes/Fallo';
@@ -36,9 +37,9 @@ export function Pagina({ ruta, vista, fallo, typst, bloque, capitulo, vez = 0, a
   if (!typst.instalado) return (
     <div className="panel">
       <h2>La página real</h2>
-      <p>Aquí verás cada página tal como saldrá en el PDF. Umbra usa Typst, un programa gratuito: lo descarga una sola vez de su GitHub oficial (unos 25 MB) y lo guarda en este ordenador.</p>
+      <p>Aquí verás cada página tal como saldrá en el PDF. Umbra usa Typst, un programa gratuito: lo descarga una sola vez de su GitHub oficial (unos 25 MB) y lo guarda en {EN_PC ? 'este' : 'tu'} ordenador.</p>
       {typst.instalando ? <div role="status"><p><b>{typst.instalando}…</b></p><progress aria-label="Descargando" /></div>
-        : <>{typst.error && <Fallo texto={typst.error} tarea />}<button type="button" className="ancho-entero" onClick={() => void postJson('/api/productos/typst', {}).then(onTypst).catch((e: Error) => setMal(e.message))}>Preparar la página</button></>}
+        : <>{typst.error && <Fallo texto={typst.error} tarea />}{!EN_PC ? <p className="aviso">Se prepara una sola vez, en tu ordenador: abre allí este libro y pulsa «Preparar la página».</p> : <button type="button" className="ancho-entero" onClick={() => void postJson('/api/productos/typst', {}).then(onTypst).catch((e: Error) => setMal(e.message))}>Preparar la página</button>}</>}
       {mal && <Fallo texto={mal} />}
       <p className="suave">Mientras tanto puedes escribir.</p>
     </div>

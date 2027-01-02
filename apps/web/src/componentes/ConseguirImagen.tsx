@@ -2,6 +2,7 @@
 // La usan la lista de imágenes y el editor. Nada entra en el libro hasta que se elige.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, postJson } from '../api';
+import { EN_PC } from '../lugar';
 import type { BusquedaFotos, FotoLibre, ImagenesLibro, TipoImagen } from '../tipos';
 import { Marcha, SelectorIA, useSeguir } from './ComunTendencias';
 import { Dialogo } from './Dialogo';
@@ -76,7 +77,7 @@ function Fotos({ x, busca, ocupado, mirar, onUsar }: { x: ImagenesLibro; busca: 
   return <>
     <div className="mandos"><div className="segmentos" role="group" aria-label="Banco de fotos">{([['openverse', 'Openverse'], ['pexels', 'Pexels']] as const).map(([s, n]) => <button key={s} type="button" aria-pressed={servicio === s} disabled={buscando || ocupado} onClick={() => cambiar(s)}>{n}</button>)}</div>
       {servicio === 'pexels' && <a href="https://www.pexels.com" target="_blank" rel="noreferrer">Fotos de Pexels</a>}</div>
-    {servicio === 'pexels' && !x.hayPexels ? <ClavePexels onLista={mirar} /> : <>
+    {servicio === 'pexels' && !x.hayPexels ? !EN_PC ? <p className="aviso">Pexels pide una clave gratis, que se pone una sola vez en tu ordenador, desde esta misma pantalla. Mientras tanto, usa Openverse.</p> : <ClavePexels onLista={mirar} /> : <>
       <form className="en-fila" onSubmit={(e) => { e.preventDefault(); void buscar(1); }}>
         <label>Qué foto buscas<input type="search" value={texto} maxLength={120} placeholder="bread oven" onChange={(e) => setTexto(e.target.value)} /></label>
         <button disabled={buscando || ocupado || !texto.trim()}>{buscando ? 'Buscando…' : 'Buscar'}</button>

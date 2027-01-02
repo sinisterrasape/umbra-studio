@@ -1,6 +1,7 @@
 // Casting: los personajes de este equipo, para usarlos en cualquier estilo.
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { EN_PC } from '../lugar';
 import { Retrato, type Personaje } from '../casting/Retrato';
 import { Icono } from '../componentes/Barra';
 import { Fallo } from '../componentes/Fallo';
@@ -30,7 +31,7 @@ export function Casting() {
         ))}
         <a className="c-tarjeta" href="#/casting/azar"><span className="c-foto c-claqueta"><Icono de="casting" /></span><span className="c-pie"><b>Uno al azar</b><span>Umbra lo inventa al momento</span><small className="suave">No gasta IA y puedes cambiarlo todo</small></span></a>
       </div>}
-      <p className="suave c-nota">Usa personajes tuyos o con permiso. YouTube puede retirar vídeos con personajes famosos o con la imagen de otra persona. Todo se guarda en este ordenador.</p>
+      <p className="suave c-nota">Usa personajes tuyos o con permiso. YouTube puede retirar vídeos con personajes famosos o con la imagen de otra persona. Todo se guarda en {EN_PC ? 'este' : 'tu'} ordenador.</p>
     </section>
   );
 }
