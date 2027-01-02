@@ -19,6 +19,8 @@ export interface Entorno {
   AVISOS_CLAVE?: string;
   /** Credencial de escritorio de Umbra en Google (el JSON que da Google). La recibe sola cada Umbra conectada; identifica a la aplicación, no da acceso a ningún canal. */
   YOUTUBE_APP?: string;
+  /** Clave privada (JWK Ed25519) con la que se firma el permiso que abre cada Umbra (clave-permiso.mjs). Sin ella, las Umbra nuevas no se abren. */
+  PERMISO_CLAVE?: string;
   /** Solo .dev.vars: identidades de prueba en localhost. */
   MODO_LOCAL?: string;
   /** Solo pruebas: capacidad del almacén en bytes. */
@@ -39,11 +41,11 @@ export interface Archivo {
 }
 export interface Orden { id: number; solicitud: string; tipo: string; datos: string; estado: string }
 
-export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string; version: string | null; actualizar: string | null; proyectos: string | null }
+export interface Equipo { correo: string; clave: string | null; visto: string | null; catalogo: string | null; huella: string | null; creado: string; version: string | null; actualizar: string | null; proyectos: string | null; cuentas: string | null }
 
 /** Error con un mensaje para el usuario. */
 export class Fallo extends Error {
-  constructor(readonly codigo: 400 | 401 | 403 | 404 | 409 | 413 | 503 | 507, mensaje: string) { super(mensaje); }
+  constructor(readonly codigo: 400 | 401 | 403 | 404 | 409 | 413 | 503 | 507, mensaje: string, /** Para el PC: por qué se le cierra Umbra. */ readonly motivo?: 'bloqueado' | 'sin_equipo') { super(mensaje); }
 }
 export const ahora = () => new Date().toISOString();
 /** Un PC llama cada 10 s: si lleva 45 sin hacerlo, está apagado. */

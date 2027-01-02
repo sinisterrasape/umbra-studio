@@ -517,6 +517,20 @@ try {
     assert.ok((await dueno('GET', '/estado')).d.solicitudes.some((x: any) => x.id === id), 'lo anulado no tapa lo demás');
     assert.equal((await dueno('DELETE', `/usuarios/${NORA}`)).s, 200); await pc('PUT', '/nodo/catalogo', { huella: 'h1', catalogo: { pc: {}, estilos: [{ id: 'demo', nombre: 'Demo', entrada: 'idea' }], grupos: [], idiomas: [] } });
   });
+  await prueba('lo que se borra en el PC desaparece también de la web y del celular', async () => {
+    const sql = (q: string) => execFileSync(process.execPath, [wrangler, 'd1', 'execute', 'umbra', '--local', '--persist-to', tmp, '--command', q], { cwd: raiz, env: { ...process.env, CI: '1' }, stdio: 'pipe' });
+    const fila = (id: string, correo: string, estado: string, t: string, aviso = 'NULL') => `('${id}', '${correo}', 1, 1, '', '', 'Resto', '', '{}', '${estado}', '${t}', '${t}', ${aviso})`, viejo = '2026-01-01T00:00:00.000Z', hoy = new Date().toISOString();
+    sql(`INSERT INTO solicitudes (id, correo, propia, privada, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado, aviso) VALUES ${[
+      fila('fantasma', DUENO, 'en_marcha', viejo), fila('hecho', DUENO, 'terminada', viejo), fila('sigue', DUENO, 'en_marcha', viejo), fila('reciente', DUENO, 'en_marcha', hoy),
+      fila('anulado', DUENO, 'anulada', viejo, "'El proyecto se borró en el PC'"), fila('borrado', DUENO, 'en_marcha', viejo), fila('deotro', LUIS, 'en_marcha', viejo)].join(', ')}`);
+    const quedan = async () => (await dueno('GET', '/estado')).d.solicitudes.map((x: any) => x.id).filter((x: string) => ['fantasma', 'hecho', 'sigue', 'reciente', 'anulado', 'borrado'].includes(x)).sort();
+    await sync(); assert.equal((await quedan()).length, 6, 'una Umbra anterior no borra nada');
+    const otras = (await dueno('GET', '/estado')).d.solicitudes.filter((x: any) => x.mia).map((x: any) => x.id).filter((x: string) => !['fantasma', 'hecho', 'sigue', 'reciente', 'anulado', 'borrado'].includes(x));
+    await sync({ enlazadas: [...otras, 'sigue', 'borrado'], estados: [{ solicitud: 'borrado', titulo: '', estado: 'borrada', detalle: null, documento: null }] });
+    assert.deepEqual(await quedan(), ['reciente', 'sigue']);
+    sql("DELETE FROM solicitudes WHERE id IN ('reciente', 'sigue', 'deotro') AND (SELECT COUNT(*) FROM solicitudes WHERE id = 'deotro') = 1");
+    assert.deepEqual(await quedan(), [], 'lo de otra persona seguía ahí');
+  });
   await prueba('la versión nueva sustituye a la vieja', async () => {
     assert.equal((await subir('out/grande.mp4', 1000)).s, 200);
     assert.equal((await dueno('GET', '/estado')).d.espacio.usado, 1000);

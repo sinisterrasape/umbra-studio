@@ -55,7 +55,8 @@ export async function exigirNodo(env: Entorno, req: Request): Promise<string> {
   const huella = await huellaClave(clave);
   if (env.ADMIN_CORREO && env.NODO_CLAVE && env.NODO_CLAVE.length >= 32 && (local || token === env.NODO_ACCESO_ID) && huella === await huellaClave(env.NODO_CLAVE)) return env.ADMIN_CORREO.trim().toLowerCase();
   if (!local && (!env.CONOCIDOS_ACCESO_ID || token !== env.CONOCIDOS_ACCESO_ID)) throw no();
-  const correo = await env.DB.prepare("SELECT correo FROM equipos WHERE clave = ? AND correo IN (SELECT correo FROM usuarios WHERE estado = 'activo')").bind(huella).first<string>('correo');
-  if (!correo) throw no();
-  return correo;
+  const e = await env.DB.prepare('SELECT e.correo, u.estado FROM equipos e LEFT JOIN usuarios u ON u.correo = e.correo WHERE e.clave = ?').bind(huella).first<{ correo: string; estado: string | null }>();
+  // Al PC se le dice por qué: con «bloqueado» Umbra se cierra; con «sin_equipo» pide entrar otra vez.
+  if (e?.estado !== 'activo') throw new Fallo(403, 'Este equipo no está autorizado', e?.estado === 'bloqueado' ? 'bloqueado' : 'sin_equipo');
+  return e.correo;
 }

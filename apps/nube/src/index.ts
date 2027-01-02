@@ -19,7 +19,7 @@ const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|
 const app = new Hono<{ Bindings: Entorno; Variables: { usuario: Usuario } }>().basePath('/api');
 
 app.onError((e, c) => {
-  if (e instanceof Fallo) return c.json({ error: e.message }, e.codigo);
+  if (e instanceof Fallo) return c.json({ error: e.message, motivo: e.motivo }, e.codigo);
   if (e instanceof SyntaxError) return c.json({ error: 'Petición no válida' }, 400);
   console.error(e.stack ?? String(e));
   return c.json({ error: 'Algo falló en la web. Inténtalo otra vez.' }, 500);
