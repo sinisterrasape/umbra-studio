@@ -17,4 +17,5 @@ for (const [id, titulo, estado, dias] of [['gatos', '¿Por qué ronronean los ga
   db.prepare("INSERT INTO fases (proyecto_id, nombre, orden, estado, actualizado) VALUES (?, 'entrega', 1, ?, ?)").run(id, estado === 'terminado' ? 'hecha' : 'esperando', t);
 }
 console.log(`Datos del ensayo: ${tmp}`);
+(await import('../src/acceso.js')).usarClave(null); // sin cuenta
 await import('../src/index.js');

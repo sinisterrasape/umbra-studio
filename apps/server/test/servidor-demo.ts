@@ -62,4 +62,5 @@ Object.assign(process.env, {
   PLATAFORMA_ESTILOS: galeria, PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'),
   PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_CHATGPT_FAKE: path.join(dir, 'motores-falsos.mjs'), FAKE_SESION: path.join(tmp, 'sesion-chatgpt'), PLATAFORMA_PORT: '4318',
 });
+(await import('../src/acceso.js')).usarClave(null); // sin cuenta
 await import('../src/index.js');

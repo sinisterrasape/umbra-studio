@@ -22,6 +22,7 @@ for (const [id, codigo] of [['voz', VOZ], ['raro', RARO]]) {
 Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_CLAUDE_FAKE: path.join(dir, 'claude-falso.mjs'), PLATAFORMA_ESPERAS: '1500,1500', PLATAFORMA_PORT: '4319' });
 const { ejecutar } = await import('../src/util.js'), video = path.join(tmp, 'ref.mp4');
 await ejecutar('ffmpeg', ['-y', '-f', 'lavfi', '-i', 'testsrc2=size=320x240:rate=25', '-t', '2', '-pix_fmt', 'yuv420p', video]);
+(await import('../src/acceso.js')).usarClave(null); // sin cuenta
 await import('../src/index.js');
 const { crearProyecto } = await import('../src/proyectos/motor.js');
 for (const estilo of ['voz', 'raro']) console.log(estilo, `http://localhost:4319/#/p/${(crearProyecto({ estilo, titulo: `Demo ${estilo}`, origen: video, opciones: { idioma: 'ru', voz: 'ru-RU-DmitryNeural', horizontal: true } }) as { id: string }).id}`);

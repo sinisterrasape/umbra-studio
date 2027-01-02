@@ -26,6 +26,7 @@ for (const [name, input] of [['Read', { file_path: 'ESTADO.md' }], ['WebSearch',
 out({ type: 'result', subtype: 'success', is_error: false, session_id, result: 'Encargo de ensayo terminado.', total_cost_usd: 0.5, num_turns: 4, duration_ms: ${s * 1000} }); process.exit(0);`);
 Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_CLAUDE_FAKE: ia, PLATAFORMA_PORT: String(PUERTO) });
 console.log(`Datos del ensayo: ${path.join(tmp, 'datos')}`);
+(await import('../src/acceso.js')).usarClave(null); // sin cuenta
 await import('../src/index.js');
 
 const U = `http://localhost:${PUERTO}/api/proyectos`, z = (ms: number) => new Promise((r) => setTimeout(r, ms));
