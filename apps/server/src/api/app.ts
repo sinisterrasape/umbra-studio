@@ -99,7 +99,7 @@ function detalleProyecto(id: string) {
     proyecto: p, motor: { id: motorDe(p.motor).id, nombre: motorDe(p.motor).nombre }, estiloNombre: e?.nombre ?? p.estilo, fases, trabajando: motor.trabajando(id), trabajos, eventos: eventosDe(id),
     opciones: leerOpciones(p.opciones), opcionesEditables: editable.editable, opcionesMotivo: editable.motivo ?? null, formatos: e?.entrega?.formatos ?? ['horizontal', 'vertical'],
     editor: edicion.situacion(id), editorPorAplicar: edicion.porAplicar(id),
-    narrador: e?.narrador !== false, campos: e?.opciones ?? [], entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
+    narrador: e?.narrador !== false, campos: e?.opciones ?? [], personajes: e?.personajes ?? 'texto', entrada: e?.entrada ?? 'video', medio: e?.entrada === 'medio' ? motor.medioDe(p) : null,
     puedeSubir: p.tipo_origen === 'link' && motor.esperaArchivo(p), faltaGemini: motor.faltaGemini(p), mirada: fs.existsSync(path.join(p.carpeta, 'entrada', MIRADA)), sinFotogramas: ['escenas.md', PEGADA].some((f) => fs.existsSync(path.join(p.carpeta, 'entrada', f))),
   };
 }

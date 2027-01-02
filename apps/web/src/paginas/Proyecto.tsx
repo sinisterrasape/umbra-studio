@@ -341,7 +341,7 @@ export function PanelOpciones({ d, recargar }: { d: DetalleProyecto; recargar: (
         : <p className="suave">{d.opcionesMotivo}</p>)}
       {editando && (
         <>
-          <OpcionesEntregaEditor valor={editando} onChange={setEditando} formatos={d.formatos} desactivado={ocupado} narrador={d.narrador} campos={d.campos} />
+          <OpcionesEntregaEditor valor={editando} onChange={setEditando} formatos={d.formatos} desactivado={ocupado} narrador={d.narrador} campos={d.campos} personajes={d.personajes} />
           {rehace && <p className="aviso">Al guardar se rehará «{rehace.titulo}» con lo nuevo.</p>}
           <p className="acciones">
             <button disabled={ocupado || d.trabajando || (!editando.horizontal && !editando.vertical) || !camposOk(editando, d.campos)} onClick={guardar}>✔ Guardar</button>{' '}

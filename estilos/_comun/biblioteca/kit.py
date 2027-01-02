@@ -14,9 +14,10 @@ def _node(modo, f, calidad, salida, subs=None, encima=(), **mas):
     cfg, op, tiempos = _leer('motor/config.json'), _leer('umbra_opciones.json'), _leer(f'voz/tiempos_{f}.json')
     if subs is None: subs = tiempos['subtitulos']
     if op['estilo'].get('subtitulos', 'si') != 'si' and op['estilo'].get('narracion', 'si') == 'si': subs = []
+    gente = {a: x['rasgos'] for a, x in _leer('personajes.json')['personajes'].items()} if (TRABAJO / 'personajes.json').exists() else {}
     pedido = Path(f'{salida}.pedido.json')
     pedido.write_text(json.dumps({'trabajo': str(TRABAJO), 'raiz': cfg['raiz'], 'modo': modo, 'calidad': calidad, 'fps': cfg['fps'], 'salida': str(salida),
-                                  'datos': {'formato': f, 'tiempos': tiempos, 'subtitulos': subs, 'encima': encima}, **mas}, ensure_ascii=False), encoding='utf8')
+                                  'datos': {'formato': f, 'tiempos': tiempos, 'subtitulos': subs, 'encima': encima, 'personajes': gente}, **mas}, ensure_ascii=False), encoding='utf8')
     r = subprocess.run(['node', str(MOTOR / 'web/filmar.mjs'), str(pedido)], stderr=subprocess.PIPE, text=True, encoding='utf8', errors='replace')
     if r.returncode: sys.exit(r.stderr.strip()[-2500:] or 'ERROR: no se pudo dibujar el vídeo')
     if r.stderr.strip(): print(r.stderr.strip()[-1500:])

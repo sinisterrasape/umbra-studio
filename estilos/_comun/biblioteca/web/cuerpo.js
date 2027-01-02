@@ -1,6 +1,6 @@
 // El cuerpo de un personaje: un esqueleto en 3D que no sabe de estilos. Lo dibuja personaje.js con las herramientas de cada uno.
 // Mide 1 de alto. Mira hacia +z (al espectador); y es arriba. I = su izquierda (+x), D = su derecha (−x). Ángulos en grados.
-import { TAU, clamp, eio, lerp, ss } from './base.js';
+import { TAU, clamp, eio, lerp, ss } from './cuentas.js';
 const G = Math.PI / 180;
 export const mul = (a, b) => [0, 3, 6].flatMap((i) => [0, 1, 2].map((j) => a[i] * b[j] + a[i + 1] * b[j + 3] + a[i + 2] * b[j + 6]));
 export const por = (m, v) => [0, 3, 6].map((i) => m[i] * v[0] + m[i + 1] * v[1] + m[i + 2] * v[2]);

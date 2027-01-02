@@ -1,8 +1,9 @@
 // Crear o cambiar un personaje: todas las opciones a la vista y el dibujo al lado. Uno guardado se guarda solo al cambiarlo.
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CARACTERES, COLORES, COMPLEMENTOS, GESTOS, PEINADOS, type Color, type Ficha, type Gesto } from '../../../server/src/casting/rasgos';
+import { COLORES, COMPLEMENTOS, GESTOS, NOMBRES_PARTE, PARTES, type Color, type Ficha, type Gesto, type Parte } from '../../../server/src/casting/rasgos';
 import { api, postJson } from '../api';
-import { alAzar, FICHA_NUEVA, PROPUESTAS, type Vista } from '../casting/boceto';
+import { alAzar, FICHA_NUEVA, PROPUESTAS } from '../casting/azar';
+import { Figura, MOVIMIENTOS, type Vista } from '../casting/Figura';
 import { avisarRecorte, olvidarPlantillas, Plantillas, type Recorte } from '../casting/Plantillas';
 import { Retrato, type Personaje } from '../casting/Retrato';
 import { Marcha, SelectorIA, useSeguir } from '../componentes/ComunTendencias';
@@ -11,9 +12,9 @@ import { Fallo } from '../componentes/Fallo';
 import { useIA } from '../componentes/FichaProducto';
 import '../casting/casting.css';
 
-const VISTAS: [Vista, string][] = [['frente', 'De frente'], ['perfil', 'De lado'], ['espalda', 'De espaldas']];
+const VISTAS: [Vista, string][] = [['frente', 'De frente'], ['tres', 'Girado'], ['perfil', 'De lado'], ['espalda', 'De espaldas']];
 const DE_CARACTER: Record<Ficha['caracter'], Gesto> = { curioso: 'normal', alegre: 'alegre', serio: 'serio', miedoso: 'sorpresa' };
-const fichaDe = ({ nombre, oficio, peinado, complemento, caracter, colores, rasgos, siempre }: Ficha): Ficha => ({ nombre, oficio, peinado, complemento, caracter, colores, rasgos, siempre });
+const fichaDe = (x: Ficha) => Object.fromEntries(['nombre', 'oficio', ...Object.keys(PARTES), 'complementos', 'colores', 'rasgos', 'siempre'].map((k) => [k, x[k as keyof Ficha]])) as unknown as Ficha;
 const subirA = (id: string, a: File) => api<Personaje>(`/api/casting/${id}/imagenes`, { method: 'POST', headers: { 'x-nombre': encodeURIComponent(a.name) }, body: a });
 
 export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
@@ -25,6 +26,7 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
   const [ocupado, setOcupado] = useState('');
   const [vista, setVista] = useState<Vista>('frente');
   const [gesto, setGesto] = useState<Gesto>('normal');
+  const [mueve, setMueve] = useState('quieto');
   const [cambio, setCambio] = useState('');
   const [borrar, setBorrar] = useState(false);
   const [encima, setEncima] = useState(false);
@@ -93,8 +95,8 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
   useEffect(() => { if (!id) olvidarPlantillas(); }, [id]);
 
   if (!f) return error ? <><Fallo texto={error} /><p><a href="#/casting">Volver a Casting</a></p></> : <p>Cargando…</p>;
-  const opciones = <K extends 'peinado' | 'complemento' | 'caracter'>(k: K, titulo: string, xs: readonly (readonly [Ficha[K], string])[]) => (
-    <fieldset className="c-campo"><legend>{titulo}</legend><div className="c-opciones">{xs.map(([v, n]) => <button type="button" key={v} aria-pressed={f[k] === v} onClick={() => { cambiar({ [k]: v } as Partial<Ficha>); if (k === 'caracter') { setVista('frente'); setGesto(DE_CARACTER[v as Ficha['caracter']]); } }}>{n}</button>)}</div></fieldset>
+  const opciones = (k: Parte) => (
+    <fieldset className="c-campo"><legend>{NOMBRES_PARTE[k]}</legend><div className="c-opciones">{PARTES[k].map(([v, n]) => <button type="button" key={v} aria-pressed={f[k] === v} onClick={() => { cambiar({ [k]: v } as Partial<Ficha>); if (k === 'caracter') { setGesto(DE_CARACTER[v as Ficha['caracter']]); } }}>{n}</button>)}</div></fieldset>
   );
   const color = (k: Color) => {
     const n = `Color: ${COLORES.find(([x]) => x === k)![1].toLowerCase()}`, pon = (c: string) => cambiar({ colores: { ...escrito.current!.colores, [k]: c } });
@@ -105,7 +107,13 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
       </div></fieldset>
     );
   };
-  const imagenes = p?.imagenes ?? [];
+  const complementos = (
+    <fieldset className="c-campo"><legend>Complementos (puedes poner varios)</legend>
+      <div className="c-opciones">{COMPLEMENTOS.map(([k, n]) => { const si = k in f.complementos; return <button type="button" key={k} aria-pressed={si} onClick={() => { const { [k]: _, ...resto } = escrito.current!.complementos; cambiar({ complementos: si ? resto : { ...resto, [k]: f.colores.acento } }); }}>{n}</button>; })}</div>
+      {!!Object.keys(f.complementos).length && <div className="c-tonos">{COMPLEMENTOS.filter(([k]) => f.complementos[k]).map(([k, n]) => <label key={k}>{n}<input type="color" value={f.complementos[k]} onChange={(e) => cambiar({ complementos: { ...escrito.current!.complementos, [k]: e.target.value } })} /></label>)}</div>}
+    </fieldset>
+  );
+  const imagenes = p?.imagenes ?? [], suyas = !!p?.dibujo || !!p?.poses.some((x) => /^(angulos|gestos)-/.test(x.id));
   return (
     <section>
       <p><a href="#/casting">Volver a Casting</a></p>
@@ -118,7 +126,7 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
         <fieldset className="opciones" disabled={parado}>
           <div className="panel">
             <h2>Tus imágenes <small className="suave">(opcional)</small></h2>
-            <p className="suave">Si ya tienes el personaje, añade sus poses y ángulos. Tu IA las mira para rellenar la ficha y para dibujarlo parecido.</p>
+            <p className="suave">Si ya tienes el personaje, añade sus poses y ángulos. Tu IA las mira enteras (cuerpo, pelo, ropa, colores y lo que lleva) y rellena la ficha por ti.</p>
             <button type="button" className={`zona soltar ${encima ? 'activa' : ''}`} onClick={() => input.current?.click()}
               onDragOver={(e) => { e.preventDefault(); setEncima(true); }} onDragLeave={() => setEncima(false)} onDrop={(e) => { e.preventDefault(); setEncima(false); subir([...e.dataTransfer.files]); }}>
               <span><b>Suelta aquí las imágenes o elígelas</b><small>JPG, PNG o WebP, hasta 12</small></span>
@@ -129,7 +137,7 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
             </>}
             {(!!imagenes.length || p?.poses.some((x) => /^(angulos|gestos)-/.test(x.id))) && <>
               <div className="acciones"><button type="button" onClick={() => void hacer('Preparando tus imágenes', () => postJson<Personaje>(`${ruta}/entender`, { ia }))}>Rellenar la ficha con mis imágenes</button></div>
-              <p className="suave">Gasta un poco de tu IA y cambia lo que haya en la ficha, menos el nombre.</p>
+              <p className="suave">Gasta un poco de tu IA. Cambia toda la ficha menos el nombre, y la compara con tus imágenes antes de terminar.</p>
             </>}
             <Plantillas f={f} p={p} parado={parado} subir={subirLamina} quitar={(x) => void hacer('Quitando la pose', () => api<Personaje>(`${ruta}/poses/${x}`, { method: 'DELETE' }))} />
           </div>
@@ -137,23 +145,27 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
             <div className="c-bloque"><h2>Quién es</h2>
               <label>Nombre<input value={f.nombre} maxLength={60} placeholder="Ej.: Nora" onChange={(e) => cambiar({ nombre: e.target.value })} /></label>
               <label>Qué es o a qué se dedica<input value={f.oficio} maxLength={120} placeholder="Ej.: Exploradora de ríos" onChange={(e) => cambiar({ oficio: e.target.value })} /></label>
-              {opciones('caracter', 'Carácter', CARACTERES)}
+              {opciones('caracter')}
             </div>
-            <div className="c-bloque"><h2>Cómo es</h2>{opciones('peinado', 'Pelo', PEINADOS)}{f.peinado !== 'orejas' && f.peinado !== 'calvo' && color('pelo')}{color('piel')}</div>
-            <div className="c-bloque"><h2>Qué lleva puesto</h2>{color('ropa')}{color('pantalon')}{opciones('complemento', 'Complemento', COMPLEMENTOS)}{color('acento')}</div>
+            <div className="c-bloque"><h2>Cómo es</h2>{opciones('complexion')}{opciones('silueta')}{opciones('pecho')}{opciones('facciones')}{opciones('proporcion')}{opciones('estatura')}{color('piel')}{opciones('peinado')}{(f.peinado !== 'calvo' || f.barba !== 'nada') && color('pelo')}{opciones('barba')}{color('ojos')}{opciones('orejas')}</div>
+            <div className="c-bloque"><h2>Qué lleva puesto</h2>{opciones('arriba')}{f.arriba !== 'nada' && color('ropa')}{f.arriba !== 'vestido' && <>{opciones('abajo')}{color('pantalon')}</>}{opciones('calzado')}{f.calzado !== 'descalzo' && color('zapatos')}{opciones('manos')}{f.manos !== 'nada' && color('manos')}{complementos}{color('acento')}</div>
             <div className="c-bloque"><h2>Los detalles</h2>
               <label>Cómo es, con detalle (opcional)<textarea rows={5} value={f.rasgos} maxLength={1500} placeholder="Ej.: cabeza grande, ojos muy redondos, botas amarillas y una brújula rota colgada del cuello" onChange={(e) => cambiar({ rasgos: e.target.value })} /></label>
               <label>Lo que nunca cambia (opcional)<input value={f.siempre} maxLength={300} placeholder="Ej.: la bufanda roja" onChange={(e) => cambiar({ siempre: e.target.value })} /></label>
-              <p className="suave">Estos detalles los dibuja tu IA. El boceto solo enseña lo de arriba.</p>
+              <p className="suave">Lo que no cabe arriba: un tatuaje, un dibujo en la ropa, un objeto. Tu IA lo añade en cada vídeo; la figura de al lado no lo enseña.</p>
             </div>
           </div>
         </fieldset>
         <div className="c-fija">
           <div className="panel">
-            <div className="c-lienzo"><Retrato f={f} p={p} vista={vista} gesto={vista === 'frente' ? gesto : 'normal'} /></div>
+            <h2>{suyas ? 'En tus vídeos' : 'Así se mueve en tus vídeos'}</h2>
+            <div className="c-lienzo"><Figura f={f} vista={vista} gesto={gesto} mueve={mueve} vivo alto={460} ancho={460} /></div>
             <div className="segmentos" role="group" aria-label="Ver">{VISTAS.map(([v, n]) => <button type="button" key={v} aria-pressed={vista === v} onClick={() => setVista(v)}>{n}</button>)}</div>
-            <div className="c-gestos" role="group" aria-label="Gestos">{GESTOS.map(([g, n]) => <button type="button" key={g} aria-pressed={vista === 'frente' && gesto === g} onClick={() => { setVista('frente'); setGesto(g); }}><Retrato f={f} p={p} gesto={g} busto /><span>{n}</span></button>)}</div>
-            {p?.dibujo ? <p className={p.dibujo.viejo ? 'aviso' : 'suave'}>{p.dibujo.viejo ? 'Has cambiado la ficha: este dibujo es de antes. Vuelve a dibujarlo para verlo al día.' : `Dibujado por ${p.dibujo.por}. Los colores puedes cambiarlos sin gastar IA.`}</p> : p?.poses.some((x) => /^(angulos|gestos)-/.test(x.id)) ? <p className="suave">Lo que tienes en tus láminas se ve tal cual; lo demás es un boceto. Cambiar los colores no cambia tus láminas.</p> : <p className="suave">Esto es un boceto, hecho al momento y sin IA. Ya puedes guardarlo así.</p>}
+            <div className="segmentos" role="group" aria-label="Movimiento">{MOVIMIENTOS.map(([m, n]) => <button type="button" key={m} aria-pressed={mueve === m} onClick={() => setMueve(m)}>{n}</button>)}</div>
+            <div className="c-gestos" role="group" aria-label="Gestos">{GESTOS.map(([g, n]) => <button type="button" key={g} aria-pressed={gesto === g} onClick={() => setGesto(g)}><Figura f={f} gesto={g} busto ancho={180} alto={180} /><span>{n}</span></button>)}</div>
+            <p className="suave">Cada estilo lo dibuja con su propio trazo, con estos mismos rasgos y colores. Cambiar la ficha no gasta IA.</p>
+            {suyas && <><h3>{p?.dibujo ? 'El dibujo de tu IA' : 'Tus láminas'}</h3><div className="c-original">{(['frente', 'perfil', 'espalda'] as const).map((v) => <Retrato key={v} f={f} p={p} vista={v} />)}</div></>}
+            {p?.dibujo && <p className={p.dibujo.viejo ? 'aviso' : 'suave'}>{p.dibujo.viejo ? 'Has cambiado la ficha: este dibujo es de antes. Vuelve a dibujarlo para verlo al día.' : `Dibujado por ${p.dibujo.por}. Los colores puedes cambiarlos sin gastar IA.`}</p>}
           </div>
           {ocupado && <p role="status"><b>{ocupado}…</b></p>}
           {p?.tarea && <Marcha t={p.tarea} cancelada="Cancelado. Tu personaje sigue como estaba." cancelar="/api/casting/cancelar" repetir={p.tarea.que === 'dibujar' ? () => void dibujar() : undefined} />}
@@ -164,7 +176,7 @@ export function PaginaPersonaje({ id, azar }: { id?: string; azar?: boolean }) {
               <div className="acciones"><button type="button" disabled={parado || !cambio.trim()} onClick={() => void dibujar(cambio).then((bien) => { if (bien) setCambio(''); })}>Cambiar el dibujo</button><button type="button" className="secundario" disabled={parado} onClick={() => void dibujar()}>Dibujar de cero</button></div>
             </> : <>
               <SelectorIA texto="IA que dibuja" valor={ia} onChange={setIa} />
-              <div className="acciones"><button type="button" disabled={parado || !f.nombre.trim()} onClick={() => void dibujar()}>{p?.dibujo ? 'Volver a dibujar' : 'Dibujar con mi IA'}</button>{!id && <button type="button" className="secundario" disabled={parado || !f.nombre.trim()} onClick={() => void hacer('Guardando', async () => {})}>Guardar el boceto</button>}</div>
+              <div className="acciones"><button type="button" disabled={parado || !f.nombre.trim()} onClick={() => void dibujar()}>{p?.dibujo ? 'Volver a dibujar' : 'Dibujar con mi IA'}</button>{!id && <button type="button" className="secundario" disabled={parado || !f.nombre.trim()} onClick={() => void hacer('Guardando', async () => {})}>Guardar</button>}</div>
               {!f.nombre.trim() && <p className="suave">Ponle un nombre para guardarlo.</p>}
             </>}
             {p?.dibujo?.hayAntes && <p><button type="button" className="enlace" disabled={parado} onClick={() => void hacer('Cambiando de dibujo', () => postJson<Personaje>(`${ruta}/volver`, {}))}>Volver al dibujo de antes</button></p>}

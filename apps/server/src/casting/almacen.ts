@@ -10,7 +10,7 @@ import { db } from '../db.js';
 import { ahora, ejecutar } from '../util.js';
 import { laminaDe, LAMINAS, poseDe, type Lamina } from './laminas.js';
 import { recortar } from './recortar.js';
-import { CARACTERES, COLORES, COMPLEMENTOS, PEINADOS, type Ficha } from './rasgos.js';
+import { alDia, COLORES, COMPLEMENTOS, NOMBRES_PARTE, PARTES, type Ficha, type Parte } from './rasgos.js';
 
 /** Una imagen que ha dado la persona. Se guarda la original y una copia ligera, sobre blanco, para la IA. */
 export interface Imagen { id: string; nombre: string; ext: string; ancho: number; alto: number }
@@ -24,27 +24,25 @@ const MAX_IMAGENES = 12, MAX_MB = 30, EXT = /^\.(jpe?g|png|webp)$/;
 export const carpetaDe = (id: string) => path.join(DATOS_DIR, 'casting', id);
 
 type Fila = { id: string; datos: string; imagenes: string; poses: string; revision: number; creado: string; actualizado: string };
-const montar = ({ datos, imagenes, poses, ...f }: Fila): Personaje => ({ ...f, ...(JSON.parse(datos) as Ficha), imagenes: JSON.parse(imagenes), poses: JSON.parse(poses) });
+const montar = ({ datos, imagenes, poses, ...f }: Fila): Personaje => ({ ...f, ...(alDia(JSON.parse(datos)) as unknown as Ficha), imagenes: JSON.parse(imagenes), poses: JSON.parse(poses) });
 
 export function limpiar(x: unknown): Ficha {
-  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const o = alDia((x && typeof x === 'object' ? x : {}) as Record<string, unknown>);
   const texto = (campo: string, nombre: string, max: number) => {
     const v = o[campo] ?? '';
     if (typeof v !== 'string') throw new Error(`${nombre}: tiene que ser texto`);
     if (v.trim().length > max) throw new Error(`${nombre}: máximo ${max.toLocaleString('es')} caracteres`);
     return v.trim();
   };
-  const uno = <T extends string>(campo: string, nombre: string, xs: readonly (readonly [T, string])[]): T => {
-    const v = xs.find(([id]) => id === o[campo]);
-    if (!v) throw new Error(`${nombre}: opción no válida`);
-    return v[0];
-  };
   const nombre = texto('nombre', 'Nombre', 60);
   if (!nombre) throw new Error('Ponle un nombre al personaje');
-  const colores = (o.colores && typeof o.colores === 'object' ? o.colores : {}) as Record<string, unknown>;
+  const color = (c: unknown, n: string) => { if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`Color de ${n.toLowerCase()} no válido`); return c.toLowerCase(); };
+  const colores = o.colores as Record<string, unknown>, lleva = (o.complementos && typeof o.complementos === 'object' ? o.complementos : {}) as Record<string, unknown>;
+  const partes = Object.fromEntries((Object.keys(PARTES) as Parte[]).map((k) => { if (!PARTES[k].some(([id]) => id === o[k])) throw new Error(`${NOMBRES_PARTE[k]}: opción no válida`); return [k, o[k]]; })) as Pick<Ficha, Parte>;
+  for (const k of Object.keys(lleva)) if (!COMPLEMENTOS.some(([id]) => id === k)) throw new Error('Complemento: opción no válida');
   return {
-    nombre, oficio: texto('oficio', 'Quién es', 120), peinado: uno('peinado', 'Peinado', PEINADOS), complemento: uno('complemento', 'Complemento', COMPLEMENTOS), caracter: uno('caracter', 'Carácter', CARACTERES),
-    colores: Object.fromEntries(COLORES.map(([k, n]) => { const c = colores[k]; if (typeof c !== 'string' || !/^#[0-9a-f]{6}$/i.test(c)) throw new Error(`Color de ${n.toLowerCase()} no válido`); return [k, c.toLowerCase()]; })) as Ficha['colores'],
+    ...partes, nombre, oficio: texto('oficio', 'Quién es', 120), complementos: Object.fromEntries(COMPLEMENTOS.filter(([k]) => lleva[k]).map(([k, n]) => [k, color(lleva[k], n)])) as Ficha['complementos'],
+    colores: Object.fromEntries(COLORES.map(([k, n]) => [k, color(colores[k], n)])) as Ficha['colores'],
     rasgos: texto('rasgos', 'Cómo es, con detalle', 1500), siempre: texto('siempre', 'Lo que nunca cambia', 300),
   };
 }

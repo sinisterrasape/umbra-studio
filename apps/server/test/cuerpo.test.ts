@@ -6,10 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const web = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../estilos/_comun/biblioteca/web'), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cuerpo-'));
-// base.js espera una página: aquí basta con sus cuentas.
-const base = fs.readFileSync(path.join(web, 'base.js'), 'utf8'), cuentas = ['clamp', 'lerp', 'seg', 'ss', 'eo', 'eio'].map((n) => base.match(new RegExp(`^export const ${n} = .*$`, 'm'))![0]);
-fs.writeFileSync(path.join(tmp, 'base.mjs'), `export const TAU = Math.PI * 2;\n${cuentas.join('\n')}`);
-fs.writeFileSync(path.join(tmp, 'cuerpo.mjs'), fs.readFileSync(path.join(web, 'cuerpo.js'), 'utf8').replace('./base.js', './base.mjs'));
+for (const n of ['cuentas', 'cuerpo']) fs.writeFileSync(path.join(tmp, `${n}.mjs`), fs.readFileSync(path.join(web, `${n}.js`), 'utf8').replace('./cuentas.js', './cuentas.mjs'));
 const { POSES, alReves, anda, anima, corre, enGuardia, huesos } = await import(pathToFileURL(path.join(tmp, 'cuerpo.mjs')).href);
 const lejos = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]), cerca = (a: number, b: number, e: number, q: string) => assert.ok(Math.abs(a - b) < e, `${q}: ${a} en vez de ${b}`);
 const puntos = (E: any): number[][] => [E.pelvis, E.pecho, E.cabeza, ...['I', 'D'].flatMap((l) => [E.brazo[l].c, E.brazo[l].d, E.pierna[l].r, E.pierna[l].t])];

@@ -76,6 +76,8 @@ export interface Estilo {
   entrada?: 'video' | 'medio' | 'idea';
   /** false = el estilo no tiene narrador: la web no pide idioma, voz ni idiomas adicionales. */
   narrador?: boolean;
+  /** Cómo entran los personajes de Casting: «figura» (con el dibujo animado de Umbra), «texto» (los dibuja la IA con lo del estilo; por defecto) o false (no salen). */
+  personajes?: false | 'figura' | 'texto';
   /** Pasos del proceso que este estilo no tiene, con el motivo: { "guion": "No hay narrador" }. */
   sin?: Record<string, string>;
   /** Fases que cambiaron de nombre, { "viejo": "nuevo" }: los vídeos ya empezados siguen con el nuevo. */
@@ -120,6 +122,7 @@ export function validarEstilo(e: Partial<Estilo>, dir: string): string[] {
   if (e.entrega?.bloquear_tras && !e.fases?.[e.entrega.bloquear_tras]) err.push(`entrega.bloquear_tras: no existe la fase «${e.entrega.bloquear_tras}»`);
   if (e.entrada && !['video', 'medio', 'idea'].includes(e.entrada)) err.push(`«entrada» debe ser video, medio o idea`);
   if (e.narrador !== undefined && typeof e.narrador !== 'boolean') err.push('«narrador» debe ser true o false');
+  if (![undefined, false, 'figura', 'texto'].includes(e.personajes)) err.push('«personajes» debe ser "figura", "texto" o false');
   const ids = new Set<string>();
   for (const c of e.opciones ?? []) {
     if (!c?.id || !/^[\w-]+$/.test(c.id)) { err.push(`opciones: id «${c?.id}» no válido`); continue; }
@@ -193,7 +196,7 @@ function leer(carpeta: string): Estilo {
 }
 
 /** Lo que necesitan las opciones de entrega de un estilo (formatos, narrador y campos propios). */
-export const infoOpciones = (e?: Estilo): InfoOpciones => ({ formatos: e?.entrega?.formatos, narrador: e?.narrador, campos: e?.opciones });
+export const infoOpciones = (e?: Estilo): InfoOpciones => ({ formatos: e?.entrega?.formatos, narrador: e?.narrador, campos: e?.opciones, personajes: e?.personajes ?? 'texto' });
 /** ¿La fase llama a Claude? */
 export const usaIA = (f?: FaseEstilo) => !!f?.modelo;
 

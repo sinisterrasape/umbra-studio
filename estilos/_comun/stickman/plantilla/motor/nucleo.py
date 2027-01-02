@@ -239,6 +239,9 @@ def voz(o):
         doc += [f"| {l['inicio']:.1f}–{l['fin']:.1f} s | {cel(l['texto'])} | {cel(x.get('dibujo'))} |" for l, x in zip(out, ls)] + ['']
         print(f'{f}: {dur:.1f} s (objetivo {meta:.0f} s, {desvio:+.0%})')
         if abs(desvio) > .12: avisos.append(f"{f}: dura {dur:.1f} s y pediste {meta:.0f} s. {'Recorta' if desvio > 0 else 'Alarga'} el texto un {abs(desvio):.0%}.")
+    if (TRABAJO / 'personajes.json').exists():
+        papel = {'protagonista': 'protagonista', 'presentador': 'presenta', 'puntual': 'apariciones puntuales'}
+        doc += ['## Personajes', ''] + [re.sub(r'(; (piel|pelaje|ojos))? #[0-9a-f]{6}', '', f"- **{x['nombre']}**{' (' + papel[x['papel']] + ')' if x['papel'] in papel else ''}. {x['como']}{' No puede faltar: ' + x['siempre'] if x['siempre'] else ''}".replace('\n', ' ')) for x in leer('personajes.json')['personajes'].values()] + ['']
     if g.get('fuentes'): doc += ['## Fuentes de los datos', ''] + [f'- {x}' for x in g['fuentes']] + ['']
     if g.get('dudas'): doc += ['## Preguntas para ti', ''] + [f'- {x}' for x in g['dudas']] + ['']
     if avisos: doc += ['## Avisos', ''] + [f'- {x}' for x in avisos] + ['']; print('AVISO:', *avisos, sep='\n  ')
