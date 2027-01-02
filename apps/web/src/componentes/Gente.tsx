@@ -11,7 +11,7 @@ export function CifrasGente({ gente }: { gente: Alguien[] }) {
     <div><b>{suma('total')}</b>en total</div>
   </div>;
 }
-/** Una Umbra anterior a la 1.13 todavía no cuenta: se dice lo que sabe la web. */
+/** Una Umbra anterior a la 1.14 todavía no cuenta: se dice lo que sabe la web. */
 export function VideosDe({ de: p }: { de: Alguien }) {
   const c = p.cuentas;
   if (!c) return <span className="suave">{p.terminados} {p.terminados === 1 ? 'vídeo terminado' : 'vídeos terminados'} desde la web</span>;

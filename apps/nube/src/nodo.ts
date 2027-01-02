@@ -45,7 +45,7 @@ interface Resultado { orden: number; ok: boolean; mensaje: string | null }
 
 /**
  * La web es una extensión del PC: un vídeo que ya no está en él tampoco se enseña aquí. «enlazadas» son todos los que el PC
- * sigue; las versiones anteriores a la 1.13 no lo mandan. Lo recién abierto o pedido tiene dos minutos para llegar al PC.
+ * sigue; las versiones anteriores a la 1.14 no lo mandan. Lo recién abierto o pedido tiene dos minutos para llegar al PC.
  */
 async function quitarBorrados(env: Entorno, yo: string, enlazadas: unknown, borradas: string[]) {
   if (!Array.isArray(enlazadas) || enlazadas.length > 5000) return;

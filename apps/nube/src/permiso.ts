@@ -17,7 +17,7 @@ export async function firmarPermiso(env: Entorno, correo: string, equipo: string
 }
 
 export interface Cuentas { marcha: number; mes: number; total: number; /** Mes al que se refiere «mes», AAAA-MM. */ de: string }
-/** Lo que cuenta el PC, sin fiarse de su forma. Las Umbra anteriores a la 1.13 no cuentan nada. */
+/** Lo que cuenta el PC, sin fiarse de su forma. Las Umbra anteriores a la 1.14 no cuentan nada. */
 export function limpiarCuentas(x: unknown): string | null {
   const c = x as Partial<Record<'marcha' | 'mes' | 'total', unknown>> | undefined;
   const n = (v: unknown) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < 1e6 ? v as number : null);
