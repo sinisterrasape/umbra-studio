@@ -1,6 +1,7 @@
 // Los vídeos pedidos desde la web o el celular y los empezados en el PC, en una sola lista.
 import { useEffect, useRef, useState } from 'react';
 import { Bloques } from '../../../web/src/componentes/Bloques';
+import { DialogoBorrar } from '../../../web/src/componentes/BorrarProyecto';
 import { TEXTO_ESTADO } from '../../../web/src/tipos';
 import { api, quedan, tamano, type Estado, type EstadoFase, type Video } from './api';
 
@@ -16,7 +17,7 @@ export function textoEstado(v: Video, pc: boolean) {
 }
 
 
-interface Fila { id: string; ruta: string; titulo: string; estilo: string; fases: EstadoFase[]; texto: string; nota?: string; mal?: boolean; toca: boolean; hecho: boolean; creado: string; video?: Video }
+interface Fila { id: string; ruta: string; titulo: string; estilo: string; fases: EstadoFase[]; texto: string; nota?: string; mal?: boolean; toca: boolean; hecho: boolean; creado: string; video?: Video; /** Su proyecto en el ordenador. */ proyecto?: string }
 const FILTROS = [['', 'Todos'], ['marcha', 'En marcha'], ['hecho', 'Terminados']] as const;
 const PARADAS = ['esperando', 'error', 'limite', 'sin_sesion', 'interrumpida'];
 
@@ -28,14 +29,14 @@ function filasDe(e: Estado): Fila[] {
     const archivos = e.archivos.filter((a) => a.solicitud === v.id && a.estado === 'listo');
     const toca = v.mia && v.estado === 'en_marcha' && PARADAS.includes(v.detalle?.estado ?? '');
     return {
-      id: v.id, ruta: `#/v/${v.id}`, titulo: v.titulo, estilo: v.mia ? v.estilo_nombre : `${v.persona ?? v.correo} · ${v.estilo_nombre}`, fases: v.detalle?.fases?.map((f) => f.estado) ?? [], toca, hecho: v.estado === 'terminada', creado: v.creado, video: v,
+      id: v.id, ruta: `#/v/${v.id}`, titulo: v.titulo, estilo: v.mia ? v.estilo_nombre : `${v.persona ?? v.correo} · ${v.estilo_nombre}`, fases: v.detalle?.fases?.map((f) => f.estado) ?? [], toca, hecho: v.estado === 'terminada', creado: v.creado, video: v, proyecto: v.mia ? e.pc.proyectos.find((p) => p.solicitud === v.id)?.id : undefined,
       texto: e.ordenes.includes(v.id) && v.estado === 'en_marcha' ? (v.pc ? 'enviando al PC…' : 'orden en cola: PC apagado') : textoEstado(v, !!v.pc),
       nota: v.sin_espacio ? 'Sin espacio para subirlo' : archivos.length ? `${tamano(archivos.reduce((n, a) => n + a.tam, 0))}, ${quedan(archivos[0].caduca)}` : undefined, mal: v.sin_espacio,
     };
   });
   const delPC = soloEnPC(e).map((p): Fila => {
     const parado = p.estado !== 'terminado' && p.fases.find((f) => PARADAS.includes(f));
-    return { id: p.id, ruta: `#/p/${encodeURIComponent(p.id)}`, titulo: p.titulo, estilo: p.estilo, fases: p.fases, toca: !!parado, hecho: p.estado === 'terminado', creado: p.creado, texto: p.estado === 'terminado' ? 'terminado' : [p.fase, TEXTO_ESTADO[parado || p.estado] ?? p.estado].filter(Boolean).join(' · ') };
+    return { id: p.id, ruta: `#/p/${encodeURIComponent(p.id)}`, titulo: p.titulo, estilo: p.estilo, fases: p.fases, toca: !!parado, hecho: p.estado === 'terminado', creado: p.creado, proyecto: p.id, texto: p.estado === 'terminado' ? 'terminado' : [p.fase, TEXTO_ESTADO[parado || p.estado] ?? p.estado].filter(Boolean).join(' · ') };
   });
   // Primero lo que espera a la persona; después, lo más nuevo.
   return [...deAqui, ...delPC].sort((a, b) => Number(b.toca) - Number(a.toca) || b.creado.localeCompare(a.creado));
@@ -45,6 +46,7 @@ export function Proyectos({ estado: e, alCambiar }: { estado: Estado; alCambiar:
   const [error, setError] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [filtro, setFiltro] = useState('');
+  const [borrar, setBorrar] = useState<{ id: string; titulo: string } | null>(null);
   const hacer = async (f: () => Promise<unknown>) => {
     setOcupado(true); setError('');
     try { await f(); await alCambiar(); } catch (x) { setError((x as Error).message); }
@@ -77,12 +79,14 @@ export function Proyectos({ estado: e, alCambiar }: { estado: Estado; alCambiar:
                   {x.video && ['en_espera', 'enviada'].includes(x.video.estado) ? <button className="secundario" disabled={ocupado} onClick={() => hacer(() => api(`/solicitudes/${x.id}/anular`, 'POST'))}>Anular</button>
                     : x.video && ['anulada', 'error'].includes(x.video.estado) ? <button className="borrar" disabled={ocupado} onClick={() => hacer(() => api(`/solicitudes/${x.id}`, 'DELETE'))}>Quitar</button>
                     : <a className={`boton ${x.toca ? '' : 'secundario'}`} href={x.ruta}>{x.toca ? 'Revisar' : 'Ver'}</a>}
+                  {x.proyecto && e.pc.encendido && <button className="borrar" aria-label={`Borrar ${x.titulo}`} onClick={() => setBorrar({ id: x.proyecto!, titulo: x.titulo })}>Borrar</button>}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
+      {borrar && <DialogoBorrar proyecto={borrar} onCerrar={() => setBorrar(null)} onBorrado={() => { setBorrar(null); void alCambiar(); }} />}
     </section>
   );
 }

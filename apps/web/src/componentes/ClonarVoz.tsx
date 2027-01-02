@@ -1,6 +1,7 @@
 // Mis voces: leer un texto (o adjuntar un audio), revisar la calidad, guardar la voz clonada y hacerle decir cosas.
 import { useEffect, useRef, useState } from 'react';
-import { api, postJson } from '../api';
+import { api } from '../api';
+import { clonarVoz, decirVoz, EN_PC, useAudio } from '../lugar';
 import { sonar } from '../sonido';
 import type { Clon, Idioma, RespuestaVoces } from '../tipos';
 import { Fallo } from './Fallo';
@@ -108,6 +109,17 @@ function Grabadora({ onAudio, ocupado }: { onAudio: (b: Blob) => void; ocupado: 
   );
 }
 
+/** El audio está en el ordenador: desde el celular tarda un momento en llegar. */
+function Sonido({ ruta, solo, etiqueta, descarga }: { ruta: string; solo?: boolean; etiqueta: string; descarga?: string }) {
+  const { url, error } = useAudio(ruta);
+  if (error) return <Fallo texto={error} />;
+  if (!url) return <p className="suave" role="status">Trayendo el audio de tu ordenador…</p>;
+  return <>
+    <audio controls autoPlay={solo} src={url} aria-label={etiqueta} />
+    {descarga && <p><a className="boton" href={EN_PC ? `${url}?descargar=1` : url} download={`${descarga}.${EN_PC ? 'wav' : 'mp3'}`}>Descargar {EN_PC ? 'WAV' : 'MP3'}</a></p>}
+  </>;
+}
+
 function Nueva({ onGuardada }: { onGuardada: (c: Clon) => void }) {
   const [b, setB] = useState<Clon | null>(null);
   const [nombre, setNombre] = useState('');
@@ -122,7 +134,7 @@ function Nueva({ onGuardada }: { onGuardada: (c: Clon) => void }) {
     setRevisando(true);
     try {
       const anterior = b;
-      setB(await api<Clon>('/api/clones/grabacion', { method: 'POST', body: audio }));
+      setB(await clonarVoz(audio));
       if (anterior) void api(`/api/clones/${anterior.id}`, { method: 'DELETE' }).catch(() => {});
     } catch (e) { setError(mensaje(e)); sonar('error'); }
     setRevisando(false);
@@ -142,13 +154,13 @@ function Nueva({ onGuardada }: { onGuardada: (c: Clon) => void }) {
       <h2>Clona una voz nueva</h2>
       <p className="suave">Lee este texto en un sitio silencioso, a un palmo del micrófono y como si narraras un vídeo. Son unos 30 segundos.</p>
       <Grabadora onAudio={subir} ocupado={revisando} />
-      <label>O adjunta un audio limpio, sin música
-        <input type="file" accept="audio/*,video/mp4" disabled={revisando} onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ''; if (a) void subir(a); }} />
+      <label>{EN_PC ? 'O adjunta un audio limpio, sin música' : 'O elige una nota de voz o un audio limpio, sin música'}
+        <input type="file" accept="audio/*,video/mp4,.m4a,.opus,.ogg,.aac,.mp3,.wav" disabled={revisando} onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ''; if (a) void subir(a); }} />
       </label>
-      {revisando && <p role="status">Revisando la grabación… {s} s</p>}
+      {revisando && <p role="status">{EN_PC ? 'Revisando la grabación' : 'Tu ordenador está revisando la grabación'}… {s} s</p>}
       {b && !revisando && (
         <>
-          <audio controls src={`/api/clones/${b.id}/audio/ref.wav`} aria-label="Grabación que se usará" />
+          <Sonido ruta={`/api/clones/${b.id}/audio/ref.wav`} etiqueta="Grabación que se usará" />
           <p>Grabación de {b.duracion} s: se usan los mejores {b.usado} s.</p>
           {b.avisos.length ? b.avisos.map((a) => <p key={a} className="aviso">▲ {a}</p>) : <p className="sesion-ok">✔ Se oye bien: sirve para clonar.</p>}
           <p className="suave">Se ha entendido: «{b.texto}». Si no coincide con lo que se dice, repite la grabación.</p>
@@ -177,7 +189,7 @@ function MiVoz({ c, idiomas, onBorrada }: { c: Clon; idiomas: Idioma[]; onBorrad
     setError('');
     setAudio('');
     setHablando(true);
-    try { setAudio(`/api/clones/${c.id}/audio/${(await postJson<{ archivo: string }>(`/api/clones/${c.id}/decir`, { texto, idioma })).archivo}`); sonar('ok'); } catch (e) { setError(mensaje(e)); sonar('error'); }
+    try { setAudio(`/api/clones/${c.id}/audio/${(await decirVoz(c.id, { texto, idioma })).archivo}`); sonar('ok'); } catch (e) { setError(mensaje(e)); sonar('error'); }
     setHablando(false);
   }
   async function borrar() {
@@ -196,7 +208,7 @@ function MiVoz({ c, idiomas, onBorrada }: { c: Clon; idiomas: Idioma[]; onBorrad
       <label>Idioma del texto<select value={idioma} onChange={(e) => setIdioma(e.target.value)}>{idiomas.map((i) => <option key={i.codigo} value={i.codigo}>{i.nombre}</option>)}</select></label>
       <p><button type="button" disabled={hablando || !texto.trim()} onClick={decir}>{hablando ? 'Generando…' : 'Generar audio'}</button></p>
       {hablando && <p role="status">{s} s · la primera vez tarda alrededor de un minuto; después, unos segundos por frase.</p>}
-      {audio && <><audio controls autoPlay src={audio} aria-label={`${c.nombre} dice el texto`} /><p><a className="boton" href={`${audio}?descargar=1`} download={`${c.nombre}.wav`}>Descargar WAV</a></p></>}
+      {audio && <Sonido ruta={audio} solo etiqueta={`${c.nombre} dice el texto`} descarga={c.nombre} />}
       {error && <Fallo texto={error} />}
     </article>
   );
@@ -207,14 +219,14 @@ export function MisVoces({ datos, idiomas, recargar }: { datos: RespuestaVoces; 
     return (
       <div className="panel">
         <h2>Falta el motor de clonación</h2>
-        <p>Es gratuito y trabaja en este PC, pero ocupa unos 10 GB y necesita una tarjeta NVIDIA de 8 GB. Abre una terminal en la carpeta de Umbra, ejecuta este comando y recarga la página:</p>
+        <p>Es gratuito y trabaja en {EN_PC ? 'este PC' : 'tu ordenador'}, pero ocupa unos 10 GB y necesita una tarjeta NVIDIA de 8 GB. {EN_PC ? 'Abre' : 'En tu ordenador, abre'} una terminal en la carpeta de Umbra, ejecuta este comando y recarga la página:</p>
         <pre><code>{datos.clonacion.comando}</code></pre>
       </div>
     );
   }
   return (
     <>
-      <p className="suave">Tu voz se queda en este PC. Las que guardes aquí también aparecen al elegir el narrador de un vídeo.</p>
+      <p className="suave">{EN_PC ? 'Tu voz se queda en este PC.' : 'Tu voz se clona y se guarda en tu ordenador: la web solo la lleva hasta él.'} Las que guardes aquí también aparecen al elegir el narrador de un vídeo.</p>
       {datos.clones.map((c) => <MiVoz key={c.id} c={c} idiomas={idiomas} onBorrada={recargar} />)}
       <Nueva onGuardada={recargar} />
     </>

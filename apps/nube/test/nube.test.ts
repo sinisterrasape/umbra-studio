@@ -421,6 +421,10 @@ try {
     assert.equal((await pide(luis('GET', '/proyectos/p1/edicion'), { estado: 200, tipo: 'text/html', texto: '<script>1</script>' })).r.s, 409);
     const nota = await pide(luis('POST', '/proyectos/p1/edicion/notas', { imagen: 'a'.repeat(300_000) }), { estado: 200, tipo: 'application/json', texto: '{}' }); assert.equal(nota.x.datos.cuerpo.imagen.length, 300_000);
     assert.equal((await luis('POST', '/proyectos/p1/edicion/notas', { imagen: 'a'.repeat(1_300_000) })).s, 413); assert.equal((await luis('PUT', '/proyectos/p1/opciones', { x: 'a'.repeat(70_000) })).s, 413);
+    // Archivos a trozos: caben por donde toca y solo por ahí. Lo borrado en el PC sale de la web en el momento.
+    const b64 = 'A'.repeat(800_000);
+    assert.equal((await pide(luis('POST', '/clones/trozo', { subida: 'abcdefgh', n: 0, b64 }), { estado: 200, tipo: 'application/json', texto: '{"ok":true}' })).r.s, 200);
+    assert.equal((await luis('POST', '/tendencias/busquedas', { tema: b64 })).s, 413);
     const no = await pide(luis('POST', '/tendencias/busquedas', { tema: 'x' }), { mensaje: 'Eso solo se puede hacer en tu ordenador' }, false); assert.equal(no.r.s, 400); assert.deepEqual(no.x.datos.cuerpo, { tema: 'x' });
     assert.equal((await como(ANA, { origin: 'https://malo.test' })('POST', '/tendencias/cancelar', {})).s, 403);
     // Proyectos empezados en el PC: se ven al instante y al abrir uno se sigue desde aquí, en privado.
@@ -528,6 +532,13 @@ try {
     const otras = (await dueno('GET', '/estado')).d.solicitudes.filter((x: any) => x.mia).map((x: any) => x.id).filter((x: string) => !['fantasma', 'hecho', 'sigue', 'reciente', 'anulado', 'borrado'].includes(x));
     await sync({ enlazadas: [...otras, 'sigue', 'borrado'], estados: [{ solicitud: 'borrado', titulo: '', estado: 'borrada', detalle: null, documento: null }] });
     assert.deepEqual(await quedan(), ['reciente', 'sigue']);
+    // Borrar el proyecto desde el celular: el PC lo borra y sale de la web en el momento.
+    await sync({ enlazadas: [...otras, 'sigue'], proyectos: [{ id: 'p-sigue', titulo: 'Resto', estilo: 'Demo', estado: 'esperando', fase: null, creado: hoy, fases: [], solicitud: 'sigue' }] });
+    const q = dueno('DELETE', '/proyectos/p-sigue'); let orden: any;
+    for (let i = 0; i < 30 && !orden; i++) { await new Promise((ok) => setTimeout(ok, 100)); orden = (await sync({ enlazadas: [...otras, 'sigue'], publisher: {} })).d.publisher?.ordenes.find((x: any) => x.tipo === 'umbra'); }
+    assert.deepEqual([orden.datos.metodo, orden.datos.ruta], ['DELETE', '/api/proyectos/p-sigue']);
+    await sync({ publisher: { respuestas: [{ id: orden.id, ok: true, datos: { estado: 200, tipo: 'application/json', texto: '{"ok":true}' } }] } });
+    assert.equal((await q).s, 200); assert.deepEqual(await quedan(), ['reciente']); assert.equal((await dueno('GET', '/estado')).d.pc.proyectos.length, 0);
     sql("DELETE FROM solicitudes WHERE id IN ('reciente', 'sigue', 'deotro') AND (SELECT COUNT(*) FROM solicitudes WHERE id = 'deotro') = 1");
     assert.deepEqual(await quedan(), [], 'lo de otra persona seguía ahí');
   });

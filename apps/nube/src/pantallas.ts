@@ -1,6 +1,7 @@
 // Las pantallas del PC en la web y el celular. Estilos, grupos, idiomas y voces salen del catálogo que mandó el PC (se ven con él
 // apagado); lo demás se le pregunta a él, que tiene la lista cerrada de lo que se puede hacer desde fuera. Cada persona, solo con su PC.
 import { Hono } from 'hono';
+import { borrarSolicitud } from './almacen';
 import type { Usuario } from './identidad';
 import { mirar, pedir } from './publisher';
 import { ahora, Fallo, type Entorno } from './tipos';
@@ -57,18 +58,20 @@ pantallas.post('/proyectos/:id/edicion/medio', async (c) => {
   return c.json(a ? { url: `/api/archivos/${a}` } : { subiendo: true });
 });
 
-const EDICION = /^\/api\/proyectos\/[^/]+\/edicion(\/|$)/;
+/** Por aquí viajan archivos a trozos. */
+const GRANDE = /^\/api\/(proyectos\/[^/]+\/edicion(\/|$)|clones\/trozo$)/;
 /** La página que pinta los subtítulos llega del PC, pero solo puede usar el código y las fuentes de esta web. */
 const cabecerasCapa = (origen: string) => ({ 'content-type': 'text/html; charset=utf-8', 'x-content-type-options': 'nosniff', 'cache-control': 'no-store',
   'content-security-policy': `default-src 'none'; script-src ${origen}/capa/; style-src 'unsafe-inline'; font-src ${origen}/capa/; img-src 'self' blob: data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` });
 const TIPOS = /^(application\/json|text\/markdown|text\/plain|audio\/(mpeg|wav))$/;
-pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', '/motores', '/voces/:id/muestra', '/proyectos/:id', '/proyectos/:id/:que', '/proyectos/:id/edicion/*'], async (c) => {
+pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', '/motores', '/voces/:id/muestra', '/clones', '/clones/*', '/tareas/:id', '/proyectos/:id', '/proyectos/:id/:que', '/proyectos/:id/edicion/*'], async (c) => {
   const u = c.get('usuario'), url = new URL(c.req.url), metodo = c.req.method;
   const texto = metodo === 'POST' || metodo === 'PUT' ? await c.req.text() : '';
-  const edicion = EDICION.test(url.pathname);
-  if (texto.length > (edicion ? 1_200_000 : 60_000)) throw new Fallo(413, 'La petición es demasiado grande');
+  if (texto.length > (GRANDE.test(url.pathname) ? 1_200_000 : 60_000)) throw new Fallo(413, 'La petición es demasiado grande');
   c.executionCtx.waitUntil(mirar(c.env.DB, u.correo));
   const r = await pedir<{ estado: number; tipo: string; texto?: string; b64?: string }>(c.env, u.correo, 'umbra', { metodo, ruta: url.pathname + url.search, cuerpo: texto ? JSON.parse(texto) : undefined });
+  // Borrado en el PC: fuera también de aquí, sin esperar a que lo cuente.
+  if (metodo === 'DELETE' && r.estado === 200 && c.req.param('id') && /^\/api\/proyectos\/[^/]+$/.test(url.pathname)) await olvidarProyecto(c.env, u.correo, c.req.param('id')!);
   if (r.tipo === 'text/html' && r.estado === 200 && /\/edicion\/capa\/(horizontal|vertical)$/.test(url.pathname)) return new Response(r.texto ?? '', { headers: cabecerasCapa(url.origin) });
   if (!TIPOS.test(r.tipo)) throw new Fallo(409, 'Eso solo se puede ver en tu ordenador');
   const cuerpo = r.b64 === undefined ? r.texto ?? '' : Uint8Array.from(atob(r.b64), (x) => x.charCodeAt(0));
@@ -77,6 +80,13 @@ pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', 
     'cache-control': r.b64 !== undefined && r.estado === 200 ? 'private, max-age=86400' : 'no-store',
   } });
 });
+
+async function olvidarProyecto(env: Entorno, correo: string, id: string) {
+  const todos = JSON.parse((await env.DB.prepare('SELECT proyectos FROM equipos WHERE correo = ?').bind(correo).first<string>('proyectos')) ?? '[]') as { id: string; solicitud: string | null }[];
+  const s = todos.find((p) => p.id === id)?.solicitud;
+  if (s && await env.DB.prepare('SELECT 1 FROM solicitudes WHERE id = ? AND correo = ? AND propia = 1').bind(s, correo).first()) await borrarSolicitud(env, s);
+  await env.DB.prepare('UPDATE equipos SET proyectos = ? WHERE correo = ?').bind(JSON.stringify(todos.filter((p) => p.id !== id)), correo).run();
+}
 
 /** Proyectos del PC que una persona puede abrir por primera vez desde la web en un día. */
 const MAX_ABIERTOS = 100;

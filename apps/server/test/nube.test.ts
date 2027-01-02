@@ -17,7 +17,7 @@ fs.writeFileSync(path.join(tmp, 'estilos/prueba/estilo.json'), JSON.stringify({
     entrega: { titulo: 'Entrega', local: ['node -e "for (const f of [\'final.mp4\',\'Entrega_Final.zip\']) require(\'fs\').writeFileSync(f,f)"'], recurso: 'cpu', entregables: ['final.mp4', 'Entrega_Final.zip'] },
   },
 }));
-Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_CLAUDE_FAKE: path.join(import.meta.dirname, 'claude-falso.mjs') });
+Object.assign(process.env, { PLATAFORMA_ESTILOS: path.join(tmp, 'estilos'), PLATAFORMA_PROYECTOS: path.join(tmp, 'proyectos'), PLATAFORMA_DATOS: path.join(tmp, 'datos'), PLATAFORMA_CLAUDE_FAKE: path.join(import.meta.dirname, 'claude-falso.mjs'), UMBRA_CLONADOR_FALSO: path.join(import.meta.dirname, 'clonador-falso.mjs') });
 
 const { Conector, atender, origenRechazado, catalogo } = await import('../src/nube/conector.js');
 const motor = await import('../src/proyectos/motor.js');
@@ -123,8 +123,8 @@ assert.ok(!fs.existsSync(archivo));
 // Las pantallas del PC desde el celular: solo lo que está en la lista, y sin rutas de este ordenador.
 const { atenderPantalla, atenderPublisher, fotoProyectos } = await import('../src/nube/conector.js');
 const no: [string, string][] = [['GET', '/api/herramientas'], ['GET', '/api/nube'], ['GET', '/api/nube/personas'], ['GET', '/api/publisher/conectar'], ['GET', '/api/tendencias/fuentes'], ['GET', '/api/tendencias/fuentes/vidiq/conectar'], ['DELETE', '/api/tendencias/fuentes/vidiq'], ['PUT', '/api/tendencias/plan'],
-  ['POST', '/api/tendencias/gemini/instalar'], ['PUT', '/api/motores'], ['PUT', '/api/motores/gemini/clave'], ['POST', '/api/motores/claude/login'], ['POST', '/api/version/actualizar'], ['GET', '/api/proyectos'], ['POST', '/api/proyectos'], ['DELETE', '/api/proyectos/x'], ['POST', '/api/proyectos/x/aprobar'], ['PUT', '/api/proyectos/x/archivo'],
-  ['PUT', '/api/tendencias/guardados'], ['GET', '/api/tendencias/../nube'], ['GET', '/api/tendencias/busquedas/..%2f..%2fnube'], ['GET', '//malo.test/api/tendencias'], ['GET', 'http://malo.test/api/tendencias'], ['PATCH', '/api/tendencias'], ['GET', '/api/sonidos'], ['DELETE', '/api/clones/x']];
+  ['POST', '/api/tendencias/gemini/instalar'], ['PUT', '/api/motores'], ['PUT', '/api/motores/gemini/clave'], ['POST', '/api/motores/claude/login'], ['POST', '/api/version/actualizar'], ['GET', '/api/proyectos'], ['POST', '/api/proyectos'], ['POST', '/api/proyectos/x/aprobar'], ['PUT', '/api/proyectos/x/archivo'],
+  ['PUT', '/api/tendencias/guardados'], ['GET', '/api/tendencias/../nube'], ['GET', '/api/tendencias/busquedas/..%2f..%2fnube'], ['GET', '//malo.test/api/tendencias'], ['GET', 'http://malo.test/api/tendencias'], ['PATCH', '/api/tendencias'], ['GET', '/api/sonidos'], ['DELETE', '/api/proyectos/x/archivo'], ['DELETE', '/api/clones']];
 for (const [metodo, ruta] of no) await assert.rejects(atenderPantalla({ metodo, ruta }), /ordenador/, `${metodo} ${ruta}`);
 const mio = motor.proyectos()[0], pide = (metodo: string, ruta: string, cuerpo?: unknown) => atenderPantalla({ metodo, ruta, cuerpo });
 for (const ruta of ['../estado.json', 'out.mp4', '']) await assert.rejects(pide('GET', `/api/proyectos/${mio.id}/archivo?ruta=${encodeURIComponent(ruta)}`), /ordenador/);
@@ -155,6 +155,26 @@ assert.equal((db.prepare("SELECT COUNT(*) AS n FROM nube_archivos WHERE ruta LIK
 const sube = (x: object) => trozo(mio.id, { subida: 'abcdefgh1', tipo: 'sonidos', nombre: 'a.mp3', b64: 'AAAA', ...x });
 await assert.rejects(sube({ n: 1 }), /entero/); assert.deepEqual(await sube({ n: 0 }), { ok: true }); await assert.rejects(sube({ n: 0 }), /entero/); await assert.rejects(sube({ n: 1, tipo: 'otro' }), /no válido/); await assert.rejects(sube({ subida: '../x', n: 0 }), /no válido/);
 await assert.rejects(sube({ n: 1, b64: 'A'.repeat(36_000_000) }), /25 MB/);
+// Clonar la voz desde el celular: la grabación llega a trozos y lo que tarda se pregunta por su número.
+const di = async (m: string, r: string, c?: unknown) => JSON.parse((await pide(m, r, c)).texto!);
+const fin = async ({ tarea }: { tarea: string }) => { for (;;) { const x = await di('GET', `/api/tareas/${tarea}`); if (x.lista) return x.valor; await new Promise((ok) => setTimeout(ok, 50)); } };
+assert.equal((await di('GET', '/api/clones')).clonacion.instalada, true);
+const parte = (x: object) => di('POST', '/api/clones/trozo', { subida: 'voz-prueba', b64: 'AAAA', ...x });
+assert.deepEqual(await parte({ n: 0, ultimo: false }), { ok: true });
+const grabada = await fin(await parte({ n: 1, ultimo: true })); assert.match(grabada.id, /^clon-/); assert.equal(grabada.usado, 9);
+assert.equal((await pide('PUT', `/api/clones/${grabada.id}`, { nombre: 'Mía', genero: 'hombre' })).estado, 400, 'sin permiso no se guarda');
+assert.equal((await pide('PUT', `/api/clones/${grabada.id}`, { nombre: 'Mía', genero: 'hombre', permiso: true })).estado, 200);
+assert.deepEqual((await di('GET', '/api/clones')).clones.map((x: any) => x.nombre), ['Mía']);
+const dicho = await fin(await di('POST', `/api/clones/${grabada.id}/decir`, { texto: 'hola desde el gimnasio', idioma: 'es' })); assert.ok(!JSON.stringify(dicho).includes(JSON.stringify(tmp).slice(1, -1)), 'sin rutas del PC');
+const suena = await pide('GET', `/api/clones/${grabada.id}/audio/${dicho.archivo}`); assert.equal(suena.tipo, 'audio/mpeg'); assert.ok(Buffer.from(suena.b64!, 'base64').length > 2000);
+await assert.rejects(fin(await di('POST', `/api/clones/${grabada.id}/decir`, { texto: 'FALLA', idioma: 'es' })), /fallo simulado/);
+await assert.rejects(pide('POST', `/api/clones/${grabada.id}/decir`, { texto: 'x', idioma: 'zz' }), /Idioma/); await assert.rejects(pide('GET', `/api/clones/${grabada.id}/audio/ficha.json`), /No existe/);
+await assert.rejects(pide('GET', '/api/clones/..%2f..%2fx/audio/ref.wav'), /ordenador/); await assert.rejects(pide('POST', '/api/clones/grabacion'), /ordenador/); await assert.rejects(pide('GET', '/api/tareas/no-existe'), /otra vez/);
+assert.equal((await pide('DELETE', `/api/clones/${grabada.id}`)).estado, 200); assert.equal((await di('GET', '/api/clones')).clones.length, 0);
+// Borrar un proyecto desde el celular lo borra de verdad en el PC.
+assert.ok((await di('GET', `/api/proyectos/${propio.id}/tamano`)).archivos >= 0);
+assert.equal((await pide('DELETE', `/api/proyectos/${propio.id}`)).estado, 200); assert.equal(motor.proyecto(propio.id), undefined); assert.ok(!fs.existsSync(propio.carpeta));
+const nada = await pide('DELETE', '/api/proyectos/no-existe'); assert.equal(nada.estado, 400); assert.ok(!nada.texto!.includes(JSON.stringify(tmp).slice(1, -1)));
 nube.close();
 console.log('OK: conector con la web');
 process.exit(0);

@@ -37,6 +37,12 @@ export async function borrarArchivo(env: Entorno, a: Archivo) {
 export const archivosDe = async (env: Entorno, solicitud: string) =>
   (await env.DB.prepare('SELECT * FROM archivos WHERE solicitud = ? ORDER BY creado').bind(solicitud).all<Archivo>()).results;
 
+/** Fuera de la web: la solicitud, sus órdenes y sus archivos. */
+export async function borrarSolicitud(env: Entorno, id: string) {
+  for (const a of await archivosDe(env, id)) await borrarArchivo(env, a);
+  await env.DB.batch([env.DB.prepare('DELETE FROM ordenes WHERE solicitud = ?').bind(id), env.DB.prepare('DELETE FROM solicitudes WHERE id = ?').bind(id)]);
+}
+
 export async function empezarSubida(env: Entorno, correo: string, d: { solicitud?: unknown; ruta?: unknown; tam?: unknown; dias?: unknown }) {
   const { solicitud, ruta, tam } = d;
   if (typeof solicitud !== 'string' || typeof ruta !== 'string' || ruta.length > 300 || !Number.isSafeInteger(tam) || (tam as number) <= 0) throw new Fallo(400, 'Archivo no válido');

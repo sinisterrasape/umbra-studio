@@ -74,3 +74,4 @@
   .n-acciones { justify-content: flex-start; }
   .n-videos video { max-height: 70vh; }
 }
+.proyectos td:last-child .borrar { margin-left: 8px; }

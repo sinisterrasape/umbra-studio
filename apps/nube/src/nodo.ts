@@ -1,7 +1,7 @@
 // Lo que habla el PC. Él llama siempre (cada pocos segundos): la nube nunca se conecta al PC.
 import { Hono } from 'hono';
 import { avisar, avisosDe } from './avisos';
-import { archivosDe, borrarArchivo, delEditor, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
+import { archivosDe, borrarArchivo, borrarSolicitud, delEditor, empezarSubida, espacio, subirParte, terminarSubida } from './almacen';
 import { enviar } from './envio';
 import { exigirNodo, huellaClave } from './identidad';
 import { firmarPermiso, limpiarCuentas } from './permiso';
@@ -53,10 +53,7 @@ async function quitarBorrados(env: Entorno, yo: string, enlazadas: unknown, borr
     OR (estado = 'anulada' AND aviso = 'El proyecto se borró en el PC')
     OR (estado IN ('en_marcha', 'terminada') AND creado < ?4 AND actualizado < ?4 AND id NOT IN (SELECT value FROM json_each(?2)))) LIMIT 10`)
     .bind(yo, JSON.stringify(enlazadas), JSON.stringify(borradas), new Date(Date.now() - 120_000).toISOString()).all<{ id: string }>();
-  for (const { id } of results) {
-    for (const a of await archivosDe(env, id)) await borrarArchivo(env, a);
-    await env.DB.batch([env.DB.prepare('DELETE FROM ordenes WHERE solicitud = ?').bind(id), env.DB.prepare('DELETE FROM solicitudes WHERE id = ?').bind(id)]);
-  }
+  for (const { id } of results) await borrarSolicitud(env, id);
 }
 
 nodo.post('/sync', async (c) => {

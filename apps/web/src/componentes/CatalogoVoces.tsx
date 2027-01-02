@@ -11,6 +11,8 @@ export const cargarVoces = (otraVez = false) => {
   if (otraVez) pedido = null;
   return (pedido ??= api<RespuestaVoces>('/api/voces').catch((e) => { pedido = null; throw e; }));
 };
+/** Una voz recién clonada se puede elegir ya como narrador. */
+export const recordarVoces = (d: RespuestaVoces) => { pedido = Promise.resolve(d); };
 export const urlMuestra = (id: string, idioma: string, frase = '') =>
   `/api/voces/${encodeURIComponent(id)}/muestra?${new URLSearchParams({ idioma, ...(frase.trim() ? { frase: frase.trim() } : {}) })}`;
 

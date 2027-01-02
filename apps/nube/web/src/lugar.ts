@@ -2,6 +2,7 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { useEffect, useRef, useState } from 'react';
+import type { Clon } from '../../../web/src/tipos';
 import { CADUCADA } from './api';
 
 export const EN_PC: boolean = false;
@@ -108,15 +109,46 @@ export function escucharProyecto(_id: string, f: () => void) {
   return () => clearInterval(t);
 }
 const TROZO = 600_000;
-async function subir<T>(id: string, tipo: 'sonidos' | 'imagenes', nombre: string, b: Blob): Promise<T> {
+/** Un archivo del celular viaja al PC a trozos. El último contesta con el resultado. */
+async function aTrozos<T>(ruta: string, b: Blob, datos: object): Promise<T> {
   if (b.size > 25e6) throw new Error('El archivo pesa más de 25 MB. Súbelo desde tu ordenador');
   const subida = crypto.randomUUID();
   for (let n = 0; ; n++) {
     const t = new Uint8Array(await b.slice(n * TROZO, (n + 1) * TROZO).arrayBuffer()); let s = '';
     for (let i = 0; i < t.length; i += 8192) s += String.fromCharCode(...t.subarray(i, i + 8192));
-    const ultimo = (n + 1) * TROZO >= b.size, r = await postJson<T>(`${deProyecto(id)}/edicion/trozo`, { subida, n, ultimo, tipo, nombre, b64: btoa(s) });
+    const ultimo = (n + 1) * TROZO >= b.size, r = await postJson<T>(ruta, { ...datos, subida, n, ultimo, b64: btoa(s) });
     if (ultimo) return r;
   }
+}
+const subir = <T,>(id: string, tipo: 'sonidos' | 'imagenes', nombre: string, b: Blob) => aTrozos<T>(`${deProyecto(id)}/edicion/trozo`, b, { tipo, nombre });
+
+// ---- Voces clonadas: el PC escucha, clona y habla. Como tarda, se le pregunta hasta que termina.
+async function alTerminar<T>({ tarea }: { tarea: string }): Promise<T> {
+  for (let fallos = 0; ;) {
+    await pausa(2500);
+    let r: { lista: boolean; valor?: T };
+    // Al apagar la pantalla o cambiar de red se pierde alguna pregunta; el PC sigue trabajando.
+    try { r = await api(`/api/tareas/${tarea}`); fallos = 0; } catch (e) { if ((e as Error).message !== SIN_SERVIDOR || ++fallos > 40) throw e; continue; }
+    if (r.lista) return r.valor as T;
+  }
+}
+export const clonarVoz = async (b: Blob) => alTerminar<Clon>(await aTrozos('/api/clones/trozo', b, {}));
+export const decirVoz = async (id: string, d: { texto: string; idioma: string }) => alTerminar<{ archivo: string }>(await postJson(`/api/clones/${id}/decir`, d));
+/** El iPhone no reproduce audios que llegan de una vez: se descarga y se usa desde aquí. */
+export function useAudio(ruta: string) {
+  const [x, setX] = useState({ url: '', error: '' });
+  useEffect(() => {
+    setX({ url: '', error: '' });
+    if (!ruta) return;
+    let vale = true, url = '';
+    void fetch(ruta).then(async (r) => {
+      if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'No se pudo traer el audio');
+      url = URL.createObjectURL(await r.blob());
+      if (vale) setX({ url, error: '' }); else URL.revokeObjectURL(url);
+    }).catch((e: Error) => { if (vale) setX({ url: '', error: e.message }); });
+    return () => { vale = false; if (url) URL.revokeObjectURL(url); };
+  }, [ruta]);
+  return x;
 }
 export const subirSonido = (id: string, f: File) => subir<{ id: string }>(id, 'sonidos', f.name, f);
 export async function subirImagen(id: string, f: File): Promise<{ archivo: string; w: number; h: number }> {

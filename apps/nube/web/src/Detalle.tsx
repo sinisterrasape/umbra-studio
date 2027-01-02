@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Bloques } from '../../../web/src/componentes/Bloques';
+import { DialogoBorrar } from '../../../web/src/componentes/BorrarProyecto';
 import { Fallo } from '../../../web/src/componentes/Fallo';
 import { api, quedan, tamano, useSondeo, type Archivo, type Estado, type VideoCompleto } from './api';
 import { Guardar } from './Guardar';
@@ -39,6 +40,7 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
   const [fallo, setFallo] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [vista, setVista] = useState('');
+  const [borrando, setBorrando] = useState(false);
   const html = useMemo(() => (v?.documento ? aHtml(v.documento.texto) : ''), [v?.documento?.texto]);
   const proyecto = v?.mia ? estado.pc.proyectos.find((x) => x.solicitud === id)?.id : undefined;
   const { vivo, pedir: pedirVivo } = useVivo(proyecto, estado.pc.encendido, !!v?.detalle?.trabajando, `${v?.detalle?.fase}-${v?.detalle?.estado}`);
@@ -128,6 +130,8 @@ export function Detalle({ id, estado, alCambiar }: { id: string; estado: Estado;
       {vivo?.proyecto.estado === 'terminado' && <p className="acciones">
         {([['largo', vivo.opciones.horizontal, 'vídeo'], ['short', vivo.opciones.vertical, 'Short']] as const).map(([f, hay, nombre]) => hay && <a key={f} className="boton" href={`#/publisher/publicar/${encodeURIComponent(vivo.proyecto.id)}/${f}`}>▲ Publicar {nombre} en YouTube</a>)}
       </p>}
+      {proyecto && <p className="acciones">{estado.pc.encendido ? <button className="borrar" onClick={() => setBorrando(true)}>Borrar el proyecto</button> : <span className="suave">Para borrar este proyecto, tu ordenador tiene que estar encendido con Umbra abierta.</span>}</p>}
+      {borrando && proyecto && <DialogoBorrar proyecto={{ id: proyecto, titulo: v.titulo }} onCerrar={() => setBorrando(false)} onBorrado={() => { void alCambiar(); location.hash = '#/proyectos'; }} />}
       <details className="documento"><summary>Lo que se pidió</summary><p className="n-origen">{v.origen}</p></details>
     </article>
   );

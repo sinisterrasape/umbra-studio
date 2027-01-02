@@ -405,6 +405,7 @@ export function crearApp() {
   });
 
   // Voces clonadas.
+  app.get('/api/clones', (c) => c.json({ clones: clones.clones(), clonacion: { instalada: instalado(), comando: INSTALAR } }));
   app.post('/api/clones/grabacion', async (c) => {
     try {
       if (!c.req.raw.body) throw new Error('Falta la grabación');

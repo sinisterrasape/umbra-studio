@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { api, postJson } from './api';
+import type { Clon } from './tipos';
 
 // Lo que cambia entre el PC y la web o el celular. Las pantallas son las mismas: apps/nube pone su propia
 // versión de este archivo, de api.ts y de sonido.ts (ver su vite.config.ts).
@@ -18,6 +19,12 @@ export const urlMini = (tipo: 'estilos' | 'grupos', id: string) => `/api/${tipo}
 export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'], FORBID_ATTR: ['style', 'class', 'id'] });
 /** Crea el vídeo y devuelve la página donde se sigue. */
 export const crearVideo = async (datos: object) => `#/p/${(await postJson<{ id: string }>('/api/proyectos', datos)).id}`;
+
+// ---- Voces clonadas
+export const clonarVoz = (b: Blob) => api<Clon>('/api/clones/grabacion', { method: 'POST', body: b });
+export const decirVoz = (id: string, d: { texto: string; idioma: string }) => postJson<{ archivo: string }>(`/api/clones/${id}/decir`, d);
+/** Dirección de un audio (vacía mientras llega). */
+export const useAudio = (ruta: string) => ({ url: ruta, error: '' });
 
 // ---- Editor
 const deProyecto = (id: string) => `/api/proyectos/${encodeURIComponent(id)}`;

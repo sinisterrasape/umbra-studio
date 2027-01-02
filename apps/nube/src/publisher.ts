@@ -21,7 +21,7 @@ export async function sincronizar(env: Entorno, yo: string, b: DePc | undefined)
   for (const r of (b?.respuestas ?? []).slice(0, 20)) {
     const texto = JSON.stringify(r.ok ? r.datos ?? {} : { mensaje: String(r.mensaje ?? 'No se pudo hacer').slice(0, 1000) }), cabe = texto.length <= MAX_RESPUESTA;
     // La miniatura que se mandó ya está en el PC: aquí no hace falta guardarla.
-    lote.push(db.prepare("UPDATE pedidos_pc SET estado = ?, respuesta = ?, datos = CASE WHEN tipo = 'miniatura' THEN '{}' ELSE datos END WHERE id = ? AND correo = ? AND estado = 'entregado'").bind(r.ok && cabe ? 'hecho' : 'error', cabe ? texto : '{"mensaje":"Es demasiado grande para verlo desde aquí"}', r.id, yo));
+    lote.push(db.prepare("UPDATE pedidos_pc SET estado = ?, respuesta = ?, datos = CASE WHEN tipo IN ('miniatura', 'umbra') THEN '{}' ELSE datos END WHERE id = ? AND correo = ? AND estado = 'entregado'").bind(r.ok && cabe ? 'hecho' : 'error', cabe ? texto : '{"mensaje":"Es demasiado grande para verlo desde aquí"}', r.id, yo));
   }
   let tiene = !!antes?.publisher;
   const e = b?.estado;

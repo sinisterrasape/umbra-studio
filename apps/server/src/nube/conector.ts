@@ -16,7 +16,8 @@ import * as motor from '../proyectos/motor.js';
 import { paginaDeCapa } from '../proyectos/edicion.js';
 import { medio, muestra, trozo, type Envio } from './editor.js';
 import { CATALOGO, IDIOMAS, leerOpciones, OPCIONES_POR_DEFECTO, type OpcionesEntrega } from '../proyectos/opciones.js';
-import { clones } from '../voces/clones.js';
+import { empezar, enPequeno, mirarTarea, reunir } from './tareas.js';
+import { audioDe, clones, decir, esClon, grabar } from '../voces/clones.js';
 
 export interface ConfigNube { url: string; clave: string; accesoId?: string; accesoSecreto?: string }
 interface Orden { id: number; solicitud: string; tipo: string; datos: { estilo?: string; titulo?: string; origen?: string; opciones?: Partial<OpcionesEntrega>; plan?: string; fase?: string; texto?: string; ruta?: string } }
@@ -224,7 +225,7 @@ interface Peticion { metodo?: unknown; ruta?: unknown; cuerpo?: unknown }
 const ID = '[\\w-]{1,120}';
 /**
  * Lista cerrada de lo que el celular puede hacer con las pantallas del PC. Lo que no está aquí se rechaza: instalar programas,
- * iniciar sesión, claves, conectar servicios, abrir ventanas, borrar proyectos y crear vídeos (eso va con «crear», que revisa el origen).
+ * iniciar sesión, claves, conectar servicios, abrir ventanas y crear vídeos (eso va con «crear», que revisa el origen).
  */
 const PERMITIDO: [string, RegExp][] = [
   ['GET', new RegExp(`^/api/(tendencias|tendencias/cuotas|tendencias/(busquedas|estudios|videos)/${ID}|motores|voces/${ID}/muestra|proyectos/${ID}|proyectos/${ID}/archivo|proyectos/${ID}/edicion(/sonidos?|/capa/(horizontal|vertical))?)$`)],
@@ -232,7 +233,11 @@ const PERMITIDO: [string, RegExp][] = [
   ['POST', new RegExp(`^/api/proyectos/${ID}/(cancelar|reintentar|solucion|edicion/(actualizar|reabrir|montar|notas|aplicar|antes|fuera|decir|medio|trozo|notas/${ID}/(aceptar|volver)))$`)],
   ['PUT', new RegExp(`^/api/(tendencias/guardados/${ID}|proyectos/${ID}/(opciones|edicion))$`)],
   ['DELETE', new RegExp(`^/api/tendencias/(busquedas|guardados|estudios|videos)/${ID}$`)],
-  ['DELETE', new RegExp(`^/api/proyectos/${ID}/edicion/notas/${ID}$`)],
+  ['DELETE', new RegExp(`^/api/proyectos/${ID}(/edicion/notas/${ID})?$`)],
+  ['GET', new RegExp(`^/api/(proyectos/${ID}/tamano|tareas/${ID}|clones|clones/${ID}/audio/[\\w.]+)$`)],
+  ['POST', new RegExp(`^/api/clones/(trozo|${ID}/decir)$`)],
+  ['PUT', new RegExp(`^/api/clones/${ID}$`)],
+  ['DELETE', new RegExp(`^/api/clones/${ID}$`)],
 ];
 const MAX_RESPUESTA = 1_200_000;
 export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promise<{ estado: number; tipo: string; texto?: string; b64?: string }> {
@@ -249,13 +254,25 @@ export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promi
   if (parte?.startsWith('capa/')) return { estado: 200, tipo: 'text/html', texto: await paginaDeCapa(proyecto, parte.slice(5), true) };
   // Se reenvía solo la ruta ya comprobada: otro «ruta» escrito de forma distinta podría pedir un archivo diferente.
   if (u.pathname.endsWith('/archivo')) u.search = new URLSearchParams({ ruta: u.searchParams.get('ruta')! }).toString();
+  // Lo que tarda se empieza y se sigue preguntando por su número.
+  const tarea = /^\/api\/tareas\/([\w-]+)$/.exec(u.pathname)?.[1];
+  if (tarea) return json(mirarTarea(tarea));
+  if (u.pathname === '/api/clones/trozo') { const b = reunir('voz', d); return json(b ? empezar(() => grabar(b.stream() as ReadableStream)) : { ok: true }); }
+  const voz = /^\/api\/clones\/([\w-]+)\/(decir|audio\/(.+))$/.exec(u.pathname);
+  if (voz?.[2] === 'decir') {
+    if (!IDIOMAS.some((i) => i.codigo === d.idioma)) throw new Error('Idioma no disponible');
+    return json(empezar(async () => { const { archivo, duracion } = await decir(voz[1], String(d.texto ?? ''), String(d.idioma)); return { archivo, duracion }; }));
+  }
+  if (voz) { const f = esClon(voz[1]) && audioDe(voz[1], voz[3]); if (!f) throw new Error('No existe el audio'); return { estado: 200, tipo: 'audio/mpeg', b64: (await enPequeno(f, '80k')).toString('base64') }; }
   const { crearApp } = await import('../api/app.js');
   const r = await (app ??= crearApp()).request(u.pathname + u.search, { method: metodo, ...(metodo === 'GET' || metodo === 'DELETE' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }) });
   const tipo = (r.headers.get('content-type') ?? '').split(';')[0], datos = Buffer.from(await r.arrayBuffer());
   if (datos.length > MAX_RESPUESTA) throw new Error('Es demasiado grande para verlo desde el celular');
   if (tipo.startsWith('audio/')) return { estado: r.status, tipo, b64: datos.toString('base64') };
   let texto = datos.toString('utf8');
-  if (proyecto) texto = texto && sinRutas(JSON.parse(texto));
+  if (texto && tipo === 'application/json' && (proyecto || !r.ok || metodo === 'DELETE')) texto = sinRutas(JSON.parse(texto));
+  // La voz nueva tiene que poder elegirse enseguida.
+  if (r.ok && metodo !== 'GET' && u.pathname.startsWith('/api/clones/')) actual?.releer();
   if (r.ok && u.pathname === '/api/motores') texto = JSON.stringify({ motores: (JSON.parse(texto) as { motores: { id: string; nombre: string; sesion: boolean }[] }).motores.map(({ id, nombre, sesion }) => ({ id, nombre, sesion })) });
   if (r.ok && metodo === 'GET' && /^\/api\/proyectos\/[^/]+$/.test(u.pathname)) {
     const d = JSON.parse(texto);
@@ -355,7 +372,8 @@ export class Conector {
 
   /** Una vuelta. Devuelve true si hubo órdenes (conviene contar el resultado enseguida). */
   // Leer los estilos cuesta: no en cada vuelta.
-  private leido = 0; private huella = ''; private catalogo?: ReturnType<typeof catalogo>;
+  private leido = 0; releer() { this.leido = 0; }
+  private huella = ''; private catalogo?: ReturnType<typeof catalogo>;
   async vuelta(): Promise<boolean> {
     this.porContar = false;
     if (Date.now() - this.leido > 15_000) { this.catalogo = catalogo(); this.huella = huellaDe(this.catalogo); this.leido = Date.now(); }
