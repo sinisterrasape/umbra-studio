@@ -44,6 +44,14 @@ export function maqueta(K, cfg = {}) {
   M.placa = (id, tr, grueso, c, x = 0, y = 0, z = 0, o = {}) => copia(`pla${id}`, () => { const hoja = tr.s.map((s) => new THREE.Shape(s.p.map(([a, b]) => new THREE.Vector2(a, -b)))), g = new THREE.ExtrudeGeometry(hoja, { depth: 1, bevelEnabled: false, curveSegments: 4 }); return g.translate(0, 0, -.5); }, o.materia ?? cfg.materia ?? 'mate', matriz(x, y, z, o.escala ?? 1, o.escala ?? 1, grueso, o), c);
   /** Pieza de torno: torno('id', [[radio, altura]…], color, x, y, z, { escala }). */
   M.torno = (id, perfil, c, x = 0, y = 0, z = 0, o = {}) => copia(`tor${id}`, () => new THREE.LatheGeometry(perfil.map(([a, b]) => new THREE.Vector2(a, b)), 64), o.materia ?? cfg.materia ?? 'mate', matriz(x, y, z, o.escala ?? 1, o.escala ?? 1, o.escala ?? 1, o), c);
+  // piezas orientadas a mano, para los personajes: ejes = [x, y, z] unitarios, medidas = [ancho, alto, fondo]; la pieza se centra en p
+  const mp = new THREE.Matrix4(), va = new THREE.Vector3(), vb = new THREE.Vector3(), vc = new THREE.Vector3(), suelta = (k, hacer, p, X, Y, Z, [w, h, d], c, mt) => copia(k, hacer, mt ?? cfg.materia ?? 'mate', mp.set(X[0] * w, Y[0] * h, Z[0] * d, p[0], X[1] * w, Y[1] * h, Z[1] * d, p[1], X[2] * w, Y[2] * h, Z[2] * d, p[2], 0, 0, 0, 1).premultiply(pila.at(-1)), c);
+  M.pieza = (f, p, [X, Y, Z], t, c, mt) => suelta(f, GEO[f], p, X, Y, Z, t, c, mt);
+  /** Bola de pocas caras: bola([x, y, z], radio, color). */
+  M.bola = (p, rr, c) => suelta('gema', GEO.gema, p, [1, 0, 0], [0, 1, 0], [0, 0, 1], [rr * 2, rr * 2, rr * 2], c);
+  /** Tramo que se estrecha entre dos puntos: tramo(a, b, radio a, radio b, color, { lados, frente: hacia dónde mira, fondo: proporción de grosor }). */
+  M.tramo = (a, b, ra, rb, c, o = {}) => { vb.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const l = vb.length(), R = Math.max(ra, rb); if (l < 1e-6 || R < 1e-6) return; vb.divideScalar(l); vc.set(...(o.frente ?? (Math.abs(vb.y) < .9 ? [0, 1, 0] : [0, 0, 1]))); va.crossVectors(vb, vc); if (va.length() < 1e-4) va.crossVectors(vb, vc.set(1, .3, .2)); va.normalize(); vc.crossVectors(va, vb); const n = o.lados ?? 7, ka = Math.round(ra / R * 20) / 20, kb = Math.round(rb / R * 20) / 20;
+    suelta(`tramo${n}|${ka}|${kb}`, () => new THREE.CylinderGeometry(.5 * kb, .5 * ka, 1, n), [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], va.toArray(), vb.toArray(), vc.toArray(), [R * 2, l, R * 2 * (o.fondo ?? 1)], c, o.materia); };
   /** Barra redonda entre dos puntos. */
   M.barra = (a, b, grosor, c, o = {}) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); if (l < 1e-6) return; q1.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); copia('cilindro', GEO.cilindro, o.materia ?? cfg.materia ?? 'mate', m1.compose(p1.set(...a), q1, s1.set(grosor, l, grosor)).premultiply(pila.at(-1)), c); };
   // láminas: dibujos del taller puestos en el espacio
