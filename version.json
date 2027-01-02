@@ -1,10 +1,10 @@
 {
-  "version": "1.12",
+  "version": "1.13",
   "fecha": "2027-01-02",
   "novedades": [
-    "Umbra es más segura: comprueba sus propios programas antes de hacer cada vídeo nuevo y, si algo los cambió, los deja como estaban y te avisa.",
-    "Claude ya no puede abrir tus claves ni cambiar Umbra o los estilos mientras hace un vídeo.",
-    "Nueva sección Casting: crea personajes con una ficha, al azar o con tus imágenes, y guárdalos. Usarlos al crear un vídeo llegará más adelante.",
-    "La web pone límites por persona y revisa mejor lo que recibe."
+    "Tus personajes de Casting ya pueden salir en los vídeos: al crear uno, elige cuáles, su papel y si los dibuja el estilo o van tal cual.",
+    "La IA lee el personaje entero en tus imágenes (cuerpo, pelo, ropa, complementos y colores) y rellena la ficha. Después se respeta en todos los estilos.",
+    "En la ficha puedes verlo andar, correr, saltar y celebrar.",
+    "Positive Music es el único estilo sin personajes."
   ]
 }

@@ -18,6 +18,7 @@
   ],
   "entrada": "medio",
   "narrador": false,
+  "personajes": false,
   "entrega": {
     "formatos": [
       "horizontal"

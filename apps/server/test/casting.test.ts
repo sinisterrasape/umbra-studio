@@ -17,6 +17,7 @@ if (result === 'ESPERA') await new Promise((r) => setTimeout(r, 60000));
 process.stdout.write(JSON.stringify({ type: 'result', is_error: false, session_id: 's', total_cost_usd: 0.1, result }) + '\\n');`);
 Object.assign(process.env, { PLATAFORMA_PROYECTOS: en('proyectos'), PLATAFORMA_DATOS: en('datos'), PLATAFORMA_CLAVES: en('claves.json'), ...(!real && { PLATAFORMA_CLAUDE_FAKE: en('claude.mjs') }) });
 const { crearApp } = await import('../src/api/app.js');
+const { alDia, COLORES } = await import('../src/casting/rasgos.js');
 const { leerLamina } = await import('../src/casting/dibujar.js');
 const { ejecutar } = await import('../src/util.js');
 const app = crearApp();
@@ -45,9 +46,11 @@ if (real) {
 
 // ---- La ficha
 assert.match((await pedir('POST', '', { ...nora, nombre: ' ' })).x.error, /Ponle un nombre/);
-assert.match((await pedir('POST', '', { ...nora, peinado: 'cresta' })).x.error, /Peinado/);
-assert.match((await pedir('POST', '', { ...nora, colores: { ...colores, ropa: 'red"/><script>' } })).x.error, /Color de ropa/);
+assert.match((await pedir('POST', '', { ...nora, peinado: 'tentáculos' })).x.error, /Pelo|Peinado/);
+assert.match((await pedir('POST', '', { ...nora, complementos: { gafas: 'url(x)' } })).x.error, /Color de gafas/);
+assert.match((await pedir('POST', '', { ...nora, colores: { ...colores, ropa: 'red"/><script>' } })).x.error, /Color de parte de arriba/);
 const p = (await pedir('POST', '', nora)).x, id = p.id as string;
+assert.deepEqual([p.complementos, p.complexion, 'complemento' in p], [{ bufanda: colores.acento }, 'normal', false], 'las fichas de antes se ponen al día');
 assert.equal(p.dibujo, null); assert.equal(p.tarea, null);
 const g = await pedir('PUT', `/${id}`, { ...nora, oficio: 'Cartera', revision: p.revision });
 assert.equal(g.x.oficio, 'Cartera');
@@ -71,11 +74,11 @@ await ejecutar('ffmpeg', ['-v', 'error', '-y', '-i', path.join(carpeta, `${im}-v
 assert.ok(fs.readFileSync(en('punto')).every((v) => v > 250), 'sobre blanco');
 
 // ---- Entender las imágenes
-cola('{"oficio":"Maga","peinado":"corto","complemento":"espada","caracter":"serio","colores":{"piel":"#111111","pelo":"rojo"},"rasgos":"Mide tres cabezas","siempre":"El parche"}');
+cola('{"oficio":"Maga","peinado":"corto","complexion":"atletica","arriba":"armadura","complementos":{"parche":"#222222","espada":"#333333","gafas":"rojo"},"caracter":"serio","colores":{"piel":"#111111","pelo":"rojo"},"rasgos":"Mide tres cabezas","siempre":"El parche"}', '{"calzado":"botas","nombre":"Otra"}');
 assert.equal((await pedir('POST', `/${id}/entender`, {})).s, 200);
 let x = await acabar(id);
-assert.deepEqual([x.tarea.estado, x.nombre, x.oficio, x.peinado, x.complemento, x.caracter, x.colores.piel, x.colores.pelo, x.rasgos, x.siempre], ['lista', 'Nora', 'Maga', 'corto', 'bufanda', 'serio', '#111111', colores.pelo, 'Mide tres cabezas', 'El parche'], 'lo que no vale se queda como estaba');
-assert.ok(recibido()[0].archivos.includes('imagen-1.jpg')); assert.ok(!fs.existsSync(path.join(carpeta, 'ia')), 'no deja la carpeta de la IA');
+assert.deepEqual([x.tarea.estado, x.nombre, x.oficio, x.peinado, x.complexion, x.arriba, x.complementos, x.calzado, x.caracter, x.colores.piel, x.colores.pelo, x.rasgos, x.siempre], ['lista', 'Nora', 'Maga', 'corto', 'atletica', p.arriba, { parche: '#222222' }, 'botas', 'serio', '#111111', colores.pelo, 'Mide tres cabezas', 'El parche'], 'lo que no vale se queda como estaba');
+assert.ok(recibido()[0].archivos.includes('imagen-1.jpg')); assert.ok(recibido()[1].archivos.includes('figura.png'), 'se ve dibujado y se corrige'); assert.ok(!fs.existsSync(path.join(carpeta, 'ia')), 'no deja la carpeta de la IA');
 
 // ---- El dibujo
 const vista = (v: string, dentro: string) => `<svg id="${v}" viewBox="0 0 400 600">${dentro}</svg>`;
@@ -94,7 +97,7 @@ const f = await pedir('GET', `/${id}/dibujo/frente.svg`);
 assert.match(f.h.get('content-security-policy')!, /sandbox/); assert.match(f.t, /fill="#e9a23b"/); assert.match(f.t, /fill="#111111"/); assert.doesNotMatch(f.t, /script|hola|onclick|id=/);
 assert.match((await pedir('GET', `/${id}/dibujo/alegre.svg`)).t, /rx="20"/); assert.doesNotMatch((await pedir('GET', `/${id}/dibujo/alegre.svg`)).t, /r="9"/);
 assert.match((await pedir('GET', `/${id}/dibujo/busto-sorpresa.svg`)).t, /viewBox="90 40 220 220".*rx="22"/s);
-assert.match((await pedir('GET', `/${id}/dibujo/frente.svg?c=111111-222222-abcdef-444444-555555`)).t, /#abcdef/, 'otro color sin gastar IA');
+assert.match((await pedir('GET', `/${id}/dibujo/frente.svg?c=${COLORES.map(([k]) => (k === 'ropa' ? 'abcdef' : '444444')).join('-')}`)).t, /#abcdef/, 'otro color sin gastar IA');
 assert.equal((await pedir('GET', `/${id}/dibujo/constructor.svg`)).s, 404);
 
 // ---- Cambiarlo, volver atrás y quedarse viejo
@@ -138,15 +141,26 @@ assert.equal((await pedir('GET', `/${id}`)).x.poses.length, cuantas); assert.ok(
 await nav.close();
 // El prompt
 assert.equal(fondoPara({ ...colores, ropa: '#00b140' }) === 'verde', false);
-const nuevo = peticion(laminaDe('angulos'), nora as any, { nuevo: true, fondo: 'verde' }), con2 = peticion(laminaDe('gestos'), nora as any, { nuevo: false, fondo: 'azul' });
+const nuevo = peticion(laminaDe('angulos'), alDia(nora) as any, { nuevo: true, fondo: 'verde' }), con2 = peticion(laminaDe('gestos'), alDia(nora) as any, { nuevo: false, fondo: 'azul' });
 assert.match(nuevo, /Te adjunto una plantilla[\s\S]*Exploradora[\s\S]*La bufanda roja/); assert.match(con2, /La primera es mi personaje[\s\S]*8\. Pensativo[\s\S]*#0a3cff/); assert.doesNotMatch(con2, /Exploradora/);
 if (process.env.VER) { fs.writeFileSync(process.env.VER, `${nuevo}\n\n======\n\n${con2}`); }
 // La IA recibe las poses que mejor lo enseñan.
-cola('{"oficio":"Maga"}'); await pedir('POST', `/${id}/entender`, {}); await acabar(id); assert.equal(recibido()[0].archivos.filter((f) => f.startsWith('imagen-')).length, 7);
+cola('{"oficio":"Maga"}', 'BIEN'); await pedir('POST', `/${id}/entender`, {}); await acabar(id); assert.equal(recibido()[0].archivos.filter((f) => f.startsWith('imagen-')).length, 7);
 // Las poses van a un vídeo: al doble, con su nombre y sin pisar lo que ya hubiera.
 { const { llevarAlVideo, apodo } = await import('../src/casting/material.js'), v = en('video'); fs.mkdirSync(path.join(v, 'material'), { recursive: true }); fs.writeFileSync(path.join(v, 'material/fuentes.json'), '{"puerto":{"tipo":"foto"}}'); const r = await llevarAlVideo(id, v), q = JSON.parse(fs.readFileSync(path.join(v, 'material/fuentes.json'), 'utf8')), p = (await pedir('GET', `/${id}`)).x.poses[0], k = q[`${r.apodo}/${p.id}`];
   assert.equal(r.poses.length, cuantas); assert.ok(q.puerto); assert.deepEqual([k.w, k.h], [p.ancho * 2, p.alto * 2]); assert.ok(fs.existsSync(path.join(v, 'material', k.archivo))); assert.equal(apodo('Ñandú  Azul!'), 'nandu-azul'); }
 assert.equal((await pedir('DELETE', `/${id}/poses/gestos-alegre`)).x.poses.length, cuantas - 1); assert.equal((await pedir('GET', `/${id}/poses/gestos-alegre`)).s, 404);
+
+// ---- En un vídeo: se copian sus rasgos, la IA recibe la ley y, con el guion aprobado, ya no cambian
+{ const { prepararPersonajes, encargoPersonajes } = await import('../src/casting/video.js'), { normalizarOpciones } = await import('../src/proyectos/opciones.js'), v = en('vid'); fs.mkdirSync(v);
+  const elige = (x: unknown, estilo = {}) => normalizarOpciones({ personajes: x }, estilo).personajes, uno = elige([{ id, nombre: 'Nora', papel: 'jefe', modo: 'x' }, { id }, { id: '../x' }, null])!;
+  assert.deepEqual(uno, [{ id, nombre: 'Nora', papel: 'auto', modo: 'adaptar' }]); assert.equal(elige([{ id }], { personajes: false }), undefined); assert.equal(elige([]), undefined);
+  const leer = () => JSON.parse(fs.readFileSync(path.join(v, 'personajes.json'), 'utf8')).personajes;
+  assert.equal(encargoPersonajes(v, 'guion', 'figura'), ''); assert.deepEqual(await prepararPersonajes(v, uno, 'figura', false), []);
+  const q = leer().nora; assert.equal(q.nombre, 'Nora'); assert.ok(q.rasgos.musculo > 0 && q.rasgos.extras.parche === '#222222'); for (const f of q.imagenes) assert.ok(fs.existsSync(path.join(v, f)), f); assert.ok(q.imagenes.length > 5);
+  assert.match(encargoPersonajes(v, 'guion', 'figura'), /Ley de los personajes[\s\S]*verbos de acción/); assert.match(encargoPersonajes(v, 'prueba', 'figura'), /PERSONAJES\['nora'\]/); assert.doesNotMatch(encargoPersonajes(v, 'prueba', 'texto'), /PERSONAJES\[/);
+  await guardar({ complexion: 'musculosa' }); const antes = JSON.stringify(leer()); await prepararPersonajes(v, uno, 'figura', true); assert.equal(JSON.stringify(leer()), antes, 'con el guion aprobado no cambia'); await prepararPersonajes(v, uno, 'figura', false); assert.notEqual(JSON.stringify(leer()), antes);
+  assert.match((await prepararPersonajes(v, [...uno, { ...uno[0], id: 'cs_nadie', nombre: 'Leo' }], 'figura', false)).join(), /Leo/); await prepararPersonajes(v, [], 'figura', false); assert.equal(encargoPersonajes(v, 'guion', 'figura'), ''); }
 
 // ---- Quitar y borrar
 assert.equal((await pedir('DELETE', `/${id}/imagenes/${im}`)).x.imagenes.length, 0); assert.deepEqual(fs.readdirSync(carpeta), ['poses']);

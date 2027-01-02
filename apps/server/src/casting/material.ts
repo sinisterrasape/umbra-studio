@@ -7,8 +7,8 @@ import * as casting from './almacen.js';
 /** «Nika» → «nika»: como se le llama dentro del vídeo. */
 export const apodo = (nombre: string) => nombre.normalize('NFD').replace(/[^\w ]/g, '').trim().toLowerCase().replace(/\s+/g, '-') || 'personaje';
 
-export async function llevarAlVideo(id: string, trabajo: string): Promise<{ apodo: string; poses: string[] }> {
-  const p = casting.personaje(id), a = apodo(p.nombre), dir = path.join(trabajo, 'material', a), lista = path.join(trabajo, 'material/fuentes.json');
+export async function llevarAlVideo(id: string, trabajo: string, como?: string): Promise<{ apodo: string; poses: string[] }> {
+  const p = casting.personaje(id), a = como ?? apodo(p.nombre), dir = path.join(trabajo, 'material', a), lista = path.join(trabajo, 'material/fuentes.json');
   if (!p.poses.length) throw new Error(`«${p.nombre}» todavía no tiene láminas recortadas`);
   fs.mkdirSync(dir, { recursive: true });
   const fuentes = fs.existsSync(lista) ? JSON.parse(fs.readFileSync(lista, 'utf8')) : {};

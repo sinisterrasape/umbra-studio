@@ -103,7 +103,7 @@ export function Nuevo({ estiloId }: { estiloId: string }) {
       <div className="panel">
       <h2>Qué quieres que fabrique</h2>
       <p className="suave">Solo se hace lo que marques. Puedes cambiarlo hasta que apruebes la prueba.</p>
-      {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} />}
+      {opciones && <OpcionesEntregaEditor valor={opciones} onChange={setOpciones} formatos={estilo?.entrega?.formatos} narrador={estilo?.narrador !== false} campos={estilo?.opciones} personajes={estilo ? estilo.personajes ?? 'texto' : false} />}
       </div>
       {error && <Fallo texto={error} />}
       <p>

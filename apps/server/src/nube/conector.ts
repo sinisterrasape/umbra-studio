@@ -81,7 +81,7 @@ export function catalogo() {
   return {
     // Lo mismo que ven las pantallas del PC: la web y el celular las reutilizan.
     pc: {
-      estilos: todos.map((e) => ({ id: e.id, nombre: e.nombre, descripcion: e.descripcion, errores: [], entrega: e.entrega, entrada: e.entrada, grupo: e.grupo, narrador: e.narrador, opciones: e.opciones, soloPC: soloPC(e) || undefined,
+      estilos: todos.map((e) => ({ id: e.id, nombre: e.nombre, descripcion: e.descripcion, errores: [], entrega: e.entrega, entrada: e.entrada, grupo: e.grupo, narrador: e.narrador, opciones: e.opciones, personajes: e.personajes, soloPC: soloPC(e) || undefined,
         fases: Object.entries(e.fases).map(([id, f]) => ({ id, titulo: f.titulo ?? id, modelo: f.modelo, pausa: f.pausa !== false })) })),
       grupos: cargarGrupos().map(({ id, nombre, descripcion, categoria }) => ({ id, nombre, descripcion, categoria })),
       idiomas: { idiomas: IDIOMAS, porDefecto: OPCIONES_POR_DEFECTO },

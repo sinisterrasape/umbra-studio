@@ -1,16 +1,15 @@
 // Taller de ilustración: el mismo dibujo hecho con materiales distintos (tiza, cera, tinta, acuarela, grabado…). Diseño propio.
 // taller(cfg) devuelve las herramientas de un estilo; cada estilo.js pone su materia, su paleta, su fondo y sus piezas propias.
 import { H, TAU, V, W, anota, azar, clamp, eio, eo, elige, hash, lerp, lienzo, renglones, seg } from './base.js';
+import { PL, SU } from './cuentas.js';
 import { gpu } from './gpu.js';
 import { OBJETOS, figura } from './objetos.js';
 
 // ---------- trazados: { s: [{ p: [[x, y]…], c: cerrado }…] } ----------
-export const PL = (pts, cerrado = true) => ({ s: [{ p: pts, c: cerrado }] });
+export { PL, SU } from './cuentas.js';
 export const LIN = (...pts) => PL(pts, false);
 export const E = (x, y, rx, ry = rx, a0 = 0, a1 = TAU) => { const n = Math.max(10, Math.ceil(Math.sqrt(Math.max(rx, ry)) * 3.4 * Math.abs(a1 - a0) / TAU) + 6), todo = Math.abs(a1 - a0) > TAU - .001; return PL(Array.from({ length: todo ? n : n + 1 }, (_, i) => [x + Math.cos(a0 + (a1 - a0) * i / n) * rx, y + Math.sin(a0 + (a1 - a0) * i / n) * ry]), todo); };
 export const R = (x, y, w, h, r = 0) => { r = Math.min(r, w / 2, h / 2); if (r <= 0) return PL([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]); const e = [[x + w - r, y + r, -1.5708], [x + w - r, y + h - r, 0], [x + r, y + h - r, 1.5708], [x + r, y + r, 3.1416]], n = 5; return PL(e.flatMap(([a, b, g]) => Array.from({ length: n + 1 }, (_, i) => [a + Math.cos(g + i / n * 1.5708) * r, b + Math.sin(g + i / n * 1.5708) * r]))); };
-/** Curva suave que pasa por los puntos. */
-export const SU = (pts, cerrado = false, n = 8) => { const k = pts.length, q = (i) => (cerrado ? pts[(i + k) % k] : pts[clamp(i, 0, k - 1)]), o = []; for (let i = 0; i < (cerrado ? k : k - 1); i++) { const [a, b, c, d] = [q(i - 1), q(i), q(i + 1), q(i + 2)]; for (let j = 0; j < n; j++) { const t = j / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((m) => .5 * (2 * b[m] + (c[m] - a[m]) * t + (2 * a[m] - 5 * b[m] + 4 * c[m] - d[m]) * t2 + (3 * b[m] - a[m] - 3 * c[m] + d[m]) * t3))); } } if (!cerrado) o.push(pts.at(-1)); return PL(o, cerrado); };
 const cacheSvg = new Map();
 /** Trazado SVG ('M0 0L…'). */
 export const SVG = (d) => { if (cacheSvg.has(d)) return cacheSvg.get(d); const s = d.match(/[Mm][^Mm]*/g).map((q) => { const e = document.createElementNS('http://www.w3.org/2000/svg', 'path'); e.setAttribute('d', q); const L = e.getTotalLength(), n = Math.max(6, Math.ceil(L / 3)); return { p: Array.from({ length: n + 1 }, (_, i) => { const a = e.getPointAtLength(L * i / n); return [a.x, a.y]; }), c: /[zZ]\s*$/.test(q) }; }); const r = { s }; cacheSvg.set(d, r); return r; };

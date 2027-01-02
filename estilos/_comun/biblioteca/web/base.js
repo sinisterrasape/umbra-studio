@@ -1,8 +1,10 @@
 // Lo común a todos los estilos de la biblioteca: formato, tiempos de la voz, curvas, texto y subtítulos.
 import { pintarCapa } from './capa.js';
+import { TAU, clamp, eio, lerp, seg } from './cuentas.js';
+export { TAU, back, clamp, ei, eio, eo, hash, lerp, seg, ss } from './cuentas.js';
 const D = await (await fetch('/datos.json')).json();
 export const FORMATO = D.formato, V = D.formato === 'vertical', CALIDAD = D.calidad;
-export const W = V ? 1080 : 1920, H = V ? 1920 : 1080, FPS = D.fps, TAU = Math.PI * 2;
+export const W = V ? 1080 : 1920, H = V ? 1920 : 1080, FPS = D.fps;
 /** Valor según el formato: elige(horizontal, vertical). */
 export const elige = (h, v) => (V ? v : h);
 /** Zona de los subtítulos (los pone el motor) y margen: nada importante fuera de «LIBRE». */
@@ -20,17 +22,8 @@ T.palabra = (i, texto, n = 0) => {
   return v[n][0];
 };
 
-// ---------- curvas ----------
-export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-export const lerp = (a, b, t) => a + (b - a) * t;
-/** 0→1 entre los segundos a y b. */
-export const seg = (t, a, b) => (b <= a ? +(t >= b) : clamp((t - a) / (b - a)));
-export const ss = (t) => { t = clamp(t); return t * t * (3 - 2 * t); };
-export const eo = (t) => 1 - Math.pow(1 - clamp(t), 3);
-export const ei = (t) => Math.pow(clamp(t), 3);
-export const eio = (t) => { t = clamp(t); return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; };
-export const back = (t, s = 1.7) => { t = clamp(t) - 1; return 1 + t * t * ((s + 1) * t + s); };
-export const hash = (n) => { n = Math.sin(n * 127.1 + 311.7) * 43758.5453; return n - Math.floor(n); };
+/** Los personajes de Casting que eligió el usuario: PERSONAJES['nika'] son sus rasgos, para personaje(K, …). */
+export const PERSONAJES = D.personajes ?? {};
 /** Azar repetible: const r = azar(7); r() → 0–1. */
 export const azar = (s) => () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 /** Valor (número o lista de números) con paradas: claves(t, [[0, 1], [2.5, 4]], curva). Quieto antes, después y entre valores iguales. */

@@ -1,6 +1,6 @@
 // Las láminas para Google Flow: qué hay en cada casilla y el texto que se le pide. La web pinta la plantilla y el servidor recorta
 // lo que vuelve, los dos con esta misma lista. Aquí no se importa nada más que los rasgos.
-import { CARACTERES, COLORES, COMPLEMENTOS, PEINADOS, type Ficha } from './rasgos.js';
+import { enPalabras, PARTES, type Ficha } from './rasgos.js';
 
 /** Nombre corto para la persona y cómo se le explica a Flow. */
 export type Casilla = readonly [id: string, nombre: string, pide: string];
@@ -54,12 +54,10 @@ export function fondoPara(colores: Ficha['colores']): Fondo {
   return [...FONDOS].sort((a, b) => lejos(b[2]) - lejos(a[2]))[0][0];
 }
 
-const nombre = (xs: readonly (readonly [string, string])[], id: string) => xs.find(([x]) => x === id)![1].toLowerCase();
 function descripcion(f: Ficha): string[] {
-  const color = (k: string) => `${nombre(COLORES, k)} ${f.colores[k as 'piel']}`;
   return [
-    `Mi personaje${f.nombre.trim() ? ` se llama ${f.nombre.trim()}` : ''}${f.oficio.trim() ? ` y es: ${f.oficio.trim()}` : ''}. Carácter: ${nombre(CARACTERES, f.caracter)}.`,
-    `Pelo: ${nombre(PEINADOS, f.peinado)}. Complemento: ${nombre(COMPLEMENTOS, f.complemento)}. Colores: ${COLORES.filter(([k]) => (k !== 'pelo' || !['calvo', 'orejas'].includes(f.peinado)) && (k !== 'acento' || f.complemento !== 'nada')).map(([k]) => color(k)).join(', ')}.`,
+    `Mi personaje${f.nombre.trim() ? ` se llama ${f.nombre.trim()}` : ''}${f.oficio.trim() ? ` y es: ${f.oficio.trim()}` : ''}. Carácter: ${PARTES.caracter.find(([x]) => x === f.caracter)![1].toLowerCase()}.`,
+    enPalabras(f),
     ...(f.rasgos.trim() ? [f.rasgos.trim()] : []),
     'Dibujo de animación limpio, con contorno definido y colores lisos.',
   ];

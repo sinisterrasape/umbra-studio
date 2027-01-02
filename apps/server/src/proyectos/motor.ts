@@ -12,6 +12,7 @@ import { instruccionesDe } from '../estilos/proceso.js';
 import { sinEscribir } from './escritos.js';
 import { protegido } from './guardia.js';
 import { medir } from '../medidas/medidor.js';
+import { encargoPersonajes, prepararPersonajes } from '../casting/video.js';
 import { cumple, escribirOpciones, leerOpciones, normalizarOpciones, resumenOpciones, vozDe, type OpcionesEntrega } from './opciones.js';
 import { porTraducir, sellarTraducciones, sinTraducir } from './traducciones.js';
 import { esClon } from '../voces/clones.js';
@@ -544,10 +545,13 @@ Respuesta final corta (máximo 10 líneas), en español.
 
 ${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}
 
---- Instrucciones de la fase ---
+${conPersonajes(p, e, nombre)}--- Instrucciones de la fase ---
 
 ${instruccionesDe(e, cfg)}`;
 }
+
+/** Los personajes de Casting de este vídeo, para la IA de esta fase. */
+const conPersonajes = (p: Proyecto, e: Estilo, fase: string) => { const x = e.personajes === false ? '' : encargoPersonajes(rutas(p).trabajo, fase, e.personajes || 'texto'); return x && `${x}\n\n`; };
 
 function ponerMotor(p: Proyecto, id: string | null) {
   p.motor = id;
@@ -556,6 +560,7 @@ function ponerMotor(p: Proyecto, id: string | null) {
 
 /** Hace el turno y, si la IA llega a su límite, lo sigue la siguiente conectada. Si ninguna puede, todo queda como estaba. */
 async function turnoConRelevo(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, f: Fase, o: { comentario?: string; continuar?: boolean; nota?: string }): Promise<ResultadoIA> {
+  if (e.personajes !== false) for (const texto of await prepararPersonajes(rutas(p).trabajo, leerOpciones(p.opciones).personajes ?? [], e.personajes || 'texto', !['analisis', 'guion'].includes(nombre))) emitir(p.id, nombre, 'aviso', { texto });
   const primero = p.motor, sesion = db.prepare('UPDATE fases SET sesion_id = ? WHERE proyecto_id = ? AND nombre = ?');
   const primera = await turnoIA(p, e, nombre, cfg, f, o);
   const antes = fases(p.id), usados = new Set([motorDe(p.motor).id]);
@@ -591,6 +596,7 @@ async function turnoIA(p: Proyecto, e: Estilo, nombre: string, cfg: FaseEstilo, 
     const sin = sinEscribir(instruccionesDe(e, cfg), r.trabajo, leerOpciones(p.opciones), e.plantilla && path.join(e.dir, e.plantilla));
     if (sin.length) prompt += `\n\nTodavía falta que escribas: ${sin.join(', ')}.`;
     prompt += `\n\nOpciones de entrega vigentes (fabrica solo esto):\n${resumenOpciones(leerOpciones(p.opciones), infoOpciones(e))}`;
+    if (o.comentario) prompt += `\n\n${conPersonajes(p, e, nombre)}`.trimEnd();
   } else {
     // Con rondas y sin conversación: la fase la empezó otra IA.
     prompt = instruccionInicial(p, e, nombre, cfg) + (f.rondas ? '\n\n--- Aviso ---\n\nOtra IA ya trabajó en esta fase: mira primero lo que hay en la carpeta de trabajo, aprovecha lo que esté bien y termina lo que falte.' : '') + (o.comentario ? `\n\n--- Indicaciones del usuario ---\n\n${o.comentario}` : '');

@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import type { CampoOpcion, Catalogo, EstiloResumen, Extra, Idioma, OpcionesEntrega, RespuestaVoces } from '../tipos';
 import { CatalogoVoces, cargarVoces, urlMuestra } from './CatalogoVoces';
+import { ElegirPersonajes } from '../casting/ElegirPersonajes';
+import { EN_PC } from '../lugar';
 import { useReproductor } from './reproductor';
 import { Fallo } from './Fallo';
 
@@ -61,17 +63,18 @@ export function resumen(o: OpcionesEntrega, cat: Catalogo | null, narrador = tru
   const extras = Object.keys(o.extras).map(nombre);
   const propias = campos.map((c) => { const n = totalDe(c, o); return n ? `${n} ${c.total!.nombre}` : textoValor(c, o.estilo?.[c.id]); });
   const partes = narrador ? [formatos, `${nombre(o.idioma)}, voz ${nombreVoz}`, extras.length ? `+ ${extras.join(', ')}` : 'sin idiomas adicionales'] : [formatos, 'sin narrador'];
-  return [...partes, ...propias].join(' · ');
+  return [...partes, ...propias, ...(o.personajes?.length ? [`con ${o.personajes.map((p) => p.nombre).join(', ')}`] : [])].join(' · ');
 }
 
-export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal', 'vertical'], desactivado, narrador = true, campos = [] }: {
+export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal', 'vertical'], desactivado, narrador = true, campos = [], personajes = false }: {
   valor: OpcionesEntrega; onChange: (o: OpcionesEntrega) => void; formatos?: string[]; desactivado?: boolean;
-  narrador?: boolean; campos?: CampoOpcion[];
+  narrador?: boolean; campos?: CampoOpcion[]; personajes?: false | 'figura' | 'texto';
 }) {
   const cat = useCatalogo();
   if (!cat) return <p className="suave">Cargando idiomas y voces…</p>;
   const principal = cat.idiomas.find((i) => i.codigo === valor.idioma) ?? cat.idiomas[0];
   const otros = cat.idiomas.filter((i) => i.codigo !== principal.codigo);
+  const conGente = EN_PC && !!personajes, ultimo = campos.length + (narrador ? 4 : 2);
   const cambiar = (o: Partial<OpcionesEntrega>) => onChange(limpiar({ ...valor, ...o }));
 
   const ponerIdioma = (codigo: string) => {
@@ -148,7 +151,8 @@ export function OpcionesEntregaEditor({ valor, onChange, formatos = ['horizontal
         <Campo key={c.id} n={n + (narrador ? 4 : 2)} campo={c} valor={valor.estilo?.[c.id] ?? c.por_defecto} total={totalDe(c, valor)}
           onChange={(v) => onChange({ ...valor, estilo: { ...(valor.estilo ?? {}), [c.id]: v } })} />
       ))}
-      <h3>{campos.length + (narrador ? 4 : 2)} · Recomendaciones (opcional)</h3>
+      {conGente && <><h3>{ultimo} · Personajes (opcional)</h3><ElegirPersonajes valor={valor.personajes ?? []} onChange={(x) => onChange({ ...valor, personajes: x })} tipo={personajes} /></>}
+      <h3>{ultimo + (conGente ? 1 : 0)} · Recomendaciones (opcional)</h3>
       <p className="suave">Cuéntale a Umbra cómo lo quieres: tono, público, colores, qué destacar o qué evitar. Se tendrá en cuenta en todas las fases.</p>
       <textarea rows={4} maxLength={3000} aria-label="Recomendaciones" value={valor.recomendaciones ?? ''}
         placeholder="Ej.: Empieza con una pregunta, usa ejemplos de Colombia y que el final invite a comentar."

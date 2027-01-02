@@ -1,5 +1,6 @@
 {
  "hereda": "umbra",
+ "personajes": "figura",
  "textos": {
   "familia": "biblioteca de estilos",
   "leer": "No abras `motor/` ni la skill de voz.",

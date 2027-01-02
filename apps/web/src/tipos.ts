@@ -6,6 +6,8 @@ export interface EstiloResumen {
   /** Grupo de la galería al que pertenece */
   grupo?: string;
   narrador?: boolean;
+  /** Cómo entran los personajes de Casting; false = no salen. */
+  personajes?: false | 'figura' | 'texto';
   opciones?: CampoOpcion[];
   /** Solo en la web y el celular: parte de imágenes o clips y se empieza en el PC. */
   soloPC?: boolean;
@@ -47,7 +49,9 @@ export interface Proyecto {
 export interface Voz { id: string; nombre: string; acento: string; genero: string }
 export interface Idioma { codigo: string; nombre: string; carpeta: string; velocidad: string; voces: Voz[] }
 export interface Extra { horizontal: boolean; vertical: boolean; subtitulos: boolean; metadatos: boolean }
-export interface OpcionesEntrega { idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; voces?: Record<string, string>; estilo?: Record<string, string | number>; recomendaciones?: string }
+/** Un personaje de Casting en un vídeo. */
+export interface PersonajeVideo { id: string; nombre: string; papel: 'auto' | 'protagonista' | 'presentador' | 'puntual'; modo: 'adaptar' | 'tal-cual' }
+export interface OpcionesEntrega { personajes?: PersonajeVideo[]; idioma: string; voz: string; horizontal: boolean; vertical: boolean; extras: Record<string, Extra>; voces?: Record<string, string>; estilo?: Record<string, string | number>; recomendaciones?: string }
 export interface VozCatalogo extends Voz { idiomas: string[]; tono: string; ritmo: string; entonacion: string; rasgos: string[]; hz: number }
 export interface Clon { id: string; nombre: string; genero: string; idioma: string; texto: string; duracion: number; usado: number; limpieza: number; avisos: string[] }
 export interface RespuestaVoces { voces: VozCatalogo[]; clones: Clon[]; clonacion: { instalada: boolean; comando: string } }
@@ -56,6 +60,8 @@ export interface Evento { id: number; fase: string | null; tipo: string; datos: 
 export interface DetalleProyecto {
   proyecto: Proyecto; motor: { id: string; nombre: string }; estiloNombre: string; fases: Fase[]; trabajando: boolean; eventos: Evento[];
   opciones: OpcionesEntrega; opcionesEditables: boolean; opcionesMotivo: string | null; formatos: string[];
+  /** Falta si el ordenador lleva una versión anterior de Umbra. */
+  personajes?: false | 'figura' | 'texto';
   narrador: boolean; campos: CampoOpcion[]; entrada: 'video' | 'medio' | 'idea';
   /** Imagen o clip que usa el proyecto (entrada/medio.<ext>), solo con entrada «medio» */
   medio: string | null;

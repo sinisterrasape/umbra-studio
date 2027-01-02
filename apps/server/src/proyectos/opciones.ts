@@ -85,6 +85,9 @@ export interface Extra {
   /** título, descripción, capítulos, hashtags y tags */
   metadatos: boolean;
 }
+/** Un personaje de Casting en un vídeo. «nombre»: el que tenía al elegirlo, por si luego se borra. */
+export interface PersonajeVideo { id: string; nombre: string; papel: 'auto' | 'protagonista' | 'presentador' | 'puntual'; modo: 'adaptar' | 'tal-cual' }
+const PAPELES = ['auto', 'protagonista', 'presentador', 'puntual'] as const, MAX_PERSONAJES = 12;
 export interface OpcionesEntrega {
   idioma: string;
   voz: string;
@@ -95,6 +98,8 @@ export interface OpcionesEntrega {
   voces?: Record<string, string>;
   /** Opciones propias del estilo (estilo.json → «opciones»), por id. */
   estilo?: Record<string, string | number>;
+  /** Los personajes de Casting que salen en el vídeo. */
+  personajes?: PersonajeVideo[];
   /** Lo que el usuario escribe con sus palabras (tono, colores, qué evitar…). Vale para todos los estilos y fases. */
   recomendaciones?: string;
 }
@@ -134,6 +139,8 @@ export interface InfoOpciones {
   /** false = sin narrador (sin idioma, voz ni idiomas adicionales) */
   narrador?: boolean;
   campos?: CampoOpcion[];
+  /** false = en este estilo no salen personajes. */
+  personajes?: false | 'figura' | 'texto';
 }
 
 export const OPCIONES_POR_DEFECTO: OpcionesEntrega = { idioma: 'es', voz: 'es-MX-JorgeNeural', horizontal: true, vertical: false, extras: {} };
@@ -187,6 +194,9 @@ export function normalizarOpciones(o: Partial<OpcionesEntrega> | undefined, esti
   // Sin la lista de campos (p. ej. al leer de la base de datos) se conservan los valores ya validados al guardar.
   const propios = estilo?.campos?.length ? valoresEstilo(base.estilo, estilo.campos) : base.estilo && Object.keys(base.estilo).length ? { ...base.estilo } : undefined;
   if (propios) r.estilo = propios;
+  const gente = (Array.isArray(base.personajes) && estilo?.personajes !== false ? base.personajes : []).filter((x, n, xs) => x && typeof x.id === 'string' && /^cs_[\w-]{1,20}$/.test(x.id) && xs.findIndex((y) => y?.id === x.id) === n);
+  if (gente.length > MAX_PERSONAJES) throw new Error(`Elige como mucho ${MAX_PERSONAJES} personajes`);
+  if (gente.length) r.personajes = gente.map((x) => ({ id: x.id, nombre: String(x.nombre ?? '').trim().slice(0, 60), papel: PAPELES.find((p) => p === x.papel) ?? 'auto', modo: x.modo === 'tal-cual' ? 'tal-cual' : 'adaptar' }));
   const notas = typeof base.recomendaciones === 'string' ? base.recomendaciones.trim() : '';
   if (notas.length > MAX_RECOMENDACIONES) throw new Error(`Las recomendaciones son demasiado largas (máximo ${MAX_RECOMENDACIONES} caracteres)`);
   if (notas) r.recomendaciones = notas;
@@ -275,7 +285,7 @@ export function resumenOpciones(o: OpcionesEntrega, estilo?: InfoOpciones): stri
   const voz = vozDe(o.voz, o.idioma)!;
   const formatos = [o.horizontal && 'vídeo largo horizontal 16:9', o.vertical && 'Short vertical 9:16'].filter(Boolean) as string[];
   const propias = (estilo?.campos ?? []).map((c) => `- ${c.titulo}: ${textoValor(c, o.estilo?.[c.id])}${totalDe(c, o) ? ` → ${totalDe(c, o)} ${c.total!.nombre} en total` : ''} (umbra_opciones.json → estilo.${c.id} = ${JSON.stringify(o.estilo?.[c.id] ?? null)}).`);
-  const notas = o.recomendaciones ? [`- Recomendaciones del usuario para este vídeo, con sus palabras. Síguelas en todo lo que toque a esta fase, por encima de los gustos del estilo (no cambian los formatos, idiomas ni opciones de arriba):\n${o.recomendaciones.split('\n').map((l) => `  > ${l}`).join('\n')}`] : [];
+  const notas = [...(o.personajes ? [`- Personajes: ${o.personajes.map((x) => x.nombre).join(', ')}.`] : []), ...(o.recomendaciones ? [`- Recomendaciones del usuario para este vídeo, con sus palabras. Síguelas en todo lo que toque a esta fase, por encima de los gustos del estilo (no cambian los formatos, idiomas ni opciones de arriba):\n${o.recomendaciones.split('\n').map((l) => `  > ${l}`).join('\n')}`] : [])];
   if (estilo?.narrador === false) {
     return [`- Formatos a fabricar: ${lista(formatos)}.`, '- Sin narrador: no hay voz, doblajes ni subtítulos.', ...propias, ...notas,
       '- Todo esto está también en umbra_opciones.json (carpeta de trabajo), que leen los scripts del estilo.'].join('\n');
