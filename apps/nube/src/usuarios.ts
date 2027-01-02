@@ -99,7 +99,11 @@ usuarios.use('*', async (c, next) => { if (!c.get('usuario').admin) throw new Fa
 /** Todas las cuentas menos la de quien pregunta. */
 export const listaDe = async (env: Entorno, menos: string) => (await env.DB.prepare(`SELECT u.correo, u.nombre, u.color, u.mensaje, u.estado, u.pedidos, u.terminados, u.creado, u.decidido, u.visto, e.visto AS pc, e.version, e.actualizar, e.cuentas
   FROM usuarios u LEFT JOIN equipos e ON e.correo = u.correo WHERE u.correo != ? ORDER BY u.creado DESC LIMIT 500`).bind(menos).all<Fila & { pc: string | null; version: string | null; actualizar: string | null; cuentas: string | null }>()).results
-  .map(({ version, actualizar, cuentas, ...p }) => ({ ...p, encendido: encendido(p.pc), cuentas: cuentasDe(cuentas, encendido(p.pc)), umbra: umbraDe({ version, actualizar, visto: p.pc }) }));
+  .map(({ version, actualizar, cuentas, ...p }) => {
+    // A quien se acaba de bloquear se le ha cerrado Umbra: ya no está encendida ni hace nada.
+    const on = p.estado === 'activo' && encendido(p.pc);
+    return { ...p, encendido: on, cuentas: cuentasDe(cuentas, on), umbra: umbraDe({ version, actualizar, visto: p.pc }) };
+  });
 usuarios.get('/', async (c) => c.json(await listaDe(c.env, c.get('usuario').correo)));
 /** Nunca sobre la propia cuenta: el dueño no puede quedarse fuera. */
 async function otra(c: Context<Entrada>) {

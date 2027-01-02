@@ -92,10 +92,10 @@ main { max-width: 1200px; margin: 0 auto; padding: 22px 24px; }
 button, .boton { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 42px; padding: 9px 18px; border-radius: 99px; border: 1px solid var(--borde); background: rgba(0, 90, 200, .9); color: #fff; font: 600 15px/1.25 'Inter', -apple-system, 'Segoe UI', sans-serif; text-align: center; text-decoration: none; cursor: pointer;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .13), inset 0 1px 1px rgba(255, 255, 255, .5); -webkit-tap-highlight-color: transparent; }
 button:hover:not(:disabled), .boton:hover { filter: brightness(1.08); text-decoration: none; }
-button.secundario, .boton.secundario, button.borrar { background: var(--cristal); color: var(--texto); box-shadow: 0 3px 10px rgba(0, 0, 0, .09), inset 0 1px 1px var(--brillo); }
-button.borrar { color: var(--mal); min-height: 36px; padding: 6px 14px; font-size: 14px; }
+button.secundario, .boton.secundario, button.borrar, .boton.borrar { background: var(--cristal); color: var(--texto); box-shadow: 0 3px 10px rgba(0, 0, 0, .09), inset 0 1px 1px var(--brillo); }
+button.borrar, .boton.borrar { color: var(--mal); min-height: 36px; padding: 6px 14px; font-size: 14px; }
 button.peligro { background: rgba(190, 24, 34, .9); color: #fff; }
-button.borrar:hover:not(:disabled) { background: var(--rojo); color: #fff; filter: none; }
+button.borrar:hover:not(:disabled), .boton.borrar:hover { background: var(--rojo); color: #fff; filter: none; }
 button:disabled { background: var(--relleno); color: var(--suave); box-shadow: none; cursor: not-allowed; }
 button.enlace { display: inline; min-height: 0; background: none; border: 0; box-shadow: none; padding: 4px; color: var(--acento); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 
@@ -641,3 +641,10 @@ button.redondo { width: 44px; min-height: 44px; padding: 0; }
 .acc-pasos .ya i { color: var(--ok); }
 .acc-pasos .ahora i { color: var(--aviso); }
 .acc-red { max-width: 620px; margin: 12px auto 0; padding: 14px 18px; border: 1px solid #d98200; border-radius: 18px; background: var(--panel); }
+
+/* Panel del dueño */
+.cifras { display: flex; flex-wrap: wrap; gap: 14px 44px; margin: 4px 0 24px; }
+.cifras div { color: var(--suave); font-size: 14px; }
+.cifras b { display: block; color: var(--texto); font-size: 28px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+@media (min-width: 821px) { .personas.con-boton li { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1.1fr) auto; } }
+@media (max-width: 560px) { .cifras { display: grid; grid-template-columns: 1fr 1fr; } }

@@ -1,8 +1,10 @@
-import { useState, type FormEvent, type MouseEvent } from 'react';
+import { useState, type FormEvent, type MouseEvent, type ReactNode } from 'react';
 import { api, useSondeo, type Cuenta as Datos, type Estado, type Persona } from './api';
 import { Avatar, COLORES } from './Avatar';
 import { hayOrdenador } from './Conectar';
 import { Compas } from '../../../web/src/componentes/Logo';
+import { Dialogo } from '../../../web/src/componentes/Dialogo';
+import { CifrasGente, VideosDe } from '../../../web/src/componentes/Gente';
 import { ElegirModo } from '../../../web/src/componentes/ElegirModo';
 import { sinAvisos } from './lugar';
 import { TuUmbra, VersionDe } from './Umbra';
@@ -126,40 +128,54 @@ export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; est
 }
 
 /** Solo para el dueño: quién puede entrar. */
-export function Usuarios({ alCambiar }: { alCambiar: () => Promise<void> }) {
-  const { dato, error, pedir } = useSondeo<Persona[]>('/usuarios', 15_000);
+export function Usuarios({ alCambiar, abrir }: { alCambiar: () => Promise<void>; /** Viene del panel del PC: a quién se quiere bloquear. */ abrir?: string }) {
+  const { dato, error, pedir } = useSondeo<Persona[]>('/usuarios', 10_000);
   const { ocupado, error: fallo, hacer } = useHacer(() => Promise.all([pedir(), alCambiar()]));
+  const [d, setD] = useState<{ que: 'bloquear' | 'eliminar'; correo: string } | null>(abrir ? { que: 'bloquear', correo: abrir } : null);
+  const cerrar = () => { setD(null); if (abrir) history.replaceState(null, '', '#/usuarios'); };
   const poner = (p: Persona, estado: string) => hacer(() => api(`/usuarios/${encodeURIComponent(p.correo)}`, 'PUT', { estado }));
   const quien = (p: Persona) => p.nombre ?? p.correo;
-  const quitar = (p: Persona) => { if (confirm(`¿Quitar el acceso a ${quien(p)}? Dejará de entrar ahora mismo. Su historial se conserva y puedes devolvérselo cuando quieras.`)) void poner(p, 'bloqueado'); };
-  const eliminar = (p: Persona) => { if (confirm(`¿Eliminar la cuenta de ${quien(p)}? Se borran de la web su historial y sus copias, y no se puede deshacer. Los vídeos de su ordenador no se tocan. Podrá volver a pedir acceso.`)) void hacer(() => api(`/usuarios/${encodeURIComponent(p.correo)}`, 'DELETE')); };
-  const grupos: [string, Persona['estado']][] = [['Quieren entrar', 'pendiente'], ['Con acceso', 'activo'], ['Sin acceso', 'bloqueado']];
+  const de = (estado: Persona['estado']) => dato?.filter((p) => p.estado === estado) ?? [];
+  const q = d && dato?.find((p) => p.correo === d.correo && (d.que === 'eliminar') === (p.estado === 'bloqueado'));
+  const seguro = async () => { if (await (d!.que === 'bloquear' ? poner(q!, 'bloqueado') : hacer(() => api(`/usuarios/${encodeURIComponent(q!.correo)}`, 'DELETE')))) cerrar(); };
+  const lista = (titulo: string, l: Persona[], datos: (p: Persona) => ReactNode, botones: (p: Persona) => ReactNode, nota?: string) => l.length > 0 && <section>
+    <h2>{titulo} <small className="suave">{l.length}</small></h2>
+    {nota && <p className="suave">{nota}</p>}
+    <ul className="n-lista n-usuarios">{l.map((p) => <li key={p.correo}>
+      <Avatar correo={p.correo} color={p.color} />
+      <div className="n-info"><span className="n-nombre">{quien(p)}</span>{p.nombre && <span className="suave">{p.correo}</span>}{datos(p)}</div>
+      <div className="n-acciones">{botones(p)}</div>
+    </li>)}</ul>
+  </section>;
   return (
     <>
       <h1>Personas</h1>
-      <p>Cualquiera puede pedir entrar con su correo, pero solo entra quien tú aceptas.</p>
-      {(error || fallo) && <p className="error" role="alert">{fallo || error}</p>}
+      {(error || fallo) && !q && <p className="error" role="alert">{fallo || error}</p>}
       {!dato && !error && <p className="suave">Cargando…</p>}
       {dato && !dato.length && <p>Todavía no hay nadie más. Comparte el enlace <b className="n-direccion">{location.host}</b> y aquí aparecerán las solicitudes.</p>}
-      {dato && grupos.map(([titulo, estado]) => {
-        const l = dato.filter((p) => p.estado === estado);
-        return l.length > 0 && <section key={estado}>
-          <h2>{titulo} <small className="suave">{l.length}</small></h2>
-          <ul className="n-lista n-usuarios">{l.map((p) => <li key={p.correo}>
-            <Avatar correo={p.correo} color={p.color} />
-            <div className="n-info">
-              <span className="n-nombre">{quien(p)}</span>
-              {p.nombre && <span className="suave">{p.correo}</span>}
-              {estado === 'pendiente' ? <>{p.mensaje && <span>«{p.mensaje}»</span>}<span className="suave">Lo pidió el {hora(p.creado)}</span></>
-                : <span className="suave">{p.pedidos} pedidos, {p.terminados} terminados. {p.pc ? 'Con PC.' : 'Sin PC.'} {p.visto ? `Entró el ${hora(p.visto)}.` : 'Aún no ha entrado.'} <VersionDe umbra={p.umbra} /></span>}
-            </div>
-            <div className="n-acciones">
-              {estado === 'activo' ? <button className="secundario" disabled={ocupado} onClick={() => quitar(p)}>Quitar acceso</button> : <button disabled={ocupado} onClick={() => poner(p, 'activo')}>{estado === 'pendiente' ? 'Aceptar' : 'Devolver acceso'}</button>}
-              {estado === 'pendiente' ? <button className="borrar" disabled={ocupado} onClick={() => poner(p, 'bloqueado')}>Rechazar</button> : <button className="borrar" disabled={ocupado} onClick={() => eliminar(p)}>Eliminar</button>}
-            </div>
-          </li>)}</ul>
-        </section>;
-      })}
+      {!!dato?.length && <CifrasGente gente={dato} />}
+      {lista('Quieren entrar', de('pendiente'), (p) => <>{p.mensaje && <span>«{p.mensaje}»</span>}<span className="suave">Lo pidió el {hora(p.creado)}</span></>,
+        (p) => <><button disabled={ocupado} onClick={() => void poner(p, 'activo')}>Aceptar</button><button className="borrar" disabled={ocupado} onClick={() => void poner(p, 'bloqueado')}>Rechazar</button></>)}
+      {lista('Con acceso', de('activo'), (p) => <>
+        <VideosDe de={p} />
+        <span className={p.encendido ? 'n-on' : 'suave'}>{p.encendido ? '● PC encendido' : p.pc ? `○ PC apagado, visto el ${hora(p.pc)}` : '○ Todavía no ha conectado su PC'}</span>
+        {p.umbra && <span><VersionDe umbra={p.umbra} /></span>}
+      </>, (p) => <button className="borrar" disabled={ocupado} onClick={() => setD({ que: 'bloquear', correo: p.correo })}>Bloquear</button>)}
+      {lista('Bloqueadas', de('bloqueado'), (p) => <><VideosDe de={p} />{(p.pc ?? p.visto) && <span className="suave">Última vez: {hora((p.pc ?? p.visto)!)}</span>}</>,
+        (p) => <><button className="secundario" disabled={ocupado} onClick={() => void poner(p, 'activo')}>Devolver acceso</button><button className="borrar" disabled={ocupado} onClick={() => setD({ que: 'eliminar', correo: p.correo })}>Eliminar</button></>,
+        'No pueden usar Umbra ni volver a pedir acceso con ese correo.')}
+      {q && <Dialogo titulo={`¿${d!.que === 'bloquear' ? 'Bloquear' : 'Eliminar'} a ${quien(q)}?`} peligro ocupado={ocupado} onCerrar={cerrar}>
+        {d!.que === 'bloquear' ? <>
+          <p>Umbra se cerrará en su ordenador en unos segundos. Si no tiene internet, en 3 días como máximo.</p>
+          {!!q.cuentas?.marcha && <p className="aviso">Tiene {q.cuentas.marcha === 1 ? 'un vídeo en marcha: se parará y quedará a medias' : `${q.cuentas.marcha} vídeos en marcha: se pararán y quedarán a medias`}.</p>}
+          <p className="suave">Los vídeos de su ordenador no se borran. Puedes devolverle el acceso cuando quieras.</p>
+        </> : <p>Se borran su cuenta, sus cifras y las copias de sus vídeos en la web, y no se puede deshacer. Los vídeos de su ordenador no se tocan. Podrá volver a pedir acceso con ese correo: para impedirlo, déjala bloqueada.</p>}
+        {fallo && <p className="error" role="alert">{fallo}</p>}
+        <div className="acciones">
+          <button className="secundario" disabled={ocupado} onClick={cerrar} autoFocus>Cancelar</button>
+          <button className="peligro" disabled={ocupado} onClick={() => void seguro()}>{d!.que === 'bloquear' ? 'Bloquear' : 'Eliminar para siempre'}</button>
+        </div>
+      </Dialogo>}
     </>
   );
 }

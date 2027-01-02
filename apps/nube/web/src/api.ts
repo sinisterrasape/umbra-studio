@@ -36,7 +36,7 @@ export interface Cuenta {
 }
 export interface Persona {
   correo: string; nombre: string | null; color: string; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
-  pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null; pc: string | null; umbra: Umbra | null;
+  pedidos: number; terminados: number; creado: string; decidido: string | null; visto: string | null; pc: string | null; encendido: boolean; cuentas: { marcha: number; mes: number; total: number } | null; umbra: Umbra | null;
 }
 export interface VideoCompleto extends Video { origen: string; propia: boolean; orden: string | null; documento: { fase: string; titulo: string; texto: string } | null; archivos: Archivo[] }
 /** Con la sesión caducada: la app instalada no tiene botón de recargar. */

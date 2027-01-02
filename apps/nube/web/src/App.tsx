@@ -77,7 +77,7 @@ function Dentro({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () => Prom
       if (seccion === 'productos') return !suyo ? <Productos pestana={param} /> : resto[1] === 'editor' ? <EditorLibro key={`l${suyo}`} id={suyo} capitulo={resto[2]} bloque={resto[3]} /> : resto[1] === 'diseno' ? <DisenoLibro key={`d${suyo}`} id={suyo} /> : <PaginaProducto key={suyo} id={suyo} abrir={resto[1]} />;
       return seccion === 'dora' ? <Dora /> : <PaginaOficina />;
     }
-    if (seccion === 'usuarios' && c.admin) return <Usuarios alCambiar={alCambiar} />;
+    if (seccion === 'usuarios' && c.admin) return <Usuarios key={dato} alCambiar={alCambiar} abrir={dato} />;
     if (seccion === 'cuenta' || seccion === 'ajustes') return <Cuenta cuenta={c} estado={e} alCambiar={() => Promise.all([alCambiar(), pedir()]).then(() => {})} />;
     if (seccion === 'pc') return <MiPC estado={e} alCambiar={pedir} />;
     if (seccion === 'app') return <Celular />;

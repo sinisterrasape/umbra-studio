@@ -109,7 +109,7 @@ const poner = (d: unknown, cab = {}) => app.request('/api/nube', { method: 'PUT'
 for (const malo of ['', 'hola', 'UMBRA-xx', { url: 'http://malo.test', clave: 'clave' }, { url, clave: 'otra' }]) { assert.equal((await poner(malo)).status, 400); assert.ok(!fs.existsSync(archivo)); }
 assert.equal((await poner({ url, clave: 'clave' }, { origin: 'https://malo.test' })).status, 403);
 const conectado = await poner({ url, clave: 'clave' });
-assert.deepEqual(await conectado.json(), { conectado: true, url, error: null, esperan: null });
+assert.deepEqual(await conectado.json(), { conectado: true, url, error: null, esperan: null, exige: false });
 // Las personas solo se ven en el PC del dueño, y nunca desde otra página.
 assert.equal((await app.request('/api/nube/personas')).status, 502);
 esperan = 1; assert.equal((await poner({ url, clave: 'clave' })).status, 200);

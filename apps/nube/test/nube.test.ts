@@ -57,12 +57,13 @@ function celular() {
 }
 const llegan = async (l: unknown[], n: number) => { for (let i = 0; i < 40 && l.length < n; i++) await new Promise((r) => setTimeout(r, 100)); await new Promise((r) => setTimeout(r, 200)); assert.equal(l.length, n); };
 const APP = JSON.stringify({ installed: { client_id: 'umbra-app', client_secret: 'secreto-de-app' } });
+const firma = crypto.generateKeyPairSync('ed25519');
 let hechas = 0;
 const prueba = async (nombre: string, f: () => Promise<void>) => { await f(); hechas++; console.log(`  ✔ ${nombre}`); };
 
 try {
   execFileSync(process.execPath, [wrangler, 'd1', 'migrations', 'apply', 'umbra', '--local', '--persist-to', tmp], { cwd: raiz, env: { ...process.env, CI: '1' }, stdio: 'pipe' });
-  await arrancar(PUERTO, { MODO_LOCAL: '1', ADMIN_CORREO: DUENO, NODO_CLAVE: CLAVE, TOPE_BYTES: '1000000', AVISOS_CLAVE: JSON.stringify(claveAvisos), YOUTUBE_APP: APP });
+  await arrancar(PUERTO, { MODO_LOCAL: '1', ADMIN_CORREO: DUENO, NODO_CLAVE: CLAVE, TOPE_BYTES: '1000000', AVISOS_CLAVE: JSON.stringify(claveAvisos), YOUTUBE_APP: APP, PERMISO_CLAVE: JSON.stringify(firma.privateKey.export({ format: 'jwk' })) });
   const nuevo = (origen = 'Una idea') => ({ estilo: 'demo', titulo: 'T', origen, opciones: { horizontal: true } });
   const sync = (x: object = {}) => pc('POST', '/nodo/sync', { huella: 'h1', estados: [], resultados: [], ...x });
 
@@ -472,6 +473,23 @@ try {
     assert.equal((await luis('POST', '/cuenta/solicitar', { nombre: 'Luis2' })).s, 409, 'no puede volver a pedirlo'); assert.equal((await luis('DELETE', '/cuenta')).s, 403);
     await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'activo' });
     assert.equal((await luis('GET', '/estado')).d.solicitudes.length, antes); assert.equal((await vuelta()).s, 200);
+  });
+  await prueba('cada PC recibe su permiso firmado, y al bloquearlo lo sabe al momento y por qué', async () => {
+    const clave = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString()).clave as string, pcLuis = como(null, { authorization: `Bearer ${clave}` });
+    const vuelta = (x: object = {}) => pcLuis('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [], ...x });
+    const leer = (t: string) => { const [d, f] = t.split('.'); assert.ok(crypto.verify(null, Buffer.from(d, 'base64url'), firma.publicKey, Buffer.from(f, 'base64url')), 'firma'); return JSON.parse(Buffer.from(d, 'base64url').toString()); };
+    const dias = (p: any) => Math.round((p.hasta - p.dado) / 864e5), p = leer((await vuelta({ cuentas: { marcha: 1, mes: 4, total: 9 } })).d.permiso);
+    assert.equal(p.correo, LUIS); assert.equal(p.equipo, crypto.createHash('sha256').update(clave).digest('hex')); assert.equal(dias(p), 3);
+    assert.equal(dias(leer((await sync()).d.permiso)), 30, 'el dueño tiene más margen');
+    const suyo = async () => (await dueno('GET', '/usuarios')).d.find((x: any) => x.correo === LUIS);
+    assert.deepEqual([(await suyo()).cuentas.marcha, (await suyo()).cuentas.mes, (await suyo()).cuentas.total, (await suyo()).encendido], [1, 4, 9, true]);
+    await vuelta({ cuentas: { marcha: -1, mes: 'x', total: 1e9 } }); assert.equal((await suyo()).cuentas.total, 9, 'unas cuentas rotas no se guardan');
+    const t = Date.now(), escucha = pcLuis('POST', '/nodo/espera', { segundos: 15 }); await new Promise((r) => setTimeout(r, 700));
+    await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'bloqueado' }); assert.equal((await escucha).d.hay, true); assert.ok(Date.now() - t < 6000, 'no espera al final');
+    assert.deepEqual([(await suyo()).cuentas.marcha, (await suyo()).encendido], [0, false]);
+    const no = await vuelta(); assert.deepEqual([no.s, no.d.motivo, no.d.permiso], [403, 'bloqueado', undefined]);
+    await dueno('PUT', `/usuarios/${LUIS}`, { estado: 'activo' }); assert.ok((await vuelta()).d.permiso);
+    await luis('DELETE', `/equipos/${LUIS}`); assert.equal((await vuelta()).d.motivo, 'sin_equipo');
   });
   await prueba('eliminar la cuenta borra todo lo suyo y nada más', async () => {
     const d = JSON.parse(Buffer.from((await luis('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString());

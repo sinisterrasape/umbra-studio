@@ -35,7 +35,12 @@ export function copiasDe(correo: string) {
     if (antes && antes !== correo) { for (const k of Object.keys(localStorage)) if (k.startsWith('umbra-version-')) localStorage.removeItem(k); void sinAvisos().catch(() => {}); }
     if (antes !== correo) localStorage.setItem('umbra-persona', correo);
   } catch { /* sin almacén no queda nada guardado */ }
-  try { if (sessionStorage.getItem('umbra-copias-de') !== correo) { sessionStorage.clear(); sessionStorage.setItem('umbra-copias-de', correo); } } catch { /* sin almacén no hay copias */ }
+  try { if (sessionStorage.getItem('umbra-copias-de') !== correo) {
+    // Lo que se queda es qué ordenador espera conectarse (Conectar.tsx): no es de ninguna cuenta.
+    const ordenador = sessionStorage.getItem('conectar');
+    sessionStorage.clear(); sessionStorage.setItem('umbra-copias-de', correo);
+    if (ordenador) sessionStorage.setItem('conectar', ordenador);
+  } } catch { /* sin almacén no hay copias */ }
 }
 
 export async function api<T>(ruta: string, init?: RequestInit): Promise<T> {

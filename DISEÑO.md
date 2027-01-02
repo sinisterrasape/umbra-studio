@@ -753,3 +753,17 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - **«Adaptar al estilo»** (pedido del usuario el 2027-01-02: que no se note añadido; decidió que el estilo manda sobre el parecido, 3D estilizado y probar con acción). No usa las imágenes: redibuja al personaje. `web/cuerpo.js` es un esqueleto 3D con posturas, andar, correr y `anima` (paso de una postura a otra), igual para todos los estilos. `web/personaje.js` lo viste con rasgos (piel, pelo, ropa, músculo, peinado) y lo dibuja de tres maneras: plano con contorno y sombra dura, a pincel (con las líneas del propio estilo) o en piezas facetadas (`M.tramo`, `M.bola`, `M.pieza`). El pelo sigue al movimiento sin guardar estado. **Ley (usuario, 2027-01-02): las señas del personaje se respetan en todos los estilos, también en blanco y negro:** sus prendas, el color de la ropa, el pelo y los complementos (vendas, ir descalzo). El estilo decide cómo se pinta; solo puede cambiar el tono de la piel y de las vendas (`neutros`) y apagar un poco los colores (`apaga`, máximo .35). Resultado aprobado por el usuario, sin más pruebas. Vale para secundarios: el rival y el público de la prueba salen de ahí. Por hacer: sacar los rasgos de la ficha, más peinados y ropa, y enseñar a los agentes a usarlo.
 
 **Orden propuesto:** 1) pantallas de ejemplo; 2) sección Casting y ficha maestra; 3) personaje en los 3 pilotos (Anime ochentero, Tinta china, Isla poligonal) con «Adaptar al estilo»; 4) «Tal cual» y las imágenes de Flow; 5) papel, varios personajes y aprobación con el guion; 6) el resto de la biblioteca y Stickman; 7) 100 vs 100, Animatomía y Positive Music; 8) celular. Después: voces, vestuario y series.
+
+## Permiso para usar Umbra (2027-01-02)
+
+Nadie usa Umbra sin que el administrador acepte su correo.
+
+- **Permiso firmado:** en cada vuelta (`/api/nodo/sync`) la web firma con Ed25519 un permiso para ese PC (`apps/nube/src/permiso.ts`): 3 días, 30 para el dueño.
+  `apps/server/src/acceso.ts` comprueba firma, PC, caducidad y reloj. La clave pública va en `permiso-clave.json`; con `x: null` no se exige nada.
+- **Estados:** `abierta`, `entrar`, `comprobando`, `bloqueada` y `caducada`. Fuera de `abierta`, `/api/*` responde 403 salvo salud, versión y `/api/acceso`.
+- **Bloquear:** la web contesta 403 con `motivo` y Umbra se cierra en la siguiente vuelta (unos 10 s). Un fallo de internet o de la web nunca la cierra.
+- **Parar todo:** `apps/server/src/programas.ts`. Todo programa nuevo se lanza con `vigilar()` y mira `parado()`; lo que tenga cola se apunta con `enganchar()`.
+- **Entrar:** Umbra lleva a la web con `?conectar=<puerto>.<secreto>`; aceptada la cuenta, la web devuelve el código por `POST /api/acceso/volver`, nunca en una dirección.
+- **Panel:** el PC manda cuántos vídeos tiene en marcha, este mes y en total (`videos_hechos`), nunca cuáles. Se bloquea desde la web o el celular; el PC abre la web.
+- **Límite:** protege el uso normal. Quien sepa programar puede modificar su copia, porque el código está en su ordenador.
+- **Pruebas:** `acceso.test.ts` (usa `usarClave`) y `apps/nube/test/nube.test.ts`.

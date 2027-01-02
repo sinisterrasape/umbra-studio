@@ -3,10 +3,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { sonar } from '../sonido';
 import { Fallo } from '../componentes/Fallo';
+import { CifrasGente, VideosDe, type Cuentas } from '../componentes/Gente';
 
 interface Persona {
   correo: string; nombre: string | null; mensaje: string | null; estado: 'pendiente' | 'activo' | 'bloqueado';
   pedidos: number; terminados: number; creado: string; visto: string | null; pc: string | null; encendido: boolean;
+  cuentas?: Cuentas | null;
   /** Falta si la web todavía no lo cuenta. */
   umbra?: { version: string | null; estado: string } | null;
 }
@@ -65,6 +67,7 @@ export function Personas() {
       {!lista && !error && <p className="suave">Cargando…</p>}
       {lista && (
         <>
+          {lista.length > 0 && <CifrasGente gente={lista} />}
           {esperan.length > 0 && (
             <div className="panel personas-espera">
               <h2>Quieren entrar ({esperan.length})</h2>
@@ -85,7 +88,7 @@ export function Personas() {
           <div className="panel">
             <h2>Con acceso ({activas.length})</h2>
             {!activas.length && <p className="suave">Todavía no hay nadie más. Comparte la dirección de tu web y aquí aparecerán las solicitudes.</p>}
-            <ul className="personas">
+            <ul className="personas con-boton">
               {activas.map((p) => (
                 <li key={p.correo}>
                   {nombre(p)}
@@ -95,16 +98,18 @@ export function Personas() {
                   </div>
                   <div>
                     {p.umbra && (p.umbra.estado === 'al_dia' ? <span className="suave">Umbra {p.umbra.version}, al día</span> : <span className="aviso">Umbra {p.umbra.version ?? ''} {['pedida', 'en_marcha'].includes(p.umbra.estado) ? 'actualizándose' : 'sin actualizar'}</span>)}
-                    <span>{p.pedidos} {p.pedidos === 1 ? 'vídeo pedido' : 'vídeos pedidos'}</span><span className="suave">{p.terminados} {p.terminados === 1 ? 'terminado' : 'terminados'}</span>
+                    <VideosDe de={p} />
                   </div>
+                  {/* Quitar el acceso se hace con la sesión de la web: quien use este PC no puede dejar a nadie fuera. */}
+                  <div className="acciones"><a className="boton borrar" href={`${url}/#/usuarios/${encodeURIComponent(p.correo)}`} target="_blank" rel="noreferrer">Bloquear</a></div>
                 </li>
               ))}
             </ul>
           </div>
-          {sin.length > 0 && <div className="panel"><h2>Sin acceso ({sin.length})</h2><ul className="personas">{sin.map((p) => <li key={p.correo}>{nombre(p)}</li>)}</ul></div>}
+          {sin.length > 0 && <div className="panel"><h2>Bloqueadas ({sin.length})</h2><p className="suave">No pueden usar Umbra ni volver a pedir acceso con ese correo.</p><ul className="personas">{sin.map((p) => <li key={p.correo}>{nombre(p)}<div><VideosDe de={p} /></div></li>)}</ul></div>}
         </>
       )}
-      {url && <p className="suave">Para quitar o devolver el acceso, eliminar una cuenta o desconectar un ordenador, <a href={`${url}/#/usuarios`} target="_blank" rel="noreferrer">abre la web</a>.</p>}
+      {url && <p className="suave">Para devolver el acceso, eliminar una cuenta o desconectar un ordenador, <a href={`${url}/#/usuarios`} target="_blank" rel="noreferrer">abre la web</a>.</p>}
     </>
   );
 }
