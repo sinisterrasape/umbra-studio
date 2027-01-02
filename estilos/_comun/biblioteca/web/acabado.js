@@ -62,6 +62,8 @@ class DofScenePass extends Pass {
     if (o.ao) {
       this.ao = new GTAOPass(scene, camera, w, h);
       this.ao.output = GTAOPass.OUTPUT.Off;
+      // Las figuras recortadas son un rectángulo casi todo transparente: aquí se vería entero.
+      const oculta = this.ao.overrideVisibility; if (oculta) this.ao.overrideVisibility = function () { oculta.call(this); scene.traverse((m) => { if (m.userData.recorte) m.visible = false; }); };
       this.ao.updateGtaoMaterial({ radius: o.aoRadius ?? .25, distanceExponent: 1.2, thickness: o.aoThickness ?? 1, scale: o.aoScale ?? 2.5, distanceFallOff: .6, samples: 16 });
       this.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6 * this.s, rings: 2, samples: 16 });
       this.aoAmt = o.aoAmt ?? .85;

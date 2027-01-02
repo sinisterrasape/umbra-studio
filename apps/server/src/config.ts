@@ -13,7 +13,7 @@ process.env.UMBRA_URL = `http://127.0.0.1:${PORT}`;
 process.env.UMBRA_SCRIPTS = path.join(ROOT, 'apps', 'server', 'scripts');
 // Windows busca los programas también en la carpeta donde se trabaja, antes que en su sitio: en la de un vídeo, nunca.
 process.env.NoDefaultCurrentDirectoryInExePath = '1';
-export const WEB_DIST = path.join(ROOT, 'apps', 'web', 'dist');
+export const WEB_DIST = path.resolve(process.env.PLATAFORMA_WEB ?? path.join(ROOT, 'apps', 'web', 'dist'));
 
 /** Recursos de la cola: 1 trabajo de GPU a la vez y hasta 8 de CPU. */
 export const LIMITES = { gpu: 1, cpu: 8 } as const;

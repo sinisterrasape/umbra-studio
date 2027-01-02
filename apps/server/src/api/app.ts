@@ -49,6 +49,8 @@ import * as imagenes from '../productos/imagenes.js';
 import * as revision from '../productos/revisar.js';
 import * as parrafo from '../productos/parrafo.js';
 import * as typst from '../productos/typst.js';
+import * as casting from '../casting/almacen.js';
+import * as dibujante from '../casting/dibujar.js';
 import { abrirCarpeta } from '../util.js';
 import * as dora from '../limpieza/dora.js';
 import * as oficina from '../oficina/foto.js';
@@ -237,6 +239,38 @@ export function crearApp() {
   app.delete('/api/tendencias/videos/:id', (c) => {
     try { desmontaje.borrarDesmontaje(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); }
   });
+
+  // Casting: los personajes de este PC, sus imágenes y el dibujo que hace la IA.
+  const cs = '/api/casting/:id';
+  const conPersonaje = (hacer: (id: string, c: Context) => unknown): Handler => async (c) => {
+    try { const id = c.req.param('id')!; await hacer(id, c); return c.json(dibujante.detalle(id)); } catch (e) { return c.json(error(e), 400); }
+  };
+  app.get('/api/casting', (c) => c.json(dibujante.todos()));
+  app.post('/api/casting', async (c) => { try { return c.json(dibujante.detalle(casting.crear(await c.req.json()).id)); } catch (e) { return c.json(error(e), 400); } });
+  app.post('/api/casting/cancelar', (c) => { dibujante.cancelar(); return c.json({ ok: true }); });
+  app.get(cs, (c) => { try { return c.json(dibujante.detalle(c.req.param('id'))); } catch (e) { return c.json(error(e), 404); } });
+  app.put(cs, conPersonaje(async (id, c) => casting.guardar(id, await c.req.json())));
+  app.delete(cs, (c) => { try { dibujante.borrar(c.req.param('id')); return c.json({ ok: true }); } catch (e) { return c.json(error(e), 400); } });
+  app.post(`${cs}/entender`, conPersonaje(async (id, c) => dibujante.entender(id, await c.req.json())));
+  app.post(`${cs}/dibujar`, conPersonaje(async (id, c) => dibujante.dibujar(id, await c.req.json())));
+  app.post(`${cs}/volver`, conPersonaje((id) => dibujante.volver(id)));
+  app.get(`${cs}/dibujo/:vista`, (c) => {
+    try { return new Response(dibujante.svg(c.req.param('id'), c.req.param('vista'), c.req.query('c')), { headers: { 'content-type': 'image/svg+xml', 'content-security-policy': SIN_CODIGO, 'cache-control': 'private, max-age=86400' } }); } catch (e) { return c.json(error(e), 404); }
+  });
+  app.post(`${cs}/imagenes`, conPersonaje(async (id, c) => { dibujante.parado(id); if (!c.req.raw.body) throw new Error('No ha llegado la imagen'); await casting.subir(id, decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body); }));
+  app.delete(`${cs}/imagenes/:cual`, conPersonaje((id, c) => { dibujante.parado(id); casting.quitar(id, c.req.param('cual')!); }));
+  app.get(`${cs}/imagenes/:cual`, (c) => { try { return servirArchivo(casting.vista(c.req.param('id'), c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
+  // Las láminas que devuelve Flow: se recortan y cada pose queda con su nombre.
+  app.post(`${cs}/laminas/:lamina`, async (c) => {
+    try {
+      const id = c.req.param('id'); dibujante.parado(id);
+      if (!c.req.raw.body) throw new Error('No ha llegado la imagen');
+      const recorte = await casting.subirLamina(id, c.req.param('lamina'), c.req.query('casilla'), decodeURIComponent(c.req.header('x-nombre') ?? ''), c.req.raw.body);
+      return c.json({ ...dibujante.detalle(id), recorte });
+    } catch (e) { return c.json(error(e), 400); }
+  });
+  app.delete(`${cs}/poses/:cual`, conPersonaje((id, c) => { dibujante.parado(id); casting.quitarPose(id, c.req.param('cual')!); }));
+  app.get(`${cs}/poses/:cual`, (c) => { try { return servirArchivo(casting.pose(c.req.param('id'), c.req.param('cual')), undefined); } catch (e) { return c.json(error(e), 404); } });
 
   // Productos digitales: fichas, material, índice y versiones.
   const pr = '/api/productos/:id';

@@ -1,10 +1,10 @@
 {
-  "version": "1.11",
-  "fecha": "2026-12-31",
+  "version": "1.12",
+  "fecha": "2027-01-02",
   "novedades": [
-    "Si algo falla, Umbra ya no se queda en el error: te dice qué pasa, qué ha probado y qué más se puede hacer.",
-    "Lo pasajero lo repite sola: un corte de internet, una voz que no contesta o unas librerías a medias. Lo que ya estaba hecho no se repite.",
-    "Si una voz no responde, escucha otras y elige una: el vídeo sigue desde ese paso. También funciona en los vídeos que ya tenías empezados.",
-    "Lo que gasta tu IA va marcado, y solo se hace si lo pides."
+    "Umbra es más segura: comprueba sus propios programas antes de hacer cada vídeo nuevo y, si algo los cambió, los deja como estaban y te avisa.",
+    "Claude ya no puede abrir tus claves ni cambiar Umbra o los estilos mientras hace un vídeo.",
+    "Nueva sección Casting: crea personajes con una ficha, al azar o con tus imágenes, y guárdalos. Usarlos al crear un vídeo llegará más adelante.",
+    "La web pone límites por persona y revisa mejor lo que recibe."
   ]
 }

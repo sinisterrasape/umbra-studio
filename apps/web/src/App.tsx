@@ -7,12 +7,14 @@ import { actualizando, useVersion } from './componentes/Version';
 import { Ajustes } from './paginas/Ajustes';
 import { Bienvenida } from './paginas/Bienvenida';
 import { PaginaEditor } from './paginas/Editor';
+import { Casting } from './paginas/Casting';
 import { Dora, PocoSitio } from './paginas/Dora';
 import { DisenoLibro } from './paginas/DisenoLibro';
 import { EditorLibro } from './paginas/EditorLibro';
 import { PaginaOficina, useOficina, usePendientes } from './oficina/encendida';
 import { Inicio } from './paginas/Inicio';
 import { Nuevo } from './paginas/Nuevo';
+import { PaginaPersonaje } from './paginas/Personaje';
 import { Personas, useEsperan } from './paginas/Personas';
 import { PaginaProducto } from './paginas/Producto';
 import { Productos } from './paginas/Productos';
@@ -82,6 +84,9 @@ export function App() {
   else if (seccion === 'proyectos') pagina = <Proyectos />;
   else if (seccion === 'estilos') pagina = <Inicio />;
   else if (seccion === 'grupo' && param) pagina = <Inicio key={param} grupoId={decodeURIComponent(param)} />;
+  else if (seccion === 'casting' && param === 'p' && resto[0]) pagina = <PaginaPersonaje key={resto[0]} id={resto[0]} />;
+  else if (seccion === 'casting' && (param === 'nuevo' || param === 'azar')) pagina = <PaginaPersonaje key={param} azar={param === 'azar'} />;
+  else if (seccion === 'casting') pagina = <Casting />;
   else if (seccion === 'voces') pagina = <Voces key={param ?? ''} mias={param === 'mias'} />;
   else if (seccion === 'personas') pagina = <Personas />;
   else if (seccion === 'tendencias' && param === 'canal' && esCanal(resto[0])) pagina = <EstudioCanal key={resto[0]} id={resto[0]} />;
@@ -115,6 +120,7 @@ export function App() {
         ...(oficina ? [{ ruta: '/oficina', nombre: 'Oficina', icono: <Icono de="oficina" />, aqui: seccion === 'oficina', extra: pendientes > 0 && <b className="cuantos" title="Te esperan">{pendientes}</b> }] : []),
         { ruta: '/proyectos', nombre: 'Proyectos', icono: <Icono de="proyectos" />, aqui: ['proyectos', 'p'].includes(seccion) },
         { ruta: '/estilos', nombre: 'Estilos', icono: <Icono de="estilos" />, aqui: ['estilos', 'grupo', 'nuevo'].includes(seccion) },
+        { ruta: '/casting', nombre: 'Casting', icono: <Icono de="casting" />, aqui: seccion === 'casting' },
         { ruta: '/productos', nombre: 'Productos', icono: <Icono de="productos" />, aqui: seccion === 'productos' },
         { ruta: '/tendencias', nombre: 'Tendencias', icono: <Icono de="tendencias" />, aqui: seccion === 'tendencias' },
         { ruta: '/publisher', nombre: 'Publisher', icono: <Icono de="publisher" />, aqui: seccion === 'publisher' },

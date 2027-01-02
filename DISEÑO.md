@@ -717,3 +717,36 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - **Textos ajenos en una instrucción** (vídeos, sonidos, webs): se dice que son datos. Nombres y etiquetas de Freesound, en una línea y sin signos raros.
 - **Imágenes que se suben:** por su firma (`tipoImagen`), no por su nombre.
 - **La web:** todo lo que guarda una persona tiene tope por cuenta, y lo que manda un PC se vuelve a escribir campo a campo antes de guardarlo.
+
+## Umbra Casting: personajes en cualquier estilo (decidido 2027-01-01, pasos 1 y 2 hechos)
+
+**Qué es.** Sección propia «Casting» en la barra (icono de claqueta) donde cada persona crea y guarda personajes. Al crear un vídeo, en cualquier estilo, se elige si lleva personajes y cuáles. Sin personajes, todo sigue como hasta ahora.
+
+**Crear un personaje.** Aleatorio, respondiendo preguntas y características, o con imágenes (poses y ángulos). Se le pone nombre, se ve el resultado con su trazo y colores y se corrige hasta que guste.
+
+**Ficha maestra y versiones.** La ficha (rasgos, ropa, accesorios, proporciones, colores e imágenes) vale para todos los estilos. La versión de un estilo se dibuja la primera vez que se usa allí, o con «Ver en este estilo», y queda guardada. Nunca se generan todas de golpe.
+
+**Cómo entra en el estilo**
+- **Dibujado con código** (de serie) o, opcional, con imágenes hechas a mano en Google Flow.
+- **«Adaptar al estilo»:** conserva rasgos, ropa, accesorios y proporciones; trazo y colores son los del estilo. Se puede marcar un color que no se pierda.
+- **«Tal cual»:** la imagen original. Umbra recorta las poses, quita el fondo y las cambia según el guion, con movimiento sencillo. Si falta una pose, da el texto para crearla en Flow.
+- Estilos sin sitio natural (térmica, satélite, hoja de cálculo, formas puras): se adapta a ese mundo y se avisa de que saldrá muy simplificado.
+
+**En el vídeo**
+- Papel elegido en cada vídeo: protagonista, presentador o apariciones puntuales; la IA sugiere uno.
+- Sin tope de personajes, con aviso a partir de 4 principales; lo normal serán 2 o 3. Todos llevan ficha completa si el usuario da los datos. Si el guion pide otro que no se ha dado, Umbra lo crea al azar gastando muy poca IA.
+- La ficha de cada personaje, ya en el estilo, se aprueba junto con el guion, sin paradas nuevas.
+- Cuenta el narrador. La voz propia por personaje es una etapa posterior.
+- Personajes famosos y personas reales: solo un aviso general en Casting.
+
+**Agente de Casting (pedido 2027-01-01, sin construir).** Un personaje nuevo en la Oficina, especializado en crear personajes, con aire de artista o de diseño de moda; nombre, aspecto y rasgos, por decidir con el usuario. Hace todo el trabajo de Casting: entiende las imágenes, escribe la ficha maestra y dibuja la versión de cada estilo. También trabaja en cada vídeo que lleve personajes, entre Vera (guion) y Nico (escenas). Se añade cuando Casting esté terminado.
+
+**Cómo está hecho (paso 2).** Forma A, todo a la vista: una sola página para crear y cambiar, con el dibujo al lado (`#/casting`, `apps/web/src/casting/`, `paginas/Casting.tsx` y `Personaje.tsx`; servidor en `apps/server/src/casting/`).
+- **Boceto** (`boceto.ts`): lo dibuja Umbra al momento con la ficha, sin IA. Ya sirve para guardar, y «al azar» tampoco gasta. Será la base de los personajes que invente Umbra.
+- **Dibujo con IA** (`dibujar.ts`): seis SVG (frente, perfil, espalda y tres caras que se cambian en `<g id="cara">`). Los colores van por su nombre (`piel`, `ropa-sombra`…): cambiar un color no gasta IA. La IA se mira una vez, pintada en Chrome, y se corrige. Se pueden pedir cambios y volver al de antes. Va con esfuerzo «low»: con «medium» pensaba más de 30.000 tokens sin empezar a dibujar; así, unos 17.000 en total y 2 minutos (medido con Claude Sonnet).
+- **Imágenes:** hasta 12, en `datos/casting/<id>/`; la IA las mira para rellenar la ficha y para dibujar. Separar poses de una imagen cualquiera es del paso 4.
+- **Plantillas para Google Flow** (pedido del usuario, 2027-01-01): siete láminas con un maniquí (ángulos, gestos, poses, acción, manos y objetos, bocas y ropa; 44 casillas), con su prompt ya escrito para quien tiene una imagen y para quien no. La lista y los prompts están en `laminas.ts`; el maniquí, en `web/src/casting/maniqui.ts`. El fondo es de un color que el personaje no lleve. Lo que devuelve Flow se recorta sin IA (`recortar.ts`): quita el fondo, separa por casillas, dice cuáles faltan y deja repetir una sola. Las poses quedan en `datos/casting/<id>/poses/`, listas para «Tal cual».
+- **«Tal cual» en los vídeos de la biblioteca** (probado 2027-01-02 en los 3 pilotos, aún sin conectar con «Nuevo vídeo»): `casting/material.ts` copia las poses al doble de tamaño a `material/` del vídeo y las apunta en `fuentes.json`. `_comun/biblioteca/web/actores.js` da `actor(K, nombre, luz)`: misma altura en todas las posturas, luz y sombra del estilo, respiración, pisada y cambio de pose; en 3D va como recorte de pie (`recorte` en `M.lamina`). Límite: cambia de postura, no mueve brazos ni piernas.
+- **«Adaptar al estilo»** (pedido del usuario el 2027-01-02: que no se note añadido; decidió que el estilo manda sobre el parecido, 3D estilizado y probar con acción). No usa las imágenes: redibuja al personaje. `web/cuerpo.js` es un esqueleto 3D con posturas, andar, correr y `anima` (paso de una postura a otra), igual para todos los estilos. `web/personaje.js` lo viste con rasgos (piel, pelo, ropa, músculo, peinado) y lo dibuja de tres maneras: plano con contorno y sombra dura, a pincel (con las líneas del propio estilo) o en piezas facetadas (`M.tramo`, `M.bola`, `M.pieza`). El pelo sigue al movimiento sin guardar estado. **Ley (usuario, 2027-01-02): las señas del personaje se respetan en todos los estilos, también en blanco y negro:** sus prendas, el color de la ropa, el pelo y los complementos (vendas, ir descalzo). El estilo decide cómo se pinta; solo puede cambiar el tono de la piel y de las vendas (`neutros`) y apagar un poco los colores (`apaga`, máximo .35). Resultado aprobado por el usuario, sin más pruebas. Vale para secundarios: el rival y el público de la prueba salen de ahí. Por hacer: sacar los rasgos de la ficha, más peinados y ropa, y enseñar a los agentes a usarlo.
+
+**Orden propuesto:** 1) pantallas de ejemplo; 2) sección Casting y ficha maestra; 3) personaje en los 3 pilotos (Anime ochentero, Tinta china, Isla poligonal) con «Adaptar al estilo»; 4) «Tal cual» y las imágenes de Flow; 5) papel, varios personajes y aprobación con el guion; 6) el resto de la biblioteca y Stickman; 7) 100 vs 100, Animatomía y Positive Music; 8) celular. Después: voces, vestuario y series.

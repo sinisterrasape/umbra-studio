@@ -14,7 +14,7 @@ export interface Visto { faceless: Faceless; motivo: string }
 export type AlLanzar = (p: ChildProcess | null) => void;
 
 /** Con qué IA se pregunta: la elegida para la búsqueda o, si no hay, el orden de Ajustes. Si se agota, sigue la siguiente. */
-export interface ConIA { cwd: string; alLanzar: AlLanzar; elegida: string | null; /** Las que han contestado. */ usadas: Set<string>; /** Permisos; si no se dicen, leer archivos. */ herramientas?: string[]; /** Cómo se lee la respuesta; si no se dice, como JSON. Null: no vale. */ leer?: (texto: string) => any; /** Cada respuesta, valga o no, con lo que ha gastado. */ alResponder?: (r: ResultadoIA) => void }
+export interface ConIA { cwd: string; alLanzar: AlLanzar; elegida: string | null; /** Las que han contestado. */ usadas: Set<string>; /** Permisos; si no se dicen, leer archivos. */ herramientas?: string[]; /** Cómo se lee la respuesta; si no se dice, como JSON. Null: no vale. */ leer?: (texto: string) => any; /** Cuánto piensa antes de contestar; si no se dice, medio en las de fondo y poco en las demás. */ esfuerzo?: 'low' | 'medium'; /** Cada respuesta, valga o no, con lo que ha gastado. */ alResponder?: (r: ResultadoIA) => void }
 
 /** Primer objeto JSON de una respuesta, aunque venga entre texto o en un bloque de código. */
 export function jsonDe(texto: string): any {
@@ -23,12 +23,12 @@ export function jsonDe(texto: string): any {
 }
 
 /** Pregunta a la primera IA conectada; si está agotada, a la siguiente. «fondo»: un modelo mejor, para lo que hay que pensar. Null si ninguna contesta. Solo puede leer su carpeta. */
-export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas, herramientas = ['Read'], leer = jsonDe, alResponder }: ConIA, fondo = false): Promise<any> {
+export async function preguntar(prompt: string, { cwd, alLanzar, elegida, usadas, herramientas = ['Read'], leer = jsonDe, alResponder, esfuerzo }: ConIA, fondo = false): Promise<any> {
   const usados = new Set<string>(), primera = MOTORES.find((m) => m.id === elegida);
   for (let m = primera && (await primera.estado()).sesion ? primera : await siguienteMotor(usados); m; m = await siguienteMotor(usados)) {
     usados.add(m.id);
-    const medido = medir({ fase: cwd.includes('productos') ? 'productos' : 'tendencias', tipo: 'ia', nombre: m.nombre, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: fondo ? 'medium' : 'low' });
-    const t = lanzarTurno(m, { cwd, prompt, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: fondo ? 'medium' : 'low', herramientas, logFile: path.join(cwd, 'ia.log') });
+    const medido = medir({ fase: ['productos', 'casting'].find((x) => cwd.includes(`${path.sep}${x}${path.sep}`)) ?? 'tendencias', tipo: 'ia', nombre: m.nombre, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: esfuerzo ?? (fondo ? 'medium' : 'low') });
+    const t = lanzarTurno(m, { cwd, prompt, modelo: fondo ? 'sonnet' : 'haiku', esfuerzo: esfuerzo ?? (fondo ? 'medium' : 'low'), herramientas, logFile: path.join(cwd, 'ia.log') });
     alLanzar(t.proceso);
     const reloj = setTimeout(() => t.proceso?.kill(), fondo ? 600000 : 240000);
     const r = await t.resultado;
