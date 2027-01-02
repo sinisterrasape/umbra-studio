@@ -5,6 +5,7 @@ import { db } from '../db.js';
 import { DATOS_DIR, LIMITES } from '../config.js';
 import { ahora } from '../util.js';
 import { medir } from '../medidas/medidor.js';
+import * as guardia from '../proyectos/guardia.js';
 import { soltar } from '../voces/motor.js';
 
 export type Recurso = 'gpu' | 'cpu';
@@ -82,6 +83,7 @@ async function correr({ id, p, resolve }: Pendiente) {
   const codigo = await new Promise<number>((fin) => {
     let hijo: ChildProcess;
     try {
+      guardia.antes(p.proyectoId, p.cwd, texto);
       hijo = Array.isArray(p.comando)
         ? spawn(p.comando[0], p.comando.slice(1), { cwd: p.cwd, windowsHide: true, env: ENTORNO })
         : spawn(p.comando, { cwd: p.cwd, shell: true, windowsHide: true, env: ENTORNO });
@@ -112,6 +114,7 @@ async function correr({ id, p, resolve }: Pendiente) {
   const cancelado = cancelados.delete(id);
   const resumen = resumirLog(cola);
   const ok = codigo === 0 && !cancelado;
+  if (ok) guardia.despues(p.proyectoId, p.cwd, texto);
   medido(ok);
   db.prepare('UPDATE trabajos SET estado = ?, codigo = ?, resumen = ?, fin = ? WHERE id = ?')
     .run(cancelado ? 'cancelado' : ok ? 'ok' : 'error', codigo, resumen, ahora(), id);

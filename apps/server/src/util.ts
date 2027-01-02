@@ -33,6 +33,13 @@ export function abrirCarpeta(dir: string) {
 
 export const ahora = () => new Date().toISOString();
 
+/** Qué imagen es, por su firma entera y no por su nombre. Null si no es JPG, PNG ni WebP. */
+export function tipoImagen(b: Buffer): 'jpeg' | 'png' | 'webp' | null {
+  if (b.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]))) return 'jpeg';
+  if (b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'png';
+  return b.subarray(0, 4).toString('latin1') === 'RIFF' && b.subarray(8, 12).toString('latin1') === 'WEBP' ? 'webp' : null;
+}
+
 /** «\\equipo\carpeta» y parecidas: abrirlas ya manda datos a otro ordenador. */
 export const rutaDeRed = (r: string) => /^[\\/]{2}/.test(r.trim());
 

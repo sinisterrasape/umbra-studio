@@ -7,7 +7,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { DATOS_DIR } from '../config.js';
 import { db } from '../db.js';
-import { ahora, ejecutar } from '../util.js';
+import { ahora, ejecutar, tipoImagen } from '../util.js';
 import { libro, producto, usaImagen } from './almacen.js';
 import { catalogo } from './catalogo.js';
 import { EXT_DOCUMENTO, idDeVideo, leerDocumento, leerVideo, palabras, type Leido } from './leer.js';
@@ -71,6 +71,9 @@ export async function subir(id: string, nombreArchivo: string, cuerpo: ReadableS
     }, fs.createWriteStream(llega));
     if (!tam) throw new Error(`«${nombre}» está vacío`);
     if (EXT_DOCUMENTO.test(ext)) return guardarTexto(id, 'documento', nombre, await leerDocumento(llega, ext).catch((e) => { throw new Error(`«${nombre}»: ${(e as Error).message}`); }));
+    const cabeza = Buffer.alloc(16), fd = fs.openSync(llega, 'r');
+    try { fs.readSync(fd, cabeza, 0, 16, 0); } finally { fs.closeSync(fd); }
+    if (!tipoImagen(cabeza)) throw new Error(`«${nombre}» no se pudo abrir como imagen`);
     const m: Material = { id: nuevoId(), tipo: 'imagen', nombre, detalle: '', aviso: null, letras: 0, ext, enlace: null, creado: ahora(), ...mas }, vista = rutaVista(id, m);
     const r = await ejecutar('ffmpeg', ['-y', '-v', 'error', '-i', llega, '-frames:v', '1', '-vf', "scale='min(1200,iw)':'min(1200,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", '-pix_fmt', 'yuvj420p', '-q:v', '4', vista], { timeoutMs: 60_000 });
     const medida = r.codigo === 0 ? await ejecutar('ffprobe', ['-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', llega], { timeoutMs: 30_000 }) : r;

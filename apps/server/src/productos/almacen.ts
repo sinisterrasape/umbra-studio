@@ -81,7 +81,7 @@ export function limpiarIndice(x: unknown): Indice | null {
       return { id: suyo, titulo: t('titulo', `Capítulo ${n + 1}`, 200), resumen: t('resumen', `Capítulo ${n + 1}, de qué va`, 1000) };
     }),
     otros: lista(o.otros, 5).filter((s): s is string => typeof s === 'string' && !!s.trim()).map((s) => s.trim().slice(0, 200)),
-    fuentes: lista(o.fuentes, 30).map((f) => { const { titulo, url } = objeto(f); return { titulo: String(titulo ?? '').trim().slice(0, 200), url: String(url ?? '').trim() }; }).filter((f) => /^https?:\/\/[^\s"<>]{4,1000}$/.test(f.url)),
+    fuentes: lista(o.fuentes, 30).map((f) => { const { titulo, url } = objeto(f); return { titulo: String(titulo ?? '').trim().slice(0, 200), url: String(url ?? '').trim() }; }).filter((f) => /^https?:\/\/[^\s"<>]{4,1000}$/.test(f.url) && URL.canParse(f.url)),
     por: texto('por', 'IA', 60), aprobado: o.aprobado === true,
   };
   if (i.aprobado) {

@@ -6,6 +6,7 @@ import { PROYECTOS_DIR } from '../config.js';
 import { motorDe } from '../motores/index.js';
 import { borrarMiniaturas } from '../publisher/material.js';
 import { subiendo } from '../publisher/subida.js';
+import { olvidar } from './guardia.js';
 import { borrando, cancelar, fases, proyecto, rutas, trabajando, type Proyecto } from './motor.js';
 
 const ID_VALIDO = /^[A-Za-z0-9][A-Za-z0-9_-]*$/;
@@ -120,8 +121,9 @@ export async function borrarProyecto(id: string): Promise<{ bytes: number; archi
     if (historial) await fs.promises.rm(historial, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 });
     for (const f of sesiones) await fs.promises.rm(f, { force: true, maxRetries: 5, retryDelay: 300 });
     borrarMiniaturas(id);
+    olvidar(id);
     db.transaction(() => {
-      for (const tabla of ['eventos', 'trabajos', 'fases']) db.prepare(`DELETE FROM ${tabla} WHERE proyecto_id = ?`).run(id);
+      for (const tabla of ['eventos', 'trabajos', 'fases', 'ordenes_prueba']) db.prepare(`DELETE FROM ${tabla} WHERE proyecto_id = ?`).run(id);
       db.prepare('DELETE FROM proyectos WHERE id = ?').run(id);
     })();
     return medido;

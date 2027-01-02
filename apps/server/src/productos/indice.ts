@@ -118,20 +118,21 @@ async function hacerIndice(p: Producto, cambio: string, ia: string | null, dir: 
   const j = await preguntar(pregunta(p, cambio, [...(canal ? [canal] : []), ...partes]), { cwd: dir, alLanzar: tarea.alLanzar, elegida: ia, usadas, herramientas: p.web ? ['WebSearch'] : [] }, true);
   tarea.seguir();
   if (!j) throw new Error(SIN_IA);
-  const i = deLaIA(j, cambio ? p.indice : null, [...usadas].at(-1) ?? '');
+  const i = deLaIA(j, cambio ? p.indice : null, [...usadas].at(-1) ?? '', p.web);
   if (!i) throw new Error('La IA ha contestado, pero sin un índice que se pueda usar. Vuelve a intentarlo o elige otra');
   ponerIndice(p.id, i, cambio ? 'Antes de pedir cambios a la IA' : 'Antes de proponer otro índice');
 }
 
 /** Convierte la respuesta en un índice. Un capítulo conserva su id solo si ya existía. Null si no trae capítulos. */
-function deLaIA(j: any, antes: Indice | null, por: string): Indice | null {
+function deLaIA(j: any, antes: Indice | null, por: string, web: boolean): Indice | null {
   const conocidos = new Set(antes?.capitulos.map((c) => c.id));
   const capitulos = (Array.isArray(j.capitulos) ? j.capitulos : []).map((c: any) => ({ id: conocidos.has(c?.id) ? c.id : '', titulo: texto(c?.titulo, 200), resumen: texto(c?.resumen, 1000) })).filter((c: { titulo: string }) => c.titulo).slice(0, almacenados.MAX_CAPITULOS);
   if (!capitulos.length) return null;
   const titulo = texto(j.titulo, 200) || antes?.titulo || '';
   const otros = (Array.isArray(j.otros) ? j.otros : antes?.otros ?? []).filter((x: unknown) => typeof x === 'string' && x.trim() !== titulo);
   // Las fuentes de antes se conservan: los capítulos que no cambian se apoyan en ellas.
-  const fuentes = [...(antes?.fuentes ?? []), ...(Array.isArray(j.fuentes) ? j.fuentes : [])].filter((f, n, xs) => f?.url && xs.findIndex((x) => x?.url === f.url) === n);
+  // Sin buscar en la web no puede haber páginas consultadas.
+  const fuentes = [...(antes?.fuentes ?? []), ...(web && Array.isArray(j.fuentes) ? j.fuentes : [])].filter((f, n, xs) => f?.url && xs.findIndex((x) => x?.url === f.url) === n);
   return limpiarIndice({ titulo, subtitulo: texto(j.subtitulo, 300), resultado: texto(j.resultado, 1000), capitulos, otros, fuentes, por, aprobado: false });
 }
 

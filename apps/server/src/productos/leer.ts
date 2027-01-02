@@ -14,15 +14,29 @@ export interface Leido { texto: string; detalle: string; aviso?: string }
 const ENTIDADES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const sinEntidades = (s: string) => s.replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (todo, d, h, n) => (n ? ENTIDADES[n] ?? todo : String.fromCodePoint(Math.min(0x10ffff, d ? Number(d) : parseInt(h, 16)))));
 
+/** Cambia cada trozo entre dos etiquetas. Lo recorre una sola vez: un archivo con miles de etiquetas sin cerrar no frena Umbra. */
+function cambiarTrozos(xml: string, abre: string, cierra: string, f: (trozo: string) => string): string {
+  const r: string[] = [];
+  let desde = 0;
+  for (let a = xml.indexOf(abre); a >= 0; a = xml.indexOf(abre, a)) {
+    if (/\w/.test(xml[a + abre.length] ?? '')) { a += abre.length; continue; }
+    const b = xml.indexOf(cierra, a);
+    if (b < 0) break;
+    r.push(xml.slice(desde, a), f(xml.slice(a, b + cierra.length)));
+    desde = a = b + cierra.length;
+  }
+  return r.join('') + xml.slice(desde);
+}
+
 /** Los párrafos de un .docx, con sus títulos y listas marcados. Sin lo borrado con control de cambios. */
 export function textoDeWord(ruta: string): string {
   let xml: string | undefined;
   try { xml = leerDeZip(ruta, 'word/document.xml', 60_000_000)?.toString('utf8'); } catch { /* no es un ZIP, o está roto */ }
   if (!xml) throw new Error('No se pudo abrir ese documento de Word. Ábrelo en Word, guárdalo otra vez como .docx y súbelo');
   // Cada fila de una tabla, en una línea.
-  const filas = (fila: string) => `<w:p><w:t>${fila.split('</w:tc>').map((c) => [...c.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('').trim()).filter(Boolean).join(' | ')}</w:t></w:p>`;
-  return xml.replace(/<mc:Fallback>[\s\S]*?<\/mc:Fallback>/g, '').replace(/<w:tr\b[\s\S]*?<\/w:tr>/g, filas).split('</w:p>').map((p) => {
-    const t = [...p.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g)].map((m) => (m[2] ? (m[2] === 'tab' ? '\t' : '\n') : sinEntidades(m[1]))).join('').trim();
+  const filas = (fila: string) => `<w:p><w:t>${fila.split('</w:tc>').map((c) => [...c.matchAll(/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t>/g)].map((m) => m[1]).join('').trim()).filter(Boolean).join(' | ')}</w:t></w:p>`;
+  return cambiarTrozos(cambiarTrozos(xml, '<mc:Fallback>', '</mc:Fallback>', () => ''), '<w:tr', '</w:tr>', filas).split('</w:p>').map((p) => {
+    const t = [...p.matchAll(/<w:t(?:\s[^<>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)\b[^<>]*\/>/g)].map((m) => (m[2] ? (m[2] === 'tab' ? '\t' : '\n') : sinEntidades(m[1]))).join('').trim();
     const nivel = p.match(/<w:pStyle w:val="(?:heading|t[ií]?tulo)\s?([1-6])"/i)?.[1];
     return !t ? '' : nivel ? `${'#'.repeat(Number(nivel))} ${t}` : p.includes('<w:numPr>') ? `- ${t}` : t;
   }).filter(Boolean).join('\n\n');

@@ -54,6 +54,8 @@ const EXCLUIR_NATURALEZA = ['music', 'song', 'melody', 'piano', 'guitar', 'synth
 
 const palabras = (x: string) => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
 
+/** Lo que escribió quien subió el sonido, en una línea y sin signos raros: la IA lo lee al elegir la mezcla. */
+const limpio = (x: unknown, tope: number) => String(x ?? '').replace(/[^\p{L}\p{N} .,_()'&+-]+/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, tope);
 /** Motivo por el que un resultado de Freesound no sirve para la categoría (o null si sirve). */
 export function descarte(s: { name?: string; tags?: string[]; license?: string; previews?: Record<string, string>; avg_rating?: number; num_ratings?: number; channels?: number }, cat: Categoria): string | null {
   if (!s.previews?.['preview-hq-mp3']) return 'sin vista previa';
@@ -242,9 +244,9 @@ export function descargar(porCategoria: number, categorias?: string[]) {
                 fs.mkdirSync(path.join(SONIDOS_DIR, cat.id), { recursive: true });
                 await bajar(s.previews['preview-hq-mp3'], k, path.join(SONIDOS_DIR, archivo));
                 c.sonidos.push({
-                  id, categoria: cat.id, archivo, nombre: s.name, autor: s.username ?? '', licencia: 'CC0 1.0',
+                  id, categoria: cat.id, archivo, nombre: limpio(s.name, 80), autor: limpio(s.username, 60), licencia: 'CC0 1.0',
                   url: s.url ?? `https://freesound.org/s/${s.id}/`, duracion: Math.round(Number(s.duration) * 10) / 10,
-                  etiquetas: (s.tags ?? []).slice(0, 10), fuente: 'freesound',
+                  etiquetas: (s.tags ?? []).slice(0, 10).map((t: unknown) => limpio(t, 30)).filter(Boolean), fuente: 'freesound',
                   valoracion: Math.round(Number(s.avg_rating) * 10) / 10, votos: Number(s.num_ratings),
                 });
                 guardarCatalogo(c);

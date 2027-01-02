@@ -13,5 +13,6 @@ export function leerClaves(): Record<string, string> {
 export function ponerClave(nombre: string, valor?: string) {
   const { [nombre]: _, ...resto } = leerClaves();
   fs.mkdirSync(DATOS_DIR, { recursive: true });
-  fs.writeFileSync(CLAVES, JSON.stringify(valor ? { ...resto, [nombre]: valor } : resto, null, 2), 'utf8');
+  fs.writeFileSync(CLAVES, JSON.stringify(valor ? { ...resto, [nombre]: valor } : resto, null, 2), { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(CLAVES, 0o600); // el archivo podía existir de antes
 }
