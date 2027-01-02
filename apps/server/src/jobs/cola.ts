@@ -1,13 +1,15 @@
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db } from '../db.js';
 import { DATOS_DIR, LIMITES } from '../config.js';
 import { ahora } from '../util.js';
+import { enganchar, matarArbol, parado, vigilar } from '../programas.js';
 import { medir } from '../medidas/medidor.js';
 import * as guardia from '../proyectos/guardia.js';
 import { soltar } from '../voces/motor.js';
 
+export { matarArbol };
 export type Recurso = 'gpu' | 'cpu';
 
 export interface PeticionTrabajo {
@@ -46,6 +48,7 @@ export function resumirLog(texto: string, maxLineas = 25): string {
 
 export function encolar(p: PeticionTrabajo): Promise<ResultadoTrabajo> {
   const recurso = p.recurso ?? 'cpu';
+  if (parado()) return Promise.resolve({ id: 0, ok: false, codigo: -1, resumen: 'Cancelado', log: '', cancelado: true });
   const texto = Array.isArray(p.comando) ? p.comando.join(' ') : p.comando;
   const r = db.prepare("INSERT INTO trabajos (proyecto_id, fase, nombre, comando, cwd, recurso, estado, creado) VALUES (?, ?, ?, ?, ?, ?, 'cola', ?)")
     .run(p.proyectoId ?? null, p.fase ?? null, p.nombre, texto, p.cwd, recurso, ahora());
@@ -93,6 +96,7 @@ async function correr({ id, p, resolve }: Pendiente) {
       return fin(-1);
     }
     enMarcha.set(id, hijo);
+    vigilar(hijo);
     let resto = '';
     const datos = (d: Buffer) => {
       const s = d.toString('utf8');
@@ -123,17 +127,19 @@ async function correr({ id, p, resolve }: Pendiente) {
 
 const cancelados = new Set<number>();
 
-/** Cancela los trabajos de un proyecto (en cola y en marcha). Mata el árbol de procesos entero. */
-export function cancelarTrabajos(proyectoId: string) {
+enganchar(() => cancelarTrabajos(null));
+/** Cancela los trabajos de un proyecto, o todos con null (en cola y en marcha). Mata el árbol de procesos entero. */
+export function cancelarTrabajos(proyectoId: string | null) {
   for (let i = enCola.length - 1; i >= 0; i--) {
     const t = enCola[i];
-    if (t.p.proyectoId === proyectoId) {
+    if (proyectoId === null || t.p.proyectoId === proyectoId) {
       enCola.splice(i, 1);
       db.prepare("UPDATE trabajos SET estado = 'cancelado', fin = ? WHERE id = ?").run(ahora(), t.id);
       t.resolve({ id: t.id, ok: false, codigo: -1, resumen: 'Cancelado', log: '', cancelado: true });
     }
   }
-  const filas = db.prepare("SELECT id FROM trabajos WHERE proyecto_id = ? AND estado = 'corriendo'").all(proyectoId) as { id: number }[];
+  const filas = proyectoId === null ? [...enMarcha.keys()].map((id) => ({ id }))
+    : db.prepare("SELECT id FROM trabajos WHERE proyecto_id = ? AND estado = 'corriendo'").all(proyectoId) as { id: number }[];
   for (const { id } of filas) {
     const h = enMarcha.get(id);
     if (!h?.pid) continue;
@@ -142,19 +148,6 @@ export function cancelarTrabajos(proyectoId: string) {
   }
 }
 
-export function matarArbol(h: ChildProcess) {
-  if (process.platform === 'win32' && h.pid) spawn('taskkill', ['/pid', String(h.pid), '/T', '/F'], { windowsHide: true });
-  else if (h.pid) {
-    // En Mac los programas que lanzó el trabajo (ffmpeg, Blender) no mueren con él: se paran uno a uno.
-    const hijos = new Map<number, number[]>();
-    for (const l of (spawnSync('ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8' }).stdout ?? '').split('\n')) {
-      const [pid, padre] = l.trim().split(/\s+/).map(Number);
-      if (pid) hijos.set(padre, [...(hijos.get(padre) ?? []), pid]);
-    }
-    const parar = (pid: number) => { for (const x of hijos.get(pid) ?? []) parar(x); try { process.kill(pid, 'SIGTERM'); } catch { /* ya terminó */ } };
-    parar(h.pid);
-  }
-}
 
 export function estadoCola() {
   return { ocupados: { ...ocupados }, limites: LIMITES, enCola: enCola.map((t) => ({ id: t.id, nombre: t.p.nombre, recurso: t.p.recurso })) };

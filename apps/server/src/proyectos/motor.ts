@@ -1,3 +1,4 @@
+import { CERRADA, enganchar, parado } from '../programas.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ChildProcess } from 'node:child_process';
@@ -333,11 +334,12 @@ export function reabrirPrueba(id: string) {
 
 /** Ejecuta una fase en segundo plano (un proyecto no corre dos cosas a la vez). */
 function lanzar(id: string, nombre: string, opciones: { comentario?: string; continuar?: boolean } = {}) {
+  if (parado()) throw new Error(CERRADA);
   if (borrando.has(id)) throw new Error('El proyecto se está borrando');
   if (ocupados.has(id)) throw new Error('El proyecto ya está trabajando: espera o cancela');
   ocupados.add(id);
   void ejecutarFase(id, nombre, opciones)
-    .catch((e) => ponerFase(id, nombre, { estado: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
+    .catch((e) => ponerFase(id, nombre, parado() ? { estado: 'interrumpida', mensaje: 'Cancelado.' } : { estado: 'error', mensaje: e instanceof Error ? e.message : String(e) }))
     .finally(() => ocupados.delete(id));
 }
 
@@ -373,6 +375,7 @@ const preparando = new Map<string, Promise<unknown>>();
 async function entradaConCalma(p: Proyecto, e: Estilo) {
   for (let n = 0; ; n++) {
     try { return await faseEntrada(p, e); } catch (x) {
+      if (parado()) return ponerFase(p.id, 'entrada', { estado: 'interrumpida', mensaje: 'Cancelado.' });
       const mensaje = x instanceof Error ? x.message : String(x), d = diagnosticar(mensaje);
       if (d.sola !== 'repetir' || n >= ESPERAS.length) return ponerFase(p.id, 'entrada', { estado: 'error', mensaje }, n ? [['Umbra lo ha repetido por su cuenta', n]] : []);
       await preparando.get(p.id);
@@ -786,11 +789,13 @@ function avanzar(id: string, e: Estilo, actual: string) {
   const siguiente = orden[orden.indexOf(actual) + 1];
   if (!siguiente) {
     db.prepare("UPDATE proyectos SET estado = 'terminado' WHERE id = ?").run(id);
+    db.prepare('INSERT OR IGNORE INTO videos_hechos (proyecto, fecha) VALUES (?, ?)').run(id, ahora());
     emitir(id, actual, 'terminado', { texto: 'Proyecto terminado.' });
     return;
   }
   // Pasar a la siguiente fase dentro del mismo «lanzar»: se libera el candado y se vuelve a tomar.
   setImmediate(() => {
+    if (parado()) return ponerFase(id, siguiente, { estado: 'interrumpida', mensaje: 'Cancelado.' });
     // Una entrega reabierta desde el editor ya tiene lo que escribió la IA.
     try { lanzar(id, siguiente, { continuar: !!fase(id, siguiente).etapa?.startsWith('local') }); } catch (x) { emitir(id, siguiente, 'aviso', { texto: String(x) }); }
   });
@@ -992,6 +997,15 @@ export function cancelar(id: string) {
   if (h) matarArbol(h);
   pausas.get(id)?.();
   cancelarTrabajos(id);
+}
+
+// Sin permiso, el vídeo en marcha se para al momento y queda a medias.
+enganchar(() => { for (const id of ocupados) cancelar(id); });
+
+/** Cuántos vídeos hace esta persona: lo ve el administrador. Solo números, nunca cuáles. El mes, en hora universal como la web. */
+export function cuentas() {
+  const c = db.prepare('SELECT COUNT(*) AS total, COUNT(CASE WHEN fecha >= ? THEN 1 END) AS mes FROM videos_hechos').get(ahora().slice(0, 7)) as { total: number; mes: number };
+  return { marcha: ocupados.size, ...c };
 }
 
 /** ¿Hay algún vídeo haciéndose o borrándose? */

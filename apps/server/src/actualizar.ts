@@ -77,7 +77,7 @@ async function descargar() {
   fs.writeFileSync(de('umbra.tgz'), Buffer.from(await r.arrayBuffer()));
   // El tar de Windows, no el de Git, que confunde «C:» con otro ordenador.
   const tar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
-  const t = await ejecutar(tar, ['-xzf', 'umbra.tgz', '--options', 'hdrcharset=UTF-8', '-C', 'nueva', '--strip-components', '1'], { cwd: DIR, timeoutMs: 5 * 60_000 });
+  const t = await ejecutar(tar, ['-xzf', 'umbra.tgz', '--options', 'hdrcharset=UTF-8', '-C', 'nueva', '--strip-components', '1'], { cwd: DIR, timeoutMs: 5 * 60_000, siempre: true });
   fs.rmSync(de('umbra.tgz'), { force: true });
   const v = leer(de('nueva'));
   if (t.codigo !== 0 || !v || !fs.existsSync(de('nueva/scripts/aplicar.mjs')) || !fs.existsSync(de('nueva/apps/server/src/index.ts'))) throw new Error('La descarga llegó incompleta. Vuelve a intentarlo.');

@@ -1,14 +1,17 @@
 import { spawn, type SpawnOptions } from 'node:child_process';
+import { CERRADA, parado, vigilar } from './programas.js';
 
 export interface ResultadoProceso { codigo: number; salida: string; error: string }
 
-/** Ejecuta un programa sin shell y devuelve su salida completa (para comandos cortos). «entrada» va por stdin: no se ve en la lista de procesos. */
-export function ejecutar(cmd: string, args: string[], { entrada, ...opts }: SpawnOptions & { timeoutMs?: number; entrada?: string } = {}): Promise<ResultadoProceso> {
+/** Ejecuta un programa sin shell y devuelve su salida completa (para comandos cortos). «siempre»: también con Umbra cerrada por falta de permiso. «entrada» va por stdin: no se ve en la lista de procesos. */
+export function ejecutar(cmd: string, args: string[], { entrada, siempre, ...opts }: SpawnOptions & { timeoutMs?: number; entrada?: string; siempre?: boolean } = {}): Promise<ResultadoProceso> {
   return new Promise((resolve) => {
     let salida = '', error = '';
     let hijo;
+    if (parado() && !siempre) return resolve({ codigo: -1, salida: '', error: CERRADA });
     try {
       hijo = spawn(cmd, args, { windowsHide: true, ...opts });
+      if (!siempre) vigilar(hijo);
     } catch (e) {
       resolve({ codigo: -1, salida: '', error: String(e) });
       return;

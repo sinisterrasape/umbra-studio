@@ -4,7 +4,8 @@ import { serve } from '@hono/node-server';
 import { crearApp } from './api/app.js';
 import { iniciarVersion } from './actualizar.js';
 import { DATOS_DIR, PORT } from './config.js';
-import { iniciarNube } from './nube/conector.js';
+import { exigirPermiso } from './acceso.js';
+import { claveConexion, iniciarNube } from './nube/conector.js';
 import { iniciarDora } from './limpieza/dora.js';
 import { iniciarSubidas } from './publisher/subida.js';
 
@@ -18,6 +19,8 @@ const anotar = (tipo: string, e: unknown) => {
 process.on('uncaughtException', (e) => anotar('uncaughtException', e));
 process.on('unhandledRejection', (e) => anotar('unhandledRejection', e));
 
+// Antes de atender nada: sin el permiso del administrador, Umbra arranca cerrada.
+exigirPermiso(claveConexion());
 const app = crearApp();
 const servidor = serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, () => {
   console.log(`Umbra Studio by ShadowYield Networks — listo en http://localhost:${PORT}`);

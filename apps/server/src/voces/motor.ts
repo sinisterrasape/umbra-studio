@@ -4,6 +4,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DATOS_DIR, ROOT } from '../config.js';
+import { CERRADA, parado, vigilar } from '../programas.js';
 
 const BASE = process.env.UMBRA_CLONACION ?? path.join(DATOS_DIR, 'voces');
 const PYTHON = path.join(BASE, 'entorno', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
@@ -26,6 +27,7 @@ let errores = '';
 function abrir(): ChildProcess {
   const h = FALSO ? spawn(process.execPath, [FALSO], { windowsHide: true })
     : spawn(PYTHON, ['-X', 'utf8', path.join(ROOT, 'apps/server/scripts/clonar.py')], { windowsHide: true, env: { ...process.env, UMBRA_VOXCPM: MODELO, HF_HUB_DISABLE_TELEMETRY: '1' } });
+  vigilar(h);
   let resto = '';
   errores = '';
   h.stdout!.setEncoding('utf8').on('data', (d: string) => {
@@ -58,9 +60,11 @@ export const hablando = () => pendientes > 0;
 
 export function pedir<T>(peticion: Record<string, unknown>): Promise<T> {
   if (!instalado()) return Promise.reject(new Error(`Falta el motor de clonación de voz (unos 10 GB). Instálalo con: ${INSTALAR}`));
+  if (parado()) return Promise.reject(new Error(CERRADA));
   pendientes++;
   clearTimeout(reposo);
   const mia = turno.then(() => new Promise<T>((ok, mal) => {
+    if (parado()) return mal(new Error(CERRADA));
     const h = (hijo ??= abrir());
     const t = setTimeout(() => { enCurso?.({ ok: false, error: 'El motor de voz ha tardado demasiado. Inténtalo otra vez.' }); if (hijo === h) hijo = null; h.kill(); }, LIMITE_MS);
     enCurso = (r) => { clearTimeout(t); enCurso = null; if (r.ok) ok(r as T); else mal(new Error(r.error)); };

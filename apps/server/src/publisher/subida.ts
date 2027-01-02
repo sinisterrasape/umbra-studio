@@ -1,5 +1,6 @@
 // Sube a YouTube los vídeos terminados, en privado (con su fecha de publicación, si la hay) o en oculto: vídeo por trozos (si se corta,
 // sigue donde iba y nunca lo duplica), espera a que YouTube lo procese, miniatura y subtítulos. Todo se apunta en la base: si Umbra se cierra, continúa.
+import { enganchar, parado } from '../programas.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -291,14 +292,14 @@ const MOTIVOS: Record<string, string> = {
 function carril(estados: string, paso: (f: Fila) => Promise<void>) {
   let ocupado = false, reloj: NodeJS.Timeout | undefined;
   return async function girar() {
-    if (ocupado) return;
+    if (ocupado || parado()) return;
     ocupado = true;
     clearTimeout(reloj);
     try {
-      for (;;) {
+      while (!parado()) {
         const f = db.prepare(`SELECT * FROM publicaciones WHERE estado IN (${estados}) AND (hasta IS NULL OR hasta <= ?) ORDER BY hasta, creado LIMIT 1`).get(Date.now()) as Fila | undefined;
         if (!f) break;
-        try { await paso(f); } catch (e) { tratar(f.id, e); } finally { cortes.delete(f.id); }
+        try { await paso(f); } catch (e) { if (!parado()) tratar(f.id, e); } finally { cortes.delete(f.id); }
       }
     } finally { ocupado = false; }
     const { t } = db.prepare(`SELECT MIN(hasta) AS t FROM publicaciones WHERE estado IN (${estados})`).get() as { t: number | null };
@@ -386,6 +387,9 @@ const subir = carril("'cola', 'subiendo'", async (f) => {
   fs.rmSync(rutaVideo(f.id), { force: true });
   void acabar();
 });
+
+// Sin permiso se corta la subida donde vaya; al volver, sigue desde ahí.
+enganchar(() => { for (const x of cortes.values()) x.abort(); }, () => { void subir(); void acabar(); });
 
 const RECHAZOS: Record<string, string> = { duplicate: 'está repetido', length: 'dura más de lo que permite el canal', copyright: 'tiene contenido con derechos de otra persona', claim: 'tiene contenido con derechos de otra persona', codec: 'no pudo leer el formato', conversion: 'no pudo convertirlo', invalidFile: 'no pudo leer el archivo', emptyFile: 'llegó vacío' };
 

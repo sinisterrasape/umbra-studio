@@ -110,7 +110,8 @@ nodo.post('/sync', async (c) => {
 /** El PC se queda a la escucha mientras su dueño tiene abierta la web: contesta en cuanto hay algo para él, o al acabar el tiempo. */
 nodo.post('/espera', async (c) => {
   const yo = c.get('correo'), hasta = Math.min(20, Math.max(1, Number((await c.req.json<{ segundos?: number }>()).segundos) || 1));
-  const mira = c.env.DB.prepare(`SELECT 1 FROM pedidos_pc WHERE correo = ?1 AND estado = 'pendiente' UNION ALL SELECT 1 FROM ordenes WHERE estado = 'pendiente' AND solicitud IN (SELECT id FROM solicitudes WHERE propia = 1 AND correo = ?1) LIMIT 1`).bind(yo);
+  const mira = c.env.DB.prepare(`SELECT 1 FROM pedidos_pc WHERE correo = ?1 AND estado = 'pendiente' UNION ALL SELECT 1 FROM ordenes WHERE estado = 'pendiente' AND solicitud IN (SELECT id FROM solicitudes WHERE propia = 1 AND correo = ?1)
+    UNION ALL SELECT 1 FROM usuarios WHERE correo = ?1 AND estado != 'activo' LIMIT 1`).bind(yo); // si lo bloquean mientras escucha, lo sabe ya
   // Dos veces por segundo: 40 consultas como mucho (el plan gratuito permite 50).
   for (let i = 0; i < hasta * 2; i++) {
     if (await mira.first()) return c.json({ hay: true });

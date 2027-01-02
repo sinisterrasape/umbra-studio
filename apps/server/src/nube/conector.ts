@@ -1,5 +1,7 @@
 // Une este PC con la web (apps/nube). El PC llama siempre hacia fuera cada pocos segundos: cuenta cómo van los vídeos,
 // recoge órdenes y sube resultados. No abre ningún puerto. Sin datos/nube.json no hace nada.
+import * as acceso from '../acceso.js';
+import { parado } from '../programas.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -392,8 +394,8 @@ export class Conector {
       body: cuerpo === undefined ? undefined : blob ? cuerpo : JSON.stringify(cuerpo),
     });
     if (r.status >= 300 && r.status < 400) throw new Error('La web no reconoce a este PC (revisa el token de servicio)');
-    const d = await r.json().catch(() => ({})) as T & { error?: string };
-    if (!r.ok) throw Object.assign(new Error(d.error ?? `La web respondió ${r.status}`), { codigo: r.status });
+    const d = await r.json().catch(() => ({})) as T & { error?: string; motivo?: string };
+    if (!r.ok) throw Object.assign(new Error(d.error ?? `La web respondió ${r.status}`), { codigo: r.status, motivo: r.status === 403 ? d.motivo : undefined });
     return d;
   }
 
@@ -411,7 +413,8 @@ export class Conector {
     const foto = fotoPublisher(), hf = huellaDe(foto);
     const suyos = fotoProyectos(), hp = huellaDe(suyos);
     const respuestas = (db.prepare('SELECT respuesta FROM nube_publisher WHERE avisada = 0 AND respuesta IS NOT NULL LIMIT 5').all() as { respuesta: string }[]).map((x) => JSON.parse(x.respuesta) as Respuesta);
-    const r = await this.pedir<{ faltanProyectos?: boolean; youtubeApp?: string; publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), enlazadas: solicitudes, ...(hp === this.proyectos ? {} : { proyectos: suyos }), publisher: { respuestas, ...(canales.listo() ? {} : { sinApp: true }), ...(hf === this.publisher ? {} : { estado: foto }) } });
+    const r = await this.pedir<{ permiso?: string; faltanProyectos?: boolean; youtubeApp?: string; publisher?: { ordenes: OrdenPublisher[]; falta: boolean; nueva: boolean; prisa: boolean }; ordenes: Orden[]; pedirCatalogo: boolean; libre: number; esperan?: number; actualizar?: boolean }>('POST', '/sync', { huella, estados: cambiados.map((x) => x.estado), resultados, version: resumenVersion(), cuentas: motor.cuentas(), enlazadas: solicitudes, ...(hp === this.proyectos ? {} : { proyectos: suyos }), publisher: { respuestas, ...(canales.listo() ? {} : { sinApp: true }), ...(hf === this.publisher ? {} : { estado: foto }) } });
+    acceso.recibirPermiso(r.permiso, this.c.clave);
     this.proyectos = r.faltanProyectos === false ? hp : '';
     for (const x of respuestas) db.prepare(this.lecturas.delete(x.id) ? 'DELETE FROM nube_publisher WHERE orden = ?' : 'UPDATE nube_publisher SET avisada = 1 WHERE orden = ?').run(x.id);
     if (typeof r.youtubeApp === 'string') try { canales.guardarAplicacion(r.youtubeApp); } catch (e) { this.fallo(e); }
@@ -428,6 +431,8 @@ export class Conector {
     }
     for (const x of resultados) db.prepare('UPDATE nube_ordenes SET avisada = 1 WHERE orden = ?').run(x.orden);
     if (r.pedirCatalogo) await this.pedir('PUT', '/catalogo', { huella, catalogo: cat });
+    // Con Umbra cerrada no se empieza nada: la web lo vuelve a entregar.
+    if (parado()) return false;
     for (const o of r.ordenes) atender(o);
     for (const o of pub?.ordenes ?? []) {
       if (o.tipo !== 'umbra') { await atenderPublisher(o); continue; }
@@ -540,12 +545,18 @@ export class Conector {
         try {
           pronto = await this.vuelta();
           if (this.ultimoError) { console.log('Web de Umbra: conectada otra vez.'); this.ultimoError = ''; }
-        } catch (e) { this.fallo(e); }
+        } catch (e) {
+          this.fallo(e);
+          const { motivo } = e as { motivo?: string };
+          if (mio === this.ronda && (motivo === 'bloqueado' || motivo === 'sin_equipo')) acceso.negar(motivo);
+        }
         if (mio === this.ronda) await this.descanso(pronto);
       }
     })();
   }
   parar() { this.ronda++; this.despertar(); }
+  /** Pregunta a la web sin esperar a la próxima vuelta. */
+  yaMismo() { this.contar(); }
 }
 
 let actual: Conector | null = null;
@@ -567,13 +578,19 @@ export async function conectar(codigo: string) {
   try { await nuevo.vuelta(); } catch (e) { anterior?.iniciar(); throw e; }
   fs.writeFileSync(ARCHIVO, `${JSON.stringify(c, null, 2)}\n`, { mode: 0o600 });
   actual = nuevo;
+  acceso.conectadoCon(c.clave);
   nuevo.iniciar();
 }
 export function desconectar() {
   actual?.parar();
   actual = null;
   fs.rmSync(ARCHIVO, { force: true });
+  acceso.conectadoCon(null);
 }
+
+export const comprobarYa = () => actual?.yaMismo();
+/** La clave con la que está conectado este PC, para saber si su permiso es suyo. Con el archivo roto, ninguna. */
+export function claveConexion() { try { return leerConfig()?.clave ?? null; } catch { return null; } }
 
 export function iniciarNube() {
   try {

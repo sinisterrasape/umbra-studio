@@ -1,5 +1,6 @@
 // Tareas en segundo plano, de una en una. Tendencias tiene su turno (buscar, estudiar o desmontar un vídeo): todas consultan YouTube y así no se acumulan. Productos tiene el suyo.
 import type { ChildProcess } from 'node:child_process';
+import { CERRADA, enganchar, parado } from '../programas.js';
 
 export class Cancelada extends Error {}
 export interface Tarea {
@@ -24,7 +25,7 @@ export function crearTurno(ocupado: string) {
     void hacer(t).then(() => null, (e) => ({ cancelada: t.cancelada, texto: t.cancelada ? 'Cancelada' : e instanceof Error ? e.message : String(e) }))
       .then((m) => { actual = null; fin(m); });
   }
-  function libre() { if (actual) throw new Error(ocupado); }
+  function libre() { if (parado()) throw new Error(CERRADA); if (actual) throw new Error(ocupado); }
   const enMarcha = (id: string) => actual?.id === id;
   function cancelar() {
     if (!actual) return;
@@ -32,6 +33,7 @@ export function crearTurno(ocupado: string) {
     actual.proceso?.kill();
     actual.corte.abort();
   }
+  enganchar(cancelar);
   return { empezarTarea, libre, enMarcha, cancelar };
 }
 export const { empezarTarea, libre, enMarcha, cancelar } = crearTurno('Tendencias ya está trabajando en otra cosa: espera a que termine o cancélala');

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DATOS_DIR } from '../config.js';
+import { CERRADA, parado, vigilar } from '../programas.js';
 import { ejecutar } from '../util.js';
 import type { Lectura, Motor, OpcionesTurno, Programa, ResultadoIA, SesionIA } from './tipos.js';
 
@@ -66,6 +67,7 @@ export function detalleDe(x: unknown): string {
  */
 export function lanzarTurno(motor: Motor, o: OpcionesTurno): { proceso: ChildProcess | null; resultado: Promise<ResultadoIA> } {
   const res: ResultadoIA = { ok: false, texto: '', limite: false, sinSesion: false, cancelado: false };
+  if (parado()) return { proceso: null, resultado: Promise.resolve({ ...res, cancelado: true, texto: CERRADA }) };
   const programa = motor.programa();
   if (!programa) return { proceso: null, resultado: Promise.resolve({ ...res, sinSesion: true, texto: `${motor.nombre} no está instalado` }) };
   const args = motor.argumentos(o);
@@ -75,6 +77,7 @@ export function lanzarTurno(motor: Motor, o: OpcionesTurno): { proceso: ChildPro
   // Los estilos que solo usan el motor de Umbra: Python no carga módulos que aparezcan en la carpeta del vídeo.
   const seguro = o.herramientas?.some((h) => h.startsWith('Bash(python motor/motor.py')) ? { PYTHONSAFEPATH: '1' } : {};
   const proceso = spawn(programa.cmd, [...programa.previos, ...args], { cwd: o.cwd, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...seguro, ...motor.entorno?.() } });
+  vigilar(proceso);
   let resto = '', stderr = '';
   const lectura: Lectura = {
     res, terminado: false,
@@ -112,7 +115,7 @@ export function lanzarTurno(motor: Motor, o: OpcionesTurno): { proceso: ChildPro
       procesarLinea(resto);
       if (err) res.texto = `No se pudo lanzar ${motor.nombre}: ${err.message}`;
       else if (!lectura.terminado) {
-        res.cancelado = proceso.killed;
+        res.cancelado = proceso.killed || parado();
         if (res.cancelado) res.texto = 'Cancelado por el usuario.';
         else lectura.fallo(stderr.trim().slice(-1500) || `${motor.nombre} terminó con código ${codigo} sin resultado`);
       }

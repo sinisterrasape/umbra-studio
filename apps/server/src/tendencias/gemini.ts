@@ -1,5 +1,6 @@
 // Gemini ve un vídeo entero, con su movimiento y su sonido: uno público de YouTube, por su enlace, o una copia que se sube y luego se borra.
 // Con el programa oficial de Google «gemini-api» y la clave de cada persona, que solo se le pasa a ese programa.
+import { CERRADA, parado, vigilar } from '../programas.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -48,7 +49,8 @@ const SIN_USO = 'se ha acabado el uso gratis por ahora';
 export const fotogramas = (segundos: number) => (segundos <= 1200 ? 1 : segundos <= 3600 ? 0.25 : 0.1);
 
 /** Ejecuta gemini-api. La clave solo se le pasa a él. */
-function correr(p: NonNullable<ReturnType<typeof programa>>, clave: string, args: string[], entrada: string | null, segundos: number, alLanzar: AlLanzar) {
+async function correr(p: NonNullable<ReturnType<typeof programa>>, clave: string, args: string[], entrada: string | null, segundos: number, alLanzar: AlLanzar) {
+  if (parado()) throw new SinGemini(CERRADA);
   return new Promise<{ codigo: number | null; salida: string; error: string }>((fin) => {
     const h = spawn(p.cmd, [...p.previos, ...args, '--no-interactive', '-o', 'json'], {
       windowsHide: true, env: { ...process.env, GEMINI_API_KEY: clave, GEMINI_ACCESS_TOKEN: undefined, GOOGLE_API_KEY: undefined } });
@@ -58,6 +60,7 @@ function correr(p: NonNullable<ReturnType<typeof programa>>, clave: string, args
     h.stderr.setEncoding('utf8').on('data', (d) => { error = (error + d).slice(-20000); });
     h.stdin.on('error', () => { /* se cerró antes de leer: lo dice el código */ }).end(entrada ?? '');
     h.on('error', () => cerrar(-1)).on('close', cerrar);
+    vigilar(h);
     alLanzar(h);
   });
 }

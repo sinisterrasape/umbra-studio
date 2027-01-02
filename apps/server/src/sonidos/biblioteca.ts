@@ -2,6 +2,7 @@
 // Se llena desde Freesound, solo con licencia CC0 y vistas previas HQ (mp3 ~128 kbps, basta la clave simple de
 // la API), y cataloga también los archivos que el usuario deje a mano en las carpetas de cada categoría.
 // La clave la escribe el usuario en Ajustes y se guarda en datos/claves.json (fuera de git); nunca se devuelve entera.
+import { enganchar } from '../programas.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { leerClaves, ponerClave } from '../claves.js';
@@ -174,6 +175,7 @@ let estado: EstadoDescarga = { activa: false, hechos: 0, total: 0, categoria: nu
 let parar = false;
 export const estadoDescarga = () => estado;
 export function cancelarDescarga() { if (estado.activa) parar = true; }
+enganchar(cancelarDescarga);
 
 const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'sonido';
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));

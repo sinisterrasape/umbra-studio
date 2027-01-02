@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS eventos (
   id INTEGER PRIMARY KEY AUTOINCREMENT, proyecto_id TEXT NOT NULL, fase TEXT, tipo TEXT NOT NULL,
   datos TEXT NOT NULL, ts TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS videos_hechos (proyecto TEXT PRIMARY KEY, fecha TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS eventos_proyecto ON eventos (proyecto_id, id);
 CREATE TABLE IF NOT EXISTS trabajos (
   id INTEGER PRIMARY KEY AUTOINCREMENT, proyecto_id TEXT, fase TEXT, nombre TEXT NOT NULL,
@@ -31,3 +32,6 @@ CREATE TABLE IF NOT EXISTS trabajos (
 for (const sql of ["ALTER TABLE fases ADD COLUMN etapa TEXT", "ALTER TABLE proyectos ADD COLUMN opciones TEXT", "ALTER TABLE proyectos ADD COLUMN motor TEXT", "ALTER TABLE fases ADD COLUMN intentos TEXT"]) {
   try { db.exec(sql); } catch { /* ya existe */ }
 }
+
+// Los terminados antes de que existiera la cuenta. Un vídeo cuenta una vez, aunque se reabra o se borre.
+db.exec(`INSERT OR IGNORE INTO videos_hechos (proyecto, fecha) SELECT p.id, COALESCE((SELECT MAX(ts) FROM eventos WHERE proyecto_id = p.id AND tipo = 'terminado'), p.creado) FROM proyectos p WHERE p.estado = 'terminado'`);

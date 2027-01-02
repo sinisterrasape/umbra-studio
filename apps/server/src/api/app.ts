@@ -51,6 +51,7 @@ import * as parrafo from '../productos/parrafo.js';
 import * as typst from '../productos/typst.js';
 import * as casting from '../casting/almacen.js';
 import * as dibujante from '../casting/dibujar.js';
+import * as acceso from '../acceso.js';
 import { abrirCarpeta } from '../util.js';
 import * as dora from '../limpieza/dora.js';
 import * as oficina from '../oficina/foto.js';
@@ -104,14 +105,32 @@ function detalleProyecto(id: string) {
   };
 }
 
+const ABIERTO = /^\/api\/(salud$|acceso(\/|$)|version(\/|$))/;
+
 export function crearApp() {
   const app = new Hono();
 
   // Antes que cualquier ruta: otra web abierta en el navegador no puede usar nada de Umbra.
   app.use('*', puerta);
+  // Sin permiso solo queda lo justo para entrar, comprobarlo y actualizar Umbra.
+  app.use('/api/*', async (c, sigue) => (ABIERTO.test(c.req.path) || acceso.estadoAcceso() === 'abierta' ? sigue() : c.json({ error: 'No tienes acceso a Umbra en este momento', acceso: acceso.estadoAcceso() }, 403)));
   app.get('/api/herramientas', async (c) => c.json({ herramientas: await comprobarHerramientas(), carpetaProyectos: PROYECTOS_DIR, cola: estadoCola() }));
 
   app.get('/api/salud', (c) => c.json({ ok: true }));
+
+  // El permiso para usar Umbra: entrar con el correo, comprobarlo y salir.
+  const ficha = () => acceso.fichaAcceso(nube.estadoNube().error);
+  app.get('/api/acceso', (c) => c.json(ficha()));
+  app.post('/api/acceso/comprobar', (c) => { nube.comprobarYa(); return c.json(ficha()); });
+  app.post('/api/acceso/salir', (c) => { nube.desconectar(); return c.json(ficha()); });
+  app.post('/api/acceso/carpeta', (c) => { abrirCarpeta(PROYECTOS_DIR); return c.json({ ok: true }); });
+  // La vuelta de la web. Viene en el cuerpo y no en la dirección: el código no queda en el historial del navegador.
+  app.post('/api/acceso/volver', async (c) => {
+    const b = await c.req.parseBody().catch(() => ({} as Record<string, unknown>));
+    if (!acceso.codigoValido(b.estado)) return c.json({ error: 'Este enlace ya no vale. Vuelve a Umbra y pulsa «Entrar con mi correo» otra vez.' }, 403);
+    try { await nube.conectar(String(b.codigo ?? '')); acceso.vueltaHecha(''); } catch (e) { acceso.vueltaHecha(e instanceof Error ? e.message : String(e)); }
+    return c.redirect('/#/', 303);
+  });
 
   // Versión de Umbra y su botón de actualizar.
   app.get('/api/version', async (c) => c.json(await estadoVersion()));
