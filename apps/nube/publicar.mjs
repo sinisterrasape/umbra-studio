@@ -10,7 +10,7 @@ const git = (...a) => execFileSync('git', a, { cwd: raiz, encoding: 'utf8', maxB
 if (git('status', '--porcelain')) { console.error('Hay cambios sin guardar en git: el paquete no los llevaría.'); process.exit(1); }
 const { version } = JSON.parse(git('show', 'HEAD:version.json'));
 // Nada personal puede ir dentro: estas carpetas y archivos no están en git, y aquí se vuelve a comprobar.
-const malos = git('ls-tree', '-r', '--name-only', 'HEAD').split('\n').filter((f) => /^"?(datos|proyectos)\//.test(f) || /(^|\/)(\.env|\.dev\.vars|nube\.json|claves\.json|permiso\.json|youtube-app\.json)"?$/.test(f));
+const malos = git('ls-tree', '-r', '--name-only', 'HEAD').split('\n').filter((f) => /^"?(datos|proyectos)\/(?!\.gitkeep$)/.test(f) || /(^|\/)(\.env|\.dev\.vars|nube\.json|claves\.json|permiso\.json|youtube-app\.json)"?$/.test(f));
 if (malos.length) { console.error(`No se publica: hay archivos privados en git:\n${malos.join('\n')}`); process.exit(1); }
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'paquete-')), wrangler = path.join(aqui, 'node_modules/wrangler/bin/wrangler.js');
 try {
