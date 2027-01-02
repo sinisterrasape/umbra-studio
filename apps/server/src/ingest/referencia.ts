@@ -112,7 +112,7 @@ const MINUTO = 60, LUPA = 15, LUPAS = 3;
 
 /** Lo que dura el vídeo que hay en la carpeta. */
 function deCarpeta(carpeta: string): { video: string; duracion: number } {
-  try { const { video, duracion } = JSON.parse(fs.readFileSync(path.join(carpeta, 'entrada.json'), 'utf8')); if (video && fs.existsSync(path.join(carpeta, video))) return { video, duracion: Number(duracion) || 0 }; } catch { /* sin vídeo */ }
+  try { const { video, duracion } = JSON.parse(fs.readFileSync(path.join(carpeta, 'entrada.json'), 'utf8')); if (typeof video === 'string' && video === path.basename(video) && fs.existsSync(path.join(carpeta, video))) return { video, duracion: Number(duracion) || 0 }; } catch { /* sin vídeo */ }
   throw new SinGemini('no se encuentra el vídeo en la carpeta del proyecto');
 }
 /** Copia ligera y subida. Lo que se manda es solo esa copia, sin los datos del archivo original. */
@@ -139,6 +139,7 @@ export async function borrarSubido(carpeta: string): Promise<boolean> {
   const f = path.join(carpeta, SUBIDO);
   let nombre = '';
   try { nombre = JSON.parse(fs.readFileSync(f, 'utf8')).nombre; } catch { return true; }
+  if (!/^files\/[\w-]+$/.test(nombre)) { fs.rmSync(f, { force: true }); return true; }
   const ok = await borrarVideo(nombre);
   if (ok) fs.rmSync(f, { force: true });
   return ok;

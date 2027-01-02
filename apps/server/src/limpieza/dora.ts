@@ -179,7 +179,7 @@ async function limpiarSola(t: number) {
 }
 const NOMBRES: Record<string, [string, Medida['grupo']]> = {
   'ace-step': ['Generador de música', 'programas'], voces: ['Voces clonadas y su programa', 'programas'], skills: ['Motor de los Stickman', 'programas'], typst: ['Programa de los libros', 'programas'],
-  sonidos: ['Biblioteca de sonidos', 'datos'], productos: ['Tus libros', 'datos'], casting: ['Tus personajes', 'datos'], publisher: ['Publisher', 'datos'], tendencias: ['Tendencias', 'datos'], muestras: ['Muestras de voz', 'datos'],
+  sonidos: ['Biblioteca de sonidos', 'datos'], productos: ['Tus libros', 'datos'], casting: ['Tus personajes', 'datos'], motores: ['Copias del motor de los vídeos', 'datos'], publisher: ['Publisher', 'datos'], tendencias: ['Tendencias', 'datos'], muestras: ['Muestras de voz', 'datos'],
 };
 async function pesar(t: number) {
   const medidas: Medida[] = [], pesos: Record<string, number> = {};

@@ -22,6 +22,24 @@ async function subidaMia(env: Entorno, correo: string, id: string) {
 }
 
 interface Estado { solicitud: string; titulo: string; estado: 'en_marcha' | 'terminada' | 'borrada'; detalle: unknown; documento: unknown }
+const texto = (x: unknown, n: number) => String(x ?? '').slice(0, n);
+const lista = (x: unknown) => (Array.isArray(x) ? x.slice(0, 200).filter((y) => y && typeof y === 'object') : []) as Record<string, unknown>[];
+/** Lo que cuenta un PC se vuelve a escribir campo a campo: uno roto o modificado no puede estropear la lista del dueño ni llenar la base. */
+function detalleLimpio(x: unknown): string | null {
+  if (!x || typeof x !== 'object') return null;
+  const d = x as Record<string, unknown>;
+  const t = JSON.stringify({
+    fase: texto(d.fase, 60), estado: texto(d.estado, 40), mensaje: typeof d.mensaje === 'string' ? d.mensaje.slice(0, 4000) : null, trabajando: d.trabajando === true, videos: d.videos === true,
+    enPc: lista(d.enPc).map((a) => ({ ruta: texto(a.ruta, 300), tam: Number(a.tam) || 0, pedido: a.pedido === true })),
+    fases: lista(d.fases).slice(0, 30).map((f) => ({ nombre: texto(f.nombre, 60), titulo: texto(f.titulo, 120), estado: texto(f.estado, 40) })),
+  });
+  return t.length <= 60_000 ? t : null;
+}
+function documentoLimpio(x: unknown): string | null {
+  if (!x || typeof x !== 'object') return null;
+  const d = x as Record<string, unknown>;
+  return JSON.stringify({ fase: texto(d.fase, 60), titulo: texto(d.titulo, 120), texto: texto(d.texto, 200_000) });
+}
 interface Resultado { orden: number; ok: boolean; mensaje: string | null }
 
 nodo.post('/sync', async (c) => {
@@ -45,12 +63,12 @@ nodo.post('/sync', async (c) => {
     } else {
       if (e.estado === 'terminada') lote.push(db.prepare(`UPDATE usuarios SET terminados = terminados + 1 WHERE correo = ?1 AND EXISTS (SELECT 1 FROM solicitudes WHERE id = ?2 AND propia = 1 AND privada = 0 AND correo = ?1 AND estado NOT IN ('terminada', 'anulada'))`).bind(yo, e.solicitud));
       lote.push(db.prepare("UPDATE solicitudes SET estado = ?, titulo = ?, detalle = ?, documento = ?, actualizado = ? WHERE id = ? AND propia = 1 AND correo = ? AND estado != 'anulada'")
-        .bind(e.estado === 'terminada' ? 'terminada' : 'en_marcha', String(e.titulo).slice(0, 200), JSON.stringify(e.detalle), e.documento ? JSON.stringify(e.documento) : null, t, e.solicitud, yo));
+        .bind(e.estado === 'terminada' ? 'terminada' : 'en_marcha', String(e.titulo).slice(0, 200), detalleLimpio(e.detalle), documentoLimpio(e.documento), t, e.solicitud, yo));
     }
   }
   if (Array.isArray(b.proyectos)) {
-    const texto = JSON.stringify(b.proyectos.slice(0, 100));
-    if (texto.length < 200_000) lote.push(db.prepare('UPDATE equipos SET proyectos = ? WHERE correo = ?').bind(texto, yo));
+    const t100 = JSON.stringify(b.proyectos.slice(0, 100));
+    if (t100.length < 200_000) lote.push(db.prepare('UPDATE equipos SET proyectos = ? WHERE correo = ?').bind(t100, yo));
   }
   // Se compara con lo que había antes de guardar: cada cambio avisa una sola vez.
   const avisos = await avisosDe(c.env, yo, b.estados ?? []);

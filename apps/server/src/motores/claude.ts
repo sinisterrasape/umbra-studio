@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { DATOS_DIR, ESTILOS_DIR, ROOT } from '../config.js';
 import { buscarPrograma, CASA, consultar, detalleDe } from './comun.js';
 import type { Motor, OpcionesTurno } from './tipos.js';
 
@@ -6,6 +7,15 @@ import type { Motor, OpcionesTurno } from './tipos.js';
 export function integradas(herramientas: string[]): string[] {
   const n = herramientas.filter((h) => !h.startsWith('mcp__')).map((h) => h.replace(/\(.*$/s, ''));
   return [...new Set([...n, ...(n.includes('Read') ? ['Glob', 'Grep'] : [])])];
+}
+
+/** Una ruta como la escriben los permisos de Claude Code: «//c/Users/…» o «//Users/…». */
+const regla = (r: string) => `/${r.replace(/^([A-Za-z]):/, (_, d: string) => `/${d.toLowerCase()}`).replaceAll('\\', '/')}`;
+/** Lo que ningún trabajo necesita: cambiar Umbra o sus estilos, y abrir claves. Manda sobre los permisos del estilo. */
+export function prohibidoClaude(intocables: string[] = []): string[] {
+  const claves = [...['claves.json', 'nube.json', 'youtube-app.json', 'publisher.llave', 'plataforma.db*'].map((f) => path.join(DATOS_DIR, f)), ...['.ssh/**', '.claude/.credentials.json', '.codex/auth.json'].map((f) => path.join(CASA, f))];
+  const suyo = [...[ESTILOS_DIR, ...['apps', 'scripts', 'node_modules', '.git'].map((d) => path.join(ROOT, d)), ...['skills', 'motores', 'gemini', 'typst'].map((d) => path.join(DATOS_DIR, d)), ...intocables].map((d) => path.join(d, '**')), ...claves];
+  return [...claves.map((r) => `Read(${regla(r)})`), ...suyo.map((r) => `Edit(${regla(r)})`)];
 }
 
 export function argumentosClaude(o: Omit<OpcionesTurno, 'prompt' | 'cwd'>): string[] {
@@ -19,6 +29,7 @@ export function argumentosClaude(o: Omit<OpcionesTurno, 'prompt' | 'cwd'>): stri
   // Un estilo que pide un conector suyo (Animatomía, Blender) los carga todos: Claude no deja elegir uno sin leer su configuración.
   if (!o.herramientas?.some((h) => h.startsWith('mcp__'))) a.push('--strict-mcp-config');
   if (o.herramientas?.length) a.push('--allowedTools', ...o.herramientas);
+  if (o.herramientas?.length) a.push('--disallowedTools', ...prohibidoClaude(o.intocables));
   if (o.carpetasExtra?.length) a.push('--add-dir', ...o.carpetasExtra);
   if (o.resume) a.push('--resume', o.resume);
   return a;

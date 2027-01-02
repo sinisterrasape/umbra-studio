@@ -710,6 +710,13 @@ documento amplio del usuario; se hace por partes y prueba cada una antes de la s
 - **Textos de la IA o de internet:** siempre con `aHtml` (`lugar.ts`), que los limpia. Nunca `marked` directo.
 - **Archivos de un proyecto:** los puede haber escrito la IA. HTML y SVG se sirven sin poder ejecutar nada; la vista previa del editor usa el código de `estilos/_comun/biblioteca/web`, no el del proyecto; los identificadores que vengan de un archivo se comprueban.
 - **Carpetas de red** (`\\equipo\carpeta`): no se admiten como origen de un vídeo.
+- **El motor de los vídeos** (`trabajo/motor`, `proyectos/guardia.ts`): al terminar `preparar` se apunta la huella de cada archivo y se guarda una copia en `datos/motores`. Antes de cada orden `python motor/motor.py …`, lo cambiado, borrado o añadido vuelve a estar como estaba, con un aviso. Para retocar a mano el motor de un proyecto hay que repetir `preparar`. Los proyectos anteriores no tienen huella y siguen igual; 100 vs 100 y Animatomía no usan este motor.
+- **Lo que Claude no puede** (`prohibidoClaude`): cambiar Umbra, los estilos, las skills o el motor, ni abrir claves. Un estilo nuevo escribe solo en su carpeta de trabajo.
+- **Órdenes pendientes del editor:** en la base de datos, nunca en la carpeta del vídeo.
+- **Programas:** Windows no los busca en la carpeta de trabajo (`config.ts`). `npm ci` solo se repite en los estilos cuya plantilla trae librerías.
+- **Textos ajenos en una instrucción** (vídeos, sonidos, webs): se dice que son datos. Nombres y etiquetas de Freesound, en una línea y sin signos raros.
+- **Imágenes que se suben:** por su firma (`tipoImagen`), no por su nombre.
+- **La web:** todo lo que guarda una persona tiene tope por cuenta, y lo que manda un PC se vuelve a escribir campo a campo antes de guardarlo.
 
 ## Umbra Casting: personajes en cualquier estilo (decidido 2027-01-01, pasos 1 y 2 hechos)
 

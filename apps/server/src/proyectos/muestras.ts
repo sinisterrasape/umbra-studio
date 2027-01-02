@@ -12,6 +12,13 @@ const DIR = path.join(DATOS_DIR, 'muestras');
 const enCurso = new Map<string, Promise<string>>();
 
 export const MAX_FRASE = 300;
+/** A la vez, y cuántas frases propias se guardan: cada una es un archivo nuevo. */
+const A_LA_VEZ = 6, GUARDADAS = 200;
+function hacerSitio() {
+  const propias = fs.readdirSync(DIR).filter((f) => /\.[0-9a-f]{12}\.mp3$/.test(f)).map((f) => path.join(DIR, f));
+  if (propias.length <= GUARDADAS) return;
+  for (const { f } of propias.map((f) => ({ f, t: fs.statSync(f).mtimeMs })).sort((a, b) => a.t - b.t).slice(0, propias.length - GUARDADAS)) fs.rmSync(f, { force: true });
+}
 
 export function muestraDeVoz(id: string, codigo?: string, frase?: string): Promise<string> {
   const v = vozDe(id, codigo);
@@ -23,6 +30,7 @@ export function muestraDeVoz(id: string, codigo?: string, frase?: string): Promi
   if (fs.existsSync(destino) && fs.statSync(destino).size > 0) return Promise.resolve(destino);
   const ya = enCurso.get(destino);
   if (ya) return ya;
+  if (enCurso.size >= A_LA_VEZ) return Promise.reject(new Error('Ya se están preparando varias muestras: espera un momento'));
   const trabajo = (async () => {
     fs.mkdirSync(DIR, { recursive: true });
     const tmp = `${destino}.tmp.mp3`;
@@ -32,6 +40,7 @@ export function muestraDeVoz(id: string, codigo?: string, frase?: string): Promi
       const r = await ejecutar('python', ['-m', 'edge_tts', '--voice', v.id, `--rate=${v.idioma.velocidad}`, `--text=${texto}`, '--write-media', tmp], { timeoutMs: 60000, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
       if (r.codigo === 0 && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) {
         fs.renameSync(tmp, destino);
+        if (propia) hacerSitio();
         return destino;
       }
       ultimo = ((r.error || r.salida).trim().split(/\r?\n/).at(-1) ?? '').replace(/^[\w.]+(Error|Exception):\s*/, '').slice(0, 160);

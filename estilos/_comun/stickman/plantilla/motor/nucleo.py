@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 
 MOTOR = Path(__file__).resolve().parent; TRABAJO = MOTOR.parent
-for p in (TRABAJO, MOTOR): sys.path.insert(0, str(p))
+sys.path.insert(0, str(MOTOR)); sys.path.append(str(TRABAJO))      # lo de la carpeta del vídeo, al final: nunca tapa una librería
 FORMATOS = ('horizontal', 'vertical')
 FPS = json.loads((MOTOR / 'config.json').read_text(encoding='utf8')).get('fps', 30) if (MOTOR / 'config.json').exists() else 30
 TAM = {'horizontal': (1920, 1080), 'vertical': (1080, 1920)}

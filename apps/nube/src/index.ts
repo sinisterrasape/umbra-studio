@@ -12,6 +12,8 @@ import { umbraDe } from './version';
 import { ahora, encendido, Fallo, type Archivo, type Entorno, type Equipo, type Solicitud } from './tipos';
 
 const MAX_PENDIENTES = 5;
+/** Solicitudes que una persona puede crear en un día, contando las que anula. */
+const MAX_DIA = 40;
 const PLATAFORMAS = /(^|\.)(youtube\.com|youtu\.be|instagram\.com|facebook\.com|fb\.watch|tiktok\.com)$/;
 
 const app = new Hono<{ Bindings: Entorno; Variables: { usuario: Usuario } }>().basePath('/api');
@@ -67,7 +69,7 @@ app.get('/estado', async (c) => {
   const con = (q: string) => (u.admin ? db.prepare(q) : db.prepare(q).bind(u.correo));
   const [equipos, lista, archivos, ordenes, proyectos] = await Promise.all([
     con(`SELECT correo, visto, creado, version, actualizar, (SELECT nombre FROM usuarios u WHERE u.correo = equipos.correo) AS nombre FROM equipos${filtro} ORDER BY creado`).all<Pick<Equipo, 'correo' | 'visto' | 'creado' | 'version' | 'actualizar'> & { nombre: string | null }>(),
-    db.prepare(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes WHERE id IN (${VISIBLES}) ORDER BY creado DESC LIMIT 200`).bind(u.correo).all<Solicitud>(),
+    db.prepare(`SELECT id, correo, estilo, estilo_nombre, titulo, estado, detalle, aviso, sin_espacio, creado, actualizado, (SELECT nombre FROM usuarios u WHERE u.correo = solicitudes.correo) AS persona FROM solicitudes WHERE id IN (${VISIBLES}) ORDER BY estado = 'anulada', creado DESC LIMIT 200`).bind(u.correo).all<Solicitud>(),
     db.prepare(`SELECT * FROM archivos WHERE solicitud IN (${VISIBLES}) AND ruta NOT LIKE 'editor/%' ORDER BY creado`).bind(u.correo).all<Archivo>(),
     db.prepare(`SELECT DISTINCT solicitud FROM ordenes WHERE estado IN ('pendiente', 'entregada') AND solicitud IN (${VISIBLES})`).bind(u.correo).all<{ solicitud: string }>(),
     db.prepare('SELECT proyectos FROM equipos WHERE correo = ?').bind(u.correo).first<string>('proyectos'),
@@ -116,9 +118,10 @@ app.post('/solicitudes', async (c) => {
   const titulo = (typeof b.titulo === 'string' && b.titulo.trim()) || (/^https?:/i.test(primera) ? 'Vídeo nuevo' : primera);
   const id = crypto.randomUUID(), t = ahora(), opciones = JSON.stringify(b.opciones), corto = titulo.slice(0, 80);
   const r = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, estilo, estilo_nombre, titulo, origen, opciones, plan, estado, creado, actualizado)
-    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, ?11, 'en_espera', ?9, ?9 WHERE ?3 = 1 OR (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('en_espera', 'enviada')) < ?10`)
-    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES, plan || null).run();
-  if (!r.meta.changes) throw new Fallo(409, `Ya tienes ${MAX_PENDIENTES} solicitudes en cola: espera o anula alguna`);
+    SELECT ?1, ?2, 0, ?4, ?5, ?6, ?7, ?8, ?11, 'en_espera', ?9, ?9 WHERE ?3 = 1 OR ((SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND estado IN ('en_espera', 'enviada')) < ?10
+      AND (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND privada = 0 AND creado > ?12) < ?13)`)
+    .bind(id, u.correo, u.admin ? 1 : 0, e.id, e.nombre, corto, origen, opciones, t, MAX_PENDIENTES, plan || null, new Date(Date.now() - 864e5).toISOString(), MAX_DIA).run();
+  if (!r.meta.changes) throw new Fallo(409, `No se admiten más solicitudes ahora: como mucho, ${MAX_PENDIENTES} en cola y ${MAX_DIA} al día`);
   await db.prepare('UPDATE usuarios SET pedidos = pedidos + 1 WHERE correo = ?').bind(u.correo).run();
   // Va directo al PC de quien lo pide, con su cuenta de IA, nunca al de otra persona. Sin PC conectado, espera a que lo conecte.
   if (u.admin || await db.prepare('SELECT 1 FROM equipos WHERE correo = ?').bind(u.correo).first()) await enviar(c.env, { id, estilo: e.id, titulo: corto, origen, opciones, plan: plan || null });
@@ -153,12 +156,15 @@ app.post('/solicitudes/:id/anular', async (c) => {
 app.post('/solicitudes/:id/orden', async (c) => {
   const u = c.get('usuario'), s = await solicitudDe(c.env, u, c.req.param('id'));
   if (s.correo !== u.correo || !s.propia) throw new Fallo(403, 'No puedes dar órdenes sobre este vídeo');
-  const b = await c.req.json<{ tipo?: string; fase?: string; texto?: string; ruta?: string }>();
+  const crudo = await c.req.text();
+  if (crudo.length > 60_000) throw new Fallo(413, 'La petición es demasiado grande');
+  const b = JSON.parse(crudo) as { tipo?: string; fase?: string; texto?: string; ruta?: string };
   if (!b.tipo || !['aprobar', 'cambios', 'reintentar', 'cancelar', 'resubir', 'traer'].includes(b.tipo)) throw new Fallo(400, 'Orden no válida');
-  if (b.tipo === 'cambios' && (!b.texto?.trim() || b.texto.length > 5000)) throw new Fallo(400, 'Escribe qué quieres cambiar (máximo 5.000 caracteres)');
+  if ((b.texto !== undefined && typeof b.texto !== 'string') || (b.texto?.length ?? 0) > 5000 || (b.tipo === 'cambios' && !b.texto?.trim())) throw new Fallo(400, 'Escribe qué quieres cambiar (máximo 5.000 caracteres)');
   const copia = ['resubir', 'traer'].includes(b.tipo);
   if (b.tipo === 'traer' && !(JSON.parse(s.detalle ?? '{}') as { enPc?: { ruta: string }[] }).enPc?.some((x) => x.ruta === b.ruta)) throw new Fallo(404, 'Ese archivo ya no está en el ordenador');
   if (!['en_marcha', 'terminada'].includes(s.estado) || (s.estado === 'terminada' && !copia)) throw new Fallo(409, 'Ahora no se puede hacer eso');
+  if (b.fase !== undefined && (typeof b.fase !== 'string' || b.fase.length > 60)) throw new Fallo(400, 'Fase no válida');
   if (!copia && typeof b.fase !== 'string') throw new Fallo(400, 'Falta la fase');
   const r = await c.env.DB.prepare(`INSERT INTO ordenes (solicitud, tipo, datos, creado) SELECT ?1, ?2, ?3, ?4
     WHERE NOT EXISTS (SELECT 1 FROM ordenes WHERE solicitud = ?1 AND estado IN ('pendiente', 'entregada') AND (?2 != 'cancelar' OR tipo = 'cancelar'))`)

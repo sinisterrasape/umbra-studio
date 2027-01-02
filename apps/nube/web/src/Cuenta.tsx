@@ -1,12 +1,15 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type MouseEvent } from 'react';
 import { api, useSondeo, type Cuenta as Datos, type Estado, type Persona } from './api';
 import { Avatar, COLORES } from './Avatar';
 import { ElegirModo } from '../../../web/src/componentes/ElegirModo';
+import { sinAvisos } from './lugar';
 import { TuUmbra, VersionDe } from './Umbra';
 
 const dia = (f: string) => new Date(f).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
 const hora = (f: string) => new Date(f).toLocaleString('es', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const SALIR = '/cdn-cgi/access/logout';
+/** Antes de salir, este aparato deja de recibir los avisos de esta cuenta. */
+const salir = (e: MouseEvent) => { e.preventDefault(); void Promise.race([sinAvisos(), new Promise((ok) => setTimeout(ok, 3000))]).catch(() => {}).then(() => { location.href = SALIR; }); };
 
 function useHacer(despues: () => Promise<unknown>) {
   const [ocupado, setOcupado] = useState(false);
@@ -44,7 +47,7 @@ export function Puerta({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () 
       </>}
       {c.estado === 'pendiente' && <><h1>Solicitud enviada</h1><p>{c.nombre}, el administrador tiene que aceptarla. Esta pantalla se abrirá sola cuando lo haga; también puedes cerrarla y volver más tarde.</p></>}
       {c.estado === 'bloqueado' && <><h1>Sin acceso</h1><p>Esta cuenta no tiene acceso a Umbra Studio. Si crees que es un error, habla con el administrador.</p></>}
-      <p className="suave n-puerta-pie">Has entrado como {c.correo}. <a href={SALIR}>Usar otro correo</a></p>
+      <p className="suave n-puerta-pie">Has entrado como {c.correo}. <a href={SALIR} onClick={salir}>Usar otro correo</a></p>
     </section>
   );
 }
@@ -95,7 +98,7 @@ export function Cuenta({ cuenta: c, estado: e, alCambiar }: { cuenta: Datos; est
         <div><dt>Última entrada</dt><dd>{c.visto ? hora(c.visto) : 'Ahora'}</dd></div>
       </dl>
 
-      <div className="acciones"><a className="boton secundario" href={SALIR}>Cerrar sesión</a></div>
+      <div className="acciones"><a className="boton secundario" href={SALIR} onClick={salir}>Cerrar sesión</a></div>
 
       {!c.admin && <section className="n-peligro">
         <h2>Eliminar cuenta</h2>

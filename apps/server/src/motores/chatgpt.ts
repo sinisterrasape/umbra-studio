@@ -21,7 +21,7 @@ export function argumentosCodex(o: Omit<OpcionesTurno, 'prompt' | 'cwd'>): strin
     '--web-search', permiteWeb(o.herramientas) ? 'live' : 'disabled',
     ...(ordenes.length ? [
       ...c('command', process.execPath), ...c('args', [ORDENES, Buffer.from(JSON.stringify(ordenes)).toString('base64')]),
-      ...c('env_vars', ['PATH', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'HOME', 'TEMP', 'TMPDIR', 'BLENDER']),
+      ...c('env_vars', ['PATH', 'LOCALAPPDATA', 'APPDATA', 'USERPROFILE', 'HOME', 'TEMP', 'TMPDIR', 'BLENDER', 'PYTHONSAFEPATH', 'NoDefaultCurrentDirectoryInExePath']),
       ...c('default_tools_approval_mode', 'approve'), ...c('tool_timeout_sec', 600),
     ] : []),
     ...(o.resume ? ['resume', o.resume] : []), '-'];

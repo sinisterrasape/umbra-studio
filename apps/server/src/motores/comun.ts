@@ -71,7 +71,10 @@ export function lanzarTurno(motor: Motor, o: OpcionesTurno): { proceso: ChildPro
   const args = motor.argumentos(o);
   const log = o.logFile ? fs.createWriteStream(o.logFile, { flags: 'a' }) : null;
   log?.write(`\n### ${new Date().toISOString()} ${motor.id} ${args.join(' ')}\n`);
-  const proceso = spawn(programa.cmd, [...programa.previos, ...args], { cwd: o.cwd, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...motor.entorno?.() } });
+  motor.antes?.(o.cwd);
+  // Los estilos que solo usan el motor de Umbra: Python no carga módulos que aparezcan en la carpeta del vídeo.
+  const seguro = o.herramientas?.some((h) => h.startsWith('Bash(python motor/motor.py')) ? { PYTHONSAFEPATH: '1' } : {};
+  const proceso = spawn(programa.cmd, [...programa.previos, ...args], { cwd: o.cwd, windowsHide: true, env: { ...process.env, PYTHONIOENCODING: 'utf-8', ...seguro, ...motor.entorno?.() } });
   let resto = '', stderr = '';
   const lectura: Lectura = {
     res, terminado: false,

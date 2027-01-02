@@ -11,7 +11,7 @@ export const pantallas = new Hono<Ctx>();
 /** Los estilos del PC de quien pregunta; si aún no tiene, los del dueño. */
 const FILA = 'FROM equipos WHERE catalogo IS NOT NULL AND correo IN (?1, ?2) ORDER BY correo = ?1 DESC LIMIT 1';
 const dueno = (env: Entorno) => env.ADMIN_CORREO!.trim().toLowerCase();
-export const catalogoDe = (env: Entorno, u: Usuario) => env.DB.prepare(`SELECT catalogo ${FILA}`).bind(u.correo, dueno(env)).first<string>('catalogo');
+export const catalogoDe = (env: Entorno, u: Usuario) => env.DB.prepare(`SELECT CASE WHEN correo = ?1 THEN catalogo ELSE json_remove(catalogo, '$.pc.clones') END AS catalogo ${FILA}`).bind(u.correo, dueno(env)).first<string>('catalogo');
 
 interface Viejo {
   estilos: { id: string; nombre: string; descripcion: string; grupo?: string; entrada: string; formatos: string[]; narrador: boolean; campos: unknown[] }[];
@@ -78,6 +78,8 @@ pantallas.on(['GET', 'POST', 'PUT', 'DELETE'], ['/tendencias', '/tendencias/*', 
   } });
 });
 
+/** Proyectos del PC que una persona puede abrir por primera vez desde la web en un día. */
+const MAX_ABIERTOS = 100;
 /** Seguir desde aquí un proyecto empezado en el PC. Queda privado: el administrador no lo ve. */
 export async function seguir(env: Entorno, u: Usuario, proyecto: string): Promise<string> {
   const db = env.DB, e = await db.prepare('SELECT proyectos FROM equipos WHERE correo = ?').bind(u.correo).first<string>('proyectos');
@@ -86,10 +88,14 @@ export async function seguir(env: Entorno, u: Usuario, proyecto: string): Promis
   if (p.solicitud && await db.prepare("SELECT 1 FROM solicitudes WHERE id = ? AND correo = ? AND estado != 'anulada'").bind(p.solicitud, u.correo).first()) return p.solicitud;
   // Primero la fila y después el PC: si él cuenta algo enseguida, ya hay dónde apuntarlo.
   const id = crypto.randomUUID(), t = ahora();
-  await db.prepare(`INSERT INTO solicitudes (id, correo, propia, privada, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado) VALUES (?1, ?2, 1, 1, '', '', ?3, '', '{}', 'en_marcha', ?4, ?4)`).bind(id, u.correo, String(p.titulo).slice(0, 200), t).run();
+  const fila = await db.prepare(`INSERT INTO solicitudes (id, correo, propia, privada, estilo, estilo_nombre, titulo, origen, opciones, estado, creado, actualizado) SELECT ?1, ?2, 1, 1, '', '', ?3, '', '{}', 'en_marcha', ?4, ?4
+    WHERE (SELECT COUNT(*) FROM solicitudes WHERE correo = ?2 AND privada = 1 AND creado > ?5) < ?6`).bind(id, u.correo, String(p.titulo).slice(0, 200), t, new Date(Date.now() - 864e5).toISOString(), MAX_ABIERTOS).run();
+  if (!fila.meta.changes) throw new Fallo(409, 'Hoy ya has abierto muchos proyectos desde aquí: sigue mañana o ábrelos en tu ordenador');
   try {
     const r = await pedir<{ estilo: string; estiloNombre: string; origen: string; opciones: unknown }>(env, u.correo, 'adoptar', { proyecto, solicitud: id });
-    await db.prepare('UPDATE solicitudes SET estilo = ?, estilo_nombre = ?, origen = ?, opciones = ? WHERE id = ?').bind(String(r.estilo), String(r.estiloNombre), String(r.origen), JSON.stringify(r.opciones ?? {}), id).run();
+    const opciones = JSON.stringify(r.opciones ?? {});
+    if (opciones.length > 60_000) throw new Fallo(400, 'Ese proyecto no se puede abrir desde aquí');
+    await db.prepare('UPDATE solicitudes SET estilo = ?, estilo_nombre = ?, origen = ?, opciones = ? WHERE id = ?').bind(String(r.estilo).slice(0, 120), String(r.estiloNombre).slice(0, 120), String(r.origen).slice(0, 20_000), opciones, id).run();
   } catch (x) { await db.prepare('DELETE FROM solicitudes WHERE id = ?').bind(id).run(); throw x; }
   return id;
 }

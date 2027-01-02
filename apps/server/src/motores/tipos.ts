@@ -15,6 +15,8 @@ export interface OpcionesTurno {
   herramientas?: string[];
   /** Carpetas que puede leer además de la de trabajo. */
   carpetasExtra?: string[];
+  /** Carpetas de la de trabajo que no son suyas: no puede cambiarlas (solo Claude sabe impedirlo; a las demás se les deshace). */
+  intocables?: string[];
   /** Fichero donde se guarda la salida completa del programa. */
   logFile?: string;
   onEvento?: (ev: EventoIA) => void;
@@ -95,6 +97,8 @@ export interface Motor {
   consola?: (ordenes: string) => string;
   /** Lo que se le pasa por la entrada estándar (por defecto, la instrucción tal cual). */
   entrada?: (prompt: string) => string;
+  /** Lo que hay que hacer en la carpeta de trabajo antes de cada turno. */
+  antes?: (cwd: string) => void;
   entorno?: () => Record<string, string | undefined>;
   /** Devuelve la función que interpreta cada línea JSON de la salida. */
   lector: (l: Lectura) => (m: any) => void;

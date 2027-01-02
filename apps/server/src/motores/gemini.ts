@@ -60,6 +60,8 @@ export const gemini: Motor = {
   conClave: { url: 'https://aistudio.google.com/app/apikey' },
   programa: () => buscarPrograma('gemini', 'gemini', [path.join(process.env.APPDATA ?? '', 'npm')], '@google/gemini-cli/bundle/gemini.js'),
   argumentos: argumentosGemini,
+  // Unos ajustes de Gemini CLI en la carpeta del vídeo podrían abrir programas: Umbra no los pone nunca.
+  antes: (cwd) => fs.rmSync(path.join(cwd, '.gemini'), { recursive: true, force: true }),
   entorno: () => ({ GEMINI_API_KEY: leerClaves().gemini, GOOGLE_API_KEY: undefined, GOOGLE_GENAI_USE_VERTEXAI: undefined, GOOGLE_GENAI_USE_GCA: undefined, GEMINI_CLI_HOME: CASA_GEMINI }),
   lector: (l) => {
     let texto = '', error = '';

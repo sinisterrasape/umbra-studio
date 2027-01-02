@@ -8,7 +8,7 @@ import { DATOS_DIR } from '../config.js';
 import { estilo } from '../estilos/cargador.js';
 import * as motor from '../proyectos/motor.js';
 import { IDIOMAS, idioma, leerOpciones } from '../proyectos/opciones.js';
-import { ejecutar } from '../util.js';
+import { ejecutar, tipoImagen } from '../util.js';
 import { leerZip } from '../zip.js';
 
 export type Formato = 'largo' | 'short';
@@ -143,11 +143,12 @@ export function miniatura(id: string, formato: string, cual: string): string | n
 export async function guardarMiniatura(id: string, formato: string, datos: Buffer) {
   if (!motor.proyecto(id) || !['largo', 'short'].includes(formato)) throw new Error('No existe ese vídeo');
   // Solo imágenes de verdad: por su firma, no por su nombre.
-  if (!(datos.subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])) || datos.subarray(1, 4).toString() === 'PNG' || datos.subarray(8, 12).toString() === 'WEBP')) throw new Error('Usa una imagen JPG, PNG o WebP');
+  const tipo = tipoImagen(datos);
+  if (!tipo) throw new Error('Usa una imagen JPG, PNG o WebP');
   const f = rutaMini(id, formato, 'propia'), tmp = `${f}.subida`;
   fs.mkdirSync(path.dirname(f), { recursive: true });
   fs.writeFileSync(tmp, datos);
-  try { if ((await aJpg(['-i', tmp], `${f}.nueva`)).codigo !== 0) throw new Error('No se pudo leer la imagen'); fs.renameSync(`${f}.nueva`, f); } finally { fs.rmSync(tmp, { force: true }); fs.rmSync(`${f}.nueva`, { force: true }); }
+  try { if ((await aJpg(['-f', `${tipo}_pipe`, '-i', tmp], `${f}.nueva`)).codigo !== 0) throw new Error('No se pudo leer la imagen'); fs.renameSync(`${f}.nueva`, f); } finally { fs.rmSync(tmp, { force: true }); fs.rmSync(`${f}.nueva`, { force: true }); }
 }
 /** Al borrar un proyecto. */
 export function borrarMiniaturas(id: string) {

@@ -63,6 +63,14 @@ await hasta('rechazos', () => resultados.some((x) => x.orden === 3));
 assert.equal(motor.proyectos().length, 1, 'una orden repetida no crea otro vídeo');
 assert.match(resultados.find((x) => x.orden === 2).mensaje, /archivos del PC/);
 assert.match(resultados.find((x) => x.orden === 3).mensaje, /otra fase/);
+// Lo que sale de este PC no lleva sus carpetas, y solo se puede pedir el archivo que se ha comprobado.
+{ const { atenderPantalla } = await import('../src/nube/conector.js'), p = motor.proyectos()[0], antes = db.prepare("SELECT mensaje FROM fases WHERE proyecto_id = ? AND nombre = 'guion'").get(p.id) as { mensaje: string };
+  db.prepare("UPDATE fases SET mensaje = ? WHERE proyecto_id = ? AND nombre = 'guion'").run(`Falló en ${path.join(os.homedir(), 'x.py')} y ${p.carpeta}`, p.id);
+  await c.vuelta(); const m = ultimo().detalle.mensaje as string; assert.ok(m.includes('Falló') && !m.includes(os.homedir()) && !m.includes(tmp), m);
+  db.prepare("UPDATE fases SET mensaje = ? WHERE proyecto_id = ? AND nombre = 'guion'").run(antes.mensaje, p.id);
+  fs.writeFileSync(path.join(p.carpeta, 'logs/privado.jsonl'), 'PRIVADO');
+  const r = await atenderPantalla({ metodo: 'GET', ruta: `/api/proyectos/${p.id}/archivo?%72uta=analisis.md&ruta=logs/privado.jsonl` }); assert.ok(!JSON.stringify(r).includes('PRIVADO'), 'truco con «ruta» repetida');
+}
 ordenes.push({ id: 4, solicitud: 's1', tipo: 'aprobar', datos: { fase: 'guion' } });
 await hasta('vídeo subido', () => (db.prepare('SELECT COUNT(*) AS n FROM nube_archivos').get() as { n: number }).n === 1);
 assert.deepEqual(subidos, ['out.mp4']);

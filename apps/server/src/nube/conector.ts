@@ -152,7 +152,7 @@ export function atender(o: Orden) {
     return;
   }
   let mensaje: string | null = null;
-  try { ejecutar(o); } catch (e) { mensaje = e instanceof Error ? e.message : String(e); }
+  try { ejecutar(o); } catch (e) { mensaje = textoSinRutas(e instanceof Error ? e.message : String(e)); }
   db.prepare('UPDATE nube_ordenes SET ok = ?, mensaje = ? WHERE orden = ?').run(mensaje === null ? 1 : 0, mensaje, o.id);
 }
 
@@ -173,7 +173,7 @@ function estadoDe(solicitud: string) {
   return {
     solicitud, titulo: p.titulo, estado: p.estado === 'terminado' ? 'terminada' : 'en_marcha', documento,
     detalle: {
-      fase: p.fase_actual, estado: actual?.estado ?? 'pendiente', mensaje: actual?.mensaje?.slice(0, 4000) ?? null, trabajando: motor.trabajando(p.id),
+      fase: p.fase_actual, estado: actual?.estado ?? 'pendiente', mensaje: actual?.mensaje ? textoSinRutas(actual.mensaje).slice(0, 4000) : null, trabajando: motor.trabajando(p.id),
       videos: !!actual && motor.entregablesDe(e?.fases[actual.nombre], leerOpciones(p.opciones)).some((r) => SUBIBLE.test(r) && !!motor.rutaSegura(p, r)),
       enPc: resultadosDe(p).map(({ ruta, tam }) => ({ ruta, tam, pedido: pedidos.includes(ruta) })),
       fases: fases.map((f) => ({ nombre: f.nombre, titulo: f.nombre === 'entrada' ? 'Entrada' : e?.fases[f.nombre]?.titulo ?? f.nombre, estado: f.estado })),
@@ -247,6 +247,8 @@ export async function atenderPantalla({ metodo, ruta, cuerpo }: Peticion): Promi
   if (parte === 'trozo') return json(await trozo(proyecto, d));
   if (parte === 'sonido') return { estado: 200, tipo: 'audio/mpeg', b64: (await muestra(proyecto, u.searchParams.get('id') ?? '')).toString('base64') };
   if (parte?.startsWith('capa/')) return { estado: 200, tipo: 'text/html', texto: await paginaDeCapa(proyecto, parte.slice(5), true) };
+  // Se reenvía solo la ruta ya comprobada: otro «ruta» escrito de forma distinta podría pedir un archivo diferente.
+  if (u.pathname.endsWith('/archivo')) u.search = new URLSearchParams({ ruta: u.searchParams.get('ruta')! }).toString();
   const { crearApp } = await import('../api/app.js');
   const r = await (app ??= crearApp()).request(u.pathname + u.search, { method: metodo, ...(metodo === 'GET' || metodo === 'DELETE' ? {} : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(cuerpo ?? {}) }) });
   const tipo = (r.headers.get('content-type') ?? '').split(';')[0], datos = Buffer.from(await r.arrayBuffer());
@@ -269,6 +271,7 @@ function sinRutas(x: unknown) {
   for (const [dir, por] of [[PROYECTOS_DIR, 'proyectos'], [DATOS_DIR, 'datos'], [os.homedir(), '~']]) for (const v of [dir, dir.replaceAll('\\', '/')]) t = t.replaceAll(JSON.stringify(v).slice(1, -1), por);
   return t;
 }
+const textoSinRutas = (t: string) => JSON.parse(sinRutas(t)) as string;
 let app: { request: (ruta: string, init: RequestInit) => Response | Promise<Response> } | undefined;
 const origenPublico = (p: { tipo_origen: string; origen: string }) => (['link', 'idea'].includes(p.tipo_origen) ? p.origen : 'Un archivo de tu ordenador');
 
@@ -304,7 +307,7 @@ async function hacerPublisher({ tipo, datos: d }: OrdenPublisher): Promise<unkno
 export async function atenderPublisher(o: OrdenPublisher) {
   if (!db.prepare('INSERT OR IGNORE INTO nube_publisher (orden) VALUES (?)').run(o.id).changes) { db.prepare('UPDATE nube_publisher SET avisada = 0 WHERE orden = ?').run(o.id); return; }
   let r: Respuesta;
-  try { r = { id: o.id, ok: true, datos: await hacerPublisher(o) }; } catch (e) { r = { id: o.id, ok: false, mensaje: e instanceof Error ? e.message : String(e) }; }
+  try { r = { id: o.id, ok: true, datos: await hacerPublisher(o) }; } catch (e) { r = { id: o.id, ok: false, mensaje: textoSinRutas(e instanceof Error ? e.message : String(e)) }; }
   db.prepare('UPDATE nube_publisher SET respuesta = ? WHERE orden = ?').run(JSON.stringify(r), o.id);
 }
 

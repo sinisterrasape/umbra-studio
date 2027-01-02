@@ -12,7 +12,7 @@ export const SIN_SERVIDOR = 'No hay conexión con la web';
 export const sonar = (_: string) => {};
 export const urlMini = (tipo: 'estilos' | 'grupos', id: string) => `/mini/${tipo === 'grupos' ? 'grupo-' : ''}${id}.jpg`;
 /** Lo escribe la IA a partir de textos de internet: se limpia antes de mostrarlo. */
-export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'], FORBID_ATTR: ['style'] });
+export const aHtml = (texto: string) => DOMPurify.sanitize(marked.parse(texto, { async: false }), { FORBID_TAGS: ['img', 'style', 'form', 'input', 'video', 'audio'], FORBID_ATTR: ['style', 'class', 'id'] });
 export const crearVideo = async (datos: object) => `#/v/${(await postJson<{ id: string }>('/api/solicitudes', datos)).id}`;
 
 // Lo último que se vio de cada pantalla, mientras la app sigue abierta: se pinta al instante y se pone al día por detrás.
@@ -20,8 +20,20 @@ const COPIA = 'umbra-copia:', GUARDABLE = /^\/api\/(estilos|grupos|idiomas|voces
 export function copia<T>(ruta: string): T | null {
   try { return JSON.parse(sessionStorage.getItem(COPIA + ruta) ?? 'null') as T | null; } catch { return null; }
 }
-/** Si entra otra persona en este mismo navegador, no ve lo de la anterior. */
+/** Este aparato deja de recibir los avisos de quien los activó. */
+export async function sinAvisos() {
+  const r = await navigator.serviceWorker?.getRegistration(), s = await r?.pushManager?.getSubscription();
+  if (!s) return;
+  await fetch('/api/avisos/quitar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: s.endpoint }) }).catch(() => {});
+  await s.unsubscribe();
+}
+/** Si entra otra persona en este mismo navegador, no ve lo de la anterior ni recibe sus avisos. */
 export function copiasDe(correo: string) {
+  try {
+    const antes = localStorage.getItem('umbra-persona');
+    if (antes && antes !== correo) { for (const k of Object.keys(localStorage)) if (k.startsWith('umbra-version-')) localStorage.removeItem(k); void sinAvisos().catch(() => {}); }
+    if (antes !== correo) localStorage.setItem('umbra-persona', correo);
+  } catch { /* sin almacén no queda nada guardado */ }
   try { if (sessionStorage.getItem('umbra-copias-de') !== correo) { sessionStorage.clear(); sessionStorage.setItem('umbra-copias-de', correo); } } catch { /* sin almacén no hay copias */ }
 }
 
