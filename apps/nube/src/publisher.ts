@@ -9,6 +9,8 @@ interface Publicacion { id: string; proyecto: string; canal: string; estado: str
 export interface Foto { publicaciones: Publicacion[]; listos: { proyecto: string; formato: string }[]; canales: { id: string; nombre: string; estado: string }[]; listo: boolean }
 const JPG = /^\/9j\/[\w+/]+=*$/, FORMATO = /^(largo|short)$/;
 const bytes = (b64: string) => Uint8Array.from(atob(b64), (x) => x.charCodeAt(0));
+/** Lo que se guarda de cada persona: entradas de cada lista, órdenes ya atendidas y tamaño de una respuesta (la base admite 2 MB por fila). */
+const MAX_LISTA = 200, MAX_GUARDADAS = 20, MAX_RESPUESTA = 1_900_000;
 const claves = (f: Foto) => [...f.publicaciones.map((x) => x.id), ...f.listos.map((l) => `${l.proyecto}-${l.formato}`)];
 
 // ---- Lo que habla el PC, dentro de /sync
@@ -17,11 +19,14 @@ export async function sincronizar(env: Entorno, yo: string, b: DePc | undefined)
   const db = env.DB, lote: D1PreparedStatement[] = [], avisos: Aviso[] = [];
   const antes = await db.prepare('SELECT publisher, mirando FROM equipos WHERE correo = ?').bind(yo).first<{ publisher: string | null; mirando: string | null }>();
   for (const r of (b?.respuestas ?? []).slice(0, 20)) {
-    lote.push(db.prepare("UPDATE pedidos_pc SET estado = ?, respuesta = ? WHERE id = ? AND correo = ? AND estado = 'entregado'").bind(r.ok ? 'hecho' : 'error', JSON.stringify(r.ok ? r.datos ?? {} : { mensaje: String(r.mensaje ?? 'No se pudo hacer').slice(0, 1000) }), r.id, yo));
+    const texto = JSON.stringify(r.ok ? r.datos ?? {} : { mensaje: String(r.mensaje ?? 'No se pudo hacer').slice(0, 1000) }), cabe = texto.length <= MAX_RESPUESTA;
+    // La miniatura que se mandó ya está en el PC: aquí no hace falta guardarla.
+    lote.push(db.prepare("UPDATE pedidos_pc SET estado = ?, respuesta = ?, datos = CASE WHEN tipo = 'miniatura' THEN '{}' ELSE datos END WHERE id = ? AND correo = ? AND estado = 'entregado'").bind(r.ok && cabe ? 'hecho' : 'error', cabe ? texto : '{"mensaje":"Es demasiado grande para verlo desde aquí"}', r.id, yo));
   }
   let tiene = !!antes?.publisher;
   const e = b?.estado;
   if (e && Array.isArray(e.publicaciones) && Array.isArray(e.listos) && Array.isArray(e.canales)) {
+    e.publicaciones = e.publicaciones.slice(0, MAX_LISTA); e.listos = e.listos.slice(0, MAX_LISTA); e.canales = e.canales.slice(0, MAX_LISTA);
     const texto = JSON.stringify(e);
     if (texto.length > 900_000) throw new Fallo(413, 'La lista de publicaciones es demasiado grande');
     if (antes?.publisher) avisos.push(...avisosDe(JSON.parse(antes.publisher) as Foto, e));
@@ -70,8 +75,11 @@ async function fotoDe(env: Entorno, correo: string) {
 export async function pedir<T = { ok: true }>(env: Entorno, correo: string, tipo: string, datos: object): Promise<T> {
   const db = env.DB, id = crypto.randomUUID();
   if (!encendido(await db.prepare('SELECT visto FROM equipos WHERE correo = ?').bind(correo).first<string>('visto'))) throw new Fallo(409, 'Tu ordenador está apagado o tiene Umbra cerrada. Enciéndelo para hacer esto.');
+  const reciente = new Date(Date.now() - 120_000).toISOString();
+  await db.prepare(`DELETE FROM pedidos_pc WHERE correo = ?1 AND (estado IN ('hecho', 'error', 'anulado') OR creado <= ?2)
+    AND id NOT IN (SELECT id FROM pedidos_pc WHERE correo = ?1 ORDER BY creado DESC LIMIT ?3)`).bind(correo, reciente, MAX_GUARDADAS).run();
   const r = await db.prepare(`INSERT INTO pedidos_pc (id, correo, tipo, datos, creado) SELECT ?1, ?2, ?3, ?4, ?5
-    WHERE (SELECT COUNT(*) FROM pedidos_pc WHERE correo = ?2 AND estado IN ('pendiente', 'entregado') AND creado > ?6) < 20`).bind(id, correo, tipo, JSON.stringify(datos), ahora(), new Date(Date.now() - 120_000).toISOString()).run();
+    WHERE (SELECT COUNT(*) FROM pedidos_pc WHERE correo = ?2 AND estado IN ('pendiente', 'entregado') AND creado > ?6) < 20`).bind(id, correo, tipo, JSON.stringify(datos), ahora(), reciente).run();
   if (!r.meta.changes) throw new Fallo(409, 'Tu ordenador tiene varias órdenes en camino. Espera un momento');
   // El plan gratuito permite 50 consultas por petición.
   for (let i = 0; i < 34; i++) {

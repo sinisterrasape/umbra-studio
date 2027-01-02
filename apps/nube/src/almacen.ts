@@ -8,6 +8,8 @@ export const PARTE = 50 * 1024 * 1024;
 const TOPE = 10e9;
 /** Con menos que esto libre, no se aceptan vídeos nuevos. */
 const MINIMO = 0.03;
+/** Parte del almacén que puede ocupar o reservar una sola persona, y cuántos archivos. Al dueño solo le afecta el tope general. */
+const POR_PERSONA = 0.4, MAX_ARCHIVOS = 400;
 const TIPOS: Record<string, string> = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mp3: 'audio/mpeg', m4a: 'audio/mp4', jpeg: 'image/jpeg', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', txt: 'text/plain; charset=utf-8', srt: 'text/plain; charset=utf-8', zip: 'application/zip' };
 
 const total = (env: Entorno) => Number(env.TOPE_BYTES) || TOPE;
@@ -49,8 +51,10 @@ export async function empezarSubida(env: Entorno, correo: string, d: { solicitud
   // Lo que se pide desde el celular dura 1 día; las vistas previas para revisar, 3.
   const caduca = new Date(Date.now() + (d.dias === 1 ? 1 : DIAS) * 864e5).toISOString();
   const r = await env.DB.prepare(`INSERT INTO archivos (id, solicitud, ruta, nombre, tipo, tam, creado, caduca)
-    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT COALESCE(SUM(tam), 0) FROM archivos) + ?6 <= ?9`)
-    .bind(id, solicitud, ruta, nombre, tipo, tam, ahora(), caduca, util(env)).run();
+    SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8 WHERE (SELECT COALESCE(SUM(tam), 0) FROM archivos) + ?6 <= ?9
+      AND (SELECT COALESCE(SUM(tam), 0) FROM archivos WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?10)) + ?6 <= ?11
+      AND (SELECT COUNT(*) FROM archivos WHERE solicitud IN (SELECT id FROM solicitudes WHERE correo = ?10)) < ?12`)
+    .bind(id, solicitud, ruta, nombre, tipo, tam, ahora(), caduca, util(env), correo, correo === env.ADMIN_CORREO?.trim().toLowerCase() ? util(env) : Math.floor(total(env) * POR_PERSONA), MAX_ARCHIVOS).run();
   if (!delEditor(ruta)) await env.DB.prepare('UPDATE solicitudes SET sin_espacio = ? WHERE id = ?').bind(r.meta.changes ? 0 : 1, solicitud).run();
   if (!r.meta.changes) throw new Fallo(507, 'No queda espacio en el almacén');
   const s = await env.VIDEOS.createMultipartUpload(clave({ id, solicitud }), { httpMetadata: { contentType: tipo } });
@@ -102,7 +106,15 @@ export async function servir(env: Entorno, a: Archivo, req: Request, descargar: 
 /** Cada hora: fuera lo caducado y las subidas abandonadas (más de un día a medias). */
 export async function limpiar(env: Entorno) {
   const viejas = new Date(Date.now() - 864e5).toISOString();
-  const { results } = await env.DB.prepare("SELECT * FROM archivos WHERE caduca < ? OR (estado = 'subiendo' AND creado < ?) LIMIT 15").bind(ahora(), viejas).all<Archivo>();
-  for (const a of results) await borrarArchivo(env, a);
+  // Los terminados, todos juntos; los que quedaron a medias hay que cancelarlos uno a uno.
+  const { results } = await env.DB.prepare("SELECT * FROM archivos WHERE estado = 'listo' AND caduca < ? ORDER BY caduca LIMIT 500").bind(ahora()).all<Archivo>();
+  if (results.length) {
+    await env.VIDEOS.delete(results.map(clave));
+    await env.DB.prepare('DELETE FROM archivos WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(results.map((a) => a.id))).run();
+  }
+  const aMedias = await env.DB.prepare("SELECT * FROM archivos WHERE estado = 'subiendo' AND creado < ? ORDER BY tam DESC LIMIT 15").bind(viejas).all<Archivo>();
+  for (const a of aMedias.results) await borrarArchivo(env, a);
   await env.DB.prepare("DELETE FROM ordenes WHERE estado IN ('hecha', 'error', 'anulada') AND creado < ?").bind(new Date(Date.now() - 30 * 864e5).toISOString()).run();
+  // Lo anulado hace más de un mes, si no le queda nada guardado.
+  await env.DB.prepare("DELETE FROM solicitudes WHERE estado = 'anulada' AND actualizado < ? AND id NOT IN (SELECT solicitud FROM archivos) AND id NOT IN (SELECT solicitud FROM ordenes)").bind(new Date(Date.now() - 30 * 864e5).toISOString()).run();
 }

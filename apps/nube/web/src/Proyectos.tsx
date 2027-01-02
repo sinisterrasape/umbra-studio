@@ -28,7 +28,7 @@ function filasDe(e: Estado): Fila[] {
     const archivos = e.archivos.filter((a) => a.solicitud === v.id && a.estado === 'listo');
     const toca = v.mia && v.estado === 'en_marcha' && PARADAS.includes(v.detalle?.estado ?? '');
     return {
-      id: v.id, ruta: `#/v/${v.id}`, titulo: v.titulo, estilo: v.mia ? v.estilo_nombre : `${v.persona ?? v.correo} · ${v.estilo_nombre}`, fases: v.detalle?.fases.map((f) => f.estado) ?? [], toca, hecho: v.estado === 'terminada', creado: v.creado, video: v,
+      id: v.id, ruta: `#/v/${v.id}`, titulo: v.titulo, estilo: v.mia ? v.estilo_nombre : `${v.persona ?? v.correo} · ${v.estilo_nombre}`, fases: v.detalle?.fases?.map((f) => f.estado) ?? [], toca, hecho: v.estado === 'terminada', creado: v.creado, video: v,
       texto: e.ordenes.includes(v.id) && v.estado === 'en_marcha' ? (v.pc ? 'enviando al PC…' : 'orden en cola: PC apagado') : textoEstado(v, !!v.pc),
       nota: v.sin_espacio ? 'Sin espacio para subirlo' : archivos.length ? `${tamano(archivos.reduce((n, a) => n + a.tam, 0))}, ${quedan(archivos[0].caduca)}` : undefined, mal: v.sin_espacio,
     };

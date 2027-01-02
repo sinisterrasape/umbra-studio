@@ -485,6 +485,38 @@ try {
     const e = (await dueno('GET', '/estado')).d; assert.equal(e.solicitudes.length, mios); assert.ok(!e.solicitudes.some((x: any) => x.correo === LUIS)); assert.equal(e.espacio.usado, usado - 10);
     assert.equal((await dueno('DELETE', '/usuarios/eva@ejemplo.test')).s, 200); assert.equal((await dueno('GET', '/usuarios')).d.length, 1);
   });
+  await prueba('una persona no puede llenar la web ni estropear la lista del dueño', async () => {
+    const NORA = 'nora@ejemplo.test', nora = como(NORA);
+    assert.equal((await nora('POST', '/cuenta/solicitar', { nombre: 'Nora', mensaje: '' })).s < 300, true); assert.equal((await dueno('PUT', `/usuarios/${NORA}`, { estado: 'activo' })).s, 200);
+    await pc('PUT', '/nodo/catalogo', { huella: 'h1', catalogo: { pc: { estilos: [], clones: [{ id: 'clon-9', nombre: 'Voz del dueño' }] }, estilos: [{ id: 'demo', nombre: 'Demo', entrada: 'idea' }], grupos: [], idiomas: [] } });
+    assert.ok(!JSON.stringify((await nora('GET', '/catalogo')).d).includes('Voz del dueño'), 'las voces clonadas del dueño no salen'); assert.ok(JSON.stringify((await dueno('GET', '/catalogo')).d).includes('Voz del dueño'));
+    const k = JSON.parse(Buffer.from((await nora('POST', '/equipo')).d.codigo.replace('UMBRA-', ''), 'base64').toString()), pcNora = como(null, { authorization: `Bearer ${k.clave}` });
+    const vuelta = (x: object = {}) => pcNora('POST', '/nodo/sync', { huella: 'h', estados: [], resultados: [], publisher: {}, ...x });
+    await vuelta();
+    const id = (await nora('POST', '/solicitudes', nuevo())).d.id, [o] = (await vuelta()).d.ordenes; await vuelta({ resultados: [{ orden: o.id, ok: true, mensaje: null }] });
+    // Almacén: su parte, no todo.
+    const total = (await dueno('GET', '/estado')).d.espacio.total;
+    assert.equal((await pcNora('POST', '/nodo/archivos', { solicitud: id, ruta: 'a.mp4', tam: Math.floor(total * 0.5) })).s, 507); assert.equal((await pcNora('POST', '/nodo/archivos', { solicitud: id, ruta: 'a.mp4', tam: 1 })).s, 200);
+    // Lo que cuenta su PC, roto a propósito.
+    for (const detalle of [{}, { fases: 'x' }, { fases: [null, 3, { estado: { a: 1 } }] }, [], 'x', { fases: [], mensaje: 'x'.repeat(3e5) }]) {
+      assert.equal((await vuelta({ estados: [{ solicitud: id, titulo: 'T', estado: 'en_marcha', detalle, documento: { fase: 'f', titulo: 't', texto: 'y'.repeat(9e5) } }] })).s, 200);
+      const d = (await dueno('GET', '/estado')).d.solicitudes.find((x: any) => x.id === id).detalle; assert.ok(d === null || (Array.isArray(d.fases) && d.fases.every((x: any) => typeof x.estado === 'string') && JSON.stringify(d).length < 60_001));
+      assert.equal((await nora('GET', `/solicitudes/${id}`)).d.documento.texto.length, 200_000);
+    }
+    // Órdenes sin medida.
+    const orden = (x: object) => nora('POST', `/solicitudes/${id}/orden`, x);
+    assert.equal((await orden({ tipo: 'aprobar', fase: 'x'.repeat(5000) })).s, 400); assert.equal((await orden({ tipo: 'aprobar', fase: 'guion', texto: 'x'.repeat(5001) })).s, 400); assert.equal((await orden({ tipo: 'aprobar', fase: 'guion', texto: 'x'.repeat(70_000) })).s, 413); assert.equal((await orden({ tipo: 'aprobar', fase: 'guion' })).s, 200);
+    // Listas de Publisher y respuestas del PC.
+    const ids = Array.from({ length: 1000 }, (_, i) => ({ id: `p${i}`, proyecto: 'x', canal: 'c', estado: 'lista', mensaje: null, titulo: 't', modo: 'ya', privacidad: null, creado: '2020-01-01', fecha: null }));
+    await vuelta({ publisher: { estado: { publicaciones: ids, listos: [], canales: [], listo: true } } }); assert.equal((await nora('GET', '/publisher/publicaciones')).d.publicaciones.length, 200);
+    const grande = nora('GET', '/motores'); let q: any; for (let i = 0; i < 30 && !q; i++) { await new Promise((r) => setTimeout(r, 200)); q = (await vuelta()).d.publisher.ordenes.at(-1); }
+    await vuelta({ publisher: { respuestas: [{ id: q.id, ok: true, datos: { estado: 200, tipo: 'application/json', texto: 'z'.repeat(2e6) } }] } }); assert.match((await grande).d.error, /demasiado grande/);
+    // Pedir y anular sin parar.
+    let n = 0; for (; n < 60; n++) { const r = await nora('POST', '/solicitudes', nuevo()); if (r.s !== 201) break; assert.equal((await nora('POST', `/solicitudes/${r.d.id}/anular`)).s, 200); }
+    assert.equal(n, 39, 'como mucho, 40 al día');
+    assert.ok((await dueno('GET', '/estado')).d.solicitudes.some((x: any) => x.id === id), 'lo anulado no tapa lo demás');
+    assert.equal((await dueno('DELETE', `/usuarios/${NORA}`)).s, 200); await pc('PUT', '/nodo/catalogo', { huella: 'h1', catalogo: { pc: {}, estilos: [{ id: 'demo', nombre: 'Demo', entrada: 'idea' }], grupos: [], idiomas: [] } });
+  });
   await prueba('la versión nueva sustituye a la vieja', async () => {
     assert.equal((await subir('out/grande.mp4', 1000)).s, 200);
     assert.equal((await dueno('GET', '/estado')).d.espacio.usado, 1000);
