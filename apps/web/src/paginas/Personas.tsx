@@ -10,7 +10,7 @@ interface Persona {
   /** Falta si la web todavía no lo cuenta. */
   umbra?: { version: string | null; estado: string } | null;
 }
-export interface EstadoNube { conectado: boolean; url: string | null; error: string | null; esperan: number | null }
+export interface EstadoNube { conectado: boolean; url: string | null; error: string | null; esperan: number | null; /** Sin la conexión, Umbra no se abre. */ exige?: boolean }
 
 const hora = (t: string) => new Date(t).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 

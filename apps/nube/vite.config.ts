@@ -30,7 +30,7 @@ const extras: Plugin = {
     fs.cpSync(path.join(web, 'fuentes'), path.join(capa, 'fuentes'), { recursive: true });
     fs.copyFileSync(path.join(web, 'editor.js'), path.join(capa, 'editor.js'));
     fs.writeFileSync(path.join(dist, '_headers'), `/*
-  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com https://api.openverse.org https://images.pexels.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://i.ytimg.com https://api.openverse.org https://images.pexels.com; media-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self' http://localhost:*; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: same-origin
 `);

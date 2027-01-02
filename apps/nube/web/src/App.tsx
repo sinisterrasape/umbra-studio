@@ -7,6 +7,7 @@ import { Detalle } from './Detalle';
 import { Almacen } from './Almacen';
 import { MiPC } from './MiPC';
 import { Celular, Invitacion } from './Celular';
+import { ConectarOrdenador, hayOrdenador } from './Conectar';
 import { Cuenta, Puerta, Usuarios } from './Cuenta';
 import { Barra, Icono } from '../../../web/src/componentes/Barra';
 import { Compas } from '../../../web/src/componentes/Logo';
@@ -37,10 +38,11 @@ const Fallo = ({ error }: { error: string }) => (error ? <><p className="error" 
 
 /** Primero, quién es: sin la cuenta activa no se pide nada más. */
 export function App() {
-  const [activa, setActiva] = useState(false);
+  const [activa, setActiva] = useState(false), [ordenador, setOrdenador] = useState(hayOrdenador);
   const { dato: c, error, pedir } = useSondeo<Datos>('/cuenta', activa ? 60_000 : 8000);
   useEffect(() => { setActiva(c?.estado === 'activo'); }, [c?.estado]);
   if (c) copiasDe(c.correo);
+  if (c?.estado === 'activo' && ordenador) return <><header className="barra"><Logo /></header><main><ConectarOrdenador admin={c.admin} correo={c.correo} alSalir={() => setOrdenador(false)} /></main></>;
   if (c?.estado === 'activo') return <Dentro cuenta={c} alCambiar={pedir} />;
   return <><header className="barra"><Logo /></header><main><Fallo error={error} />{c ? <Puerta cuenta={c} alCambiar={pedir} /> : !error && <p className="suave">Cargando…</p>}</main></>;
 }

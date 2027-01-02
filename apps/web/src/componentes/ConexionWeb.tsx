@@ -25,7 +25,7 @@ export function ConexionWeb() {
           <p>✔ Conectado a <a href={e.url!} target="_blank" rel="noreferrer">{e.url}</a></p>
           {e.esperan != null && <p><a href="#/personas">Ver las personas y sus ordenadores</a></p>}
           {e.error && <p className="error">{e.error}. Se sigue intentando.</p>}
-          <button className="secundario" disabled={ocupado} onClick={() => { if (confirm('¿Desconectar este PC de la web? Los vídeos siguen aquí.')) void hacer({ method: 'DELETE' }); }}>Desconectar</button>
+          <button className="secundario" disabled={ocupado} onClick={() => { if (confirm(e.exige ? '¿Salir de Umbra en este ordenador? Se para lo que esté haciendo y tendrás que volver a entrar con tu correo. Los vídeos siguen aquí.' : '¿Desconectar este PC de la web? Los vídeos siguen aquí.')) void hacer({ method: 'DELETE' }).then(() => window.dispatchEvent(new Event('acceso'))); }}>{e.exige ? 'Salir de mi cuenta' : 'Desconectar'}</button>
         </>
       ) : e && (
         <form onSubmit={(x) => { x.preventDefault(); void hacer({ method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ codigo }) }); }}>

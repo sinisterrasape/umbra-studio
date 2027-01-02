@@ -1,6 +1,8 @@
 import { useState, type FormEvent, type MouseEvent } from 'react';
 import { api, useSondeo, type Cuenta as Datos, type Estado, type Persona } from './api';
 import { Avatar, COLORES } from './Avatar';
+import { hayOrdenador } from './Conectar';
+import { Compas } from '../../../web/src/componentes/Logo';
 import { ElegirModo } from '../../../web/src/componentes/ElegirModo';
 import { sinAvisos } from './lugar';
 import { TuUmbra, VersionDe } from './Umbra';
@@ -31,13 +33,13 @@ export function Puerta({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () 
   const { ocupado, error, hacer } = useHacer(alCambiar);
   const pedir = (e: FormEvent) => { e.preventDefault(); void hacer(() => api('/cuenta/solicitar', 'POST', { nombre, mensaje })); };
   return (
-    <section className="n-puerta">
-      <img src="/app/icono-192.png" alt="" width={96} height={96} />
+    <section className="acc-hoja n-puerta">
+      <Compas className="logo-simbolo" />
       {c.estado === 'nuevo' && <>
         <h1>Pide acceso</h1>
-        <p>Umbra Studio es un espacio privado. Dinos quién eres y el administrador decidirá si puedes entrar.</p>
+        <p>Umbra es privada. Di quién eres y el administrador decidirá si puedes entrar.</p>
         <form onSubmit={pedir}>
-          <label htmlFor="nombre">Nombre de usuario</label>
+          <label htmlFor="nombre">Tu nombre</label>
           <input id="nombre" required minLength={2} maxLength={20} autoComplete="nickname" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           <label htmlFor="mensaje">Mensaje (opcional)</label>
           <textarea id="mensaje" rows={3} maxLength={200} value={mensaje} onChange={(e) => setMensaje(e.target.value)} placeholder="Ej.: soy Laura, amiga de Marcos." />
@@ -45,7 +47,15 @@ export function Puerta({ cuenta: c, alCambiar }: { cuenta: Datos; alCambiar: () 
           <button disabled={ocupado}>Pedir acceso</button>
         </form>
       </>}
-      {c.estado === 'pendiente' && <><h1>Solicitud enviada</h1><p>{c.nombre}, el administrador tiene que aceptarla. Esta pantalla se abrirá sola cuando lo haga; también puedes cerrarla y volver más tarde.</p></>}
+      {c.estado === 'pendiente' && <>
+        <h1>Esperando respuesta</h1>
+        <p>{hayOrdenador() ? 'Puedes cerrar esta página. Cuando te acepten, abre Umbra y pulsa «Entrar con mi correo».' : 'Puedes cerrar esta página y volver más tarde.'}</p>
+        <ol className="acc-pasos">
+          <li className="ya"><i aria-hidden="true">✓</i><span><b>Correo comprobado</b><br />{c.correo}</span></li>
+          <li className="ahora"><i aria-hidden="true">●</i><span><b>El administrador tiene que aceptarte</b><br />Ya ha recibido tu solicitud.</span></li>
+          <li><i aria-hidden="true">○</i><span><b>{hayOrdenador() ? 'Conectas tu ordenador' : 'Entras en Umbra'}</b><br />Esta pantalla cambia sola.</span></li>
+        </ol>
+      </>}
       {c.estado === 'bloqueado' && <><h1>Sin acceso</h1><p>Esta cuenta no tiene acceso a Umbra Studio. Si crees que es un error, habla con el administrador.</p></>}
       <p className="suave n-puerta-pie">Has entrado como {c.correo}. <a href={SALIR} onClick={salir}>Usar otro correo</a></p>
     </section>

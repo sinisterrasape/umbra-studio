@@ -22,6 +22,8 @@ export function usarClave(x: string | null) { clave = claveDe(x); }
 let exige = false, guardado: Guardado = {}, permiso: Permiso | null = null, equipo: string | null = null;
 let codigo = '', fallo = '';
 
+export const exigido = () => exige;
+
 function leerPermiso(texto: string | undefined): Permiso | null {
   const [datos, firma, mas] = (texto ?? '').split('.');
   if (!clave || !datos || !firma || mas !== undefined) return null;

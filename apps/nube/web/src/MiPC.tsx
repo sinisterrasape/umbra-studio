@@ -41,8 +41,8 @@ export function MiPC({ estado: e, alCambiar }: { estado: Estado; alCambiar: () =
             <li><b>Instala Umbra.</b> <a href="https://github.com/sinisterrasape/umbra-studio" target="_blank" rel="noreferrer">Descárgala de GitHub</a> (botón «Code», «Download ZIP»), descomprímela y abre <code>iniciar.cmd</code>. La primera vez instala lo que falta y tarda unos minutos.</li>
             <li><b>Instala los estilos.</b> En la misma carpeta, abre <code>instalar-estilos.cmd</code>. Descarga unos 900 MB, una sola vez.</li>
           </>}
+          <li><b>Entra con tu correo</b> cuando Umbra te lo pida, y pulsa «Conectar este ordenador».</li>
           <li><b>Conecta tu IA</b> dentro de Umbra, en Ajustes: Claude, Google Antigravity, ChatGPT o Gemini. Si no pagas ninguna, Google Antigravity es la mejor opción gratis.</li>
-          <li><b>Crea tu código</b> con el botón de abajo y pégalo en Umbra, en Ajustes, «Web de Umbra».</li>
         </ol>
       </>}
       {!admin && <div className="acciones">

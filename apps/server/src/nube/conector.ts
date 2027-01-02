@@ -564,7 +564,7 @@ let actual: Conector | null = null;
 bus.on('global', (e: Evento) => { if (['fase', 'terminado', 'opciones'].includes(e.tipo)) actual?.contar(); });
 
 /** Nunca devuelve las claves. */
-export const estadoNube = () => ({ conectado: !!actual, url: actual?.c.url ?? null, error: actual?.ultimoError || null, esperan: actual?.esperan ?? null });
+export const estadoNube = () => ({ conectado: !!actual, url: actual?.c.url ?? null, error: actual?.ultimoError || null, esperan: actual?.esperan ?? null, exige: acceso.exigido() });
 /** La conexión, solo si este PC es el del dueño de la web. */
 export function comoDueno() {
   if (actual?.esperan == null) throw new Error('Solo el administrador de la web puede ver esto');
